@@ -40,6 +40,12 @@ def _run_empty_cms_scan(monkeypatch, captured_plugins):
     )
     monkeypatch.setattr("lib.plugin_repo.load_user_installed_plugins", lambda: [])
     monkeypatch.setattr("core.loader.load_entry_point_plugins", lambda: [])
+    # v2.0.0 新增 5.6 登录页探测（mode in u/l 时执行），默认会真连目标；
+    # 不 patch 的话 target 的 DNS 解析会把这个"单元测试"拖到 pytest-timeout。
+    monkeypatch.setattr(
+        "lib.reachability.detect_login_page",
+        lambda *a, **k: {"available": False, "url": "", "status": 0, "reason": "test"},
+    )
 
     def fake_engine_run(self, plugin_classes, *args, **kwargs):
         captured_plugins.extend(plugin_classes)

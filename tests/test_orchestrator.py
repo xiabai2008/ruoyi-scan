@@ -457,10 +457,19 @@ def test_stage_session_closes_when_engine_init_fails():
 
 
 def test_fingerprint_and_waf_snapshots_are_populated_before_registry_update():
-    """fingerprint/waf 事件触发 registry 快照时，task 字段必须已赋值。"""
+    """fingerprint/waf 事件触发 registry 快照时，task 字段必须已赋值。
 
-    # detect_cms 为空时 orchestrator 会走 context-path 兜底，探测真实网络；
-    # 本用例只关心事件快照顺序，显式关闭兜底避免 example.com 超时。
+    本用例只关心事件快照顺序，不关心任何真实探测结果。历史上这里只 patch 了
+    detect_cms / detect_waf / detect_api_base，漏掉 preflight 与可达性探测，
+    于是每次都在 CI 上真连 example.com——随机撞 pytest-timeout 30s
+    （2026-11-30 ubuntu/py3.12、2026-12-03 windows/py3.11 各红一次，
+    同一用例，日志里停在 urllib3 建连）。
+    现在把 preflight、_stage_reachability、_stage_capabilities 一并替换，
+    并把 target 换成 TEST-NET-1（RFC 5737，不可路由）：万一还有漏网探测，
+    会立刻失败而不是挂满 30 秒。
+    （_stage_capabilities 里的源站 IP 探测 find_origin_ip 也会走 session.get，
+    虽然内部 catch 了异常，但 DNS + 建连会把用例拖到超时。）
+    """
 
     class Reg:
         def __init__(self):
@@ -474,10 +483,14 @@ def test_fingerprint_and_waf_snapshots_are_populated_before_registry_update():
 
     reg = Reg()
     orch = ScanOrchestrator(registry=reg)
-    req = ScanRequest(target="http://example.com/", mode="p")
+    req = ScanRequest(target="http://192.0.2.1/", mode="p")
     with patch("core.orchestrator.detect_cms") as mock_cms, patch("core.orchestrator.detect_waf") as mock_waf, patch(
         "core.orchestrator.load_plugins"
-    ) as mock_load, patch("core.basepath.detect_api_base", return_value=""):
+    ) as mock_load, patch("core.basepath.detect_api_base", return_value=""), patch(
+        "core.orchestrator.preflight", return_value=(True, "tcp", "")
+    ), patch.object(
+        ScanOrchestrator, "_stage_reachability", return_value=({"blocked": False}, {"wall": False})
+    ), patch.object(ScanOrchestrator, "_build_waf_bypass", return_value=None):
         mock_cms.return_value = MagicMock(cms="ruoyi", version="", confidence=0.9, matched=["test"])
         mock_waf.return_value = {"waf": "waf", "display": "WAF", "bypass_hint": ""}
         mock_load.return_value = []
