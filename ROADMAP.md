@@ -145,14 +145,14 @@ baseline diff 已升级为完整交付闭环：
 
 ## 度量仪表盘
 
-| 指标 | 基线（2026-10） | 目标 |
+| 指标 | 基线（2026-12） | 目标 |
 |------|----------------|------|
 | 检测插件数 | 63（ruoyi 23 / spring 14 / common 16 / jeecgboot 8 / yudao 2） | 100+ |
 | 组件 CVE 覆盖 | 20 组件 / NVD+GHSA 双源 | 30+ 组件 / CNVD 源 |
 | nightly 误报 / 漏报率 | acceptance 基线对拍 | 持续 ≤ 0（回归即阻断） |
 | 外部贡献者数 | 0 | 5+ |
-| GitHub star | 57 | 500 |
-| 测试用例 | 1693（120 个测试文件） | 随功能同步增长，覆盖率按目录棘轮 |
+| GitHub star | ![GitHub stars](https://img.shields.io/github/stars/xiabai2008/ruoyi-scan) | 500 |
+| 测试用例 | CLI 1714 / 桌面端 114 | 随功能同步增长，覆盖率按目录棘轮 |
 
 ---
 
