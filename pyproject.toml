@@ -162,6 +162,20 @@ python_version = "3.10"
 ignore_missing_imports = true
 warn_unused_ignores = false
 warn_redundant_casts = true
+# 不从 site-packages 找 PEP 561 包（stub）。
+# 目的：**让类型检查只取决于仓库内容，不取决于本地 venv 里碰巧装了什么**。
+# 背景（2026-12-04）：本地 venv 装了 numpy 2.5.4，core/report_xlsx.py → openpyxl →
+# numpy 的链路让 mypy 解析 numpy stub，在 python_version=3.10 下报语法错，把
+# `mypy core/` 门禁整体打断；CI 环境干净所以不报 —— 典型的「本地红、CI 绿」。
+# 影响：openpyxl / python-docx / requests 等第三方一律视为 Any（ignore_missing_imports
+# 已开），本项目自身的类型纪律不受影响；CI 本来也拿不到这些 stub，两边行为一致。
+no_site_packages = true
+# 兜底：即使将来 no_site_packages 被去掉，也不让 numpy 进入类型检查的 import 链
+# （core/report_xlsx.py → openpyxl → numpy 的可选依赖路径）。
+[[tool.mypy.overrides]]
+module = ["numpy", "numpy.*"]
+follow_imports = "skip"
+ignore_errors = true
 
 # common/ 和 core/ 启用严格模式（共享基础层 + 核心引擎层）
 # CI 中通过 `mypy common/ core/ --strict --ignore-missing-imports` 执行

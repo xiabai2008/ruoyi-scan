@@ -27,3 +27,15 @@ uvicorn[standard]>=0.23
 
 # 靶场环境（lab/ 冒烟与 e2e 用）
 flask>=3.1.3
+
+# 性能基准（tests/test_benchmark.py）
+# 此前只在 pyproject [dev] 里声明，requirements-dev.txt 缺失 → CI 环境装不到
+# pytest-benchmark，8 个基准用例被 skipif 静默跳过，本地却跑着，测试集合两边不一致。
+pytest-benchmark>=4.0
+
+# ── Lint / 类型工具：版本必须与 pyproject [dev] 和 .github/workflows/ci.yml 完全一致 ──
+# ruff format 的输出随版本演进（引号风格/空行规则），版本不一致会让「本地已格式化」
+# 的文件在 CI 的 ruff format --check 上返红。mypy 的报错集合同样随版本漂移。
+# 一致性由 scripts/check_toolchain_pins.py 在 CI 里断言（2026-12-04 起）。
+ruff==0.17.6
+mypy==2.4.1

@@ -35,18 +35,27 @@ jobs:
       - name: Install dev dependencies
         # 版本固定：ruff format 的输出随版本演进（引号风格/空行规则），不固定会导致
         # CI 与本地格式化结果漂移（v1.2.3/v1.2.4 期间 CI 连红的根因）。升级时需本地
-        # 重跑 ruff format 并同步此处与 pyproject dev 依赖。
+        # 重跑 ruff format 并同步此处、pyproject dev 依赖与 requirements-dev.txt。
+        # 三处版本必须一致——由紧随其后的「工具链 pin 一致性」门禁断言，不靠注释约束。
         # 额外装项目本体：插件清单校验要 import plugins/*，插件顶层 import requests。
         run: |
-          pip install ruff==0.17.4 mypy==2.4.1
+          pip install ruff==0.17.6 mypy==2.4.1
           pip install -e .
+      - name: 工具链 pin 一致性（ruff / mypy）
+        # 2026-12-04 收口：pyproject 写 ruff==0.17.6、CI 装 ruff==0.17.4，两处注释都写
+        # 「必须与 ci.yml 完全一致」，版本却并不一致——注释不是门禁，漂移就这么来的。
+        # ruff format 的输出随版本演进，版本不一致会直接让 CI 的 format --check 返红。
+        run: python scripts/check_toolchain_pins.py
       - name: Ruff lint
         # tests/ 纳入 lint 门禁：测试代码同样是仓库主体（65 文件），此前不受约束导致
         # 未用导入与导入顺序持续漂移。scripts/ 同理（含 CI 门禁脚本自身）。
         # desktop/ 与 lab/ 不纳入——前者为独立构建产物、后者是本地靶场脚本（可含一次性代码）。
         run: ruff check common/ core/ lib/ api/ plugins/ chains/ cli/ tests/ scripts/ main.py
       - name: Ruff format check
-        run: ruff format --check common/ core/ lib/ api/ plugins/ chains/ cli/ main.py
+        # 2026-12-04：scripts/ 纳入 format 门禁（此前只 lint 不 format，门禁脚本本身
+        # 存在未格式化文件）。tests/ 暂不纳入：21 个文件待重排，单独一个提交处理，
+        # 不与本次收口混在一起。
+        run: ruff format --check common/ core/ lib/ api/ plugins/ chains/ cli/ scripts/ main.py
       - name: Mypy type check（common/ + core/ 全量硬门禁，strict 模式）
         # G2 完成：core/ 25 文件全部 strict 清零（350 → 0），软门禁 `|| true` 移除。
         # 新增 core 文件须保持类型完整，回归即 CI 失败。
@@ -58,10 +67,12 @@ jobs:
           # lib/ 整体尚未 strict 化（5700+ 语句），先锁定重构新增的两个基础模块
           mypy lib/output.py lib/soft404.py --strict --ignore-missing-imports --no-warn-unused-ignores
       - name: 检出能力矩阵门禁（无验证插件数不得增加）
-        # 当前 13 个插件无任何自动化验证证据（见 docs/verification-matrix.md）。
-        # 用上限而非「必须为 0」：立即清零不现实，但数量只应下降——新增插件若无任何
-        # 验证证据会直接失败，避免「插件数涨、验证覆盖率降」这种静默劣化。
-        run: python scripts/verification_matrix.py --check --max-none 13
+        # 无自动化验证证据的插件数**只许下降**（2026-12-04 从 13 收紧到实测值 3）：
+        # 上限形同虚设会让门禁失去意义——实际 none 只有 3 个，额度却留着 13。
+        # 新增插件若无任何验证证据会直接失败，避免「插件数涨、验证覆盖率降」这种静默劣化。
+        # 当前 none=3：chain/defaultpw_to_webshell_steps、chain/sql_to_rce_steps（链步骤类）
+        # + jeecgboot/jmreport_list_unauth（真实缺口，待补验证证据）。
+        run: python scripts/verification_matrix.py --check --max-none 3
       - name: 检出能力矩阵文档与脚本一致
         # 矩阵是脚本生成的，文档若与生成结果不一致说明有人手改或忘了重新生成
         run: |

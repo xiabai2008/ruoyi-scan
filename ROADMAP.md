@@ -152,7 +152,7 @@ baseline diff 已升级为完整交付闭环：
 | nightly 误报 / 漏报率 | acceptance 基线对拍 | 持续 ≤ 0（回归即阻断） |
 | 外部贡献者数 | 0 | 5+ |
 | GitHub star | ![GitHub stars](https://img.shields.io/github/stars/xiabai2008/ruoyi-scan) | 500 |
-| 测试用例 | CLI 1714 / 桌面端 114 | 随功能同步增长，覆盖率按目录棘轮 |
+| 测试用例 | CLI 1798 / 桌面端 114 | 随功能同步增长，覆盖率按目录棘轮 |
 
 ---
 
