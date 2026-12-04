@@ -247,13 +247,9 @@ def test_cancel_stops_engine_and_frees_slot(monkeypatch):
     ), patch(
         "core.orchestrator.load_plugins",
         side_effect=lambda pkg: [SlowPlugin] * 10 if pkg == "plugins.ruoyi" else [],
-    ), patch(
-        "lib.plugin_repo.load_user_installed_plugins", return_value=[]
-    ), patch(
+    ), patch("lib.plugin_repo.load_user_installed_plugins", return_value=[]), patch(
         "lib.reachability.detect_blocked", return_value={"blocked": False}
-    ), patch(
-        "lib.reachability.detect_auth_wall", return_value={"wall": False, "reason": "", "status": 0}
-    ), patch(
+    ), patch("lib.reachability.detect_auth_wall", return_value={"wall": False, "reason": "", "status": 0}), patch(
         "core.basepath.detect_api_base", return_value=""
     ):
         router.return_value.resolve.return_value = [SlowPlugin] * 10

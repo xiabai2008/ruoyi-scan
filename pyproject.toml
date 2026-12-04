@@ -198,3 +198,8 @@ ignore_errors = true
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "-q --timeout=30 --timeout-method=thread"
+# 自定义 marker（2026-12-05 新增禁网护栏）
+markers = [
+    "allow_network: 该用例需要真实外网，默认跳过（需设 RUOYI_SCAN_TEST_ALLOW_NETWORK=1）",
+    "allow_network_attempt: 该用例会触发被拦截的外网探测（本就��走网络失败路径），不计入违规",
+]

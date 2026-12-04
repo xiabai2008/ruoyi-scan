@@ -376,7 +376,11 @@ def test_build_waf_bypass_waf_detected():
     req = ScanRequest(target="http://x.com/", bypass_waf="auto")
     waf_result = {"waf": "cloudflare", "display": "Cloudflare", "bypass_hint": ""}
     session = MagicMock()
-    coord = orch._build_waf_bypass(req, waf_result, "http://x.com/", session)
+    # 源站 IP 探测会对 x.com 的 16 个子域名做真实 DNS 解析——
+    # 本用例只关心协调器是否被构造出来，必须把这一步挡掉
+    # （禁网护栏 2026-12-05 上线后此处会被立刻拦下并计入违规）。
+    with patch("lib.origin_finder.OriginIPFinder.find_origin_ip", return_value=[]):
+        coord = orch._build_waf_bypass(req, waf_result, "http://x.com/", session)
     assert coord is not None
 
 
@@ -386,7 +390,8 @@ def test_build_waf_bypass_force_on():
     req = ScanRequest(target="http://x.com/", bypass_waf="on")
     waf_result = {"waf": "", "display": "", "bypass_hint": ""}
     session = MagicMock()
-    coord = orch._build_waf_bypass(req, waf_result, "http://x.com/", session)
+    with patch("lib.origin_finder.OriginIPFinder.find_origin_ip", return_value=[]):
+        coord = orch._build_waf_bypass(req, waf_result, "http://x.com/", session)
     assert coord is not None
 
 

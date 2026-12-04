@@ -101,9 +101,7 @@ def test_consumer_gate_ignores_comments_and_vars_dump(tmp_path):
     """门禁自身的回归：注释提及和 vars(args) 整体转储都不算消费。"""
     f = tmp_path / "fake.py"
     f.write_text(
-        "def dump(args):\n"
-        "    # TODO: args.brand_new_flag 还没实现\n"
-        "    return vars(args)\n",
+        "def dump(args):\n    # TODO: args.brand_new_flag 还没实现\n    return vars(args)\n",
         encoding="utf-8",
     )
     assert not _consumed_in([f], "brand_new_flag")
@@ -128,6 +126,7 @@ def test_framework_choices_are_derived_from_plugin_packages():
         assert ns.framework == cat
         # 旧别名仍可用
         assert parser.parse_args(["--plugin-init", "demo", "--category", cat]).framework == cat
+
 
 def test_getattr_args_names_match_parser_dests():
     """getattr(args, "literal") 的字面量必须是 parser 的 dest，防止改名后静默回退。"""

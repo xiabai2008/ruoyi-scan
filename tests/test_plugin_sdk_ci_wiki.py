@@ -275,7 +275,9 @@ class TestCIRunner:
 
         path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            ".github", "workflows", "security-scan.yml",
+            ".github",
+            "workflows",
+            "security-scan.yml",
         )
         assert os.path.isfile(path), "缺少 .github/workflows/security-scan.yml"
         with open(path, encoding="utf-8") as f:
@@ -479,7 +481,6 @@ class TestD23D25D28D29Integration:
             # 导入检查
             ok2, errors2, warnings2 = check_plugin_by_import(filepath)
             assert ok2 is True
-
 
     def test_wiki_with_ci_exit_code(self):
         """知识库生成不影响 CI 退出码"""

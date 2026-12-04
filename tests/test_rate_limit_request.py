@@ -272,9 +272,7 @@ def test_isolated_auth_session_shares_parent_limiter(monkeypatch):
 
     fake = FakeClock()
     bucket = TokenBucket(3, clock=fake.tick, sleeper=fake.sleep)
-    parent = SessionManager(
-        rate=3, rate_scope="request", limiter=bucket, proxy="http://127.0.0.1:9"
-    )
+    parent = SessionManager(rate=3, rate_scope="request", limiter=bucket, proxy="http://127.0.0.1:9")
     try:
         with auth_chain.isolated_auth_session("http://example.com", "u", "p", parent=parent) as (iso, ok, _reason):
             assert ok is True

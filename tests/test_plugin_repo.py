@@ -212,6 +212,7 @@ def test_load_user_installed_plugins():
 
 # === 供应链安全回归（fail-closed）===
 
+
 def test_verify_manifest_path_traversal_rejected():
     """manifest files 含 .. 穿越 → 校验拒绝（防路径穿越）"""
     from lib.plugin_repo import verify_manifest

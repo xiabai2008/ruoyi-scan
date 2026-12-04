@@ -42,10 +42,7 @@ class _MockRuoYiHandler(BaseHTTPRequestHandler):
     """
 
     INDEX = "<html><head><title>若依管理系统</title></head><body></body></html>"
-    PASSWD = (
-        "root:x:0:0:root:/root:/bin/bash\n"
-        "daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n"
-    )
+    PASSWD = "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n"
     NORMAL_LIST = '{"total":0,"rows":[],"code":200,"msg":"查询成功"}'
     # MySQL extractvalue 被真正求值后才会出现的报错文案
     INJECT_ERROR = "运行时异常：java.sql.SQLException: XPATH syntax error: '~ry~'"

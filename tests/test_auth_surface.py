@@ -127,9 +127,7 @@ class TestAuthzMatrix:
         )
         assets = scanner.inventory([("/system/user/list", "dict")])
         # 匿名会话 mock 替换：匿名也返回真实数据行
-        scanner._anon_session = lambda: FakeSession(
-            {"http://t/system/user/list": FakeResp(row, 200)}
-        )
+        scanner._anon_session = lambda: FakeSession({"http://t/system/user/list": FakeResp(row, 200)})
         assets, vulns = scanner.authz_matrix(assets)
         assert assets[0].verdict == "confirmed"
         assert any(v.vuln_type == "unauthorized_access" for v in vulns)
@@ -142,9 +140,7 @@ class TestAuthzMatrix:
             {"http://t/system/user/list": FakeResp(admin_row, 200)},
             low_map={"http://t/system/user/list": FakeResp(empty, 200)},
         )
-        scanner._anon_session = lambda: FakeSession(
-            {"http://t/system/user/list": FakeResp(empty, 200)}
-        )
+        scanner._anon_session = lambda: FakeSession({"http://t/system/user/list": FakeResp(empty, 200)})
         assets = scanner.inventory([("/system/user/list", "dict")])
         assets, vulns = scanner.authz_matrix(assets)
         assert assets[0].verdict == "unknown"

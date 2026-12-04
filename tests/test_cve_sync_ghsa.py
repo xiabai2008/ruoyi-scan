@@ -160,9 +160,14 @@ class TestLookupFallback(unittest.TestCase):
         g.assert_not_called()
 
     def test_both_miss_returns_none(self):
+        # 回退链是 NVD → GHSA → CNVD → 离线库，四级都要挡：
+        # 此前只挡了前两级，CNVD 那级会**真的**发 HTTPS 请求到 www.cnvd.org.cn
+        # （禁网护栏 2026-12-05 上线后此处被立刻拦下并计入违规）。
         with mock.patch("lib.cve_sync.query_nvd_api", return_value=None):
             with mock.patch("lib.cve_sync.query_ghsa", return_value=None):
-                self.assertIsNone(lookup_cve("CVE-2024-3", use_cache=False))
+                with mock.patch("lib.cve_sync.query_cnvd", return_value=None):
+                    with mock.patch("lib.cve_sync.lookup_offline", return_value=None):
+                        self.assertIsNone(lookup_cve("CVE-2024-3", use_cache=False))
 
 
 if __name__ == "__main__":

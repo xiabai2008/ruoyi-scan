@@ -29,7 +29,7 @@ def test_rule_fallback_file_read():
 
 def test_clean_code_markdown():
     """清洗 markdown 代码块标记"""
-    raw = '```python\n# comment\nx = 1\n```'
+    raw = "```python\n# comment\nx = 1\n```"
     cleaned = _clean_code(raw)
     assert "```" not in cleaned
     assert cleaned.startswith("# comment")
@@ -38,8 +38,10 @@ def test_clean_code_markdown():
 
 def _mock_llm(source_to_return):
     """构造 mock LLM 回调"""
+
     def fake_complete(messages, model, api_key, base_url):
         return source_to_return
+
     return fake_complete
 
 
@@ -78,8 +80,11 @@ def test_generate_ai_plugin_with_mock_llm(monkeypatch):
     tmp = tempfile.mkdtemp(prefix="ruoyi_scan_ai_")
     try:
         filepath, ok, errors = generate_ai_plugin(
-            "AI 测试插件", "AI测试插件", category="ruoyi",
-            api_key="test-key", output_dir=tmp,
+            "AI 测试插件",
+            "AI测试插件",
+            category="ruoyi",
+            api_key="test-key",
+            output_dir=tmp,
         )
         assert ok, errors
         assert os.path.isfile(filepath)
@@ -109,8 +114,11 @@ def test_generate_ai_plugin_retry_loop(monkeypatch):
     tmp = tempfile.mkdtemp(prefix="ruoyi_scan_ai_")
     try:
         filepath, ok, errors = generate_ai_plugin(
-            "AI 重试插件", "AI重试插件", category="ruoyi",
-            api_key="test-key", output_dir=tmp,
+            "AI 重试插件",
+            "AI重试插件",
+            category="ruoyi",
+            api_key="test-key",
+            output_dir=tmp,
         )
         assert ok, errors
         assert len(calls) >= 2, f"应至少 2 轮调用，实际 {len(calls)}"
@@ -126,8 +134,11 @@ def test_generate_ai_plugin_no_key_fallback():
     tmp = tempfile.mkdtemp(prefix="ruoyi_scan_ai_")
     try:
         filepath, ok, errors = generate_ai_plugin(
-            "检测默认口令漏洞", "默认口令AI", category="ruoyi",
-            api_key="", output_dir=tmp,
+            "检测默认口令漏洞",
+            "默认口令AI",
+            category="ruoyi",
+            api_key="",
+            output_dir=tmp,
         )
         assert ok, errors
         assert os.path.isfile(filepath)
@@ -195,6 +206,7 @@ if __name__ == "__main__":
     test_write_source_rejects_category_traversal()
     test_llm_complete_rejects_non_http_base_url()
     print("ALL_E7_TESTS_PASS")
+
 
 def test_run_ai_generate_mode_uses_framework_dest(monkeypatch):
     """--framework 改名后，--ai 不能再静默回退到 ruoyi（参数 dest 回归）。"""

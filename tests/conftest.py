@@ -16,6 +16,7 @@ import atexit
 import concurrent.futures  # noqa: F401  # 见下方「进程退出安全网」：确保 _python_exit 先完成注册
 import os as _os
 import sys as _sys
+import threading
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -39,11 +40,6 @@ if PROJECT_ROOT not in _sys.path:
 # 保证 _python_exit 先于本 handler 注册：文件顶部强制 import concurrent.futures
 # 完成注册后，本 handler 再注册，LIFO 下才会先于 _python_exit 执行。
 _exit_code_holder = {"code": 0}
-
-
-def pytest_sessionfinish(session, exitstatus):
-    """记录最终 exitstatus，供 atexit handler 使用"""
-    _exit_code_holder["code"] = exitstatus
 
 
 def _force_exit_bypass_thread_join():
@@ -76,6 +72,173 @@ def _quiet_reporter():
 
 
 # ── P0: mock_router / mock_network ──────────────────────────────
+
+
+# ── P0: 禁网守卫 ───────────────────────────────────────────────
+
+# 为什么要这道护栏（2026-12-05 立项，根因见 2026-12-04 的 commit 56aab27）：
+#
+# 编排层的网络点分散在 _stage_* 的各个阶段（preflight / detect_cms / detect_waf /
+# detect_login_page / detect_blocked / find_origin_ip / detect_api_base …），
+# 每个测试各自手写一份 patch 列表。于是每新增一个网络点，就有一批「伪单元测试」
+# 静默恢复真实外网连接——它们不报错，只是每次在 CI 上真连外网，等到
+# pytest-timeout 30s 才挂掉，表现为「随机红一个、重跑就过」的 flake。
+#
+# 护栏把这件事从「靠人记得 patch」变成「漏了就立刻失败」：
+#   - 非回环地址的 connect / connect_ex / create_connection 一律抛 OutboundNetworkBlocked；
+#   - 非回环域名的 getaddrinfo / gethostbyname 一律抛（否则 DNS 解析本身就要等超时）；
+#   - 回环（127.0.0.0/8、::1、localhost）放行——本地监听型测试（portscan / OAST /
+#     proxy_server）需要真实 socket。
+# 真正需要外网的用例显式标 @pytest.mark.allow_network，默认跳过；
+# 也可用环境变量 RUOYI_SCAN_TEST_ALLOW_NETWORK=1 整体放行（只应在本地排查时用）。
+
+ALLOW_NETWORK_MARKER = "allow_network"
+ALLOW_NETWORK_ENV = "RUOYI_SCAN_TEST_ALLOW_NETWORK"
+STRICT_NETWORK_ENV = "RUOYI_SCAN_TEST_STRICT_NETWORK"
+
+_LOCAL_HOSTS = {"localhost", "::1", "0.0.0.0", "", "ip6-localhost", "ip6-loopback"}
+
+
+class OutboundNetworkBlocked(OSError):
+    """测试期间尝试真实外网连接。
+
+    继承 OSError 而不是 RuntimeError，是为了让插件既有的 except OSError
+    分支照常把它当成「网络失败」——插件语义不变（测不到 != 安全），
+    但失败是**立刻**发生的，而不是等 DNS + 连接超时（pytest-timeout 30s）。
+
+    看到这个异常说明该用例的网络依赖没有被 mock 掉：请改用 requests_mock
+    拦截，或给该用例加 @pytest.mark.allow_network_attempt（该用例就是要走
+    网络失败路径），必要时才用 @pytest.mark.allow_network（真需要外网）。
+    """
+
+
+# 被拦截的真实外网连接（nodeid -> [(操作, 地址)]），用于会话末尾汇总
+_BLOCKED_ATTEMPTS = {}
+_ATTEMPT_LOCK = threading.Lock()
+
+
+def _addr_host(addr) -> str:
+    """取连接地址里的主机部分（非 tuple 视为本地路径/Unix socket，放行）。"""
+    if isinstance(addr, (tuple, list)) and addr:
+        return str(addr[0])
+    return ""
+
+
+def _is_local(host: str) -> bool:
+    """回环地址放行；其余一律视为外网。"""
+    host = host.strip().lower()
+    if host in _LOCAL_HOSTS:
+        return True
+    return host.startswith("127.")
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """记录最终 exitstatus，供 atexit handler 使用；严格模式下有违规外网则置失败"""
+    _exit_code_holder["code"] = exitstatus
+    if _os.environ.get(STRICT_NETWORK_ENV) == "1" and _BLOCKED_ATTEMPTS:
+        session.exitstatus = 1
+        _exit_code_holder["code"] = 1
+
+
+def pytest_terminal_summary(terminalreporter):
+    """汇总被拦截的真实外网连接
+
+    默认只报告不失败（有些用例本来就要走网络失败路径，例如误报基线里的
+    Redis / MinIO / RocketMQ socket 探测）。设 RUOYI_SCAN_TEST_STRICT_NETWORK=1
+    时改为**失败**——用于「一个外网依赖都不许有」的严格档，CI 将启用该档。
+    """
+    if not _BLOCKED_ATTEMPTS:
+        return
+    writer = terminalreporter.write_line
+    writer("")
+    writer("被拦截的真实外网连接（%d 个用例）：" % len(_BLOCKED_ATTEMPTS))
+    for nodeid in sorted(_BLOCKED_ATTEMPTS):
+        for what, addr in _BLOCKED_ATTEMPTS[nodeid]:
+            writer("    %s :: %s %s" % (nodeid, what, addr))
+    if _os.environ.get(STRICT_NETWORK_ENV) == "1":
+        writer(
+            "    [失败] 严格模式：测试套件不允许存在真实外网依赖（请 mock 掉，或标 @pytest.mark.allow_network_attempt）"
+        )
+    else:
+        writer("    [提示] 严格模式（%s=1）下这会判为失败" % STRICT_NETWORK_ENV)
+
+
+def pytest_collection_modifyitems(config, items):
+    """默认跳过标记了 allow_network 的用例（除非显式整体放行）。"""
+    if _os.environ.get(ALLOW_NETWORK_ENV) == "1":
+        return
+    skip_marker = pytest.mark.skip(reason="该用例需要真实外网（设 {}=1 才跑）".format(ALLOW_NETWORK_ENV))
+    for item in items:
+        if ALLOW_NETWORK_MARKER in item.keywords:
+            item.add_marker(skip_marker)
+
+
+@pytest.fixture(autouse=True)
+def _block_real_network(monkeypatch, request):
+    """拦截真实外网连接（autouse）
+
+    漏网的网络依赖会在这里立刻抛 OutboundNetworkBlocked，而不是挂到 pytest-timeout。
+    标了 @pytest.mark.allow_network 的用例不拦截；标了 allow_network_attempt 的
+    用例仍然被拦截（快失败），但不计入违规统计。
+    """
+    if _os.environ.get(ALLOW_NETWORK_ENV) == "1":
+        yield
+        return
+    if ALLOW_NETWORK_MARKER in request.keywords:
+        yield
+        return
+    counted = "allow_network_attempt" not in request.keywords
+
+    import socket
+
+    real_connect = socket.socket.connect
+    real_connect_ex = socket.socket.connect_ex
+    real_create_connection = socket.create_connection
+    real_getaddrinfo = socket.getaddrinfo
+    real_gethostbyname = socket.gethostbyname
+
+    def _reject(addr, what):
+        host = _addr_host(addr)
+        if _is_local(host):
+            return False
+        if counted:
+            with _ATTEMPT_LOCK:
+                _BLOCKED_ATTEMPTS.setdefault(request.node.nodeid, []).append((what, str(addr)))
+        msg = (
+            "测试期间禁止真实外网{what}：{addr}（目标主机 {host}）。"
+            "请用 requests_mock / mock_network 夹具拦截，"
+            "或给该用例加 @pytest.mark.allow_network 并说明理由。"
+        ).format(what=what, addr=addr, host=host)
+        raise OutboundNetworkBlocked(msg)
+
+    def guarded_connect(self, address, *args, **kwargs):
+        _reject(address, "连接")
+        return real_connect(self, address, *args, **kwargs)
+
+    def guarded_connect_ex(self, address, *args, **kwargs):
+        _reject(address, "连接")
+        return real_connect_ex(self, address, *args, **kwargs)
+
+    def guarded_create_connection(address, *args, **kwargs):
+        _reject(address, "连接")
+        return real_create_connection(address, *args, **kwargs)
+
+    def guarded_getaddrinfo(host, *args, **kwargs):
+        if host is not None and not _is_local(str(host)):
+            _reject((host, 0), "DNS 解析")
+        return real_getaddrinfo(host, *args, **kwargs)
+
+    def guarded_gethostbyname(host):
+        if host is not None and not _is_local(str(host)):
+            _reject((host, 0), "DNS 解析")
+        return real_gethostbyname(host)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", guarded_connect_ex)
+    monkeypatch.setattr(socket, "create_connection", guarded_create_connection)
+    monkeypatch.setattr(socket, "getaddrinfo", guarded_getaddrinfo)
+    monkeypatch.setattr(socket, "gethostbyname", guarded_gethostbyname)
+    yield
 
 
 @pytest.fixture(autouse=True)

@@ -52,10 +52,9 @@ jobs:
         # desktop/ 与 lab/ 不纳入——前者为独立构建产物、后者是本地靶场脚本（可含一次性代码）。
         run: ruff check common/ core/ lib/ api/ plugins/ chains/ cli/ tests/ scripts/ main.py
       - name: Ruff format check
-        # 2026-12-04：scripts/ 纳入 format 门禁（此前只 lint 不 format，门禁脚本本身
-        # 存在未格式化文件）。tests/ 暂不纳入：21 个文件待重排，单独一个提交处理，
-        # 不与本次收口混在一起。
-        run: ruff format --check common/ core/ lib/ api/ plugins/ chains/ cli/ scripts/ main.py
+        # 2026-12-04 纳入 scripts/、2026-12-05 纳入 tests/：lint 与 format 的覆盖面一致，
+        # 避免「过了 lint 却没过 format」的分裂（此前 21 个测试文件长期游离在 format 门禁外）。
+        run: ruff format --check common/ core/ lib/ api/ plugins/ chains/ cli/ scripts/ tests/ main.py
       - name: Mypy type check（common/ + core/ 全量硬门禁，strict 模式）
         # G2 完成：core/ 25 文件全部 strict 清零（350 → 0），软门禁 `|| true` 移除。
         # 新增 core 文件须保持类型完整，回归即 CI 失败。
@@ -67,12 +66,11 @@ jobs:
           # lib/ 整体尚未 strict 化（5700+ 语句），先锁定重构新增的两个基础模块
           mypy lib/output.py lib/soft404.py --strict --ignore-missing-imports --no-warn-unused-ignores
       - name: 检出能力矩阵门禁（无验证插件数不得增加）
-        # 无自动化验证证据的插件数**只许下降**（2026-12-04 从 13 收紧到实测值 3）：
-        # 上限形同虚设会让门禁失去意义——实际 none 只有 3 个，额度却留着 13。
-        # 新增插件若无任何验证证据会直接失败，避免「插件数涨、验证覆盖率降」这种静默劣化。
-        # 当前 none=3：chain/defaultpw_to_webshell_steps、chain/sql_to_rce_steps（链步骤类）
-        # + jeecgboot/jmreport_list_unauth（真实缺口，待补验证证据）。
-        run: python scripts/verification_matrix.py --check --max-none 3
+        # 无自动化验证证据的插件数必须为 0（2026-12-04 从 13 → 3，2026-12-05 归零）：
+        # 上限形同虚设会让门禁失去意义——额度只许下降，降到 0 之后即为硬红线：
+        # 新增插件若没配套任何自动化验证证据，CI 直接失败，
+        # 从根上杜绝「插件数涨、验证覆盖率降」这种静默劣化。
+        run: python scripts/verification_matrix.py --check --max-none 0
       - name: 检出能力矩阵文档与脚本一致
         # 矩阵是脚本生成的，文档若与生成结果不一致说明有人手改或忘了重新生成
         run: |
@@ -128,6 +126,12 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
       - name: Pytest (core unit tests + coverage)
+        # RUOYI_SCAN_TEST_STRICT_NETWORK=1：禁网护栏的严格档。
+        # 测试期间任何真实外网连接都会被立刻拦下并让本次运行失败——
+        # 「伪单元测试」（漏 mock、真连外网、靠 30s 超时暴露）从此不再是随机红的来源。
+        # 需要真实外网的用例必须显式标 @pytest.mark.allow_network 并默认跳过。
+        env:
+          RUOYI_SCAN_TEST_STRICT_NETWORK: "1"
         # pytest-timeout 的 signal 方法仅 POSIX 可用，Windows 用 thread
         # 不再用 --cov-fail-under 设全仓统一门槛：统一阈值会让低覆盖模块躲在平均值
         # 后面（lib/ 5774 语句仅 75%，api/ 88%——均值把它们拉平）。改为下方按目录棘轮。

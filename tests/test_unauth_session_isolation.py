@@ -105,11 +105,14 @@ class _Session:
     def anonymous(self):
         self.anonymous_called = True
         inner = self
+
         class _Anon:
             def get(self, url, **kw):
                 return inner.anonymous_resp
+
             def close(self):
                 pass
+
         return _Anon()
 
 
