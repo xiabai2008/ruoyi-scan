@@ -162,6 +162,7 @@ def _assert_baseline_clean(case_name: str, body: str, content_type: str = "text/
 
 
 @pytest.mark.timeout(120)  # Windows CI 偶发整例超过默认 30s（requests 初始化慢），非产品问题
+@pytest.mark.allow_network_attempt  # 插件集中的 Redis/MinIO/RocketMQ 走 socket 探测，护栏快失败即可
 @pytest.mark.parametrize("case_name,body", sorted(BENIGN_CASES.items()))
 def test_no_false_positive_on_benign_response(case_name, body):
     """良性响应：任何插件都不得判 CONFIRMED"""
@@ -169,6 +170,7 @@ def test_no_false_positive_on_benign_response(case_name, body):
 
 
 @pytest.mark.timeout(120)
+@pytest.mark.allow_network_attempt  # 同上：socket 探测类插件在 benign 语料上必然触发
 @pytest.mark.parametrize("case_name,body", sorted(FALSE_POSITIVE_TRAPS.items()))
 def test_no_false_positive_on_trap_response(case_name, body):
     """误报陷阱响应：目标本身无漏洞，任何插件都不得判 CONFIRMED"""

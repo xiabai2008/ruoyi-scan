@@ -176,6 +176,7 @@ def test_emit_is_print_compatible_multiple_args(capsys, reporter_mode):
 # ── 端到端门禁 ──────────────────────────────────────────────────
 
 
+@pytest.mark.allow_network_attempt  # 复用误报基线的全插件执行，其中含 socket 探测类插件
 def test_full_plugin_baseline_produces_no_stdout(capsys, reporter_mode):
     """端到端：静默模式下真正执行全部插件，stdout 必须为空
 

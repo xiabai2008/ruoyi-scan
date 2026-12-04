@@ -508,7 +508,12 @@ class TestSubdomainEnumerator:
             word_list=["nonexistent"],
             verify_dns=True,
         )
-        with patch("socket.gethostbyname", side_effect=socket_error()):
+        # getaddrinfo 也要挡：_dns_resolve 在 gethostbyname 抛 gaierror 后会回退到
+        # getaddrinfo 查 AAAA 记录，此前只挡了前者，等于每次真解析 DNS
+        # （禁网护栏 2026-12-05 上线后此处会被立刻拦下并计入违规）。
+        with patch("socket.gethostbyname", side_effect=socket_error()), patch(
+            "socket.getaddrinfo", side_effect=socket_error()
+        ):
             subs = enum.enumerate("example.com")
             # www 不存在 → DNS 失败 → 不加入
             assert "nonexistent.example.com" not in subs
