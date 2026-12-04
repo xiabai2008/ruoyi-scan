@@ -17,13 +17,13 @@
 """
 
 import time
-from typing import List, Optional
+from typing import Any, List, Optional, Tuple
 
 # 探测延迟：够压过网络抖动，又让一轮 6-8 次请求控制在 25s 内
 DELAY_SECONDS = 3.0
 
 
-def measure(session, method: str, url: str, **kwargs) -> Optional[float]:
+def measure(session: Any, method: str, url: str, **kwargs: Any) -> Optional[float]:
     """返回本次请求耗时（秒）；异常/超时返回 None（调用方必须按 UNKNOWN 处理）。
 
     用 time.monotonic，不用 time.time（后者会被系统时钟调整污染）。
@@ -40,6 +40,7 @@ def measure(session, method: str, url: str, **kwargs) -> Optional[float]:
     # 按方法名取会话上的同名方法：SessionManager 有 post/get/request，
     # 但测试与部分包装会话只实现 post/get。退化路径用 request(method, url)。
     sender = getattr(session, method.lower(), None)
+    args: Tuple[Any, ...]
     if callable(sender):
         args = (url,)
     else:
@@ -92,7 +93,9 @@ def classify(baseline_s: float, probe_s: List[Optional[float]], delay: float = D
     if any(x is None for x in probe_s):
         return "unknown"
     base = float(baseline_s or 0.0)
-    probes = [float(x) for x in probe_s]
+    # 上面的 any(x is None) 已确保没有 None；此处仍显式过滤，
+    # 否则类型检查无法收窄 Optional[float]，且未来改动会静默把 None 传给 float()
+    probes = [float(x) for x in probe_s if x is not None]
     probe_median = median(probes)
     # 「成立」与 confirmed 第三条用同一差分门槛，避免两处阈值漂移
     hits = sum(1 for x in probes if x - base >= delay * 0.5)

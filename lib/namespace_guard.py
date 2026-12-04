@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import List, NamedTuple, Optional
+from typing import Any, List, NamedTuple, Optional
 
 # 本项目会放进 site-packages 的顶层包名（与 pyproject packages.find.include 一致）
 # main 是 py-modules，同样会被暴露
@@ -88,20 +88,20 @@ def _resolve(name: str) -> Optional[str]:
 
     if spec is not None:
         if spec.origin:
-            return os.path.abspath(spec.origin)
+            return os.path.abspath(str(spec.origin))
         locations = list(getattr(spec, "submodule_search_locations", None) or [])
         if locations:
-            return os.path.abspath(locations[0])
+            return os.path.abspath(str(locations[0]))
 
     # PathFinder 找不到（命名空间包等边缘情况）时退回 sys.modules
     mod = sys.modules.get(name)
     if mod is not None:
         origin = getattr(mod, "__file__", None)
         if origin:
-            return os.path.abspath(origin)
+            return os.path.abspath(str(origin))
         locations = list(getattr(mod, "__path__", None) or [])
         if locations:
-            return os.path.abspath(locations[0])
+            return os.path.abspath(str(locations[0]))
     return None
 
 
@@ -228,7 +228,7 @@ def format_conflict_warning(conflicts: List[Conflict]) -> str:
     return "\n".join(lines)
 
 
-def check_and_warn(stream=None) -> List[Conflict]:
+def check_and_warn(stream: Any = None) -> List[Conflict]:
     """执行检测，有冲突则打印告警。
 
     Args:

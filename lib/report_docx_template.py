@@ -71,7 +71,7 @@ def build_scalar_values(builder: Any) -> Dict[str, str]:
     }
 
 
-def _replace_in_paragraph(paragraph, scalars: Dict[str, str]) -> bool:
+def _replace_in_paragraph(paragraph: Any, scalars: Dict[str, str]) -> bool:
     """段落内替换标量占位符（先逐 run 保格式替换，跨 run 拆断则整段合并）
 
     Returns:
@@ -101,7 +101,7 @@ def _replace_in_paragraph(paragraph, scalars: Dict[str, str]) -> bool:
     return "{{" in paragraph.text
 
 
-def _style_table(table, header: List[str], rows: List[List[str]]) -> None:
+def _style_table(table: Any, header: List[str], rows: List[List[str]]) -> None:
     """填充表格并尽量套用网格样式（模板无 Table Grid 样式时静默降级）"""
     try:
         table.style = "Table Grid"
@@ -116,7 +116,7 @@ def _style_table(table, header: List[str], rows: List[List[str]]) -> None:
             cells[j].text = text
 
 
-def _fill_block_vuln_table(paragraph, doc, builder: Any) -> None:
+def _fill_block_vuln_table(paragraph: Any, doc: Any, builder: Any) -> None:
     """{{vuln_table}}：在占位符段落位置插入漏洞明细表"""
     confirmed = builder.confirmed_results()
     header = ["漏洞名称", "危害等级", "URL", "修复建议"]
@@ -138,7 +138,7 @@ def _fill_block_vuln_table(paragraph, doc, builder: Any) -> None:
     # 占位符文本已由调用方移除（段落保留作为表格后间距）
 
 
-def _fill_block_vuln_details(paragraph, doc, builder: Any) -> None:
+def _fill_block_vuln_details(paragraph: Any, doc: Any, builder: Any) -> None:
     """{{vuln_details}}：在占位符段落位置逐漏洞插入详述（标题/证据/修复）"""
     confirmed = builder.confirmed_results()
     blocks = []
@@ -200,7 +200,7 @@ def render_docx_template(
 
     unresolved: List[str] = []
 
-    def _process_paragraphs(paragraphs):
+    def _process_paragraphs(paragraphs: Any) -> None:
         for paragraph in paragraphs:
             text = paragraph.text
             if "{{" not in text:

@@ -15,7 +15,7 @@ import random
 import threading
 import time
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
 from common.logger import get_logger
@@ -78,7 +78,7 @@ class ProxyPool:
     # 重试间隔：被剔除的代理多久后重试（秒）
     RECHECK_INTERVAL = 300  # 5 分钟
 
-    def __init__(self, proxies: List[str] = None, strategy: str = "round-robin"):
+    def __init__(self, proxies: Optional[List[str]] = None, strategy: str = "round-robin"):
         """初始化代理池
 
         Args:
@@ -118,7 +118,7 @@ class ProxyPool:
             logger.debug("代理文件读取失败，使用空代理列表", exc_info=True)
         return cls(proxies, strategy)
 
-    def add(self, proxy_url: str):
+    def add(self, proxy_url: str) -> None:
         """添加代理"""
         with self._lock:
             if proxy_url not in self._stats:
@@ -161,7 +161,7 @@ class ProxyPool:
                 proxy.last_used = now
                 return proxy.url
 
-    def record_result(self, proxy_url: str, success: bool):
+    def record_result(self, proxy_url: str, success: bool) -> None:
         """记录代理使用结果
 
         Args:
@@ -188,7 +188,7 @@ class ProxyPool:
                     stats.disabled = True
                     stats.last_check = time.time()
 
-    def get_stats(self) -> List[dict]:
+    def get_stats(self) -> List[Dict[str, Any]]:
         """获取所有代理统计"""
         with self._lock:
             return [
@@ -213,7 +213,7 @@ class ProxyPool:
         with self._lock:
             return len(self._stats)
 
-    def remove_disabled(self):
+    def remove_disabled(self) -> None:
         """清除所有被剔除的代理"""
         with self._lock:
             # 先收集再删除，避免在遍历字典的过程中修改字典

@@ -21,7 +21,7 @@
 #   - 搜索框（前端 JS 实现，无需后端）
 #   - 统计图表（按严重度/类别/CVE 分布）
 import html as html_module
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 # 已知严重度集合：未知/空值统一回退为 low，保证统计与卡片渲染一致
 KNOWN_SEVERITIES = ("high", "medium", "low")
@@ -43,7 +43,7 @@ def build_wiki_data(plugins: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     # 统计
     by_severity = {"high": 0, "medium": 0, "low": 0}
-    by_category = {}
+    by_category: Dict[str, int] = {}
     by_compliance = {"OWASP": 0, "等保": 0}
     with_cve = 0
     with_fix_detail = 0
@@ -336,7 +336,7 @@ def render_wiki_json(plugins: List[Dict[str, Any]]) -> str:
     return json.dumps(data, ensure_ascii=False, indent=2)
 
 
-def generate_wiki(output_path: str, formats: List[str] = None) -> List[str]:
+def generate_wiki(output_path: str, formats: Optional[List[str]] = None) -> List[str]:
     """生成漏洞知识库
 
     Args:

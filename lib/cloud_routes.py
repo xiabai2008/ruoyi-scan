@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from core.http import join_url
 
@@ -91,7 +91,8 @@ def parse_gateway_routes(payload: Any) -> List[CloudRoute]:
     if not isinstance(payload, list):
         return []
     routes: List[CloudRoute] = []
-    seen: set = set()
+    # 去重键是三元组（route_id, path, uri），不是单字符串
+    seen: Set[Tuple[str, str, str]] = set()
     for item in payload:
         if not isinstance(item, dict):
             continue

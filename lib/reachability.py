@@ -277,10 +277,6 @@ _UNREACHABLE_RE = re.compile(
     r"基线探测未取得响应|连接失败|无法连接|连接被拒绝|InvalidSchema|Max retries exceeded|timed out|Timeout",
     re.IGNORECASE,
 )
-# 登录页特征（真实 RuoYi 未认证访问受保护接口：302 -> /login -> 200 登录页）
-_LOGIN_PAGE_MARKERS = ("/captcha/captchaImage", 'name="password"', "loginForm", "若依后台管理")
-
-
 # ── 低成本登录页探测（性能：无登录页目标跳过 brute 字典）──
 _LOGIN_PAGE_PATHS = (
     "/login",

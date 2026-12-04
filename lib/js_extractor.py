@@ -17,7 +17,7 @@
 #   endpoints = ext.extract_from_urls(['http://x/main.js', 'http://x/app.js'], session)
 import re
 from dataclasses import dataclass, field
-from typing import List, Set
+from typing import Any, List, Set
 from urllib.parse import urlparse
 
 from common.logger import get_logger
@@ -62,11 +62,11 @@ class Endpoint:
     is_absolute: bool = False  # 是否绝对 URL
     contexts: List[str] = field(default_factory=list)  # 出现的上下文（fetch/url/string）
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         """基于 (url, source) 的哈希（与 __eq__ 语义一致，保证去重一致）"""
         return hash((self.url, self.source))
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         """两个端点 url 与来源均一致才视为重复"""
         if not isinstance(other, Endpoint):
             return False
@@ -176,7 +176,7 @@ class JSExtractor:
 
         return endpoints
 
-    def extract_from_urls(self, js_urls: List[str], session=None) -> List[Endpoint]:
+    def extract_from_urls(self, js_urls: List[str], session: Any = None) -> List[Endpoint]:
         """从多个 JS URL 提取端点（自动下载）
 
         Args:
@@ -275,7 +275,7 @@ def extract_endpoints(js_text: str, source_url: str = "") -> List[str]:
     return urls
 
 
-def extract_from_urls(js_urls: List[str], session=None) -> List[str]:
+def extract_from_urls(js_urls: List[str], session: Any = None) -> List[str]:
     """便捷提取函数：从多个 JS URL 提取端点（返回 URL 列表）"""
     ext = JSExtractor()
     endpoints = ext.extract_from_urls(js_urls, session=session)

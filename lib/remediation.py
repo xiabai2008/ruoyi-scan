@@ -131,7 +131,7 @@ def render_remediation_docx(rep: RemediationReport, out_path: str) -> str:
     )
     doc.add_paragraph(f"结论：{rep.conclusion}")
 
-    def _add_table(title: str, entries: List[DiffEntry], empty_hint: str):
+    def _add_table(title: str, entries: List[DiffEntry], empty_hint: str) -> None:
         doc.add_heading(title, level=2)
         if not entries:
             doc.add_paragraph(empty_hint)
@@ -146,12 +146,14 @@ def render_remediation_docx(rep: RemediationReport, out_path: str) -> str:
         for j, h in enumerate(header):
             cell = table.rows[0].cells[j]
             cell.text = h
-        for e in entries:
+        # 循环变量改名 entry：原来叫 e，会和上面 except ... as e 撞名
+        # （Python 在 except 结束时删除该名字，静态检查会判定「读取已删除变量」）
+        for entry in entries:
             cells = table.add_row().cells
-            cells[0].text = e.name
-            cells[1].text = e.new_severity or e.old_severity or "-"
-            cells[2].text = e.url or ""
-            cells[3].text = "整改前状态: %s" % e.old_status if e.old_status else "-"
+            cells[0].text = entry.name
+            cells[1].text = entry.new_severity or entry.old_severity or "-"
+            cells[2].text = entry.url or ""
+            cells[3].text = "整改前状态: %s" % entry.old_status if entry.old_status else "-"
         # 表头蓝底白字（底色经 tcPr 直接设置，与主报告一致）
         from docx.oxml import OxmlElement
         from docx.oxml.ns import qn
@@ -176,7 +178,7 @@ def render_remediation_docx(rep: RemediationReport, out_path: str) -> str:
     return out_path
 
 
-def run_remediation(args, builder: Any) -> List[str]:
+def run_remediation(args: Any, builder: Any) -> List[str]:
     """CLI 入口：--remediation <基线.json>（复测扫描完成后调用）
 
     Args:
