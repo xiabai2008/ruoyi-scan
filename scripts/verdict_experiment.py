@@ -276,7 +276,11 @@ def evaluate(gt: Dict[str, Any], reports_dir: Path, anon_only: bool = True) -> D
     label_counts: Dict[str, int] = defaultdict(int)
     status_counts: Dict[str, int] = defaultdict(int)
     reason_counts: Dict[str, int] = defaultdict(int)
-    gt_cross: Dict[str, Dict[str, int]] = {LABEL_VULN: defaultdict(int), LABEL_SAFE: defaultdict(int), LABEL_UNKNOWN: defaultdict(int)}
+    gt_cross: Dict[str, Dict[str, int]] = {
+        LABEL_VULN: defaultdict(int),
+        LABEL_SAFE: defaultdict(int),
+        LABEL_UNKNOWN: defaultdict(int),
+    }
     unknown_reason_by_gt: Dict[str, Dict[str, int]] = {
         LABEL_VULN: defaultdict(int),
         LABEL_SAFE: defaultdict(int),
@@ -336,9 +340,7 @@ def evaluate(gt: Dict[str, Any], reports_dir: Path, anon_only: bool = True) -> D
                 label: dict(sorted(counter.items(), key=lambda kv: (-kv[1], kv[0])))
                 for label, counter in unknown_reason_by_gt.items()
             },
-            "gt_cross": {
-                label: dict(sorted(counter.items())) for label, counter in gt_cross.items()
-            },
+            "gt_cross": {label: dict(sorted(counter.items())) for label, counter in gt_cross.items()},
             "unknown_rate": round(unknown_total / entry_total, 4) if entry_total else 0.0,
             "false_negative_hiding_rate": round(hidden / vuln_gt, 4) if vuln_gt else 0.0,
         },
@@ -433,10 +435,7 @@ def render_markdown(result: Dict[str, Any]) -> str:
     delta_g1 = round(g0["youden_j"] - g1["youden_j"], 4)
     unknown_n = ds.get("statuses", {}).get("UNKNOWN", 0)
     if g0["youden_j"] > g1["youden_j"] + 0.01:
-        verdict = (
-            f"G0 的 Youden J 比 G1 高 **{delta_g1:+.4f}**，在本数据集上支持 H1："
-            "三态在保持召回的同时降低了误报。"
-        )
+        verdict = f"G0 的 Youden J 比 G1 高 **{delta_g1:+.4f}**，在本数据集上支持 H1：三态在保持召回的同时降低了误报。"
     else:
         verdict = (
             f"G0 的 Youden J 与 G1 相差 **{delta_g1:+.4f}**，**本数据集不支持 H1 的强形式**："

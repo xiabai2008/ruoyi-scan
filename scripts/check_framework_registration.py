@@ -63,7 +63,7 @@ def check_cms_choices(cats: list) -> list:
 def check_category_parser(_cats: list) -> list:
     """main.py 的 --framework（别名 --category）必须从 known_categories() 派生"""
     src = io.open(os.path.join(_PROJECT_ROOT, "main.py"), encoding="utf-8").read()
-    if "dest=\"framework\"" in src and "choices=_known_categories()" in src:
+    if 'dest="framework"' in src and "choices=_known_categories()" in src:
         return []
     if 'choices=["ruoyi", "spring", "common"]' in src:
         return ["main.py: --framework/--category 的 choices 仍写死三元组，插件脚手架会拒绝新框架"]
