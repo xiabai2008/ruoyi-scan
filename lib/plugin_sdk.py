@@ -24,7 +24,7 @@ import importlib
 import os
 import pkgutil
 import re
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from common.logger import get_logger
 from core.loader import discover_plugin_packages
@@ -177,7 +177,7 @@ def _to_pascal_case(name: str) -> str:
     return result + "Plugin"
 
 
-def init_plugin_file(name: str, category: str = "common", output_dir: str = None, **kwargs) -> str:
+def init_plugin_file(name: str, category: str = "common", output_dir: Optional[str] = None, **kwargs: Any) -> str:
     """生成插件文件并写入磁盘
 
     Args:
@@ -251,7 +251,7 @@ def check_plugin(filepath: str) -> Tuple[bool, List[str], List[str]]:
         (是否通过, 错误列表, 警告列表)
     """
     errors = []
-    warnings = []
+    warnings: List[str] = []
 
     if not os.path.isfile(filepath):
         errors.append(f"文件不存在: {filepath}")
@@ -306,13 +306,17 @@ def check_plugin_by_import(filepath: str) -> Tuple[bool, List[str], List[str]]:
         (是否通过, 错误列表, 警告列表)
     """
     errors = []
-    warnings = []
+    warnings: List[str] = []
 
     try:
         # 动态导入
         import importlib.util
 
         spec = importlib.util.spec_from_file_location("plugin_module", filepath)
+        # spec / loader 理论上非空，但类型上可选——显式守卫并给出可读错误，
+        # 避免把 None 传给 module_from_spec 后抛出一条看不懂的 AttributeError
+        if spec is None or spec.loader is None:
+            raise ValueError("无法从 %s 加载模块（spec 或 loader 为空）" % filepath)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
 
@@ -457,7 +461,7 @@ def generate_plugin_docs(output_path: str) -> str:
     lines.append("")
 
     # 按类别统计
-    categories = {}
+    categories: Dict[str, int] = {}
     for p in plugins:
         cat = p["category"]
         categories[cat] = categories.get(cat, 0) + 1
@@ -466,7 +470,7 @@ def generate_plugin_docs(output_path: str) -> str:
         lines.append(f"- {cat}: {count} 个")
 
     # 按严重度统计
-    severities = {}
+    severities: Dict[str, int] = {}
     for p in plugins:
         sev = p["severity"]
         severities[sev] = severities.get(sev, 0) + 1

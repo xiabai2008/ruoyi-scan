@@ -100,12 +100,12 @@ class OriginIPFinder:
 
         return ips
 
-    def _check_response_headers(self, domain: str, session) -> List[str]:
+    def _check_response_headers(self, domain: str, session: Any) -> List[str]:
         """检查响应头中的源站 IP 泄漏
 
         常见泄漏头：X-Originating-IP / X-Cache / Via / X-Forwarded-For
         """
-        ips = []
+        ips: List[str] = []
         headers_to_check = [
             "X-Originating-IP",
             "X-Forwarded-For",
@@ -150,7 +150,7 @@ class OriginIPFinder:
                 continue
         return list(set(ips))
 
-    def _check_ssl_san(self, domain: str, session) -> List[str]:
+    def _check_ssl_san(self, domain: str, session: Any) -> List[str]:
         """查询 crt.sh 获取 SSL 证书 SAN 中的 IP
 
         crt.sh 是免费服务，无需 API key。

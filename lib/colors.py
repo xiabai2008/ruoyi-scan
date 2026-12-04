@@ -29,11 +29,11 @@ class Finding(str):
     __slots__ = ()
 
 
-def ok(msg):
+def ok(msg: str) -> Finding:
     """正向结果整行绿色包裹：[*]xxx"""
     return Finding(f"{GREEN}{PREFIX_OK}{msg}{RESET}")
 
 
-def no(msg):
+def no(msg: str) -> Finding:
     """负向结果整行红色包裹：[/]xxx"""
     return Finding(f"{RED}{PREFIX_NO}{msg}{RESET}")

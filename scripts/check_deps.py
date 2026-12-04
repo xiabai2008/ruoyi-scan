@@ -1,15 +1,21 @@
+#!/usr/bin/env python3
 # 依赖清单一致性检查（CI 门禁）
 #
 # 背景：本项目有两份依赖声明——pyproject.toml（权威，pip 分发用）与
 # requirements.txt / requirements-dev.txt（源码部署与 CI 用）。两份手工维护，
 # 历史上漂移过：requests-mock（测试专用 mock 库）被列进 requirements.txt 的
-# 「核心依赖（必装）」段，陌生用户检查依赖卫生时第一眼就看出管理松散。
+# 「核心必装」段，陌生用户检查依赖卫生时第一眼就看出管理松散。
 #
-# 本脚本校验三件事：
+# 本脚本校验五件事：
 #   1. requirements.txt 的**可安装依赖行**必须与 pyproject 核心依赖一致
 #      （其余内容只能是注释，且需指向 pip extras 的安装方式）
 #   2. requests-mock 之类的测试依赖不得出现在 requirements.txt（只能在 dev 里）
 #   3. requirements-dev.txt 必须覆盖 CI 实际用到的依赖（fastapi/uvicorn 等）
+#   4. **开发依赖必须精确锁版**（==）：浮动约束让 CI 变成不可复现的实验——
+#      2026-12-04 实测，opentelemetry-api 1.46.0 与 fastapi 0.165.1 不兼容，
+#      CI 全线 TypeError，而本地（1.45.1）完全正常、无法复现。
+#   5. pyproject [dev] 与 requirements-dev.txt 的**包集合与版本必须逐项一致**：
+#      两处手工维护的清单迟早漂移（ruff pin 已经漂过一次）。
 #
 # 用法：
 #   python scripts/check_deps.py
@@ -39,6 +45,21 @@ def _strip_extras(spec: str) -> str:
     """去掉版本号与 extras，返回包名（小写，- 与 _ 归一）"""
     name = re.split(r"[<>=!~\[]", spec.strip(), 1)[0]
     return name.lower().replace("_", "-")
+
+
+def _constraint(spec: str) -> str:
+    """取出版本约束部分（去 extras 与包名）
+
+    例："uvicorn[standard]>=0.23" -> ">=0.23"；"pytest==9.2.0" -> "==9.2.0"；无约束 -> ""
+    """
+    spec = re.sub(r"\[[^\]]*\]", "", spec.strip())
+    m = re.search(r"[<>=!~].*$", spec)
+    return m.group(0).strip() if m else ""
+
+
+def _spec_map(specs) -> dict:
+    """依赖列表 -> {包名: 版本约束}"""
+    return {_strip_extras(s): _constraint(s) for s in specs}
 
 
 def parse_pyproject() -> tuple:
@@ -93,8 +114,8 @@ def main() -> int:
         errors.append(f"requirements.txt 不应包含测试专用依赖：{name}（应只在 requirements-dev.txt）")
 
     # ── 3. requirements-dev.txt 必须覆盖 CI 所需依赖 ─────────────────────────
-    dev_specs = parse_requirements(REQUIREMENTS_DEV)
-    dev_names = {_strip_extras(s) for s in dev_specs}
+    dev_specs_req = parse_requirements(REQUIREMENTS_DEV)
+    dev_names = {_strip_extras(s) for s in dev_specs_req}
     for name in sorted(DEV_REQUIRED - dev_names):
         errors.append(f"requirements-dev.txt 缺少 CI 所需依赖：{name}")
 
@@ -106,6 +127,36 @@ def main() -> int:
         if f"[{extra_name}]" not in req_text:
             errors.append(f'requirements.txt 未提示 extras 安装方式：pip install "ruoyi-scan[{extra_name}]"')
 
+    # ── 5. 开发依赖必须精确锁版，且两处清单逐项一致 ──────────────────
+    dev_map = _spec_map(extras.get("dev", []))
+    req_dev_map = _spec_map(dev_specs_req)
+
+    floating = sorted(name for name, cons in dev_map.items() if not cons.startswith("=="))
+    if floating:
+        errors.append(
+            "pyproject [dev] 里的开发依赖必须精确锁版（==），浮动约束会让 CI 不可复现："
+            + ", ".join(floating)
+            + "（背景：opentelemetry-api 1.46.0 与 fastapi 0.165.1 不兼容，"
+            "CI 全线 TypeError 而本地无法复现）"
+        )
+    floating_req = sorted(name for name, cons in req_dev_map.items() if not cons.startswith("=="))
+    if floating_req:
+        errors.append(
+            "requirements-dev.txt 里的开发依赖必须精确锁版（==），浮动约束会让 CI 不可复现：" + ", ".join(floating_req)
+        )
+
+    only_py = sorted(set(dev_map) - set(req_dev_map))
+    only_req = sorted(set(req_dev_map) - set(dev_map))
+    if only_py:
+        errors.append("requirements-dev.txt 缺少 pyproject [dev] 里的依赖：" + ", ".join(only_py))
+    if only_req:
+        errors.append("pyproject [dev] 缺少 requirements-dev.txt 里的依赖：" + ", ".join(only_req))
+    for name in sorted(set(dev_map) & set(req_dev_map)):
+        if dev_map[name] != req_dev_map[name]:
+            errors.append(
+                f"{name} 版本两处不一致：pyproject [dev] = {dev_map[name]}，requirements-dev.txt = {req_dev_map[name]}"
+            )
+
     if errors:
         print("[!] 依赖清单存在漂移：")
         for e in errors:
@@ -115,7 +166,7 @@ def main() -> int:
 
     print("[+] 依赖清单一致：")
     print(f"    OK {REQUIREMENTS.name}      核心 {len(req_specs)} 项，与 pyproject 一致")
-    print(f"    OK {REQUIREMENTS_DEV.name}  {len(dev_specs)} 项，覆盖 CI 所需依赖")
+    print(f"    OK {REQUIREMENTS_DEV.name}  {len(dev_specs_req)} 项，全部精确锁版，与 pyproject [dev] 一致")
     print(f"    OK pyproject extras       {', '.join(sorted(extras))}")
     return 0
 

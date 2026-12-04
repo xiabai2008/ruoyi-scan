@@ -24,7 +24,7 @@
 #   1 = 发现超阈值漏洞
 #   2 = 扫描异常
 import os
-from typing import List
+from typing import Any, List, Optional
 
 from lib.output import emit
 
@@ -41,7 +41,7 @@ SEVERITY_LEVELS = {
 }
 
 
-def should_fail_ci(results: List, severity_threshold: str = "high") -> bool:
+def should_fail_ci(results: List[Any], severity_threshold: str = "high") -> bool:
     """判断是否应让 CI 失败
 
     Args:
@@ -65,7 +65,7 @@ def should_fail_ci(results: List, severity_threshold: str = "high") -> bool:
     return False
 
 
-def get_ci_exit_code(results: List, severity_threshold: str = "high", has_error: bool = False) -> int:
+def get_ci_exit_code(results: List[Any], severity_threshold: str = "high", has_error: bool = False) -> int:
     """获取 CI 退出码
 
     Args:
@@ -82,7 +82,7 @@ def get_ci_exit_code(results: List, severity_threshold: str = "high", has_error:
     return EXIT_SUCCESS
 
 
-def format_ci_summary(results: List, target: str, duration: float = 0) -> str:
+def format_ci_summary(results: List[Any], target: str, duration: float = 0) -> str:
     """格式化 CI 摘要（适合日志输出，无颜色）
 
     Args:
@@ -117,7 +117,7 @@ def format_ci_summary(results: List, target: str, duration: float = 0) -> str:
     return "\n".join(lines)
 
 
-def format_ci_vulns(results: List, max_display: int = 50) -> str:
+def format_ci_vulns(results: List[Any], max_display: int = 50) -> str:
     """格式化漏洞列表（CI 日志输出）
 
     Args:
@@ -256,7 +256,7 @@ pipeline {
 """
 
 
-def generate_ci_config(platform: str, output_path: str = None) -> str:
+def generate_ci_config(platform: str, output_path: Optional[str] = None) -> str:
     """生成 CI 配置文件
 
     Args:
@@ -285,7 +285,7 @@ def generate_ci_config(platform: str, output_path: str = None) -> str:
     return content
 
 
-def run_ci_mode(args, results: List, target: str, duration: float = 0, has_error: bool = False) -> int:
+def run_ci_mode(args: Any, results: List[Any], target: str, duration: float = 0, has_error: bool = False) -> int:
     """CI 模式运行入口
 
     Args:

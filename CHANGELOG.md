@@ -23,6 +23,20 @@
 - **`requirements-dev.txt` 缺 `pytest-benchmark`**：该包只在 `pyproject [dev]` 里声明，
   CI 按 `requirements-dev.txt` 安装 → 装不到 → `tests/test_benchmark.py` 的 8 个基准用例
   被 `skipif` 静默跳过，而本地在跑。两边测试集合不一致。现补入，CI 与本地集合对齐。
+- **lib/ 的 strict 门禁从未真正生效过**：pyproject 对 `lib.*` 设了 `ignore_errors = true`，
+  而 CI 的门禁命令是 `mypy lib/output.py lib/soft404.py --strict ...` —— **被点名的模块同样被豁免吞掉**，
+  这条命令永远返回 Success。红跑自证：往 lib/output.py 塞一个未标注类型的函数，该命令依然报 Success。
+  也就是说，项目文档里「lib/output.py、lib/soft404.py 已按 strict 清零并纳入 CI 硬门禁」这句话，
+  **从来没有为真**。现改为由 `scripts/run_mypy_strict.py` 用**不带豁免的独立配置**检查，豁免够不着它们。
+- **CI 不可复现：开发依赖浮动，上游一发布就红**（2026-12-05 实测）：开发依赖原本全是浮动约束
+  （`fastapi>=0.100` 等），CI 每次都装「当下最新」——CI 装到 `opentelemetry-api 1.46.0`，
+  而它把 `get_logger` 的参数改成 keyword-only，`fastapi 0.165.1` 仍按位置传参
+  → API 测试全线 `TypeError`；而本地装的是 1.45.1，完全正常，**无法从本地复现**。
+  现把全部开发依赖精确锁版，并显式锁住传递依赖 `opentelemetry-api`（传递依赖不写出来就没人看得见这个 pin）。
+- **`lib/reachability.py` 有一处被静默覆盖的死常量**：`_LOGIN_PAGE_MARKERS` 被赋值两次——
+  第 281 行是 4 个精确标记（含「若依后台管理」），第 293 行是 10 个泛化标记，后者直接覆盖前者，
+  前者从未参与过任何判断。现删除死赋值（**运行时行为完全不变**：生效的本来就是后面那组）；
+  「两套标记哪套更合适」涉及判定语义变更，另开议题，不在类型轮次里顺手改。
 - **四处「伪单元测试」的真网络依赖**（2026-12-05 禁网护栏扫出，此前一直隐性存在）：
   - `tests/test_orchestrator.py::test_build_waf_bypass_*`：`_build_waf_bypass` 内部会对
     目标域名的 16 个子域名做**真实 DNS 解析**（源站 IP 探测），而用例只关心协调器是否构造成功。
@@ -41,6 +55,15 @@
   都会被立刻拦下并让本次运行失败，「漏 mock → 真连外网 → 撞 30s 超时 → CI 随机红」
   这条链被从根上切断。
 - **ruff format 门禁覆盖 tests/**：此前 21 个测试文件长期只过 lint 不过 format。
+- **lib/ strict 化覆盖 24 个模块**（约占 lib/ 一半语句）：模块清单是**单一事实源**
+  （pyproject `[tool.mypy-strict].modules`），由脚本在 CI 消费，不在 ci.yml 里重复列——
+  清单分散在两处迟早漂移（本项目在 ruff pin 上已经吃过一次亏）。
+- **开发依赖精确锁版（==）**：`requirements-dev.txt` 与 `pyproject [dev]` 逐项一致，
+  `scripts/check_deps.py` 新增两条门禁（必须精确 pin；两处清单的包集合与版本必须一致）。
+  红跑自证：把 pytest 改回 `>=9.2.0` → 门禁 exit 1 并点名。
+- **lab/ / tools/ / build/ 显式豁免**：这些非分发代码会被 import 链带进 strict 检查
+  （`lib/ai_validate.py` 会把 `lab/server.py` 的 85 个错误一起带进来），豁免范围写进配置，
+  而不是靠「恰好没被 import 到」来保证它们不出现。
 
 ### Added
 - **`tests/conftest.py` 禁网护栏**（autouse）：非回环地址的 `connect` / `connect_ex` /
@@ -55,6 +78,8 @@
   正/负样本断言——`jeecgboot/jmreport_list_unauth`（含 result 包装形态与登录页不误报）、
   `chain/defaultpw_to_webshell_steps`（验证码开启即中止、口令成功带出 token、上传 JSP 分级）、
   `chain/sql_to_rce_steps`（报错注入取库名、读配置掩码口令、定时任务 RCE 特征）。
+- **`scripts/run_mypy_strict.py`**（CI 门禁）：按 pyproject 的 strict 清单逐模块检查，
+  用不带豁免的独立配置；`--only lib.<模块>` 用于新增模块前的单模块预检，`--list` 打印清单。
 - **`scripts/check_toolchain_pins.py`**（CI 门禁）：断言 `pyproject [dev]` / `requirements-dev.txt` /
   `.github/workflows/ci.yml` 三处的 ruff / mypy pin 完全一致且显式 pin，杜绝同类漂移复发。
 - **`scripts/setup_dev_env.py`**：本地开发环境体检 / 重建。`--check` 做三件事——

@@ -35,7 +35,7 @@ import os
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Union
 from urllib.parse import urlsplit, urlunsplit
 
 from lib.output import emit
@@ -84,7 +84,7 @@ def parse_notify_arg(notify_args: List[str]) -> List[Dict[str, str]]:
     return notifications
 
 
-def build_notification_message(report_builder) -> Dict[str, Any]:
+def build_notification_message(report_builder: Any) -> Dict[str, Any]:
     """从 ReportBuilder 构建通知消息内容
 
     Args:
@@ -237,7 +237,7 @@ def _validate_webhook_url(url: str) -> str:
     return url.strip()
 
 
-def _post_json(url: str, payload: Dict[str, Any], timeout: int = 10):
+def _post_json(url: str, payload: Dict[str, Any], timeout: int = 10) -> Any:
     """统一发送 JSON 通知：所有 Webhook 类型共用同一套 URL 校验。"""
     import requests
 
@@ -399,7 +399,7 @@ def send_email(to_addr: str, msg: Dict[str, Any], verbose: bool = True) -> bool:
         mime.attach(MIMEText(html_content, "html", "utf-8"))
 
         # 发送（try/finally 保证 starttls/login/sendmail 异常路径也关闭连接，避免 socket 泄漏）
-        server = None
+        server: Optional[Union[smtplib.SMTP, smtplib.SMTP_SSL]] = None
         try:
             if smtp_port == 465:
                 server = smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=30)
@@ -477,7 +477,7 @@ def _build_email_html(msg: Dict[str, Any]) -> str:
 </html>"""
 
 
-def send_notifications(notifications: List[Dict[str, str]], report_builder, verbose: bool = True):
+def send_notifications(notifications: List[Dict[str, str]], report_builder: Any, verbose: bool = True) -> None:
     """发送所有通知
 
     Args:

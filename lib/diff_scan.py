@@ -261,7 +261,10 @@ def _extract_vulns(report_data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]
 def load_report(filepath: str) -> Dict[str, Any]:
     """加载 JSON 报告文件"""
     with open(filepath, encoding="utf-8") as f:
-        return json.load(f)
+        # json.load 返回 Any：先落到有类型的局部变量再返回，
+        # 否则 mypy strict 的 no-any-return 会报（运行行为不变）
+        data: Dict[str, Any] = json.load(f)
+        return data
 
 
 def diff_reports(old_report: Dict[str, Any], new_report: Dict[str, Any]) -> DiffReport:
@@ -379,7 +382,7 @@ def diff_reports(old_report: Dict[str, Any], new_report: Dict[str, Any]) -> Diff
     return report
 
 
-def save_baseline(report_data: Dict[str, Any], filepath: str):
+def save_baseline(report_data: Dict[str, Any], filepath: str) -> None:
     """保存扫描结果为基线文件
 
     Args:

@@ -18,7 +18,7 @@
 #   subs = enum.enumerate('example.com', session)
 import socket
 import threading
-from typing import Callable, List, Optional, Set
+from typing import Any, Callable, Dict, List, Optional, Set
 from urllib.parse import urlparse
 
 from common.logger import get_logger
@@ -121,11 +121,11 @@ class SubdomainEnumerator:
         self.on_found = on_found
         # 统计
         self.found: Set[str] = set()
-        self.sources: dict = {}  # subdomain -> [source1, source2]
+        self.sources: Dict[str, List[str]] = {}  # subdomain -> [source1, source2]
         self.errors: List[str] = []
         self._lock = threading.Lock()
 
-    def enumerate(self, domain: str, session=None) -> List[str]:
+    def enumerate(self, domain: str, session: Any = None) -> List[str]:
         """枚举子域名
 
         Args:
@@ -173,7 +173,7 @@ class SubdomainEnumerator:
         # 小写化
         return domain.lower().strip(".")
 
-    def _add(self, subdomain: str, source: str):
+    def _add(self, subdomain: str, source: str) -> None:
         """添加发现的子域名"""
         subdomain = subdomain.lower().strip(".")
         if not subdomain:
@@ -194,7 +194,7 @@ class SubdomainEnumerator:
             except Exception:
                 logger.debug("执行子域名发现回调失败", exc_info=True)
 
-    def _enumerate_crtsh(self, domain: str, session=None):
+    def _enumerate_crtsh(self, domain: str, session: Any = None) -> None:
         """从 crt.sh 查询证书透明日志"""
         url = self.CRT_SH_URL.format(domain=domain)
         try:
@@ -227,7 +227,7 @@ class SubdomainEnumerator:
         except Exception as e:
             self.errors.append(f"crt.sh -> {type(e).__name__}: {e}")
 
-    def _enumerate_dictionary(self, domain: str):
+    def _enumerate_dictionary(self, domain: str) -> None:
         """字典枚举：尝试常见子域前缀（纯 DNS 校验，不发 HTTP 请求，故不需要 session）"""
         for word in self.word_list:
             subdomain = f"{word}.{domain}"
@@ -259,7 +259,9 @@ class SubdomainEnumerator:
 # === 便捷函数 ===
 
 
-def enumerate_subdomains(domain: str, session=None, verify_dns: bool = False, use_crtsh: bool = True) -> List[str]:
+def enumerate_subdomains(
+    domain: str, session: Any = None, verify_dns: bool = False, use_crtsh: bool = True
+) -> List[str]:
     """便捷子域名枚举函数
 
     Args:

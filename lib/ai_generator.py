@@ -11,7 +11,7 @@
 # 安全提示：AI 生成代码必须人工复核后再用于生产；生成物不自动加入 plugin_list。
 import os
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 from common.logger import get_logger
@@ -89,7 +89,8 @@ def _llm_complete(messages: List[Dict[str, str]], model: str, api_key: str, base
         resp = requests.post(url, headers=headers, json=payload, timeout=AI_TIMEOUT)
         resp.raise_for_status()
         data = resp.json()
-        return data["choices"][0]["message"]["content"].strip()
+        content = data["choices"][0]["message"]["content"]
+        return str(content).strip()
     except requests.RequestException as e:
         # 网络/HTTP 错误属预期失败，转 ValueError 供上层降级
         raise ValueError("LLM 调用失败: %s" % e) from e
@@ -101,7 +102,7 @@ def _llm_complete(messages: List[Dict[str, str]], model: str, api_key: str, base
 # === 规则降级模式 ===
 
 # 描述关键词 → 生成参数（漏洞类型 → 严重度/CVSS/合规/探测建议）
-_RULE_TEMPLATES = [
+_RULE_TEMPLATES: List[Dict[str, Any]] = [
     {
         "keywords": ["sql", "注入", "sqli"],
         "severity": "high",
@@ -196,7 +197,7 @@ def generate_ai_plugin(
     model: str = AI_MODEL,
     base_url: str = AI_BASE_URL,
     max_retries: int = 3,
-    output_dir: str = None,
+    output_dir: Optional[str] = None,
 ) -> Tuple[str, bool, List[str]]:
     """生成 AI 插件（LLM 优先，无 Key 降级规则模板）
 
@@ -220,7 +221,7 @@ def generate_ai_plugin(
     # G3：本地模型支持（Ollama 等 OpenAI 兼容端点不校验 Key）——
     # 用户显式覆盖了 base_url（如 http://127.0.0.1:11434/v1）时，无 Key 也走 LLM 主路径
     used_llm = bool(api_key) or base_url != AI_BASE_URL
-    errors = []
+    errors: List[str] = []
     llm_failed = False  # LLM 调用异常（降级规则模板），区别于重试耗尽的验证失败
 
     if used_llm:
@@ -316,7 +317,7 @@ def _write_source(
 # === CLI 入口 ===
 
 
-def run_ai_generate_mode(args) -> None:
+def run_ai_generate_mode(args: Any) -> None:
     """--ai 模式入口：生成插件 + 自验证 + 提示
 
     Args:
@@ -355,8 +356,8 @@ def run_ai_generate_mode(args) -> None:
         emit(f"{GREEN}[*]插件验证通过（--plugin-check）{RESET}")
     else:
         emit(f"{YELLOW}[*]插件验证未通过，错误如下（建议人工修复或重试）:{RESET}")
-        for e in errors:
-            emit(f"{RED}    - {e}{RESET}")
+        for err in errors:
+            emit(f"{RED}    - {err}{RESET}")
 
     # G3 生成即验证：--ai-validate 联动（签名靶场三态验证决定落盘位置）
     if getattr(args, "ai_validate", None) is True:

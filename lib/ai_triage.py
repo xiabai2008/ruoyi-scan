@@ -16,7 +16,7 @@
 # LLM 不可用时降级规则分类（evidence 关键字匹配），闭环不依赖外网。
 import json
 import os
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from common.logger import get_logger
 from lib.output import emit
@@ -140,7 +140,9 @@ def _extract_json_object(raw: str) -> Optional[Dict[str, Any]]:
     return data if isinstance(data, dict) else None
 
 
-def _llm_classify_group(plugin: str, items: List[Dict[str, Any]], llm_fn: Callable[[str], str]) -> tuple:
+def _llm_classify_group(
+    plugin: str, items: List[Dict[str, Any]], llm_fn: Callable[[str], str]
+) -> Tuple[Optional[str], str]:
     """LLM 归类单组 UNKNOWN（失败返回 (None, "") 由调用方降级规则）
 
     提示词约束 AI 只能输出固定枚举标签，禁止输出三态判定。
@@ -170,7 +172,7 @@ def _llm_classify_group(plugin: str, items: List[Dict[str, Any]], llm_fn: Callab
     return label, str(data.get("reason", ""))[:200]
 
 
-def run_ai_triage_mode(args, builder: Any = None) -> Optional[str]:
+def run_ai_triage_mode(args: Any, builder: Any = None) -> Optional[str]:
     """--ai-triage 模式入口：对本次扫描的 UNKNOWN 结果归类
 
     Args:

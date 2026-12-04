@@ -1,37 +1,50 @@
-# 开发与测试依赖（CI 用）
+# Ruoyi-Scan 开发依赖（CI 用）
+#
 # 安装：pip install -r requirements-dev.txt
+#
+# ── 2026-12-05 起全部**精确锁版**（==）─────────────────────────────────
+# 原因：开发依赖原本全是浮动约束（>=），于是「上游一发布，CI 就红」：
+#   2026-12-04 实测：opentelemetry-api 1.46.0 把 get_logger 的参数改成 keyword-only，
+#   而 fastapi 0.165.1 仍按位置传参 → API 测试全线 TypeError，
+#   且本地（装的是 1.45.1）完全正常——「本地绿、CI 红」且**无法从本地复现**。
+#   这不是我们代码的问题，是浮动依赖把 CI 变成了不可复现的实验。
+#
+# 现在：版本全部锁死，CI 环境与本地逐位对齐；
+# 升级某个依赖时，先本地跑一遍全量测试，再改这两处（requirements-dev.txt 与
+# pyproject [dev]），scripts/check_deps.py 会断言两边一致且都是精确 pin。
 -r requirements.txt
 
 # 测试框架
-pytest>=7.4
-pytest-timeout>=2.4.0
-pytest-cov>=4.1
-pytest-asyncio>=0.21
+pytest==9.2.0
+pytest-timeout==2.4.0
+pytest-cov==7.1.0
+pytest-asyncio==1.5.0
+pytest-benchmark==5.3.1
 
 # D1/D2/D3/D5 测试依赖：mock HTTP 请求（test_auth_chain/test_ruoyi_versions/test_captcha_solver/test_fp_lab）
-requests_mock>=1.12.1
+requests-mock==1.12.1
 
 # FastAPI TestClient 依赖（starlette.testclient 需要）
-httpx2>=2.14.0
+httpx2==2.18.0
+starlette==1.10.0
+
+# Web API（test_api_* / test_metrics / test_api_ws 需要）
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+
+# opentelemetry-api：fastapi 的传递依赖，但**必须显式锁版**。
+# 1.46.0 与 fastapi 0.165.1 不兼容（get_logger 参数改成 keyword-only，
+# fastapi 仍按位置传参 → TypeError，API 测试全线崩），故锁在 1.45.1。
+# 它是传递依赖，不写在这里就没人能看见这个 pin，浮动约束会把它带偏。
+opentelemetry-api==1.45.1
 
 # D8 报告格式依赖（PDF/Word/Excel）
-reportlab>=4.0
-python-docx>=1.1
-openpyxl>=3.1.5
-
-# D9/D11 Web API 测试依赖（test_api_* / test_metrics / test_api_ws 需要）
-# 此前靠 requirements.txt 间接带入，但 requirements.txt 已与 pyproject 对齐
-# 只保留核心依赖，这里必须显式列出，否则 CI 的 API 测试全部 ImportError
-fastapi>=0.100
-uvicorn[standard]>=0.23
+reportlab==5.1.3
+python-docx==1.2.0
+openpyxl==3.1.5
 
 # 靶场环境（lab/ 冒烟与 e2e 用）
-flask>=3.1.3
-
-# 性能基准（tests/test_benchmark.py）
-# 此前只在 pyproject [dev] 里声明，requirements-dev.txt 缺失 → CI 环境装不到
-# pytest-benchmark，8 个基准用例被 skipif 静默跳过，本地却跑着，测试集合两边不一致。
-pytest-benchmark>=4.0
+flask==3.1.3
 
 # ── Lint / 类型工具：版本必须与 pyproject [dev] 和 .github/workflows/ci.yml 完全一致 ──
 # ruff format 的输出随版本演进（引号风格/空行规则），版本不一致会让「本地已格式化」

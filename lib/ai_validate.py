@@ -236,7 +236,7 @@ def decide_install_path(filepath: str, category: str, verdict: str) -> Optional[
     return None  # fail：不落盘
 
 
-def run_ai_validate_mode(args) -> int:
+def run_ai_validate_mode(args: Any) -> int:
     """--ai-validate <plugin.py> 模式入口：对已有插件独立验证"""
     from lib.colors import GREEN, RED, RESET, YELLOW
 
