@@ -3,14 +3,13 @@
 > 由 `scripts/verification_matrix.py` 自动生成（证据来自 lab 文档与测试源码，非人工填写）。
 > 级别定义：L3 真实软件双向验证 / L2 真实响应靶场（无 marker）/ L1 签名靶场 / none 无自动化验证。
 
-**总计 66 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 10 个，L2 11 个，L1 42 个，none 3 个
+**总计 66 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 10 个，L2 11 个，L1 45 个，none 0 个
 
 | 级别 | 插件 | CVE | 严重度 | 测试引用 | 已知误报 | 文件 |
 |------|------|-----|--------|---------|---------|------|
-| none | 默认口令登录 | N/A | high | **否** | — | `plugins/chain/defaultpw_to_webshell_steps.py` |
-| none | SQL注入提取数据库名 | N/A | high | **否** | — | `plugins/chain/sql_to_rce_steps.py` |
-| none | JeecgBoot 报表未授权 | CVE-2023-1454 | medium | **否** | — | `plugins/jeecgboot/jmreport_list_unauth.py` |
+| L1 | 默认口令登录 | N/A | high | 是 | — | `plugins/chain/defaultpw_to_webshell_steps.py` |
 | L1 | Nacos未授权访问 | N/A | high | 是 | — | `plugins/chain/nacos_to_dbcreds_steps.py` |
+| L1 | SQL注入提取数据库名 | N/A | high | 是 | — | `plugins/chain/sql_to_rce_steps.py` |
 | L1 | 备份文件泄露 | N/A | medium | 是 | — | `plugins/common/backup_scan.py` |
 | L1 | 盲 SSRF（带外确认） | N/A | high | 是 | — | `plugins/common/blind_ssrf.py` |
 | L1 | 盲 XXE（带外确认） | N/A | high | 是 | — | `plugins/common/blind_xxe.py` |
@@ -32,6 +31,7 @@
 | L1 | JeecgBoot 任意文件读取 | CNVD-2022-39817 | high | 是 | — | `plugins/jeecgboot/file_read_download.py` |
 | L1 | JeecgBoot jmreport 文件上传 | CNVD-2021-27656 | high | 是 | — | `plugins/jeecgboot/file_upload_jmreport.py` |
 | L1 | JeecgBoot 报表 SSTI | N/A | high | 是 | — | `plugins/jeecgboot/freemarker_ssti.py` |
+| L1 | JeecgBoot 报表未授权 | CVE-2023-1454 | medium | 是 | — | `plugins/jeecgboot/jmreport_list_unauth.py` |
 | L1 | JeecgBoot jmreport SQL注入 | CNVD-2022-30348 | high | 是 | — | `plugins/jeecgboot/sql_inject_jmreport.py` |
 | L1 | JeecgBoot queryUserByDepId SQL注入 | CVE-2022-44153 | high | 是 | — | `plugins/jeecgboot/sql_inject_query_user.py` |
 | L1 | Gateway 路由表泄露（RuoYi-Cloud） | N/A | medium | 是 | — | `plugins/ruoyi/cloud_gateway_routes.py` |
