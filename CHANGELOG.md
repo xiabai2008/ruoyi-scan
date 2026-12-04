@@ -6,6 +6,41 @@
 
 ## [Unreleased]
 
+### Fixed
+- **工具链 pin 三处漂移**：`pyproject.toml` 的 `[dev]` 写 `ruff==0.17.6`、CI 装 `ruff==0.17.4`、
+  `requirements-dev.txt` 干脆没声明 ruff/mypy——而三处注释都写着「必须与 ci.yml 完全一致」。
+  `ruff format` 的输出随版本演进，版本不一致会让「本地已格式化」的文件在 CI 的
+  `ruff format --check` 上返红。现统一为 ruff 0.17.6 + mypy 2.4.1（三处同源），
+  并新增 `scripts/check_toolchain_pins.py` 在 CI 里断言，注释不再承担门禁职责。
+- **mypy 门禁在本地不可用**：本地 venv 里的 numpy 经 `core/report_xlsx.py → openpyxl → numpy`
+  进入 import 链，numpy 2.5 的 stub 使用 3.12 才有的 `type` 语句，在 `python_version = 3.10`
+  的分析目标下直接报语法错，把 `mypy core/ --strict` 整体打断；CI 环境干净所以不报——
+  典型的「本地红、CI 绿」。现启用 mypy 的 `no_site_packages`：类型检查只取决于仓库内容，
+  不取决于本地 venv 碰巧装了什么（numpy 不是本项目依赖）。
+- **`core/loader.py` 的 entry_points 兼容分支绑死 3.10**：3.8/3.9 走的 `entry_points().get(...)`
+  在 3.12 的 typeshed 上已无 `.get` 属性（`"EntryPoints" has no attribute "get"`），
+  写死的 `# type: ignore[arg-type]` 在 3.12 目标下不再匹配。改用 `getattr` 兜底，
+  三种 Python 版本都成立，且不依赖任何 `type: ignore`。
+- **`requirements-dev.txt` 缺 `pytest-benchmark`**：该包只在 `pyproject [dev]` 里声明，
+  CI 按 `requirements-dev.txt` 安装 → 装不到 → `tests/test_benchmark.py` 的 8 个基准用例
+  被 `skipif` 静默跳过，而本地在跑。两边测试集合不一致。现补入，CI 与本地集合对齐。
+
+### Changed
+- **检出能力矩阵门禁收紧**：`verification_matrix.py --check --max-none 13` → `--max-none 3`。
+  实际无验证证据的插件只有 3 个（两个链步骤类 + `jeecgboot/jmreport_list_unauth`），
+  上限留在 13 等于门禁形同虚设。上限只许下降，不许上升。
+
+### Added
+- **`scripts/check_toolchain_pins.py`**（CI 门禁）：断言 `pyproject [dev]` / `requirements-dev.txt` /
+  `.github/workflows/ci.yml` 三处的 ruff / mypy pin 完全一致且显式 pin，杜绝同类漂移复发。
+- **`scripts/setup_dev_env.py`**：本地开发环境体检 / 重建。`--check` 做三件事——
+  逐个核对 `requirements-dev.txt` 的依赖是否装齐（`==` 约束的还比版本号）、
+  核对 CI 门禁脚本是否齐备、实跑一次 `mypy core/ --strict` 门禁；
+  `--install` 创建虚拟环境并安装开发依赖，**默认拒绝覆盖已存在的 `.venv`**（要覆盖须显式 `--force`）。
+  目标是让「本地绿」与「CI 绿」成为同一件事，而不是两套各自为政的巧合。
+  上线即抓出一处漏装：本地 venv **没有 pytest-asyncio**（`requirements-dev.txt` 声明了 `>=0.21`），
+  即「声明了但没装」——此前没人发现，是因为没人对过账。
+
 ## [2.0.0] - 2026-11-20
 
 ### Removed

@@ -258,11 +258,17 @@ def load_entry_point_plugins() -> List[type]:
         except ImportError:
             from importlib_metadata import entry_points  # type: ignore[no-redef]
 
-        # Python 3.10+ entry_points 返回SelectableGroups，3.8/3.9 返回 dict
+        # Python 3.10+ 的 entry_points() 支持 group 参数（返回 EntryPoints）；
+        # 3.8/3.9 没有 group 参数，会抛 TypeError，只能取全量再筛。
         try:
             eps = entry_points(group="ruoyi_scan.plugins")
         except TypeError:
-            eps = entry_points().get("ruoyi_scan.plugins", [])  # type: ignore[arg-type]
+            # 不用 entry_points().get(...)：typeshed 在 3.10+ 把无参调用标成
+            # SelectableGroups/EntryPoints，3.12 的 typeshed 上该对象已无 .get 属性
+            # （"EntryPoints" has no attribute "get"），写死属性访问等于把类型检查
+            # 绑死在 3.10。getattr 兜底在三种版本上都成立，且不依赖任何 type: ignore。
+            getter = getattr(entry_points(), "get", None)
+            eps = getter("ruoyi_scan.plugins", []) if getter else []
 
         for ep in eps:
             try:

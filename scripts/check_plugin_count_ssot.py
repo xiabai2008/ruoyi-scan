@@ -102,9 +102,7 @@ def _package_counts(plugins: List[dict]) -> dict:
     return counts
 
 
-def _check_line(
-    path: str, lineno: int, line: str, runtime: int, package_values: set, verbose: bool
-) -> List[str]:
+def _check_line(path: str, lineno: int, line: str, runtime: int, package_values: set, verbose: bool) -> List[str]:
     errors: List[str] = []
     if any(ctx in line for ctx in ALLOW_CONTEXT):
         return errors
@@ -127,15 +125,12 @@ def _check_line(
             if has_pkg_hint and value in package_values:
                 continue
             errors.append(
-                f"{path}:{lineno}: 插件数量写作 {value}，运行时为 {runtime}；"
-                f"请改为 {runtime} 或注明历史/其他口径"
+                f"{path}:{lineno}: 插件数量写作 {value}，运行时为 {runtime}；请改为 {runtime} 或注明历史/其他口径"
             )
     for m in RATIO_PATTERN.finditer(scanned):
         numerator, denominator = int(m.group(1)), int(m.group(2))
         if denominator != runtime:
-            errors.append(
-                f"{path}:{lineno}: 分表示例 {numerator}/{denominator} 的分母应为 {runtime}"
-            )
+            errors.append(f"{path}:{lineno}: 分表示例 {numerator}/{denominator} 的分母应为 {runtime}")
     if verbose and seen:
         print(f"  {path}:{lineno}: 检查到 {sorted(seen)}")
     return errors
