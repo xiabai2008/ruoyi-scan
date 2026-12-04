@@ -28,6 +28,11 @@
   这条命令永远返回 Success。红跑自证：往 lib/output.py 塞一个未标注类型的函数，该命令依然报 Success。
   也就是说，项目文档里「lib/output.py、lib/soft404.py 已按 strict 清零并纳入 CI 硬门禁」这句话，
   **从来没有为真**。现改为由 `scripts/run_mypy_strict.py` 用**不带豁免的独立配置**检查，豁免够不着它们。
+- **CI 不可复现：开发依赖浮动，上游一发布就红**（2026-12-05 实测）：开发依赖原本全是浮动约束
+  （`fastapi>=0.100` 等），CI 每次都装「当下最新」——CI 装到 `opentelemetry-api 1.46.0`，
+  而它把 `get_logger` 的参数改成 keyword-only，`fastapi 0.165.1` 仍按位置传参
+  → API 测试全线 `TypeError`；而本地装的是 1.45.1，完全正常，**无法从本地复现**。
+  现把全部开发依赖精确锁版，并显式锁住传递依赖 `opentelemetry-api`（传递依赖不写出来就没人看得见这个 pin）。
 - **`lib/reachability.py` 有一处被静默覆盖的死常量**：`_LOGIN_PAGE_MARKERS` 被赋值两次——
   第 281 行是 4 个精确标记（含「若依后台管理」），第 293 行是 10 个泛化标记，后者直接覆盖前者，
   前者从未参与过任何判断。现删除死赋值（**运行时行为完全不变**：生效的本来就是后面那组）；
@@ -53,6 +58,9 @@
 - **lib/ strict 化覆盖 24 个模块**（约占 lib/ 一半语句）：模块清单是**单一事实源**
   （pyproject `[tool.mypy-strict].modules`），由脚本在 CI 消费，不在 ci.yml 里重复列——
   清单分散在两处迟早漂移（本项目在 ruff pin 上已经吃过一次亏）。
+- **开发依赖精确锁版（==）**：`requirements-dev.txt` 与 `pyproject [dev]` 逐项一致，
+  `scripts/check_deps.py` 新增两条门禁（必须精确 pin；两处清单的包集合与版本必须一致）。
+  红跑自证：把 pytest 改回 `>=9.2.0` → 门禁 exit 1 并点名。
 - **lab/ / tools/ / build/ 显式豁免**：这些非分发代码会被 import 链带进 strict 检查
   （`lib/ai_validate.py` 会把 `lab/server.py` 的 85 个错误一起带进来），豁免范围写进配置，
   而不是靠「恰好没被 import 到」来保证它们不出现。
