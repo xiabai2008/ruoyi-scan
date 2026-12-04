@@ -18,19 +18,43 @@
   典型的「本地红、CI 绿」。现启用 mypy 的 `no_site_packages`：类型检查只取决于仓库内容，
   不取决于本地 venv 碰巧装了什么（numpy 不是本项目依赖）。
 - **`core/loader.py` 的 entry_points 兼容分支绑死 3.10**：3.8/3.9 走的 `entry_points().get(...)`
-  在 3.12 的 typeshed 上已无 `.get` 属性（`"EntryPoints" has no attribute "get"`），
-  写死的 `# type: ignore[arg-type]` 在 3.12 目标下不再匹配。改用 `getattr` 兜底，
-  三种 Python 版本都成立，且不依赖任何 `type: ignore`。
+  在 3.12 的 typeshed 上已无 `.get` 属性，写死的 `# type: ignore[arg-type]` 在 3.12 目标下不再匹配。
+  改用 `getattr` 兜底，三种 Python 版本都成立，且不依赖任何 `type: ignore`。
 - **`requirements-dev.txt` 缺 `pytest-benchmark`**：该包只在 `pyproject [dev]` 里声明，
   CI 按 `requirements-dev.txt` 安装 → 装不到 → `tests/test_benchmark.py` 的 8 个基准用例
   被 `skipif` 静默跳过，而本地在跑。两边测试集合不一致。现补入，CI 与本地集合对齐。
+- **四处「伪单元测试」的真网络依赖**（2026-12-05 禁网护栏扫出，此前一直隐性存在）：
+  - `tests/test_orchestrator.py::test_build_waf_bypass_*`：`_build_waf_bypass` 内部会对
+    目标域名的 16 个子域名做**真实 DNS 解析**（源站 IP 探测），而用例只关心协调器是否构造成功。
+  - `tests/test_recon.py::test_dns_verify_fails_silently`：只挡了 `socket.gethostbyname`，
+    而 `_dns_resolve` 在 gaierror 后会回退 `getaddrinfo` 查 AAAA 记录——等于每次真解析 DNS。
+  - `tests/test_cve_sync_ghsa.py::test_both_miss_returns_none`：回退链是
+    NVD → GHSA → **CNVD（真发 HTTPS 到 www.cnvd.org.cn）** → 离线库，用例只挡了前两级。
+  - `tests/test_fp_baseline.py` / `tests/test_logging_hygiene.py`：全插件基线里含
+    Redis / MinIO / RocketMQ 的 socket 探测，属**有意为之**，改为显式标记。
 
 ### Changed
-- **检出能力矩阵门禁收紧**：`verification_matrix.py --check --max-none 13` → `--max-none 3`。
-  实际无验证证据的插件只有 3 个（两个链步骤类 + `jeecgboot/jmreport_list_unauth`），
-  上限留在 13 等于门禁形同虚设。上限只许下降，不许上升。
+- **检出能力矩阵门禁归零**：`verification_matrix.py --check --max-none 13` → `3`（实测值）
+  → **`0`**。66 个插件源码文件（含 3 个链步骤类）现已全部有自动化验证证据，
+  新增插件若不配套验证证据，CI 直接失败——从根上杜绝「插件数涨、验证覆盖率降」。
+- **CI 启用禁网严格档**：`RUOYI_SCAN_TEST_STRICT_NETWORK=1`。测试期间任何真实外网连接
+  都会被立刻拦下并让本次运行失败，「漏 mock → 真连外网 → 撞 30s 超时 → CI 随机红」
+  这条链被从根上切断。
+- **ruff format 门禁覆盖 tests/**：此前 21 个测试文件长期只过 lint 不过 format。
 
 ### Added
+- **`tests/conftest.py` 禁网护栏**（autouse）：非回环地址的 `connect` / `connect_ex` /
+  `create_connection` / `getaddrinfo` / `gethostbyname` 一律抛 `OutboundNetworkBlocked`
+  （继承 `OSError`，插件既有的 `except OSError` 分支照常把它当「网络失败」，
+  插件语义不变，但失败是**立刻**发生的而不是等满超时）。
+  回环地址放行（本地监听型测试需要真实 socket）；
+  显式标记 `@pytest.mark.allow_network_attempt`（有意走网络失败路径）与
+  `@pytest.mark.allow_network`（真需要外网，默认跳过）两种例外。
+  被拦截的连接会在会话末尾汇总列出。
+- **`tests/test_plugin_evidence_closure.py`**（17 个用例）：为此前零验证证据的三个插件补
+  正/负样本断言——`jeecgboot/jmreport_list_unauth`（含 result 包装形态与登录页不误报）、
+  `chain/defaultpw_to_webshell_steps`（验证码开启即中止、口令成功带出 token、上传 JSP 分级）、
+  `chain/sql_to_rce_steps`（报错注入取库名、读配置掩码口令、定时任务 RCE 特征）。
 - **`scripts/check_toolchain_pins.py`**（CI 门禁）：断言 `pyproject [dev]` / `requirements-dev.txt` /
   `.github/workflows/ci.yml` 三处的 ruff / mypy pin 完全一致且显式 pin，杜绝同类漂移复发。
 - **`scripts/setup_dev_env.py`**：本地开发环境体检 / 重建。`--check` 做三件事——
