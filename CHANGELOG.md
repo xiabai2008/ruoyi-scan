@@ -33,9 +33,13 @@
 ### Added
 - **`scripts/check_toolchain_pins.py`**（CI 门禁）：断言 `pyproject [dev]` / `requirements-dev.txt` /
   `.github/workflows/ci.yml` 三处的 ruff / mypy pin 完全一致且显式 pin，杜绝同类漂移复发。
-- **`scripts/setup_dev_env.py`**：本地开发环境体检 / 重建。`--check` 比对已装版本与仓库 pin、
-  验证门禁脚本可加载、实跑一次 `mypy core/` 门禁；`--install` 重建 `.venv` 并装齐依赖。
+- **`scripts/setup_dev_env.py`**：本地开发环境体检 / 重建。`--check` 做三件事——
+  逐个核对 `requirements-dev.txt` 的依赖是否装齐（`==` 约束的还比版本号）、
+  核对 CI 门禁脚本是否齐备、实跑一次 `mypy core/ --strict` 门禁；
+  `--install` 创建虚拟环境并安装开发依赖，**默认拒绝覆盖已存在的 `.venv`**（要覆盖须显式 `--force`）。
   目标是让「本地绿」与「CI 绿」成为同一件事，而不是两套各自为政的巧合。
+  上线即抓出一处漏装：本地 venv **没有 pytest-asyncio**（`requirements-dev.txt` 声明了 `>=0.21`），
+  即「声明了但没装」——此前没人发现，是因为没人对过账。
 
 ## [2.0.0] - 2026-11-20
 
