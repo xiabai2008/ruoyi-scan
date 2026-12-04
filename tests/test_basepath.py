@@ -248,6 +248,7 @@ def test_basepath_hint_from_js_baseurl():
     from core.basepath import extract_base_hints
 
     html = "<script>window.__CONFIG__={baseURL:'/portal'}</script>"
+
     class HtmlSession:
         def get(self, url, **kw):
             return FakeResp(html, 200, {"Content-Type": "text/html"})

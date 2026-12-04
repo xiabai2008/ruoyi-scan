@@ -158,14 +158,16 @@ def test_scheduler_storage_persist(tmp_path):
 def test_schedule_api(client_factory):
     """API：创建/列出/删除定时任务（admin 权限）"""
     with client_factory(api_key="k:admin") as client:
-        resp = client.post("/api/schedule", headers={"X-API-Key": "k"},
-                           json={"cron": "every:300", "target": "http://x.com/", "mode": "u"})
+        resp = client.post(
+            "/api/schedule",
+            headers={"X-API-Key": "k"},
+            json={"cron": "every:300", "target": "http://x.com/", "mode": "u"},
+        )
         assert resp.status_code == 200, resp.status_code
         data = resp.json()
         assert "job_id" in data and data["status"] == "scheduled"
         # 非法表达式 → 400
-        resp = client.post("/api/schedule", headers={"X-API-Key": "k"},
-                           json={"cron": "bad", "target": "http://x.com/"})
+        resp = client.post("/api/schedule", headers={"X-API-Key": "k"}, json={"cron": "bad", "target": "http://x.com/"})
         assert resp.status_code == 400, resp.status_code
         # 列出
         resp = client.get("/api/schedule", headers={"X-API-Key": "k"})

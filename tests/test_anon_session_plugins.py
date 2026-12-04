@@ -142,10 +142,7 @@ class _AuthUploadSession:
 
 def test_file_upload_authenticated_dimension_confirmed():
     """P1-0e：登录后上传 .html 且可回读 → CONFIRMED（匿名 401 不影响该维度）"""
-    body = (
-        '{"code":0,"fileName":"/profile/upload/x.html",'
-        '"url":"http://target/profile/upload/x.html"}'
-    )
+    body = '{"code":0,"fileName":"/profile/upload/x.html","url":"http://target/profile/upload/x.html"}'
     res = FileUploadPlugin().verify("http://target/", _AuthUploadSession(body))
     assert res.status == STATUS_CONFIRMED, res.status
     assert "登录后上传" in res.evidence

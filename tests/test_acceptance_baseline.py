@@ -88,8 +88,13 @@ def test_check_target_logic():
     """对拍判定逻辑：漏报/误报检测 + allowed_confirmed 豁免"""
     from lab.run_acceptance import check_target
 
-    cfg = {"name": "t", "url": "http://x/", "mode": "vuln",
-           "expected_confirmed": ["A", "B"], "allowed_confirmed": ["C"]}
+    cfg = {
+        "name": "t",
+        "url": "http://x/",
+        "mode": "vuln",
+        "expected_confirmed": ["A", "B"],
+        "allowed_confirmed": ["C"],
+    }
     # 完全命中 → 通过
     r = check_target(cfg, ["A", "B"])
     assert r["passed"] and r["missing"] == [] and r["unexpected"] == [], r
@@ -103,8 +108,14 @@ def test_check_target_logic():
     r = check_target(cfg, ["A"])
     assert not r["passed"] and r["missing"] == ["B"], r
     # safe 模式：豁免外任何命中都是误报
-    cfg_safe = {"name": "s", "url": "http://x/", "mode": "safe",
-                "expected_confirmed": [], "allowed_confirmed": ["C"], "expected_safe_all": True}
+    cfg_safe = {
+        "name": "s",
+        "url": "http://x/",
+        "mode": "safe",
+        "expected_confirmed": [],
+        "allowed_confirmed": ["C"],
+        "expected_safe_all": True,
+    }
     r = check_target(cfg_safe, ["A"])
     assert not r["passed"] and r["unexpected"] == ["A"], r
     r = check_target(cfg_safe, ["C"])

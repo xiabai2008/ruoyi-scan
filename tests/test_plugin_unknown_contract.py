@@ -313,4 +313,3 @@ def test_surface_sweep_baseline_uses_anonymous_session():
     assert len(probe_urls) == 1, "基线探测必须发生在匿名会话上"
     assert len(result.extra["hits"]) == 1
     assert shared.anon.closed is True, "自建的匿名会话必须被关闭"
-

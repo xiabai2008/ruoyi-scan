@@ -74,7 +74,7 @@ def test_validate_missing_id():
     import tempfile
 
     with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False, encoding="utf-8") as f:
-        f.write("info:\n  name: no-id-template\nhttp:\n  - method: GET\n    path:\n      - \"/\"\n")
+        f.write('info:\n  name: no-id-template\nhttp:\n  - method: GET\n    path:\n      - "/"\n')
         path = f.name
     try:
         errors = validate_template(path)
@@ -89,8 +89,8 @@ def test_unsupported_protocol_skipped():
     import tempfile
 
     content = (
-        'id: tcp-probe\n'
-        'info:\n  name: tcp\n  severity: low\n'
+        "id: tcp-probe\n"
+        "info:\n  name: tcp\n  severity: low\n"
         'tcp:\n  - host:\n      - "{{Hostname}}"\n    inputs:\n      - data: "hello"\n'
     )
     with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False, encoding="utf-8") as f:
@@ -152,19 +152,19 @@ def test_template_plugin_regex_extract():
     import tempfile
 
     content = (
-        'id: test-extractor\n'
-        'info:\n  name: Extract Test\n  severity: info\n'
-        'http:\n'
-        '  - method: GET\n'
+        "id: test-extractor\n"
+        "info:\n  name: Extract Test\n  severity: info\n"
+        "http:\n"
+        "  - method: GET\n"
         '    path:\n      - "{{BaseURL}}/x"\n'
-        '    matchers:\n'
-        '      - type: regex\n'
-        '        regex:\n'
+        "    matchers:\n"
+        "      - type: regex\n"
+        "        regex:\n"
         '          - "version: ([0-9.]+)"\n'
-        '    extractors:\n'
-        '      - type: regex\n'
-        '        name: version\n'
-        '        regex:\n'
+        "    extractors:\n"
+        "      - type: regex\n"
+        "        name: version\n"
+        "        regex:\n"
         '          - "version: ([0-9.]+)"\n'
     )
     with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False, encoding="utf-8") as f:

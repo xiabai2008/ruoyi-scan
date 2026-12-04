@@ -3,6 +3,7 @@
 这是 P0-2 的统一入口回归：只有一处 downgrade_auth_required_results，
 避免十个插件各写一遍「登录失败就降级」。
 """
+
 from common.models import STATUS_CONFIRMED, STATUS_SAFE, STATUS_UNKNOWN, ScanResult
 from core.orchestrator import downgrade_auth_required_results
 from core.report import ReportBuilder
@@ -18,9 +19,7 @@ def test_failed_auth_downgrades_confirmed_and_safe():
         _result("需要会话-安全", STATUS_SAFE),
         _result("匿名插件", STATUS_CONFIRMED),
     ]
-    changed = downgrade_auth_required_results(
-        results, "failed", {"需要会话", "需要会话-安全"}
-    )
+    changed = downgrade_auth_required_results(results, "failed", {"需要会话", "需要会话-安全"})
     assert changed == 2
     assert results[0].status == STATUS_UNKNOWN
     assert "auth_status=failed" in results[0].evidence

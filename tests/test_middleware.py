@@ -174,11 +174,14 @@ def test_f7_meta_complete():
     for cls_name in ("RedisUnauthPlugin", "MinioUnauthPlugin", "RocketmqUnauthPlugin"):
         import importlib
 
-        mod = importlib.import_module("plugins.common.%s" % {
-            "RedisUnauthPlugin": "redis_unauth",
-            "MinioUnauthPlugin": "minio_unauth",
-            "RocketmqUnauthPlugin": "rocketmq_unauth",
-        }[cls_name])
+        mod = importlib.import_module(
+            "plugins.common.%s"
+            % {
+                "RedisUnauthPlugin": "redis_unauth",
+                "MinioUnauthPlugin": "minio_unauth",
+                "RocketmqUnauthPlugin": "rocketmq_unauth",
+            }[cls_name]
+        )
         cls = getattr(mod, cls_name)
         inst = cls()
         assert inst.cve and inst.fix_detail and inst.reproduce and inst.cvss_vector and inst.compliance

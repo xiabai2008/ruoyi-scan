@@ -295,9 +295,7 @@ def test_ws_rejects_wrong_key(client_factory):
 
     with client_factory(api_key="test-secret-key") as client:
         with pytest.raises(WebSocketDisconnect) as exc_info:
-            with client.websocket_connect(
-                "/ws/scan/nonexistent", subprotocols=["ruoyi-scan-api-key", "wrong-key"]
-            ):
+            with client.websocket_connect("/ws/scan/nonexistent", subprotocols=["ruoyi-scan-api-key", "wrong-key"]):
                 pass
         assert exc_info.value.code == 1008, exc_info.value.code
     print("PASS test_ws_rejects_wrong_key")

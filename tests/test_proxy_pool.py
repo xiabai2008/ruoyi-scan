@@ -154,6 +154,7 @@ class TestSessionManagerIntegration:
         session = SessionManager(proxy="http://fixed:8080", proxy_pool=pool, timeout=5)
         assert session._get_proxy_for_request() == "http://pool:8080"
 
+
 # ── v1.8 起：--proxy-file 必须真正构造代理池（此前只用于跳过预检）──
 
 

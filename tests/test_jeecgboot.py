@@ -52,9 +52,7 @@ def test_f5_ssti_confirm():
     from plugins.jeecgboot.freemarker_ssti import JeecgFreemarkerSstiPlugin
 
     sess = FakeSession({"/x": None})  # placeholder
-    sess = FakeSession(
-        {"http://target/jeecg-boot/jmreport/testConnection": FakeResp('{"49":1}', 200)}
-    )
+    sess = FakeSession({"http://target/jeecg-boot/jmreport/testConnection": FakeResp('{"49":1}', 200)})
     res = JeecgFreemarkerSstiPlugin().verify("http://target/", sess)
     assert res.status == STATUS_CONFIRMED, res.status
     assert res.severity == "high"
