@@ -13,12 +13,12 @@
 [中文文档](README.md) · [Docs site](https://xiabai2008.github.io/ruoyi-scan/)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/report-overview.png" alt="Scan report: risk distribution + MLPS 2.0 / OWASP mapping" width="900" />
+  <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/report-overview.png" alt="Scan report: risk distribution, version applicability + MLPS 2.0 / OWASP mapping" width="900" />
 </p>
 
-> Real HTML report from a single `-p` run (v2.0.0 against the bundled signature lab): risk distribution,
-> MLPS 2.0 / OWASP clause hits, 20 confirmed findings — the report itself is the deliverable, in 7 formats
-> (HTML/JSON/CSV/PDF/Word/Excel/SARIF).
+> Real HTML report from a single comprehensive (`-u`) run (v2.1.0 against the bundled signature lab): risk distribution,
+> version applicability, MLPS 2.0 / OWASP clause hits, 18 confirmed findings — the report itself is the deliverable,
+> in 7 formats (HTML/JSON/CSV/PDF/Word/Excel/SARIF).
 
 > **⚠️ Maturity notice & how to contribute**
 > Ruoyi-Scan is currently validated mainly against the **bundled signature lab and real version stacks**;
@@ -58,23 +58,24 @@ ruoyi-scan -u http://target:8080/                       # full scan: fingerprint
 ruoyi-scan -u http://target:8080/ --report ./reports --report-format all
 ```
 
-Real output (v2.0.0, against the bundled signature lab):
+Real output (v2.1.0, against the bundled signature lab):
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/cli-demo.png" alt="CLI output: green = confirmed, red = not vulnerable, yellow = undetermined" width="780" />
 </p>
 
-Every line is one verdict, colored by state; the tail prints the summary, dedup stats and report path.
+Every line is one verdict, colored by state; the tail prints the summary, dedup stats and the 7 report files.
 
 ## Reports
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/report-findings.png" alt="Report detail: evidence, remediation advice, fix details, repro command, compliance mapping" width="900" />
+  <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/report-findings.png" alt="Report detail: evidence, remediation advice, fix details, repro command, compliance mapping, undetermined reason and asset attribution" width="900" />
 </p>
 
 Each finding carries evidence (status code + matched keyword / reflected content), remediation advice,
 fix details (nginx / Apache / IIS snippets and code changes), a repro command, CVE / CVSS and compliance
-mapping (MLPS clause + OWASP category).
+mapping (MLPS clause + OWASP category). v2.1 adds two more columns: why a verdict could not be
+determined, and which asset the finding belongs to (host-level findings are flagged).
 
 ## Modes
 
@@ -117,7 +118,7 @@ Batch: `ruoyi-scan -f targets.txt -p --report ./reports`. All flags: [docs/usage
 ## Desktop app
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/desktop-app.png" alt="Desktop app: task list, scan config, live results and reports" width="900" />
+  <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/desktop-app.png" alt="Desktop app overview: cumulative three-state verdict totals and the 7-day verdict trend" width="900" />
 </p>
 
 > Single-file Windows exe (Tauri + WebView2): engine and 63 POCs embedded; new scan, live results and report

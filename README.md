@@ -42,21 +42,13 @@ pip install ruoyi-scan
   <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/assets/demo-scan.gif" alt="Ruoyi-Scan 演示" width="720" />
 </p>
 
-> 上图：对内置若依签名靶场执行综合扫描，实时展示风险分布与漏洞列表。
+> 上图：对内置若依签名靶场执行综合扫描的终端实时输出 —— 指纹识别、目录扫描、逐条三态判定（绿=存在 / 红=不存在 / 黄=无法判定），结尾是弱口令命中。
 
 ---
 
 ## 命令行 · 真实运行截图
 
-> 以下均为对本机签名靶场（[`lab/`](lab/)，vuln / safe 双模式）的真实运行记录：vuln 模式 23 个漏洞全部命中，safe 模式零误报。
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/cli-01-help.png" alt="命令行帮助：Banner 与扫描模式一览" width="900" />
-</p>
-
-**帮助** —— `python main.py -h`：5 种扫描模式与全部可选长参数一览。
-
-<br />
+> 以下均为对本机签名靶场（[`lab/`](lab/)，vuln / safe 双模式）的真实运行记录：vuln 模式综合扫描实测命中 18 个漏洞（高 11 / 中 7），safe 模式零误报。
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/cli-02-scan-running.png" alt="综合扫描进行中：指纹识别、WAF 检测与目录扫描" width="900" />
@@ -70,7 +62,7 @@ pip install ruoyi-scan
   <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/cli-03-scan-results.png" alt="综合扫描结果：漏洞命中与登录爆破成功" width="900" />
 </p>
 
-**综合扫描（结果）** —— 未授权访问、Nacos 配置泄露、SSTI、任意文件读取、定时任务 RCE 等逐一判定；Druid 弱口令 ruoyi/123456 与后台默认口令 admin/admin123 爆破成功。
+**综合扫描（结果）** —— 未授权访问、Nacos 配置泄露、SSTI、任意文件读取、定时任务 RCE 等逐一判定（绿=存在 / 红=不存在 / 黄=无法判定）；Druid 弱口令、后台默认口令 admin/admin123 与 Nacos 控制台默认口令均判定命中。
 
 <br />
 
@@ -86,7 +78,7 @@ pip install ruoyi-scan
   <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/cli-06-safe-verdicts.png" alt="safe 靶场零误报验证：全部判定不存在" width="900" />
 </p>
 
-**零误报验证** —— 对 safe 靶场（全修复模式）执行漏洞检测：满屏「不存在」，拿不准的如实标注「无法判定」，不凑数、不误报。
+**零误报验证** —— 对 safe 靶场（全修复模式）执行漏洞检测：满屏「不存在」；接口返回 401/403/429 的如实改判为 UNKNOWN，不凑数、不误报。
 
 <br />
 
