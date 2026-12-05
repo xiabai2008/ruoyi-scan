@@ -215,11 +215,19 @@ jobs:
           npm ci
           npm run tauri build
 
-      - name: Collect artifacts
+      # workflow_dispatch 的分支名带 /（feat/x），直接拼进产物名会被当成子目录；
+      # tag 名（v2.0.0）原样保留，分支名清洗为文件名安全值。
+      - name: Resolve artifact ref
         shell: pwsh
         env:
-          # 经 env 传递，避免 tag 名插值进 PowerShell 脚本被当作子表达式执行
           REF_NAME: ${{ github.ref_name }}
+        run: |
+          $safe = $env:REF_NAME -replace '[^0-9A-Za-z._-]', '-'
+          "SAFE_REF=$safe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "artifact ref: $safe"
+
+      - name: Collect artifacts
+        shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $out = "desktop/artifacts"
@@ -233,7 +241,7 @@ jobs:
             $setup = Get-ChildItem "desktop/src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
           }
           if ($null -eq $setup) { throw "NSIS setup exe not found" }
-          $setupName = "Ruoyi-Scan_${env:REF_NAME}_x64-setup.exe"
+          $setupName = "Ruoyi-Scan_${env:SAFE_REF}_x64-setup.exe"
           Copy-Item $setup.FullName "$out/$setupName"
           $sig = "$($setup.FullName).sig"
           if (-not (Test-Path $sig)) { throw "updater signature not found: $sig（检查 TAURI_SIGNING_PRIVATE_KEY 是否已配置）" }
@@ -312,16 +320,13 @@ jobs:
       # ---------- 阶段 4：NSIS 安装包冒烟（装机→自解压→探活→卸载）----------
       - name: Smoke test NSIS installer
         shell: pwsh
-        env:
-          # 经 env 传递，避免 tag 名插值进 PowerShell 脚本被当作子表达式执行
-          REF_NAME: ${{ github.ref_name }}
         run: |
           $ErrorActionPreference = "Stop"
           # 前置守卫：沿用 portable 阶段同样的要求 —— 8123 必须空闲，否则壳会早退
           if (Get-NetTCPConnection -LocalPort 8123 -State Listen -ErrorAction SilentlyContinue) {
             throw "port 8123 already in use before NSIS smoke — stale engine"
           }
-          $setup = "desktop/artifacts/Ruoyi-Scan_${env:REF_NAME}_x64-setup.exe"
+          $setup = "desktop/artifacts/Ruoyi-Scan_${env:SAFE_REF}_x64-setup.exe"
           # NSIS 静默安装（currentUser 模式无需管理员）
           $p = Start-Process -FilePath $setup -ArgumentList "/S" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "installer exited with $($p.ExitCode)" }
@@ -377,23 +382,24 @@ jobs:
           Write-Host "UNINSTALL_CLEAN_OK (engine cache removed)"
 
       # ---------- 阶段 5：在线更新清单 + checksums + Release 上传 ----------
+      # 在线更新清单只属于正式发布：依赖 release-notes/<tag>.md 与 vX.Y.Z tag。
+      # workflow_dispatch（分支构建冒烟）跳过，不上传 Release。
       - name: Generate update manifests
+        if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
-        env:
-          REF_NAME: ${{ github.ref_name }}
         run: |
           $ErrorActionPreference = "Stop"
           $out = "desktop/artifacts"
-          $version = $env:REF_NAME.TrimStart("v")
+          $version = $env:SAFE_REF.TrimStart("v")
           python scripts/build_update_manifest.py `
             --version $version `
-            --tag $env:REF_NAME `
+            --tag $env:SAFE_REF `
             --repo "${{ github.repository }}" `
             --assets-dir $out `
             --cli-exe "$out/ruoyi-scan.exe" `
-            --desktop-setup "$out/Ruoyi-Scan_${env:REF_NAME}_x64-setup.exe" `
-            --desktop-sig "$out/Ruoyi-Scan_${env:REF_NAME}_x64-setup.exe.sig" `
-            --notes-file "release-notes/${env:REF_NAME}.md" `
+            --desktop-setup "$out/Ruoyi-Scan_${env:SAFE_REF}_x64-setup.exe" `
+            --desktop-sig "$out/Ruoyi-Scan_${env:SAFE_REF}_x64-setup.exe.sig" `
+            --notes-file "release-notes/${env:SAFE_REF}.md" `
             --out-dir $out
 
       - name: Generate checksums

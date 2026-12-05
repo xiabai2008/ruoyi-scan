@@ -455,6 +455,9 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
+      # npm 与 Cargo 的 Tauri minor 必须对齐：Dependabot 分两组升级，
+      # 先后合并会让 tauri build 在版本检查阶段直接失败（2026-12 发布阻断）。
+      - run: npm run check:tauri
       - run: npm run test  # WP-4：vitest 组件测试（含 #66 条件 Hook 回归）
 
   # 桌面端质量门禁 B：构建产物 CDP 冒烟

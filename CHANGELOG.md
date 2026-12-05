@@ -63,6 +63,10 @@
   生成的单文件 `index.html` 与 `.cache/` 不入库。
 - **桌面端测试补齐**：新增命令面板、枚依看板、Toast、浮层焦点陷阱、枚依状态机与结果读取
   共 34 个用例，桌面测试从 114 增至 **157**；`lint` 的两条 hooks 依赖警告同时归零。
+- **桌面 CI 补两道门禁**：`desktop-lint` 新增 `check:tauri`，比对 `package-lock.json` 与
+  `Cargo.lock` 中 Tauri 各包的 major.minor，单边 Dependabot 升级会在 PR 阶段失败；
+  `desktop-release` 的 `workflow_dispatch` 支持分支触发（ref 名清洗为文件名安全值，
+  更新清单等 release-only 步骤在非 tag 下跳过），不再因 `feat/xxx` 里的斜杠中断产物收集。
 - **检出能力矩阵门禁归零**：`verification_matrix.py --check --max-none 13` → `3`（实测值）
   → **`0`**。66 个插件源码文件（含 3 个链步骤类）现已全部有自动化验证证据，
   新增插件若不配套验证证据，CI 直接失败——从根上杜绝「插件数涨、验证覆盖率降」。
