@@ -102,6 +102,9 @@ site/
 # 桌面端 puppeteer 验证脚本的截图产物（每次运行像素微抖，不入库）
 desktop/scripts/*.png
 
+# 本地 git worktree 与工具所有权标记（v2.1 C3：这类目录由工具生成，不入库）
+.worktrees/
+
 # 桌面重设计原型：单文件构建产物与素材缓存可由 tools/ 重新生成，不入库
 design/desktop-redesign/index.html
 design/desktop-redesign/.cache/
