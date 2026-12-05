@@ -183,6 +183,13 @@ class CaptchaSolver:
                     except (ValueError, TypeError):
                         logger.debug("验证码接口 JSON 响应解析失败", exc_info=True)
                         continue
+                    # 站点显式声明验证码关闭（RuoYi-Vue captchaEnabled=false）：
+                    # 接口仍在但不会校验验证码，img 通常为空。若继续判「存在验证码」，
+                    # 登录链会在 OCR 阶段失败并上报 captcha_infra，把需要登录的
+                    # 插件全部降级成 UNKNOWN（真实响应靶场实测：低权账号登录被卡住）。
+                    if isinstance(body, dict) and body.get("captchaEnabled") is False:
+                        logger.debug("验证码接口 %s 声明 captchaEnabled=false，按无验证码处理", path)
+                        continue
                     # 先校验类型：列表/标量上做 `in` 会抛 TypeError 并被静默吞掉，
                     # 把「接口存在但响应形状异常」误报为「接口不存在」；
                     # "data" 要求为真值，避免 {"code":500,"data":null} 这类错误响应

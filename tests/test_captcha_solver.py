@@ -116,6 +116,32 @@ class TestDetectCaptcha(unittest.TestCase):
         self.assertEqual(path, "")
 
     @requests_mock.Mocker()
+    def test_detect_captcha_disabled_json(self, m):
+        """RuoYi-Vue 显式关闭验证码：captchaEnabled=false + 空 img → 判「无验证码」
+
+        历史缺陷：JSON 分支只要响应里出现 img 键就判「存在验证码」，而关闭验证码时
+        img 为空串。登录链随后在 OCR 阶段失败并上报 captcha_infra，导致所有需要
+        登录/低权账号的插件降级为 UNKNOWN（真实响应靶场实测）。
+        """
+        m.get(
+            MOCK_TARGET + "/captchaImage",
+            text='{"code":200,"captchaEnabled":false,"img":"","uuid":""}',
+            headers={"Content-Type": "application/json"},
+        )
+        for p in [
+            "/captcha/captchaImage?type=char",
+            "/captcha/captchaImage?type=math",
+            "/captcha/captchaImage",
+            "/captcha/image",
+            "/code",
+        ]:
+            m.get(MOCK_TARGET + p, status_code=404)
+        solver = CaptchaSolver(MOCK_TARGET, SessionManager())
+        has, code = solver.solve()
+        self.assertFalse(has)
+        self.assertEqual(code, "")
+
+    @requests_mock.Mocker()
     def test_detect_base64_json_captcha(self, m):
         """v5 base64 验证码：/code 返回 JSON {img:base64} → 探测成功"""
         b64 = base64.b64encode(TEST_PNG_BYTES).decode()

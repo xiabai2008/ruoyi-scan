@@ -240,11 +240,56 @@ def trace_response():
     }
 
 
+def config_property_sources():
+    """真实 Spring Cloud Config Server 响应（/{application}/{profile} 匿名可读）
+
+    v2.1（#109）：把 plugins/spring/spring_cloud_config.py 从 L1 升到 L2 用。
+    真实响应包含 name/profiles/label/propertySources，source 里是**扁平键值对**
+    （不是嵌套 YAML），敏感键如 spring.datasource.password 会以明文/脱敏值出现。
+    """
+    return {
+        "name": "application",
+        "profiles": ["default"],
+        "label": None,
+        "version": "9f2a8a2a1c3d4e5f60718293a4b5c6d7e8f90123",
+        "state": None,
+        "propertySources": [
+            {
+                "name": "file:./config/application.yml",
+                "source": {
+                    "spring.application.name": "ruoyi-gateway",
+                    "spring.datasource.url": "jdbc:mysql://127.0.0.1:3306/ry-cloud?useUnicode=true",
+                    "spring.datasource.username": "root",
+                    "spring.datasource.password": "RuoYi@2024",
+                    "spring.redis.password": "Redis@2024",
+                    "management.endpoints.web.exposure.include": "*",
+                },
+            },
+            {
+                "name": "systemEnvironment",
+                "source": {"JAVA_HOME": "/usr/lib/jvm/java-17-openjdk"},
+            },
+        ],
+    }
+
+
 @app.route("/", defaults={"p": ""}, methods=["GET", "POST"])
 @app.route("/<path:p>", methods=["GET", "POST"])
 def _route(p):
     path = request.path
     method = request.method
+
+    # Spring Cloud Config：/{application}/{profile} 匿名读取（真实响应）
+    if path in ("/application", "/application/default", "/application/prod"):
+        return json_body(config_property_sources())
+
+    # CVE-2020-5410 目录穿越：返回 /etc/passwd 正文（真实文件内容）
+    if path.startswith("/..%2F..%2F..%2Fetc%2Fpasswd") or "etc%2Fpasswd" in path:
+        return Response(
+            "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n",
+            status=200,
+            content_type="text/plain; charset=utf-8",
+        )
 
     # 根路径：Spring4Shell 探针（POST class.module.classLoader）
     if path == "/":

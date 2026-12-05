@@ -60,6 +60,7 @@ if PROJECT_ROOT not in sys.path:
 #
 #   L3 出处：lab/REAL-RUOYI.md  「漏洞验证结果（5 CONFIRMED + 5 SAFE）」
 #   L2 出处：lab/REAL-SPRING.md 「修复后（增加真实漏洞响应特征判定）11 个全部识别」
+#            lab/REAL-RESPONSE-V21.md 「验证结果（23 个 high/L1 → L2）」
 _L3_PLUGINS = {
     # 5 CONFIRMED（真实漏洞，非误报）
     "plugins/ruoyi/sql_inject_role.py",
@@ -87,6 +88,37 @@ _L2_PLUGINS = {
     "plugins/spring/heapdump_leak.py",
     "plugins/spring/mappings_leak.py",
     "plugins/spring/trace_leak.py",
+    # v2.1 #109：真实响应靶场（lab/real-*，见 lab/REAL-RESPONSE-V21.md）
+    # 若依系（lab/real-ruoyi-response：真实登录页/AjaxResult/sys_user 列表/代码生成预览/dataScope 延迟）
+    "plugins/ruoyi/default_password.py",
+    "plugins/ruoyi/druid_brute.py",
+    "plugins/ruoyi/ruoyi_gen_rce.py",
+    "plugins/ruoyi/sql_blind_time.py",
+    "plugins/ruoyi/cve_2025_46174_resetpwd_scope.py",
+    "plugins/ruoyi/plus_job_unauth.py",
+    # Nacos（lab/real-nacos：accessToken JSON / pageItems 列表 / 配置正文 YAML）
+    "plugins/ruoyi/ruoyi_cloud_nacos.py",
+    "plugins/ruoyi/cloud_nacos_default_password.py",
+    # JeecgBoot（lab/real-jeecg：passwd 正文 / jmreport JSON / XPATH 报错）
+    "plugins/jeecgboot/file_read_download.py",
+    "plugins/jeecgboot/file_upload_jmreport.py",
+    "plugins/jeecgboot/freemarker_ssti.py",
+    "plugins/jeecgboot/sql_inject_jmreport.py",
+    "plugins/jeecgboot/sql_inject_query_user.py",
+    # 通用泄露与带外（lab/real-common：真实 .git/HEAD、.env、真实出站 SSRF/XXE 回调）
+    "plugins/common/git_leak.py",
+    "plugins/common/env_leak.py",
+    "plugins/common/blind_ssrf.py",
+    "plugins/common/blind_xxe.py",
+    # Redis：真实 Redis 7 容器（无 requirepass），非复刻响应
+    "plugins/common/redis_unauth.py",
+    # Druid / Spring Cloud Config（lab/real-yudao、lab/real-spring 新增 /application 响应）
+    "plugins/yudao/druid_monitor_unauth.py",
+    "plugins/spring/spring_cloud_config.py",
+    # 链步骤：在真实响应靶场上 `--chain` 端到端 CONFIRMED（REAL-RESPONSE-V21.md §4.5）
+    "plugins/chain/sql_to_rce_steps.py",
+    "plugins/chain/defaultpw_to_webshell_steps.py",
+    "plugins/chain/nacos_to_dbcreds_steps.py",
 }
 
 _LEVEL_ORDER = {"none": 0, "L1": 1, "L2": 2, "L3": 3}

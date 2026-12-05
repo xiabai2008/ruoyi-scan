@@ -53,6 +53,11 @@
     NVD → GHSA → **CNVD（真发 HTTPS 到 www.cnvd.org.cn）** → 离线库，用例只挡了前两级。
   - `tests/test_fp_baseline.py` / `tests/test_logging_hygiene.py`：全插件基线里含
     Redis / MinIO / RocketMQ 的 socket 探测，属**有意为之**，改为显式标记。
+- **关闭验证码的若依站点被误判为「有验证码」**：RuoYi-Vue 在 `captchaEnabled=false` 时
+  `/captchaImage` 仍返回 200 + 空 `img`，旧逻辑只要 JSON 里出现 `img` 键就判存在验证码，
+  随后 OCR 空图失败并上报 `captcha_infra`——所有需要登录/低权账号的插件（重置密码越权、
+  部门树越权、定时任务权限类）一律降级为 UNKNOWN。现先看 `captchaEnabled is False`
+  并按无验证码处理。回归用例：`tests/test_captcha_solver.py::test_detect_captcha_disabled_json`。
 - **`path_scope="both"` 的双探分支从未生效，文档类插件在分离版站点系统性判 SAFE**
   （2026-12-05 复跑实验暴露）：引擎先把 `both` 的基准裁成站点根，再拿它和站点根比较，
   条件恒假 → 实际只探了根路径。后果是 R6/R7/R9 的 `/prod-api/v3/api-docs`（真实
@@ -82,6 +87,13 @@
 - **检出能力矩阵门禁归零**：`verification_matrix.py --check --max-none 13` → `3`（实测值）
   → **`0`**。66 个插件源码文件（含 3 个链步骤类）现已全部有自动化验证证据，
   新增插件若不配套验证证据，CI 直接失败——从根上杜绝「插件数涨、验证覆盖率降」。
+- **验证级别升级：23 个 high 插件从 L1 升到 L2**（v2.1 A5 / #109）。新增 5 个真实响应
+  靶场（`lab/real-ruoyi-response`、`lab/real-jeecg`、`lab/real-nacos`、`lab/real-common`、
+  `lab/real-yudao`）并给 `lab/real-spring` 补 Spring Cloud Config 响应；Redis 用真实
+  `redis:7-alpine` 容器验证。矩阵从 **L3 10 / L2 11 / L1 45** 变为 **L3 10 / L2 34 / L1 22**，
+  `severity=high` 已无 L1 插件。证据与复跑命令见 `lab/REAL-RESPONSE-V21.md`。
+  验证过程**没有为了让插件命中而放宽判定**：唯一代码改动是上面那条验证码缺陷修复
+  （不放宽它，低权账号登录根本走不到被测端点）。`docs/verification-matrix.md` 已重生成。
 - **CI 启用禁网严格档**：`RUOYI_SCAN_TEST_STRICT_NETWORK=1`。测试期间任何真实外网连接
   都会被立刻拦下并让本次运行失败，「漏 mock → 真连外网 → 撞 30s 超时 → CI 随机红」
   这条链被从根上切断。

@@ -135,3 +135,23 @@ python main.py -u http://127.0.0.1:8081
 - 与 Tier A 的差异：接近实战，但构建重、启动慢
 
 > 是否执行 Tier B 由使用者决定；Tier A 已能满足「判定逻辑可信验证」的核心目标。
+
+## 8. 真实响应靶场（v2.1，#109 验证级别升级）
+
+与「签名靶场」互补：签名靶场返回约定 marker，只验证判定逻辑自洽；真实响应靶场返回
+**真实产品响应结构**，验证插件在真实响应上能否识别。目录与端口：
+
+| 目录 | 端口 | 覆盖 |
+|---|---|---|
+| `lab/real-ruoyi-response/` | 8087（`LAB_PROFILE=plus`→8094、`unauth`→8095） | 若依登录 / AjaxResult / sys_user 列表 / 代码生成预览 / dataScope 时间盲注 / Druid 登录 / 未授权 job 列表 |
+| `lab/real-jeecg/` | 8088 | passwd 正文 / jmreport 上传与 SQL / queryUserByDepId 报错注入 |
+| `lab/real-common/` | 8089 | 真实 `.git/HEAD`、`.env`；真实出站 SSRF/XXE（配合 `--oast`） |
+| `lab/real-nacos/` | 8848 | Nacos accessToken / pageItems 列表 / 配置正文 |
+| `lab/real-yudao/` | 8092 | Druid 监控 `ResultCode/Content` JSON |
+| `lab/real-spring/` | 8086 | Spring Actuator 真实响应 + Spring Cloud Config `/application/default` |
+
+验证结果、每插件证据与复跑命令见 [REAL-RESPONSE-V21.md](REAL-RESPONSE-V21.md)。
+Redis 未授权用真实容器：`docker run -d --rm -p 16379:6379 redis:7-alpine`。
+
+> 这些靶场同样只用于本机/授权测试；SSRF/XXE 靶场只允许回环出站，不会被当成开放代理。
+
