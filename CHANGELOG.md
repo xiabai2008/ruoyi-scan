@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Fixed
+- **Tauri 双端版本漂移阻断桌面发布**：Dependabot 把 `@tauri-apps/api` / `@tauri-apps/cli`
+  升到 2.13.0，Rust `tauri` 仍是 2.12.7，`tauri build` 在版本检查阶段直接失败。
+  现 Rust 侧升 `tauri 2.13.0` / `tauri-build 2.8.0` / `tauri-plugin 2.8.0` /
+  `tauri-plugin-dialog 2.9.0`，npm 侧补 `@tauri-apps/plugin-dialog 2.9.0`，
+  Tauri 生态全部 minor 对齐；本地 `tauri build --no-bundle` 已验证可产出 exe。
 - **桌面端 hooks 依赖警告**：`CommandPalette` 移除模块常量 `NAV` 的多余依赖，
   `widgets.tsx` 的同步 effect 改为依赖整个 `prefs`，不再漏 `progress` 等字段。
 - **工具链 pin 三处漂移**：`pyproject.toml` 的 `[dev]` 写 `ruff==0.17.6`、CI 装 `ruff==0.17.4`、
