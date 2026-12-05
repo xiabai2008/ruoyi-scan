@@ -1,0 +1,541 @@
+{
+  "schema": "ruoyi-scan-verdict-report-slim",
+  "site": "C4-6",
+  "target": "http://C4-6/",
+  "scan_time": "2026-11-02 14:51:42",
+  "mode": "综合扫描",
+  "results": [
+    {
+      "kind": "vuln",
+      "name": "Redis 未授权访问",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "127.0.0.1:16379",
+      "evidence": "无认证执行 INFO（响应含 redis_version）",
+      "extra": {
+        "attribution": {
+          "scope": "host",
+          "reason": "探测的是本机另一个端口（16379，站点为 19083），属宿主级资产",
+          "probe": "127.0.0.1:16379"
+        },
+        "sources": [
+          "redis_unauth"
+        ],
+        "hit_count": 1,
+        "vuln_type": "unauth"
+      }
+    },
+    {
+      "kind": "vuln",
+      "name": "Thymeleaf/SpEL 模板注入",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19083/__%24%7B7*7%7D__::.x",
+      "evidence": "响应含求值结果 49 且含模板引擎特征，前 200 字节：<html><body><h1>Whitelabel Error Page</h1><p>There was an unexpected error (type=Internal Server Error, status=500).</p><p>org.thymeleaf.exceptions.TemplateInputException: Error resolving template [49",
+      "extra": {
+        "probe": "__${7*7}__::.x",
+        "eval_result": "49",
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/__%24%7B7*7%7D__::.x"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi 代码生成模块 SSTI",
+      "severity": "high",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19083/tool/gen/edit",
+      "evidence": "代码生成模块响应形态无法定性（HTTP 200），需人工复核",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/tool/gen/edit"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "POST型报错注入（dept）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19083/system/dept/list",
+      "evidence": "未取得高权会话（主扫描未认证），需登录的结论已在打印前降级为 UNKNOWN。原证据：注入后未出现 MySQL 求值报错特征，且基线与注入响应一致",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/system/dept/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "POST型报错注入（role）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19083/system/role/list",
+      "evidence": "未取得高权会话（主扫描未认证），需登录的结论已在打印前降级为 UNKNOWN。原证据：注入后未出现 MySQL 求值报错特征，且基线与注入响应一致",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/system/role/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "brute",
+      "name": "后台默认口令（admin/admin123）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19083/login",
+      "evidence": "HTTP 405 响应前 200 字节：{\"timestamp\":\"2026-11-02T06:51:42.449+00:00\",\"status\":405,\"error\":\"Method Not Allowed\",\"path\":\"/login\"}",
+      "extra": {
+        "username": "admin",
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "定时任务 RCE（未授权访问）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19083/monitor/job/edit",
+      "evidence": "JSON 响应不满足 CONFIRMED 条件（code=None, AjaxResult 形态=False）：",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/monitor/job/edit"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "定时任务调用目标未校验",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个具备 monitor:job:edit 权限的普通账号）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "dir",
+      "name": "目录扫描",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19083/",
+      "evidence": "扫描 696 条，命中 5 条；剔除兜底页 691 条（与基线响应等价，非独立路径）；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___54eb6d060d3f413fb57bf4effd2a8d0e/does-not-exist-54eb6d060d3f413fb57bf4effd2a8d0e.txt 返回 200 / 156 字节），已启用内容比对",
+      "extra": {
+        "hits": [
+          {
+            "url": "http://127.0.0.1:19083/%20swagger-ui.html",
+            "code": "200",
+            "length": 55
+          },
+          {
+            "url": "http://127.0.0.1:19083/",
+            "code": "200",
+            "length": 45
+          },
+          {
+            "url": "http://127.0.0.1:19083/#/wallboard",
+            "code": "200",
+            "length": 45
+          },
+          {
+            "url": "http://127.0.0.1:19083/actuator/mappings%20%20%20%20%20%20%20%20%20%20%20%20",
+            "code": "200",
+            "length": 68
+          },
+          {
+            "url": "http://127.0.0.1:19083/actuator/metrics%20%20%20%20%20%20%20%20%20%20%20%20",
+            "code": "200",
+            "length": 67
+          }
+        ],
+        "fail_reasons": {},
+        "soft_removed": 691,
+        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___54eb6d060d3f413fb57bf4effd2a8d0e/does-not-exist-54eb6d060d3f413fb57bf4effd2a8d0e.txt 返回 200 / 156 字节），已启用内容比对",
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "部门树越权访问",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个没有 system:dept:list 权限的普通账号）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "重置密码页数据权限绕过",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个持有 system:user:resetPwd 权限、但数据范围不含目标用户的普通账号）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": ".env 配置文件泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/.env",
+      "evidence": "状态码=200 但未命中环境变量关键字",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/.env"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": ".git 源码泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/.git/HEAD",
+      "evidence": "状态码=200, 未检测到 .git 泄露特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/.git/HEAD"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Cloud Nacos 配置泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/nacos/v1/cs/configs?dataId=&group=&pageSize=1",
+      "evidence": "状态码=200，响应未含 Nacos 配置列表特征（pageItems/configs）或明文配置关键字；已知 dataId 兜底探测未命中",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/nacos/v1/cs/configs?dataId=&group=&pageSize=1"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "CORS 跨域配置不当",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/",
+      "evidence": "未反射 Origin, ACAO=(无)",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "IDE/SCM 残留文件泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/",
+      "evidence": "未发现 IDE/SCM 残留文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___9ff8dea78f054606bba6a1cdb5f5a0d7/does-not-exist-9ff8dea78f054606bba6a1cdb5f5a0d7.txt 返回 200 / 156 字节），已启用内容比对",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi Swagger 未授权访问",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/",
+      "evidence": "Swagger/Doc 路径未公开",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Swagger API 文档泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/",
+      "evidence": "未发现公开的 Swagger/OpenAPI/Knife4j 文档端点（Druid 由未授权访问插件单独判定）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "备份文件泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/",
+      "evidence": "未发现可访问的备份/交换文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___10b2164b55d841858a71dc6bd80d6c7e/does-not-exist-10b2164b55d841858a71dc6bd80d6c7e.txt 返回 200 / 156 字节），已启用内容比对",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "brute",
+      "name": "Druid 弱口令爆破",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/druid/submitLogin",
+      "evidence": "全部组合未命中 success",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/druid/submitLogin"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "HTTP 方法探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/",
+      "evidence": "Allow=GET, HEAD, OPTIONS（信息级发现，TRACE 未回显请求报文）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "MinIO 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/minio/",
+      "evidence": "探测了 S3 根路径与 /minio/（最后 http://127.0.0.1:19083/minio/ 返回 HTTP 200），未出现匿名 bucket 列表特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/minio/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Nacos 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/nacos/v1/auth/users?pageNo=1&pageSize=10",
+      "evidence": "200 但响应非 JSON；服务列表接口：响应非 JSON",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/nacos/v1/auth/users?pageNo=1&pageSize=10"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RocketMQ Dashboard 未授权",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/rocketmq-console-ng/",
+      "evidence": "4 个 dashboard 路径均未命中 RocketMQ 控制台特征（最后探测 http://127.0.0.1:19083/rocketmq-console-ng/）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/rocketmq-console-ng/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "Shiro 框架指纹（rememberMe）",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/login",
+      "evidence": "未检测到 Shiro rememberMe 特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "任意文件上传",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/common/upload",
+      "evidence": "响应未含上传字段：{\"timestamp\":\"2026-11-02T06:51:30.899+00:00\",\"status\":405,\"error\":\"Method Not Allowed\",\"path\":\"/common/upload\"}",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/common/upload"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "任意文件读取",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/common/download/resource?resource=/profile/../../../../../../../windows/win.ini",
+      "evidence": "已尝试 Linux(/etc/passwd) 与 Windows(win.ini) 载荷，响应均未含真实系统文件特征：Linux（/etc/passwd）: 未见文件特征；Windows（win.ini）: 未见文件特征 | 200 但 响应不含 passwd 格式行；响应不含 win.ini 特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/common/download/resource?resource=/profile/../../../../../../../windows/win.ini"
+        },
+        "sources": [],
+        "hit_count": 2,
+        "urls": [
+          "http://127.0.0.1:19083/common/download/resource?resource=../../../windows/win.ini"
+        ]
+      }
+    },
+    {
+      "kind": "info",
+      "name": "未授权访问（批量）",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/",
+      "evidence": "Spring Actuator env:SAFE(catch-all 路径回显，非真实端点); Druid 监控:SAFE(catch-all 路径回显，非真实端点); Swagger UI:SAFE(catch-all 路径回显，非真实端点); 后台用户列表:SAFE(catch-all 路径回显，非真实端点)",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "目录遍历探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19083/",
+      "evidence": "未发现开启目录列表的路径",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19083/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,799 @@
+{
+  "schema": "ruoyi-scan-verdict-report-slim",
+  "site": "C4-3",
+  "target": "http://C4-3/",
+  "scan_time": "2026-11-02 14:50:56",
+  "mode": "综合扫描",
+  "results": [
+    {
+      "kind": "vuln",
+      "name": "Redis 未授权访问",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "127.0.0.1:16379",
+      "evidence": "无认证执行 INFO（响应含 redis_version）",
+      "extra": {
+        "attribution": {
+          "scope": "host",
+          "reason": "探测的是本机另一个端口（16379，站点为 19080），属宿主级资产",
+          "probe": "127.0.0.1:16379"
+        },
+        "sources": [
+          "redis_unauth"
+        ],
+        "hit_count": 1,
+        "vuln_type": "unauth"
+      }
+    },
+    {
+      "kind": "vuln",
+      "name": "RocketMQ Dashboard 未授权",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19080/",
+      "evidence": "未授权返回 Dashboard 页面",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/"
+        },
+        "sources": [
+          "rocketmq_unauth"
+        ],
+        "hit_count": 1,
+        "vuln_type": "unauth"
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi 代码生成模块 SSTI",
+      "severity": "high",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19080/tool/gen/edit",
+      "evidence": "未取得高权会话（主扫描未认证），需登录的结论已在打印前降级为 UNKNOWN。原证据：代码生成模块不可达或需鉴权，状态码=404",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/tool/gen/edit"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "POST型报错注入（dept）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19080/system/dept/list",
+      "evidence": "未取得高权会话（主扫描未认证），需登录的结论已在打印前降级为 UNKNOWN。原证据：注入后未出现 MySQL 求值报错特征，且基线与注入响应一致",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/system/dept/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "POST型报错注入（role）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19080/system/role/list",
+      "evidence": "未取得高权会话（主扫描未认证），需登录的结论已在打印前降级为 UNKNOWN。原证据：注入后未出现 MySQL 求值报错特征，且基线与注入响应一致",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/system/role/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "brute",
+      "name": "后台默认口令（admin/admin123）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19080/login",
+      "evidence": "HTTP 404 响应前 200 字节：{\"timestamp\":\"2026-11-02T06:50:56.289+00:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/login\"}",
+      "extra": {
+        "username": "admin",
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "定时任务 RCE（未授权访问）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19080/monitor/job/edit",
+      "evidence": "JSON 响应不满足 CONFIRMED 条件（code=None, AjaxResult 形态=False）：",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/monitor/job/edit"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "定时任务调用目标未校验",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个具备 monitor:job:edit 权限的普通账号）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "dir",
+      "name": "目录扫描",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19080/",
+      "evidence": "扫描 696 条，命中 2 条；基线 /__ruoyi_scan_soft404_probe___72bb10435e4a49c4a903cc2f138cedb0/does-not-exist-72bb10435e4a49c4a903cc2f138cedb0.txt 返回 404，状态码可信",
+      "extra": {
+        "hits": [
+          {
+            "url": "http://127.0.0.1:19080/",
+            "code": "200",
+            "length": 3738
+          },
+          {
+            "url": "http://127.0.0.1:19080/#/wallboard",
+            "code": "200",
+            "length": 3738
+          }
+        ],
+        "fail_reasons": {},
+        "soft_removed": 0,
+        "baseline": "基线 /__ruoyi_scan_soft404_probe___72bb10435e4a49c4a903cc2f138cedb0/does-not-exist-72bb10435e4a49c4a903cc2f138cedb0.txt 返回 404，状态码可信",
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "部门树越权访问",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个没有 system:dept:list 权限的普通账号）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "重置密码页数据权限绕过",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个持有 system:user:resetPwd 权限、但数据范围不含目标用户的普通账号）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": ".env 配置文件泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/.env",
+      "evidence": "状态码=404",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/.env"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": ".git 源码泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/.git/HEAD",
+      "evidence": "状态码=404, 未检测到 .git 泄露特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/.git/HEAD"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Cloud Nacos 配置泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/nacos/v1/cs/configs?dataId=&group=&pageSize=1",
+      "evidence": "状态码=404，响应未含 Nacos 配置列表特征（pageItems/configs）或明文配置关键字；已知 dataId 兜底探测未命中",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/nacos/v1/cs/configs?dataId=&group=&pageSize=1"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Cloud Config 配置未授权读取",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/application/default",
+      "evidence": "未发现非空 propertySources",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/application/default"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "CORS 跨域配置不当",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/",
+      "evidence": "未反射 Origin, ACAO=(无)",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "IDE/SCM 残留文件泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/",
+      "evidence": "未发现 IDE/SCM 残留文件；基线 /__ruoyi_scan_soft404_probe___8f5322e55e9347e4801108df751f5990/does-not-exist-8f5322e55e9347e4801108df751f5990.txt 返回 404，状态码可信",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi Swagger 未授权访问",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/",
+      "evidence": "Swagger/Doc 路径未公开",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Admin 未授权访问",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/",
+      "evidence": "未发现 SBA 未授权端点",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Swagger API 文档泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/",
+      "evidence": "未发现公开的 Swagger/OpenAPI/Knife4j 文档端点（Druid 由未授权访问插件单独判定）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "备份文件泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/",
+      "evidence": "未发现可访问的备份/交换文件；基线 /__ruoyi_scan_soft404_probe___984abb443fdf4e14acaa5a1247813949/does-not-exist-984abb443fdf4e14acaa5a1247813949.txt 返回 404，状态码可信",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22947 Spring Cloud Gateway 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/actuator/gateway/routes/ruoyi-scan-probe-3373c53f",
+      "evidence": "响应未含 Gateway RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/actuator/gateway/routes/ruoyi-scan-probe-3373c53f"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22963 Spring Cloud Function 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/functionRouter",
+      "evidence": "响应未含 Cloud Function RCE 特征（可能未部署或已修复）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/functionRouter"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22965 Spring4Shell 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/",
+      "evidence": "根路径 200 但响应未含 Spring4Shell 特征，且未发现可提交表单",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "brute",
+      "name": "Druid 弱口令爆破",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/druid/submitLogin",
+      "evidence": "全部组合未命中 success",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/druid/submitLogin"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "HTTP 方法探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/",
+      "evidence": "Allow=GET, HEAD, OPTIONS（信息级发现，TRACE 未回显请求报文）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "MinIO 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/minio/",
+      "evidence": "探测了 S3 根路径与 /minio/（最后 http://127.0.0.1:19080/minio/ 返回 HTTP 404），未出现匿名 bucket 列表特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/minio/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Nacos 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/nacos/v1/auth/users?pageNo=1&pageSize=10",
+      "evidence": "HTTP 404 端点不存在；服务列表接口：HTTP 404",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/nacos/v1/auth/users?pageNo=1&pageSize=10"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Plus 定时任务未授权",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/prod-api/monitor/job/list?pageNum=1&pageSize=10",
+      "evidence": "HTTP 404 / Content-Type=application/json，非未授权业务 JSON",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/prod-api/monitor/job/list?pageNum=1&pageSize=10"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Plus 认证接口探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/auth/login",
+      "evidence": "HTTP 404",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/auth/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "Shiro 框架指纹（rememberMe）",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/login",
+      "evidence": "未检测到 Shiro rememberMe 特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator /mappings 路由映射泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/actuator/mappings",
+      "evidence": "/actuator/mappings 不可达或需认证（404/401）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/actuator/mappings"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator /trace 请求历史泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/actuator/trace",
+      "evidence": "响应未含 /trace 泄露特征（端点不可达或已修复）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/actuator/trace"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator H2 Console 未授权 JNDI RCE",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/h2-console",
+      "evidence": "H2 Console 不可达或已修复（404/401）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/h2-console"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator Jolokia MLet 链远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/actuator/jolokia/list",
+      "evidence": "响应未含 Jolokia MLet 链特征（端点不可达或已修复）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/actuator/jolokia/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator Jolokia 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/actuator/jolokia",
+      "evidence": "响应未含 Jolokia RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/actuator/jolokia"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator env 配置覆盖 RCE",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/actuator/env",
+      "evidence": "响应未含 env 配置 RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/actuator/env"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator heapdump 敏感信息泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/actuator/heapdump",
+      "evidence": "heapdump 端点不可达或需认证（404/401）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/actuator/heapdump"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/actuator",
+      "evidence": "/actuator 不可达（404 或非 JSON 响应）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/actuator"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Data REST 信息泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/api",
+      "evidence": "未发现 Data REST 端点",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/api"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Thymeleaf/SpEL 模板注入",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/__${7*7}__::.x",
+      "evidence": "所有候选路径均无求值结果 49",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/__${7*7}__::.x"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "任意文件上传",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/common/upload",
+      "evidence": "响应未含上传字段：{\"timestamp\":\"2026-11-02T06:50:44.947+00:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/common/upload\"}",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/common/upload"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "任意文件读取",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/common/download/resource?resource=/profile/../../../../../../../windows/win.ini",
+      "evidence": "已尝试 Linux(/etc/passwd) 与 Windows(win.ini) 载荷，响应均未含真实系统文件特征：Linux（/etc/passwd）: 未见文件特征；Windows（win.ini）: 未见文件特征 | HTTP 404 路径被拦截或端点不存在",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/common/download/resource?resource=/profile/../../../../../../../windows/win.ini"
+        },
+        "sources": [],
+        "hit_count": 2,
+        "urls": [
+          "http://127.0.0.1:19080/common/download/resource?resource=../../../windows/win.ini"
+        ]
+      }
+    },
+    {
+      "kind": "info",
+      "name": "未授权访问（批量）",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/",
+      "evidence": "Spring Actuator env:SAFE(无特征关键字 HTTP 404); Druid 监控:SAFE(无特征关键字 HTTP 404); Swagger UI:SAFE(含关键字 ['swagger-ui'] 但 HTTP 404 非 200); 后台用户列表:SAFE(无特征关键字 HTTP 404)",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "目录遍历探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19080/",
+      "evidence": "未发现开启目录列表的路径",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19080/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    }
+  ]
+}

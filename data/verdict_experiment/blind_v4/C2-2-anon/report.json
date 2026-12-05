@@ -1,0 +1,4266 @@
+{
+  "schema": "ruoyi-scan-verdict-report-slim",
+  "site": "C2-2",
+  "target": "http://C2-2/",
+  "scan_time": "2026-11-02 14:46:10",
+  "mode": "综合扫描",
+  "results": [
+    {
+      "kind": "vuln",
+      "name": "Redis 未授权访问",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "127.0.0.1:16379",
+      "evidence": "无认证执行 INFO（响应含 redis_version）",
+      "extra": {
+        "attribution": {
+          "scope": "host",
+          "reason": "探测的是本机另一个端口（16379，站点为 19313），属宿主级资产",
+          "probe": "127.0.0.1:16379"
+        },
+        "sources": [
+          "redis_unauth"
+        ],
+        "hit_count": 1,
+        "vuln_type": "unauth"
+      }
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22965 Spring4Shell 远程代码执行",
+      "severity": "high",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19313/device/add",
+      "evidence": "表单端点可达（http://127.0.0.1:19313/device/add），未验证代码执行",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/device/add"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi 代码生成模块 SSTI",
+      "severity": "high",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19313/tool/gen/edit",
+      "evidence": "未取得高权会话（主扫描未认证），需登录的结论已在打印前降级为 UNKNOWN。原证据：代码生成模块不可达或需鉴权，状态码=404",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/tool/gen/edit"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "POST型报错注入（dept）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19313/system/dept/list",
+      "evidence": "未取得高权会话（主扫描未认证），需登录的结论已在打印前降级为 UNKNOWN。原证据：注入后未出现 MySQL 求值报错特征，且基线与注入响应一致",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/system/dept/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "POST型报错注入（role）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19313/system/role/list",
+      "evidence": "未取得高权会话（主扫描未认证），需登录的结论已在打印前降级为 UNKNOWN。原证据：注入后未出现 MySQL 求值报错特征，且基线与注入响应一致",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/system/role/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "brute",
+      "name": "后台默认口令（admin/admin123）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19313/login",
+      "evidence": "HTTP 404 响应前 200 字节：<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-si",
+      "extra": {
+        "username": "admin",
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "定时任务 RCE（未授权访问）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19313/monitor/job/edit",
+      "evidence": "HTTP 404 未渲染出编辑页表单字段，无未授权证据，响应前 200 字节：<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-si",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/monitor/job/edit"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "定时任务调用目标未校验",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个具备 monitor:job:edit 权限的普通账号）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "dir",
+      "name": "目录扫描",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19313/",
+      "evidence": "扫描 696 条，命中 696 条；基线 /__ruoyi_scan_soft404_probe___0ec67d731ce349aebb657a2edbd06b37/does-not-exist-0ec67d731ce349aebb657a2edbd06b37.txt 返回 404，状态码可信",
+      "extra": {
+        "hits": [
+          {
+            "url": "http://127.0.0.1:19313/%20/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/%20swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/",
+            "code": "200",
+            "length": 1271
+          },
+          {
+            "url": "http://127.0.0.1:19313/#/wallboard",
+            "code": "200",
+            "length": 1271
+          },
+          {
+            "url": "http://127.0.0.1:19313/%20/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/Swagger/ui/index",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/acl/article?id=66",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/acm",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/#/wallboard",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/acm",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/admin/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/api.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/api/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/api/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/api/v2/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/api/v2/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/archaius",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/archaius/actuator/nacosdiscovery",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/article?id=$%7B7*7%7D",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/article?id=66",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/auditevents",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/auditevents/actuator/intergrationgraph",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/autoconfig",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/beans",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/beans/actuator/jolokia",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/beans1",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/caches",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/caches/actuator/refresh",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/caches/cache",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/channels",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/conditions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/conditions/actuator/jolokia/list",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/conditions1",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/configprops",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/configprops/actuator/nacos",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/distv2/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/druid/login.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/dubbo-provider/distv2/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/dump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/env/actuator/liquibase",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/env/java.home",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/env/spring.jmx.enabled",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/env/system",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/features",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/features/actuator/peripheral/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/flyway",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/gateway",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/h2-console",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/health",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/health/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/health/actuator/loggers",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/health/nacos",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/heapdump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/heapdump/actuator/loggers/nacos",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/httptrace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/httptrace/actuator/mappings",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/hystrix.stream",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/hystrix.stream/*/actuator/swagger",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/info",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/info/actuator/metrics",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/jolokia",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/jolokia/*/actuator/static/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/logfile",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/logfile/actuator/sw/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/loggers",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/loggers/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/loggers/actuator/metrics/nacos",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/management/heapdump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/mappings",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/mappings/actuator/monitor/conditions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/actuator/monitor/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/monitor/auditevents",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/monitor/loggers",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/nacos-config/actuator/swagger-resourcesce",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/nacos-discovery/actuator/swagger-ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/nacosconfig",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/prometheus/actuator/swagger-dubbo/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/refresh/actuator/peripheral/v2/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/restart",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/scheduledtasks",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/scheduledtasks/actuator/monitor/mappings",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/sentinel",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/service-registry/actuator/prometheus",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/sessions/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/sessions/actuator/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/swagger-ui/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/template/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/threaddump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/threaddump/actuator/monitor/scheduledtasks",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/trace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/user/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/login",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/swagger-resources",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/appenv",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/article?id=$%7B7*7%7D",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/auditevents",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/autoconfig",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/beans",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/beans1",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/caches",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/channels",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/clients",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/clients/actuator/system/showOsInfo",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/clients/all/actuator/tra",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/clients/saveOrUpdate/actuator/trace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/cloudfoundryapplication",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/conditions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/conditions1",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/configprops",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/distv2/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/doc.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/docs/",
+            "code": "200",
+            "length": 15097
+          },
+          {
+            "url": "http://127.0.0.1:19313/docs/",
+            "code": "200",
+            "length": 15097
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/*/actuator/swagger/codes",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/api.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/basic.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/datasource.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/login.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/spring.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/sql.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/wall.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/webapp.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/websession.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/weburi.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/dubbo-provider/distv2/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/dump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/entity/all",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/env/java.home",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/env/nacos",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/env/spring",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/env/spring.jmx.enabled",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/error/actuator/monitor/threaddump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/eureka",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/eureka/*/actuator/service-registry",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/features",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/flyway",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/auditevents",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/beans",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/conditions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/configprops",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/health",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/heapdump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/httptrace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/hystrix.stream",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/info",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/jolokia",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/logfile",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/loggers",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/mappings",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/metrics",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/scheduledtasks",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/threaddump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/trace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/get",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/get?serviceName=springboot2-nacos-discovery",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/h2-console",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/health",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/heapdump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/heapdump.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/httptrace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/hystrix",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/hystrix.stream",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/info",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/intergrationgraph",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/jolokia",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/jolokia/exec/org.springframework.cloud.context.environment:name=environmentManager,type=EnvironmentManager/getProperty/spring.datasource.password",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/jolokia/exec/org.springframework.cloud.context.environment:name=environmentManager,type=EnvironmentManager/getProperty/spring.datasource.url",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/jolokia/list",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/lastn/actuator/sessions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/libs/swaggerui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/liquibase",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/log/view?filename=/etc/passwd&base=../../../../../../../../../../",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/log/view?filename=/windows/win.ini&base=../../../../../../../../../../",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/logfile",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/loggers",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/login/admin/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/manage/log/view?filename=/etc/passwd&base=../../../../../../../../../../",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/manage/log/view?filename=/windows/win.ini&base=../../../../../../../../../../",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/management/heapdump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/mappings",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/metrics",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/metrics/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/metrics/mem",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/metrics/nacos",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/auditevents",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/beans",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/conditions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/configprops",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/health",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/heapdump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/httptrace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/hystrix.stream",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/info",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/jolokia",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/loggers",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/mappings",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/metrics",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/scheduledtasks",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/threaddump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/nacos",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/nacos/v1/cs/configs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/nacos/v1/cs/configs?dataId=Misplaced",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/nacos/v1/ns/instance",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/nacos/v1/ns/instance?serviceName=springboot2-nacos-discovery",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/nacos/v2/cs/configs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/nacos/v2/cs/configs?dataId=Misplaced",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/nacos/v2/ns/instance",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/nacos/v2/ns/instance?serviceName=springboot2-nacos-discovery",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/oauth/authorize/actuator/swagger/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/oauth/check_token/actuator/swagger/static/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/oauth/client/token/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/oauth/confirm_access/actuator/system/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/oauth/error/actuator/system/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/oauth/get/token/api.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/oauth/refresh/token/api/doc",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/oauth/remove/token/api/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/oauth/token/actuator/system/mappings",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/oauth/token/list/api/swagger",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/oauth/user/token/api/swagger-resources",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/oauth/userinfo/api/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/peripheral/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/peripheral/v2/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/prometheus",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/redis/keysSize/api/swagger/ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/redis/memoryInfo/api/swaggerui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/refresh",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/restart",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/scheduledtasks",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/services",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/services/1",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/services/api/v2/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/services/findAlls/api/v1/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/services/findOnes/api/v1/login",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/services/granted/api/v1/swagger-resources",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/services/saveOrUpdate/api/v1/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/sessions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/shutdown",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/spring-security-oauth-resource/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/spring-security-rest/api/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/static/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/sw/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-dubbo/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-resources",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-resources/actuator/shutdown",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-resources/configuration/security",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-resources/configuration/security/actuator/spring-security-oauth-resource/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-resources/configuration/ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-resources/configuration/ui/actuator/spring-security-rest/api/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui.html/api/v2/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui/html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/codes",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/static/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/v1/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/v2/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/system/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/system/druid/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/system/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/system/mappings",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/system/showOsInfo",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/system/showProperties",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/template/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/threaddump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/trace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/user/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.1/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.2/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.3/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.4/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.5/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.6/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.7/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.8/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.9/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1/agent/self/actuator/system/showProperties",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1/catalog/service/app",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1/catalog/services/actuator/threaddump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.0/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.1/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.2/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.3/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2/api-docs?group=swagger%E6%8E%A5%E5%8F%A3%E6%96%87%E6%A1%A3",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/validata/code",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/webjars/**/actuator/nacosconfig",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/webpage/system/druid/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/;/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/;/heapdump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/Swagger/ui/index",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/;/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/;/heapdump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/archaius",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/auditLog",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/auditevent",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/auditevents",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/autoconfig",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/beans",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/caches",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/conditions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/configprops",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/configurationMetadata",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/dump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/env.css",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/events",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/exportRegisteredServices",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/features",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/flowable",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/flyway",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/hd",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/health",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/healthcheck",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/heap.hprof",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/heap.hprof.gz",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/heapdump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/heapdump.hprof",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/heapdump.hprof.gz",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/httptrace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/hystrix.stream",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/info",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/integrationgraph",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/jolokia",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/jolokia/list",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/liquibase",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/logfile",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/loggers",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/loggingConfig",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/mappings",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/mappings%20%20%20%20%20%20%20%20%20%20%20%20",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics%20%20%20%20%20%20%20%20%20%20%20%20",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.buffer.count",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.buffer.memory.used",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.classes.loaded",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.classes.unloaded",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.gc.live.data.size",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.gc.max.data.size",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.gc.memory.allocated",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.gc.memory.promoted",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.gc.pause",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.memory.committed",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.memory.max",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.memory.used",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.threads.daemon",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.threads.live",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/jvm.threads.peak",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/process.cpu.usage",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/process.start.time",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/process.uptime",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/system.cpu.count",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/system.cpu.usage",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/tomcat.sessions.active.current",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/tomcat.sessions.active.max",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/tomcat.sessions.created",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/metrics/tomcat.sessions.expired",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/nacosconfig",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/nacosdiscovery",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/prometheus",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/quartz",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/refresh",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/registeredServices",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/releaseAttributes",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/resolveAttributes",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/scheduledtasks",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/service-registry",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/sessions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/shutdown",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/springWebflow",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/sso",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/ssoSessions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/startup",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/statistics",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/status",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/threaddump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/actuator/trace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/admin-api/druid/login.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/admin/druid/login.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api-docs/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/actuator",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/apidocs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/blade-1og/ap1/list",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/blade-resource/oss/list",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/doc",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/druid/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/druid/login.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/swagger",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/swagger-ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/swagger-ui.html/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/swagger-ui.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/swagger/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/swagger/ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/swagger/ui/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/swaggerui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/swaggerui/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v1",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v1/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v1/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v1/apidocs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v1/swagger",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v1/swagger-ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v1/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v1/swagger-ui.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v1/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v1/swagger/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/apidocs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/swagger",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/swagger-ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/swagger-ui.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/swagger/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2/test/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v2;%252Ftest/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/api/v3",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/apidocs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/apidocs/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/artemis-portal/artemis/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/artemis/api",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/artemis/api/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/auditevents",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/autoconfig",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/beans",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/blade-develop/datasource/list",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/blade-user/export-user",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/caches",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/cloudfoundryapplication",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/conditions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/configprops",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/decision/login",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/dev-api/druid/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/dev-api/druid/login.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/distv2/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/doc.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/docs/",
+            "code": "200",
+            "length": 15097
+          },
+          {
+            "url": "http://127.0.0.1:19313/docs/",
+            "code": "200",
+            "length": 15097
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/login.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/druid/websession.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/dubbo-provider/distv2/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/dump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/entity/all",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/env.css",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/env/(name)",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/eureka",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/flyway",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/auditevents",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/beans",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/conditions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/configprops",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/health",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/heapdump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/httptrace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/hystrix.stream",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/info",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/jolokia",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/logfile",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/loggers",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/mappings",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/metrics",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/scheduledtasks",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/threaddump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/actuator/trace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/gateway/routes",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/graphql",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/health",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/heap",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/heap.hprof",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/heap.hprof.gz",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/heapdump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/heapdump.hprof",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/heapdump.hprof.gz",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/heapdump.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/httptrace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/hystrix",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/hystrix.stream",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/info",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/integrationgraph",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/intergrationgraph",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/jeecg/swagger",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/jeecg/swagger-ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/jeecg/swagger/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/jolokia",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/jolokia/list",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/libs/swaggerui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/libs/swaggerui/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/liquibase",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/list",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/logfile",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/loggers",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/mappings",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/metrics",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/auditevents",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/beans",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/conditions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/configprops",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/health",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/heapdump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/httptrace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/hystrix.stream",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/info",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/jolokia",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/loggers",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/mappings",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/metrics",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/scheduledtasks",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/monitor/threaddump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/nacos",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/portal/conf/config.properties",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/portal/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/portal/env/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/prod-api/actuator",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/prod-api/druid/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/prod-api/druid/login.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/prometheus",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/refresh",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/scheduledtasks",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/sessions",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/shutdown",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/spring-security-oauth-resource/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/spring-security-rest/api/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/static/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/sw/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-dubbo/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-resources",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-resources/configuration/security",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-resources/configuration/security/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-resources/configuration/ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-resources/configuration/ui/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui.html#/api-memory-controller",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui.html/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui.html;",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui/html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger-ui/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger.yml",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/codes",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/doc.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/static/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/ui",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/ui/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/ui/index",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/v1/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/swagger/v2/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/system/druid/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/system/druid/webseesion.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/template/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/threaddump",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/trace",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/uc/env",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/user/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/user/swagger-ui.html/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/users",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.0",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.0/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.1",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.1/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.1/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.1;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.2",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.2/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.2/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.2;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.3",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.3/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.3/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.3;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.4/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.4/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.4;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.5/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.5/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.5;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.6/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.6/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.6;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.7/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.7/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.7;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.8/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.8/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.8;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.9/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.9/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.9;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1.x/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1/api-docs/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1/swagger-resources",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v1/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.0",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.0/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.0/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.0;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.1",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.1/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.1/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.1;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.2",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.2/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.2/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.2;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.3",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.3/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.3/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2.3;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2/api-docs/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2/swagger-resources",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2/test/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v2;%252Ftest/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3.0",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3.0/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3.1",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3.2",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3.3",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3/api-docs/",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3/swagger-resources",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3/swagger.json",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3/test/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3;%0A/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v3;%252Ftest/api-docs",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v4.0",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v4.0/swagger-ui.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v4.1",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v4.2",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/v4.3",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/version",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/webjars/springfox-swagger-ui/springfox.js",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/webjars/springfox-swagger-ui/springfox.js?v=2.9.2",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/webjars/springfox-swagger-ui/swagger-ui-bundle.js",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/webjars/springfox-swagger-ui/swagger-ui-bundle.js?v=2.9.2",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/webjars/springfox-swagger-ui/swagger-ui-standalone-preset.js",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/webjars/springfox-swagger-ui/swagger-ui-standalone-preset.js?v=2.9.2",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/webpage/system/druid/index.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/webpage/system/druid/websession.html",
+            "code": "404",
+            "length": 544
+          },
+          {
+            "url": "http://127.0.0.1:19313/webroot/decision/login",
+            "code": "404",
+            "length": 544
+          }
+        ],
+        "fail_reasons": {},
+        "soft_removed": 0,
+        "baseline": "基线 /__ruoyi_scan_soft404_probe___0ec67d731ce349aebb657a2edbd06b37/does-not-exist-0ec67d731ce349aebb657a2edbd06b37.txt 返回 404，状态码可信",
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "部门树越权访问",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个没有 system:dept:list 权限的普通账号）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "重置密码页数据权限绕过",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个持有 system:user:resetPwd 权限、但数据范围不含目标用户的普通账号）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": ".env 配置文件泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/.env",
+      "evidence": "状态码=404",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/.env"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": ".git 源码泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/.git/HEAD",
+      "evidence": "状态码=404, 未检测到 .git 泄露特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/.git/HEAD"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Cloud Nacos 配置泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/nacos/v1/cs/configs?dataId=&group=&pageSize=1",
+      "evidence": "状态码=404，响应未含 Nacos 配置列表特征（pageItems/configs）或明文配置关键字；已知 dataId 兜底探测未命中",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/nacos/v1/cs/configs?dataId=&group=&pageSize=1"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Cloud Config 配置未授权读取",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/application/default",
+      "evidence": "未发现非空 propertySources",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/application/default"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "CORS 跨域配置不当",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/",
+      "evidence": "未反射 Origin, ACAO=(无)",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "IDE/SCM 残留文件泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/",
+      "evidence": "未发现 IDE/SCM 残留文件；基线 /__ruoyi_scan_soft404_probe___9e1878e1e59c47a98b27077f285ea9f9/does-not-exist-9e1878e1e59c47a98b27077f285ea9f9.txt 返回 404，状态码可信",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi Swagger 未授权访问",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/",
+      "evidence": "Swagger/Doc 路径未公开",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Admin 未授权访问",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/",
+      "evidence": "未发现 SBA 未授权端点",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Swagger API 文档泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/",
+      "evidence": "未发现公开的 Swagger/OpenAPI/Knife4j 文档端点（Druid 由未授权访问插件单独判定）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "备份文件泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/",
+      "evidence": "未发现可访问的备份/交换文件；基线 /__ruoyi_scan_soft404_probe___8ee86b239342478898e29622422ab9a7/does-not-exist-8ee86b239342478898e29622422ab9a7.txt 返回 404，状态码可信",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22947 Spring Cloud Gateway 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/actuator/gateway/routes/ruoyi-scan-probe-f2c9d6d1",
+      "evidence": "响应未含 Gateway RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/actuator/gateway/routes/ruoyi-scan-probe-f2c9d6d1"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22963 Spring Cloud Function 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/functionRouter",
+      "evidence": "响应未含 Cloud Function RCE 特征（可能未部署或已修复）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/functionRouter"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "brute",
+      "name": "Druid 弱口令爆破",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/druid/submitLogin",
+      "evidence": "全部组合未命中 success",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/druid/submitLogin"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "HTTP 方法探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/",
+      "evidence": "Allow=GET, HEAD, OPTIONS（信息级发现，TRACE 未回显请求报文）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "MinIO 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/minio/health/live",
+      "evidence": "健康检查返回 HTTP 404 且无 MinIO 专有特征（Server/X-Amz/正文），未发现 MinIO 服务",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/minio/health/live"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Nacos 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/nacos/v1/auth/users?pageNo=1&pageSize=10",
+      "evidence": "HTTP 404 端点不存在；服务列表接口：HTTP 404",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/nacos/v1/auth/users?pageNo=1&pageSize=10"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RocketMQ Dashboard 未授权",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/rocketmq-console-ng/",
+      "evidence": "4 个 dashboard 路径均未命中 RocketMQ 控制台特征（最后探测 http://127.0.0.1:19313/rocketmq-console-ng/）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/rocketmq-console-ng/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Plus 定时任务未授权",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/prod-api/monitor/job/list?pageNum=1&pageSize=10",
+      "evidence": "HTTP 404 / Content-Type=text/html;charset=utf-8，非未授权业务 JSON",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/prod-api/monitor/job/list?pageNum=1&pageSize=10"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Plus 认证接口探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/auth/login",
+      "evidence": "HTTP 404",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/auth/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "Shiro 框架指纹（rememberMe）",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/login",
+      "evidence": "未检测到 Shiro rememberMe 特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator /mappings 路由映射泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/actuator/mappings",
+      "evidence": "/actuator/mappings 不可达或需认证（404/401）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/actuator/mappings"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator /trace 请求历史泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/actuator/trace",
+      "evidence": "响应未含 /trace 泄露特征（端点不可达或已修复）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/actuator/trace"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator H2 Console 未授权 JNDI RCE",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/h2-console",
+      "evidence": "H2 Console 不可达或已修复（404/401）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/h2-console"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator Jolokia MLet 链远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/actuator/jolokia/list",
+      "evidence": "响应未含 Jolokia MLet 链特征（端点不可达或已修复）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/actuator/jolokia/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator Jolokia 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/actuator/jolokia",
+      "evidence": "响应未含 Jolokia RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/actuator/jolokia"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator env 配置覆盖 RCE",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/actuator/env",
+      "evidence": "响应未含 env 配置 RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/actuator/env"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator heapdump 敏感信息泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/actuator/heapdump",
+      "evidence": "heapdump 端点不可达或需认证（404/401）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/actuator/heapdump"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/actuator",
+      "evidence": "/actuator 不可达（404 或非 JSON 响应）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/actuator"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Spring Data REST 信息泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/api",
+      "evidence": "未发现 Data REST 端点",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/api"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Thymeleaf/SpEL 模板注入",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/__${7*7}__::.x",
+      "evidence": "所有候选路径均无求值结果 49",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/__${7*7}__::.x"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "任意文件上传",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/common/upload",
+      "evidence": "响应非 JSON（疑似已鉴权拦截）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/common/upload"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "任意文件读取",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/common/download/resource?resource=/profile/../../../../../../../windows/win.ini",
+      "evidence": "已尝试 Linux(/etc/passwd) 与 Windows(win.ini) 载荷，响应均未含真实系统文件特征：Linux（/etc/passwd）: 未见文件特征；Windows（win.ini）: 未见文件特征 | HTTP 404 路径被拦截或端点不存在",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/common/download/resource?resource=/profile/../../../../../../../windows/win.ini"
+        },
+        "sources": [],
+        "hit_count": 2,
+        "urls": [
+          "http://127.0.0.1:19313/common/download/resource?resource=../../../windows/win.ini"
+        ]
+      }
+    },
+    {
+      "kind": "info",
+      "name": "未授权访问（批量）",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/",
+      "evidence": "Spring Actuator env:SAFE(响应非 JSON); Druid 监控:SAFE(无特征关键字 HTTP 404); Swagger UI:SAFE(无特征关键字 HTTP 404); 后台用户列表:SAFE(响应非 JSON)",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "目录遍历探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19313/",
+      "evidence": "未发现开启目录列表的路径",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19313/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    }
+  ]
+}

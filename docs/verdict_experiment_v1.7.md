@@ -7,7 +7,7 @@
 
 ## 数据集
 
-- 报告目录：`artifacts/blind_v4`（仅匿名报告：True）
+- 报告目录：`data/verdict_experiment/blind_v4`（仅匿名报告：True）
 - GT 站点：30，可评估：27
 - 评估条目：243
 - GT 标签构成：{'safe': 193, 'unknown': 39, 'vulnerable': 11}
@@ -59,33 +59,33 @@ G2（UNKNOWN→CONFIRMED）的 Precision 为 13.24%、J 为 0.5125，显著差�
 
 | 站点 | 条目 | G0 | G1 | G2 | 报告 |
 |---|---:|---:|---:|---:|---|
-| A2 | 9 | 0.000 | 0.000 | -0.889 | `artifacts/blind_v4/A2-anon/report.json` |
-| C1-1 | 9 | 1.000 | 1.000 | 1.000 | `artifacts/blind_v4/C1-1-anon/report.json` |
-| C1-2 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/C1-2-anon/report.json` |
-| C1-3 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/C1-3-anon/report.json` |
-| C1-4 | 9 | -0.222 | -0.222 | -0.222 | `artifacts/blind_v4/C1-4-anon/report.json` |
-| C2-1a | 9 | 0.875 | 0.875 | 0.875 | `artifacts/blind_v4/C2-1a-anon/report.json` |
-| C2-1b | 9 | 1.000 | 1.000 | 1.000 | `artifacts/blind_v4/C2-1b-anon/report.json` |
-| C2-2 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/C2-2-anon/report.json` |
-| C2-3 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/C2-3-anon/report.json` |
-| C3 | 9 | -0.400 | -0.400 | -0.400 | `artifacts/blind_v4/C3-anon/report.json` |
-| C4-2 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/C4-2-anon/report.json` |
-| C4-3 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/C4-3-anon/report.json` |
-| C4-4 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/C4-4-anon/report.json` |
-| C4-5 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/C4-5-anon/report.json` |
-| C4-6 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/C4-6-anon/report.json` |
-| D1 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/D1-anon/report.json` |
-| R1 | 9 | 0.000 | 0.000 | -0.889 | `artifacts/blind_v4/R1-anon/report.json` |
-| R10 | 9 | -1.000 | -1.000 | -1.000 | `artifacts/blind_v4/R10-anon/report.json` |
-| R11 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/R11-anon/report.json` |
-| R12 | 9 | 0.000 | 0.000 | -0.889 | `artifacts/blind_v4/R12-anon/report.json` |
-| R2 | 9 | 0.000 | 0.000 | -0.889 | `artifacts/blind_v4/R2-anon/report.json` |
-| R3 | 9 | 0.000 | 0.000 | -0.889 | `artifacts/blind_v4/R3-anon/report.json` |
-| R4 | 9 | 0.000 | 0.000 | -0.889 | `artifacts/blind_v4/R4-anon/report.json` |
-| R5 | 9 | 0.000 | 0.000 | -0.889 | `artifacts/blind_v4/R5-anon/report.json` |
-| R6 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/R6-anon/report.json` |
-| R7 | 9 | 0.000 | 0.000 | 0.000 | `artifacts/blind_v4/R7-anon/report.json` |
-| R9 | 9 | -1.000 | -1.000 | -1.000 | `artifacts/blind_v4/R9-anon/report.json` |
+| A2 | 9 | 0.000 | 0.000 | -0.889 | `data/verdict_experiment/blind_v4/A2-anon/report.json` |
+| C1-1 | 9 | 1.000 | 1.000 | 1.000 | `data/verdict_experiment/blind_v4/C1-1-anon/report.json` |
+| C1-2 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/C1-2-anon/report.json` |
+| C1-3 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/C1-3-anon/report.json` |
+| C1-4 | 9 | -0.222 | -0.222 | -0.222 | `data/verdict_experiment/blind_v4/C1-4-anon/report.json` |
+| C2-1a | 9 | 0.875 | 0.875 | 0.875 | `data/verdict_experiment/blind_v4/C2-1a-anon/report.json` |
+| C2-1b | 9 | 1.000 | 1.000 | 1.000 | `data/verdict_experiment/blind_v4/C2-1b-anon/report.json` |
+| C2-2 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/C2-2-anon/report.json` |
+| C2-3 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/C2-3-anon/report.json` |
+| C3 | 9 | -0.400 | -0.400 | -0.400 | `data/verdict_experiment/blind_v4/C3-anon/report.json` |
+| C4-2 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/C4-2-anon/report.json` |
+| C4-3 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/C4-3-anon/report.json` |
+| C4-4 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/C4-4-anon/report.json` |
+| C4-5 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/C4-5-anon/report.json` |
+| C4-6 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/C4-6-anon/report.json` |
+| D1 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/D1-anon/report.json` |
+| R1 | 9 | 0.000 | 0.000 | -0.889 | `data/verdict_experiment/blind_v4/R1-anon/report.json` |
+| R10 | 9 | -1.000 | -1.000 | -1.000 | `data/verdict_experiment/blind_v4/R10-anon/report.json` |
+| R11 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/R11-anon/report.json` |
+| R12 | 9 | 0.000 | 0.000 | -0.889 | `data/verdict_experiment/blind_v4/R12-anon/report.json` |
+| R2 | 9 | 0.000 | 0.000 | -0.889 | `data/verdict_experiment/blind_v4/R2-anon/report.json` |
+| R3 | 9 | 0.000 | 0.000 | -0.889 | `data/verdict_experiment/blind_v4/R3-anon/report.json` |
+| R4 | 9 | 0.000 | 0.000 | -0.889 | `data/verdict_experiment/blind_v4/R4-anon/report.json` |
+| R5 | 9 | 0.000 | 0.000 | -0.889 | `data/verdict_experiment/blind_v4/R5-anon/report.json` |
+| R6 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/R6-anon/report.json` |
+| R7 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/R7-anon/report.json` |
+| R9 | 9 | -1.000 | -1.000 | -1.000 | `data/verdict_experiment/blind_v4/R9-anon/report.json` |
 | lab-ruoyi-safe | 0 | — | — | — | 无报告，跳过 |
 | lab-ruoyi-vuln | 0 | — | — | — | 无报告，跳过 |
 | lab-spring-vuln | 0 | — | — | — | 无报告，跳过 |

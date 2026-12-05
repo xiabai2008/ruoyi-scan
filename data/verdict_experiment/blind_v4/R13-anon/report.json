@@ -1,0 +1,555 @@
+{
+  "schema": "ruoyi-scan-verdict-report-slim",
+  "site": "R13",
+  "target": "http://R13/",
+  "scan_time": "2026-11-02 14:42:20",
+  "mode": "综合扫描",
+  "results": [
+    {
+      "kind": "vuln",
+      "name": "Redis 未授权访问",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "127.0.0.1:16379",
+      "evidence": "无认证执行 INFO（响应含 redis_version）",
+      "extra": {
+        "attribution": {
+          "scope": "host",
+          "reason": "探测的是本机另一个端口（16379，站点为 19113），属宿主级资产",
+          "probe": "127.0.0.1:16379"
+        },
+        "sources": [
+          "redis_unauth"
+        ],
+        "hit_count": 1,
+        "vuln_type": "unauth"
+      }
+    },
+    {
+      "kind": "brute",
+      "name": "后台默认口令（admin/admin123）",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19113/login",
+      "evidence": "默认口令登录成功，登录入口 http://127.0.0.1:19113/login，受保护接口取到业务数据：/system/user/list 返回 rows=26 total=26（独立会话验证，凭证已脱敏）",
+      "extra": {
+        "username": "admin",
+        "password": "admin123",
+        "chain": "captcha_login",
+        "protected_data": "/system/user/list 返回 rows=26 total=26",
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": ".env 配置文件泄露",
+      "severity": "high",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/.env",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：状态码=200 但未命中环境变量关键字",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/.env"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": ".git 源码泄露",
+      "severity": "high",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/.git/HEAD",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：状态码=200, 未检测到 .git 泄露特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/.git/HEAD"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi 代码生成模块 SSTI",
+      "severity": "high",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/tool/gen/edit",
+      "evidence": "代码生成模块响应形态无法定性（HTTP 200），需人工复核",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/tool/gen/edit"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Cloud Nacos 配置泄露",
+      "severity": "high",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/nacos/v1/cs/configs?dataId=&group=&pageSize=1",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：状态码=200，响应未含 Nacos 配置列表特征（pageItems/configs）或明文配置关键字；已知 dataId 兜底探测未命中",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/nacos/v1/cs/configs?dataId=&group=&pageSize=1"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "CORS 跨域配置不当",
+      "severity": "medium",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：未反射 Origin, ACAO=(无)",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "IDE/SCM 残留文件泄露",
+      "severity": "medium",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：未发现 IDE/SCM 残留文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___e4577be59d2149d7a13d79cff7fdfda7/does-not-exist-e4577be59d2149d7a13d79cff7fdfda7.txt 返回 200 / 4305 字节），已启用内容比对",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi Swagger 未授权访问",
+      "severity": "medium",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：Swagger/Doc 路径未公开",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Swagger API 文档泄露",
+      "severity": "medium",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：未发现公开的 Swagger/OpenAPI/Knife4j 文档端点（Druid 由未授权访问插件单独判定）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "备份文件泄露",
+      "severity": "medium",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：未发现可访问的备份/交换文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___f45bc8b1b3924c9fa5c9d220920efa0a/does-not-exist-f45bc8b1b3924c9fa5c9d220920efa0a.txt 返回 200 / 4305 字节），已启用内容比对",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "brute",
+      "name": "Druid 弱口令爆破",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/druid/submitLogin",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：全部组合未命中 success",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/druid/submitLogin"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "HTTP 方法探测",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：OPTIONS 无 Allow 头，TRACE 未回显请求报文",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "MinIO 未授权访问",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/minio/",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：探测了 S3 根路径与 /minio/（最后 http://127.0.0.1:19113/minio/ 返回 HTTP 200），未出现匿名 bucket 列表特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/minio/"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Nacos 未授权访问",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/nacos/v1/auth/users?pageNo=1&pageSize=10",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：200 但响应非 JSON；服务列表接口：响应非 JSON",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/nacos/v1/auth/users?pageNo=1&pageSize=10"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "POST型报错注入（dept）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/system/dept/list",
+      "evidence": "未取得高权会话（主扫描未认证），需登录的结论已在打印前降级为 UNKNOWN。原证据：注入后未出现 MySQL 求值报错特征，且基线与注入响应一致",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/system/dept/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "POST型报错注入（role）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/system/role/list",
+      "evidence": "未取得高权会话（主扫描未认证），需登录的结论已在打印前降级为 UNKNOWN。原证据：注入后未出现 MySQL 求值报错特征，且基线与注入响应一致",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/system/role/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RocketMQ Dashboard 未授权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/rocketmq-console-ng/",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：4 个 dashboard 路径均未命中 RocketMQ 控制台特征（最后探测 http://127.0.0.1:19113/rocketmq-console-ng/）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/rocketmq-console-ng/"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "Shiro 框架指纹（rememberMe）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/",
+      "evidence": "检测到 Shiro 框架特征（rememberMe=deleteMe）。这是指纹而非漏洞判定：rememberMe 反序列化是否可利用取决于密钥，需按复现步骤人工验证",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Thymeleaf/SpEL 模板注入",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/__${7*7}__::.x",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：所有候选路径均无求值结果 49",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/__${7*7}__::.x"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "任意文件上传",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/common/upload",
+      "evidence": "请求被登录墙拦截（返回 200 登录页（会话未认证）），无法判定上传接口是否可写",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/common/upload"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "任意文件读取",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/common/download/resource?resource=/profile/../../../../../../../windows/win.ini",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：已尝试 Linux(/etc/passwd) 与 Windows(win.ini) 载荷，响应均未含真实系统文件特征：Linux（/etc/passwd）: 未见文件特征；Windows（win.ini）: 未见文件特征 | 响应被拒绝（403，无法判定是否存在）；原证据：HTTP 403 路径被拦截或端点不存在",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/common/download/resource?resource=/profile/../../../../../../../windows/win.ini"
+        },
+        "auth_wall": true,
+        "denied": true,
+        "sources": [],
+        "hit_count": 2,
+        "urls": [
+          "http://127.0.0.1:19113/common/download/resource?resource=../../../windows/win.ini"
+        ]
+      }
+    },
+    {
+      "kind": "info",
+      "name": "定时任务 RCE（未授权访问）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/monitor/job/edit",
+      "evidence": "请求被登录墙拦截（返回 200 登录页（会话未认证）），无法判定接口是否未鉴权",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/monitor/job/edit"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "定时任务调用目标未校验",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个具备 monitor:job:edit 权限的普通账号）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "未授权访问（批量）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：Spring Actuator env:SAFE(已鉴权拦截); Druid 监控:SAFE(已鉴权拦截); Swagger UI:SAFE(已鉴权拦截); 后台用户列表:SAFE(已鉴权拦截)",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "dir",
+      "name": "目录扫描",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/",
+      "evidence": "扫描 696 条，命中 4 条；剔除兜底页 664 条（与基线响应等价，非独立路径）；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___b235f39664834d6d96c5fbfc6991f76a/does-not-exist-b235f39664834d6d96c5fbfc6991f76a.txt 返回 200 / 4305 字节），已启用内容比对",
+      "extra": {
+        "hits": [
+          {
+            "url": "http://127.0.0.1:19113/log/view?filename=/etc/passwd&base=../../../../../../../../../../",
+            "code": "403",
+            "length": 690
+          },
+          {
+            "url": "http://127.0.0.1:19113/log/view?filename=/windows/win.ini&base=../../../../../../../../../../",
+            "code": "403",
+            "length": 690
+          },
+          {
+            "url": "http://127.0.0.1:19113/manage/log/view?filename=/etc/passwd&base=../../../../../../../../../../",
+            "code": "403",
+            "length": 690
+          },
+          {
+            "url": "http://127.0.0.1:19113/manage/log/view?filename=/windows/win.ini&base=../../../../../../../../../../",
+            "code": "403",
+            "length": 690
+          }
+        ],
+        "fail_reasons": {},
+        "soft_removed": 664,
+        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___b235f39664834d6d96c5fbfc6991f76a/does-not-exist-b235f39664834d6d96c5fbfc6991f76a.txt 返回 200 / 4305 字节），已启用内容比对",
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "目录遍历探测",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19113/",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定；原证据：未发现开启目录列表的路径",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19113/"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "部门树越权访问",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个没有 system:dept:list 权限的普通账号）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "重置密码页数据权限绕过",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个持有 system:user:resetPwd 权限、但数据范围不含目标用户的普通账号）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    }
+  ]
+}
