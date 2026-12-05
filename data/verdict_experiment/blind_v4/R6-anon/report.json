@@ -1,0 +1,514 @@
+{
+  "schema": "ruoyi-scan-verdict-report-slim",
+  "site": "R6",
+  "target": "http://R6/",
+  "scan_time": "2026-11-02 14:34:13",
+  "mode": "综合扫描",
+  "results": [
+    {
+      "kind": "vuln",
+      "name": ".git 源码泄露",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19106/.git/HEAD",
+      "evidence": "状态码=200, 响应为 .git/HEAD 引用(ref: refs/...)",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/.git/HEAD"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "brute",
+      "name": "Druid 弱口令爆破",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19106/prod-api/druid/submitLogin",
+      "evidence": "命中 success，用户名=ruoyi 密码=123456",
+      "extra": {
+        "username": "ruoyi",
+        "password": "123456",
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/druid/submitLogin"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "vuln",
+      "name": "Redis 未授权访问",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "127.0.0.1:16379",
+      "evidence": "无认证执行 INFO（响应含 redis_version）",
+      "extra": {
+        "attribution": {
+          "scope": "host",
+          "reason": "探测的是本机另一个端口（16379，站点为 19106），属宿主级资产",
+          "probe": "127.0.0.1:16379"
+        },
+        "sources": [
+          "redis_unauth"
+        ],
+        "hit_count": 1,
+        "vuln_type": "unauth"
+      }
+    },
+    {
+      "kind": "brute",
+      "name": "后台默认口令（admin/admin123）",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19106/prod-api/login",
+      "evidence": "默认口令登录成功，登录入口 http://127.0.0.1:19106/prod-api/login，受保护接口取到业务数据：/system/user/list 返回 rows=10 total=32（独立会话验证，凭证已脱敏）",
+      "extra": {
+        "username": "admin",
+        "password": "admin123",
+        "chain": "captcha_login",
+        "protected_data": "/system/user/list 返回 rows=10 total=32",
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "vuln",
+      "name": "CORS 跨域配置不当",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19106/prod-api/",
+      "evidence": "Origin 完全反射（GET 响应）, ACAO=https://evil.example.com, ACAC=",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "vuln",
+      "name": "RuoYi Swagger 未授权访问",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19106/prod-api/swagger-ui/index.html",
+      "evidence": "/swagger-ui/index.html 可未授权访问",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/swagger-ui/index.html"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "vuln",
+      "name": "Swagger API 文档泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19106/prod-api/",
+      "evidence": "发现 2 个 API 文档端点: /v3/api-docs, /v3/api-docs/swagger-config",
+      "extra": {
+        "paths": [
+          "/v3/api-docs",
+          "/v3/api-docs/swagger-config"
+        ],
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi 代码生成模块 SSTI",
+      "severity": "high",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19106/prod-api/tool/gen/edit",
+      "evidence": "代码生成编辑器可达（HTTP 200，业务 JSON={'msg': '请求访问：/tool/gen/edit，认证失败，无法访问系统资源', 'code': 401}），但未执行模板求值探针，SSTI 未能证实，需人工复核",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/tool/gen/edit"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "dir",
+      "name": "目录扫描",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19106/prod-api/",
+      "evidence": "扫描 696 条，命中 26 条；剔除兜底页 670 条（与基线响应等价，非独立路径）；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___29b24757f4f1475ab665d5b3c38c70f9/does-not-exist-29b24757f4f1475ab665d5b3c38c70f9.txt 返回 200 / 192 字节），已启用内容比对",
+      "extra": {
+        "hits": [
+          {
+            "url": "http://127.0.0.1:19106/prod-api/",
+            "code": "200",
+            "length": 42
+          },
+          {
+            "url": "http://127.0.0.1:19106/prod-api/#/wallboard",
+            "code": "200",
+            "length": 42
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/prod-api/druid/login.html",
+            "code": "200",
+            "length": 3819
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/swagger-ui/index.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/swagger-ui/index.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/prod-api/swagger-ui/index.html",
+            "code": "200",
+            "length": 734
+          },
+          {
+            "url": "http://127.0.0.1:19106/prod-api/v3/api-docs",
+            "code": "200",
+            "length": 64348
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/index.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/prod-api/druid/login.html",
+            "code": "200",
+            "length": 3819
+          },
+          {
+            "url": "http://127.0.0.1:19106/druid/login.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/swagger-ui/index.html",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/swagger-ui/index.html#/api-memory-controller",
+            "code": "200",
+            "length": 12992
+          },
+          {
+            "url": "http://127.0.0.1:19106/prod-api/swagger-ui/index.html",
+            "code": "200",
+            "length": 734
+          },
+          {
+            "url": "http://127.0.0.1:19106/prod-api/v3/api-docs",
+            "code": "200",
+            "length": 64348
+          }
+        ],
+        "fail_reasons": {},
+        "soft_removed": 670,
+        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___29b24757f4f1475ab665d5b3c38c70f9/does-not-exist-29b24757f4f1475ab665d5b3c38c70f9.txt 返回 200 / 192 字节），已启用内容比对",
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": ".env 配置文件泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/.env",
+      "evidence": "状态码=200 但未命中环境变量关键字",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/.env"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Cloud Nacos 配置泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/nacos/v1/cs/configs?dataId=&group=&pageSize=1",
+      "evidence": "状态码=200，响应未含 Nacos 配置列表特征（pageItems/configs）或明文配置关键字；已知 dataId 兜底探测未命中",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/nacos/v1/cs/configs?dataId=&group=&pageSize=1"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "IDE/SCM 残留文件泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/",
+      "evidence": "未发现 IDE/SCM 残留文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___ada9af82a8804fce9686ed13215b91fc/does-not-exist-ada9af82a8804fce9686ed13215b91fc.txt 返回 200 / 12992 字节），已启用内容比对",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "备份文件泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/",
+      "evidence": "未发现可访问的备份/交换文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___cb5532fa489641669ba9750c96402584/does-not-exist-cb5532fa489641669ba9750c96402584.txt 返回 200 / 12992 字节），已启用内容比对",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "HTTP 方法探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/",
+      "evidence": "OPTIONS 无 Allow 头，TRACE 未回显请求报文",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "MinIO 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/minio/",
+      "evidence": "探测了 S3 根路径与 /minio/（最后 http://127.0.0.1:19106/prod-api/minio/ 返回 HTTP 200），未出现匿名 bucket 列表特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/minio/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Nacos 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/nacos/v1/auth/users?pageNo=1&pageSize=10",
+      "evidence": "200 但JSON 无用户列表；服务列表接口：JSON 无服务列表",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/nacos/v1/auth/users?pageNo=1&pageSize=10"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "RocketMQ Dashboard 未授权",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/rocketmq-console-ng/",
+      "evidence": "4 个 dashboard 路径均未命中 RocketMQ 控制台特征（最后探测 http://127.0.0.1:19106/prod-api/rocketmq-console-ng/）",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/rocketmq-console-ng/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "Shiro 框架指纹（rememberMe）",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/login",
+      "evidence": "未检测到 Shiro rememberMe 特征",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "Thymeleaf/SpEL 模板注入",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/__${7*7}__::.x",
+      "evidence": "所有候选路径均无求值结果 49",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/__${7*7}__::.x"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "info",
+      "name": "未授权访问（批量）",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/",
+      "evidence": "Spring Actuator env:SAFE(已鉴权拦截); Druid 监控:SAFE(无特征关键字 HTTP 200); Swagger UI:SAFE(无特征关键字 HTTP 200); 后台用户列表:SAFE(已鉴权拦截)",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    },
+    {
+      "kind": "recon",
+      "name": "目录遍历探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/",
+      "evidence": "未发现开启目录列表的路径",
+      "extra": {
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/"
+        },
+        "sources": [],
+        "hit_count": 1
+      }
+    }
+  ]
+}

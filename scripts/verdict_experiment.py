@@ -20,9 +20,13 @@
 
 数据集
 ======
-  - data/verdict_experiment_gt.json：29 个 GT 站（当前 27 个有 GT 文件）+ 3 个
-    签名靶场 baseline 归一化后的 (site, plugin, gt_label) 表。
-  - artifacts/blind_v4/*-anon/report.json：默认只取匿名报告，与 GT 的匿名视角一致。
+  - data/verdict_experiment_gt.json：GT 站 + 3 个签名靶场 baseline 归一化后的
+    (site, plugin, gt_label) 表。
+  - data/verdict_experiment/blind_v4/*-anon/report.json：入库的精简匿名报告集
+    （v2.1 起随仓库分发，干净 clone 可复跑）。默认只取匿名报告，与 GT 的匿名
+    视角一致。
+  - 回退：data/ 下没有报告集时使用 artifacts/blind_v4（既有本地工作流不破）。
+  - data/verdict_experiment/gt_compare.py：GT→插件映射辅助脚本，`--build-gt` 用。
 """
 
 from __future__ import annotations
@@ -44,7 +48,12 @@ from common.models import STATUS_UNKNOWN, ScanResult, UnknownReason  # noqa: E40
 from core.orchestrator import fill_unknown_reasons  # noqa: E402
 
 GT_PATH = REPO / "data" / "verdict_experiment_gt.json"
-GT_DIR = REPO / "artifacts" / "blind_v2" / "gt"
+DATA_DIR = REPO / "data" / "verdict_experiment"
+# 入库数据集优先；缺失时回退到工作区的 artifacts/（两条路径都不存在才报错）
+GT_DIR = DATA_DIR / "gt"
+LEGACY_GT_DIR = REPO / "artifacts" / "blind_v2" / "gt"
+REPORTS_DIR = DATA_DIR / "blind_v4"
+LEGACY_REPORTS_DIR = REPO / "artifacts" / "blind_v4"
 BASELINE_PATH = REPO / "data" / "acceptance_baseline.json"
 
 LABEL_VULN = "vulnerable"
@@ -60,12 +69,24 @@ _VARIANT_SUFFIX = re.compile(
 # ─────────────────────────────────────────────────────────────
 # GT 表构建
 # ─────────────────────────────────────────────────────────────
+def _resolve_gt_dir() -> Path:
+    """GT 原始探测记录目录：入库的 data/ 优先，其次工作区 artifacts/。"""
+    return GT_DIR if GT_DIR.is_dir() else LEGACY_GT_DIR
+
+
+def _resolve_reports_dir() -> Path:
+    """匿名报告集目录：入库的 data/ 优先，其次工作区 artifacts/。"""
+    return REPORTS_DIR if REPORTS_DIR.is_dir() else LEGACY_REPORTS_DIR
+
+
 def _load_gt_compare() -> Any:
-    """只读复用 artifacts/blind_v2/gt_compare.py 的 GT→插件映射与判定逻辑。"""
-    path = GT_DIR.parent / "gt_compare.py"
+    """只读复用 gt_compare.py 的 GT→插件映射与判定逻辑。"""
+    path = _resolve_gt_dir().parent / "gt_compare.py"
     spec = importlib.util.spec_from_file_location("_gt_compare_ref", path)
     if spec is None or spec.loader is None:
-        raise SystemExit(f"[ERROR] 无法加载 {path}")
+        raise SystemExit(
+            f"[ERROR] 无法加载 {path}（需要 data/verdict_experiment/gt_compare.py 或 artifacts/blind_v2/gt_compare.py）"
+        )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -80,12 +101,13 @@ def _merge_label(old: str, new: str) -> str:
 
 
 def build_gt_table() -> Dict[str, Any]:
-    if not GT_DIR.is_dir():
-        raise SystemExit(f"[ERROR] GT 目录不存在：{GT_DIR}")
+    gt_dir = _resolve_gt_dir()
+    if not gt_dir.is_dir():
+        raise SystemExit(f"[ERROR] GT 目录不存在：{GT_DIR} 与 {LEGACY_GT_DIR} 都没有")
     ref = _load_gt_compare()
     entries: Dict[Tuple[str, str], Dict[str, Any]] = {}
 
-    for gf in sorted(GT_DIR.glob("*.json")):
+    for gf in sorted(gt_dir.glob("*.json")):
         data = json.loads(gf.read_text(encoding="utf-8"))
         tag = data.get("tag", "")
         if not tag:
@@ -106,7 +128,7 @@ def build_gt_table() -> Dict[str, Any]:
                     {"site": tag, "plugin": plugin, "gt_label": label, "sources": []},
                 )
                 rec["gt_label"] = _merge_label(rec["gt_label"], label)
-                rec["sources"].append(f"artifacts/blind_v2/gt/{gf.name}#{gt_id}")
+                rec["sources"].append(f"{_rel(gf)}#{gt_id}")
 
     # 三个签名靶场：expected=漏洞；allowed=容忍（unknown，排除出混淆矩阵）；
     # safe 靶场 expected_safe_all=true 时把全部插件标为 safe（用于误报门禁）。
@@ -479,7 +501,11 @@ def render_markdown(result: Dict[str, Any]) -> str:
 def main(argv: List[str]) -> int:
     parser = argparse.ArgumentParser(description="Ruoyi-Scan 三态/二态对照实验")
     parser.add_argument("--gt", default=str(GT_PATH), help="GT 表路径")
-    parser.add_argument("--reports-dir", default=str(REPO / "artifacts" / "blind_v4"))
+    parser.add_argument(
+        "--reports-dir",
+        default="",
+        help="匿名报告集目录（默认 data/verdict_experiment，缺失时回退 artifacts/blind_v4）",
+    )
     parser.add_argument("--all-variants", action="store_true", help="包含 auth/surface 等非匿名报告")
     parser.add_argument("--build-gt", action="store_true", help="重建 GT 表")
     parser.add_argument("--emit", default="", help="输出 Markdown 路径")
@@ -509,7 +535,9 @@ def main(argv: List[str]) -> int:
         print("[ERROR] GT 表存在非法 gt_label", file=sys.stderr)
         return 1
 
-    result = evaluate(gt, Path(args.reports_dir), anon_only=not args.all_variants)
+    result = evaluate(
+        gt, Path(args.reports_dir) if args.reports_dir else _resolve_reports_dir(), anon_only=not args.all_variants
+    )
     if result["dataset"]["sites_evaluated"] == 0:
         print("[ERROR] 没有任何站点可评估（报告集与 GT 站点不匹配）", file=sys.stderr)
         return 1

@@ -164,6 +164,11 @@ jobs:
         run: python tests/regression_ruoyi.py
       - name: Regression spring
         run: python tests/regression_spring.py
+      - name: 三态实验可复跑（v2.1 A1）
+        # v2.1 之前 `--check` 只在有 artifacts/blind_v4 的机器上能过：报告集被
+        # .gitignore:121 排除，干净 clone 上直接退出码 1，实验数字无法复现。
+        # 数据集已入库到 data/verdict_experiment/，此步是「可复现」的门禁。
+        run: python scripts/verdict_experiment.py --check
       - name: Upload coverage to Codecov
         if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
