@@ -461,6 +461,16 @@ def dispatch(path, method):
     # 未授权访问批量端点
     if path == "/actuator/env":
         if vuln:
+            # 写端点默认关闭时，真实 Spring Boot 对 POST /actuator/env 返回 405
+            # （management.endpoint.env.post.enabled=false 是默认值）。靶场此前对
+            # 任意方法都回同一份 env JSON，于是"读得到"被 actuator_env_rce 判成
+            # "写得进"——v2.1 #122 给若依站补跑 plugins.spring 后立刻暴露为误报。
+            # 只对 GET 返回 env 结构，语义与真实部署一致：未授权可读，但不可写。
+            if method == "POST":
+                return json_body(
+                    {"timestamp": "2026-09-17 10:00:00", "status": 405, "error": "Method Not Allowed"},
+                    405,
+                )
             # 真实 Spring Boot /actuator/env 结构：systemProperties / systemEnvironment /
             # server.ports 是标准属性源，应用配置项带 origin。假装成漏洞不能靠省略这些字段，
             # 否则「结构复核」会把不真实的正样本判成 SAFE（2026-11-16 C3 蜜罐修正）。

@@ -23,7 +23,12 @@
 修复
 ====
 `core/orchestrator.py` 增加弱证据扩展：cms 非空但置信度 ≤ 0.5 时，
-保留原包并补加载 ruoyi / spring / jeecgboot。强证据（> 0.5）行为不变。
+保留原包并补加载 ruoyi / spring / jeecgboot。
+
+v2.1 #122 追加：强证据下也有一个整包漏扫——`cms=ruoyi`（置信度 1.0）时只加载
+`plugins.ruoyi`，而若依本身就是 Spring Boot 应用，Actuator / Jolokia / Gateway
+端点连探都不探。R7 实测 `/prod-api/actuator/env` 返回 35KB 真实 env，GT 只能记
+MISSING。现改为：cms ∈ {ruoyi, jeecgboot, yudao} 时始终并跑 `plugins.spring`。
 """
 
 import os
@@ -34,6 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common.models import FingerprintResult  # noqa: E402
 from core.orchestrator import (  # noqa: E402
     _EXPANDED_PACKAGES,
+    _SPRING_BASED_CMS,
     _WEAK_FINGERPRINT_CONFIDENCE,
     _is_weak_fingerprint,
 )
@@ -106,3 +112,41 @@ def test_expanded_packages_loadable():
     for pkg in _EXPANDED_PACKAGES:
         bundle = load_plugins(pkg)
         assert bundle, f"{pkg} 加载不出任何插件"
+
+
+# ── 强指纹下的 Spring 包并跑（v2.1 #122）────────────────────
+
+
+def test_spring_based_cms_are_listed():
+    """若依 / Jeecg / 芋道都是 Spring Boot 应用，必须都在并跑名单里。"""
+    assert set(_SPRING_BASED_CMS) == {"ruoyi", "jeecgboot", "yudao"}
+
+
+def test_strong_ruoyi_also_loads_spring_package():
+    """cms=ruoyi 置信度 1.0（强证据）时，Actuator 类插件仍必须进候选。
+
+    修前 R7 的 plugin 列表里根本没有 plugins.spring，Actuator 结果只能是 MISSING。
+    """
+    from core.loader import load_plugins
+    from core.orchestrator import ScanOrchestrator
+
+    ruoyi = load_plugins("plugins.ruoyi")
+    events = []
+    merged = ScanOrchestrator()._merge_spring_package(
+        ruoyi, _fp("ruoyi", 1.0), lambda t, p: events.append((t, p)), "task-1"
+    )
+    spring = set(load_plugins("plugins.spring"))
+    assert not (spring - set(merged)), "强指纹命中若依时 plugins.spring 被整包跳过"
+    assert len(merged) == len(set(merged)), "并包不能产生重复插件类"
+    assert events and events[0][0] == "plugin_fallback"
+
+
+def test_merge_spring_package_is_idempotent():
+    """已有 spring 插件时再并一次不能翻倍（弱证据路径可能与这里叠加）。"""
+    from core.loader import load_plugins
+    from core.orchestrator import ScanOrchestrator
+
+    base = load_plugins("plugins.ruoyi") + load_plugins("plugins.spring")
+    merged = ScanOrchestrator()._merge_spring_package(base, _fp("yudao", 1.0), lambda *a: None, "task-2")
+    assert len(merged) == len(set(merged))
+    assert len(merged) == len(base)
