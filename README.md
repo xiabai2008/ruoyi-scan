@@ -279,7 +279,7 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 ## 项目定位
 
 - **作者**：XIABAI
-- **版本**：2.0.0
+- **版本**：2.1.0
 - **仓库**：https://github.com/xiabai2008/Ruoyi-Scan
 - **技术栈**：Python 3.8+ / requests / FastAPI / Docker
 - **许可**：MIT License
@@ -296,7 +296,7 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 | `plugins/jeecgboot/` | JeecgBoot 拓展框架插件包（8 个插件，首个非若依框架拓展实证） |
 | `plugins/yudao/` | 芋道 yudao 插件包（2 个插件：租户列表未授权、Druid 监控未授权；真实 Y1 站验证） |
 | 指纹识别 | favicon hash + 特征路径 + 关键字，多 CMS 数据驱动 + 若依变体细分 |
-| 组件版本检测 | 20 个 Java 组件（fastjson/SpringBoot/Shiro/Nacos/Log4j/Tomcat/Jenkins/Grafana 等）版本比对 CVE 映射（`--components`） |
+| 组件版本检测 | 37 个组件（fastjson/SpringBoot/Shiro/Nacos/Log4j/Tomcat 等 Java 中间件 + nginx/phpMyAdmin/Confluence 等常见组件）版本比对 CVE 映射（`--components`） |
 | 三态判定 | CONFIRMED（确认存在）/ SAFE（确认不存在）/ UNKNOWN（无法判定） |
 | WAF 绕过 | 11 种绕过策略 + 对抗型传输层（Scrapling）兜底 + 三态判定保护矩阵 + 成功率追踪 |
 | 对抗型传输层 | `--adversarial-transport` —— Scrapling 指纹伪装 / 隐身浏览器解 CF/JS 挑战（`[adversarial]` 可选依赖，见下文） |
@@ -377,7 +377,7 @@ ruoyi-scan -p http://target:8080/
 - **已有 Python、想离线装包**：下载最新 `.whl`，然后：
 
   ```bash
-  pip install ruoyi_scan-2.0.0-py3-none-any.whl
+  pip install ruoyi_scan-2.1.0-py3-none-any.whl
   ```
 
 ### 方式三：源码安装

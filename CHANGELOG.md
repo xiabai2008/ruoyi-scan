@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-05
+
 ### Fixed
 - **Tauri 双端版本漂移阻断桌面发布**：Dependabot 把 `@tauri-apps/api` / `@tauri-apps/cli`
   升到 2.13.0，Rust `tauri` 仍是 2.12.7，`tauri build` 在版本检查阶段直接失败。
@@ -121,6 +123,12 @@
 - **lab/ / tools/ / build/ 显式豁免**：这些非分发代码会被 import 链带进 strict 检查
   （`lib/ai_validate.py` 会把 `lab/server.py` 的 85 个错误一起带进来），豁免范围写进配置，
   而不是靠「恰好没被 import 到」来保证它们不出现。
+- **发布工程落地（v2.1 D / #117）**：5 个版本位统一到 **2.1.0**；`release-notes/v2.1.0.md`
+  由开发期草稿转为正式发布说明；新增 `docs/MIGRATION_2.1.md`（本版无破坏性变更，只含 v3.0
+  预告）；验收基线 `1.0.8 → 1.0.9`——在 v2.1 代码上重跑三座签名靶场（ruoyi vuln / ruoyi safe /
+  spring vuln），CONFIRMED 集合与基线完全一致、safe 零误报，故 `expected_confirmed` /
+  `allowed_confirmed` 无需增删。Tauri 签名与 `latest.json` / `version.json` 由 tag 触发的
+  `desktop-release.yml` 生成，私钥只在仓库 Secret。
 
 ### Added
 - **UNKNOWN 一键「带条件重扫」闭环**（v2.1 A4 / #123）：报告逐条给出的
