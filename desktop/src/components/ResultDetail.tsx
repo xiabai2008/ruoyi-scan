@@ -36,9 +36,20 @@ export function ResultDetail({ item, onClose }: { item: ScanResultItem; onClose:
       }
     >
       {item.status === "UNKNOWN" ? (
-        <div className="note">
+        <div className="note" data-testid="unknown-next-action">
           <Icon n="question" s={16} />
-          <b>为什么是待定：</b>响应里没有拿到可复现的证据，需要人工复核。
+          <b>为什么是待定：</b>
+          {item.next_action ? item.next_action : "响应里没有拿到可复现的证据，需要人工复核。"}
+          {item.next_action_flag ? (
+            <span className="mono" style={{ marginLeft: 8 }}>
+              {item.next_action_flag}
+            </span>
+          ) : null}
+          {item.unknown_reason ? (
+            <span className="muted" style={{ marginLeft: 8 }}>
+              （原因码 {item.unknown_reason}）
+            </span>
+          ) : null}
         </div>
       ) : null}
 
