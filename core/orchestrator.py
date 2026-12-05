@@ -173,6 +173,43 @@ def _is_weak_fingerprint(fp_result: Any) -> bool:
     return conf <= _WEAK_FINGERPRINT_CONFIDENCE
 
 
+def _apply_auth_login(req: ScanRequest) -> None:
+    """把 req.auth_login（user:pass）换成真实会话并回写 auth / auth_status（原地修改）。
+
+    为什么在编排器而不是 HTTP 路由：登录要做验证码 OCR + 多次请求，慢目标能到数秒，
+    在 async 路由里跑会卡住整个 API 事件循环。放到扫描线程后，前端提交立刻返回
+    task_id，进度照常通过 WS 推送。
+
+    显式 Cookie（req.auth）优先：用户已经抓到了会话，就不该再用口令赌一次登录。
+    凭据只留在 req 上（ScanTask.to_dict() 不暴露），不写报告、不写日志。
+    """
+    login = (req.auth_login or "").strip()
+    if not login or req.auth:
+        return
+    if ":" not in login:
+        # schema 已经拦过一次；这里是程序化调用（不经 pydantic）的兜底
+        req.auth_status = "failed"
+        return
+    user, _, password = login.partition(":")
+    try:
+        from lib.auth_inject import auto_login
+
+        # verbose=False：登录链的终端输出里含用户名，API 侧不该把凭据写进 stdout
+        config = auto_login(req.target, user, password, verbose=False)
+    except Exception:
+        logger.debug("API 侧口令登录失败", exc_info=True)
+        req.auth_status = "failed"
+        return
+    cookies = config.get("cookies") or {}
+    headers = config.get("headers") or {}
+    if not cookies and not headers:
+        # 登录链明确报「需要二次验证」时保留该状态，报告据此区分「口令错」与「测不了」
+        req.auth_status = str(config.get("auth_status") or "failed")
+        return
+    req.auth = {"cookies": dict(cookies), "headers": dict(headers), "type": config.get("type")}
+    req.auth_status = "ok"
+
+
 def downgrade_auth_required_results(results: List[ScanResult], auth_status: str, auth_required_names: set[str]) -> int:
     """把「需高权会话」插件的 CONFIRMED/SAFE 统一降级为 UNKNOWN（单一入口）。
 
@@ -297,6 +334,11 @@ class ScanRequest:
     js_extract: bool = False  # 是否启用 JS 端点提取
     # D26：认证扫描增强（CLI args.auth / args.auth_file / args.auth_login 解析后传入）
     auth: Optional[Dict[str, Any]] = None  # {"cookies": {...}, "headers": {...}, "type": "..."}
+    # v2.1 A4（#123）：API 侧的高权口令。CLI 在 cli/runner.py 里先登录再把 cookies
+    # 塞进 auth；API 没有那一步，所以「带条件重扫」只能靠用户手工抓 Cookie。
+    # 这里保存 user:pass，由编排器在扫描线程内登录（见 _apply_auth_login），
+    # 避免在 HTTP 路由里阻塞事件循环，也避免凭据进任务快照/报告。
+    auth_login: str = ""
     # 显式低权账号（--surface-account user:pass，可多次；越权对照的唯一来源）
     surface_account: Optional[List[str]] = None
     # v1.5.6 WP1：显式指定的 API 前缀（--base-path 可多次）。优先级高于自动探测——
@@ -1008,6 +1050,9 @@ class ScanOrchestrator:
     ) -> Tuple[SessionManager, ScanEngine]:
         """步骤 2–3.1：建会话/引擎，注入攻击面、认证、字典与低权账号。"""
         # 2. 会话创建
+        # v2.1 A4（#123）：API 提交的 user:pass 在这里换成真实会话（扫描线程内，
+        # 不阻塞 HTTP 路由；失败只改 auth_status，不让任务整体失败）。
+        _apply_auth_login(req)
         # 连接池尺寸必须与线程数挂钩（性能 P0）：旧实现不传 pool_size，session.py 里
         # _pool = max(pool_size or settings.THREADS or 10, 10)，而 settings.THREADS=1
         # 且从不被 --threads 写回 → 连接池恒为 10（pool_maxsize=20）。--threads 50 时

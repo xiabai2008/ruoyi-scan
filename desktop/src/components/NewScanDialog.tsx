@@ -35,6 +35,12 @@ export function NewScanDialog() {
   const [probing, setProbing] = useState(false);
   const [probeMsg, setProbeMsg] = useState("");
   const [probeOk, setProbeOk] = useState<boolean | null>(null);
+  // v2.1 A4：认证与预算（可选）。口令只存在于组件 state，不落 localStorage——
+  // 一旦写进去，浏览器/WebView 的存储里就长期留着账号口令。
+  const [authLogin, setAuthLogin] = useState("");
+  const [surfaceAccount, setSurfaceAccount] = useState("");
+  const [timeBudget, setTimeBudget] = useState(0);
+  const [showAuth, setShowAuth] = useState(false);
 
   // 每次打开：清空目标/错误，恢复默认模式；漏洞库 / 资产页 / 定时任务页可预置插件、模式与目标。
   // 旧实现会记住上次的爆破模式但清空目标，重开后很容易误用旧模式（测评 P2-23）。
@@ -48,6 +54,13 @@ export function NewScanDialog() {
     setShowPlugins(false);
     setMode(dialogPreset?.mode ?? "u");
     setPicked(new Set(dialogPreset?.plugins ?? []));
+    // 「带条件重扫」的预填：能安全预填的直接填，需要凭据的只展开区块并提示
+    setAuthLogin("");
+    setSurfaceAccount("");
+    setTimeBudget(dialogPreset?.timeBudget ?? 0);
+    if (dialogPreset?.timeout) setTimeoutV(dialogPreset.timeout);
+    if (dialogPreset?.bypassWaf) setBypassWaf(dialogPreset.bypassWaf);
+    setShowAuth(Boolean(dialogPreset?.needAuthLogin || dialogPreset?.needSurfaceAccount || dialogPreset?.timeBudget));
   }, [dialogOpen, dialogPreset]);
 
   // 弹窗打开时拉一次插件列表（供选择）
@@ -137,6 +150,20 @@ export function NewScanDialog() {
     if (ports.trim()) payload.ports = ports.trim();
     if (noDedup) payload.no_dedup = true;
     if (picked.size > 0) payload.plugins = [...picked];
+    // 认证：两项都是 user:pass，格式不对时后端会 422；这里先本地拦一次给出人话提示
+    const login = authLogin.trim();
+    if (login && !login.includes(":")) {
+      setErr("高权账号需为「用户名:口令」");
+      return;
+    }
+    const lowpriv = surfaceAccount.trim();
+    if (lowpriv && !lowpriv.includes(":")) {
+      setErr("低权账号需为「用户名:口令」");
+      return;
+    }
+    if (login) payload.auth_login = login;
+    if (lowpriv) payload.surface_account = [lowpriv];
+    if (timeBudget > 0) payload.time_budget = timeBudget;
     busyRef.current = true;
     try {
       await submitScan(payload);
@@ -243,6 +270,14 @@ export function NewScanDialog() {
         ) : null}
       </div>
 
+      {dialogPreset?.reason ? (
+        <p className="hint" data-testid="preset-reason">
+          <Icon n="question" s={14} />
+          {dialogPreset.reason}
+          {dialogPreset.needOast ? "（OAST 需在「设置」里配置回调地址，本弹窗暂不支持）" : ""}
+        </p>
+      ) : null}
+
       <div className="field">
         <span className="lb">扫描模式</span>
         <div className="modes" role="group" aria-label="扫描模式">
@@ -343,6 +378,69 @@ export function NewScanDialog() {
             spellCheck={false}
           />
         </div>
+      </div>
+
+      <div className="field">
+        <div className="inline wrap">
+          <button
+            type="button"
+            className="chip"
+            aria-expanded={showAuth}
+            onClick={() => setShowAuth(!showAuth)}
+            title="待定项（UNKNOWN）大多缺外部条件：高权会话、低权账号或时间预算"
+          >
+            认证与预算（可选）
+            {authLogin.trim() || surfaceAccount.trim() || timeBudget > 0 ? " · 已填写" : ""}
+          </button>
+          {dialogPreset?.needAuthLogin ? <span className="hint">该项建议填高权账号</span> : null}
+          {dialogPreset?.needSurfaceAccount ? <span className="hint">该项建议填低权账号</span> : null}
+        </div>
+        {showAuth ? (
+          <>
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="ns-auth">高权账号（用户名:口令）</label>
+                <input
+                  id="ns-auth"
+                  className="input"
+                  placeholder="admin:admin123（留空则不登录）"
+                  value={authLogin}
+                  onChange={(e) => setAuthLogin(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  data-testid="ns-auth"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="ns-surface">低权账号（用户名:口令）</label>
+                <input
+                  id="ns-surface"
+                  className="input"
+                  placeholder="user:user123（越权对照用）"
+                  value={surfaceAccount}
+                  onChange={(e) => setSurfaceAccount(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  data-testid="ns-surface"
+                />
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="ns-budget">时间预算（秒，0 = 不限）</label>
+              <input
+                id="ns-budget"
+                type="number"
+                min={0}
+                max={7200}
+                className="input"
+                value={timeBudget}
+                onChange={(e) => setTimeBudget(Math.max(0, Math.min(7200, Number(e.target.value) || 0)))}
+                data-testid="ns-budget"
+              />
+              <p className="hint">凭据只随本次请求发送，不写入本地存储，也不进报告。</p>
+            </div>
+          </>
+        ) : null}
       </div>
 
       <OptRow label="端口预扫描" desc="扫描前先探测开放端口" on={portscan} onChange={setPortscan} />

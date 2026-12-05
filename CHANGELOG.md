@@ -97,6 +97,14 @@
   而不是靠「恰好没被 import 到」来保证它们不出现。
 
 ### Added
+- **UNKNOWN 一键「带条件重扫」闭环**（v2.1 A4 / #123）：报告逐条给出的
+  `next_action_flag` 现在能变成一次真实的扫描。后端 `POST /api/scan` 新增
+  `auth_login`（`user:pass`）、`auth_cookie`、`surface_account`、`time_budget`；
+  口令在**扫描线程内**登录（慢目标不会阻塞 API 事件循环），凭据不落盘、不进报告、
+  不进任务快照（`ScanTask.to_dict()` 仍只暴露 target/mode/统计）。桌面端新建扫描
+  新增「认证与预算」区块，待定项的详情抽屉加了「带条件重扫」按钮：把建议参数
+  （预算 / 超时 / 强制绕过 WAF）预填进弹窗，**占位口令 `user:pass` 绝不预填**
+  （把占位符当凭据提交只会换回一个假的 failed）。
 - **桌面端字体 / 素材合规基线**：加入得意黑 Smiley Sans 的 SIL OFL 1.1 全文，
   设置「关于」页可直接展开查看；`make-assets.mjs` 默认保留原图右下角「AI生成」水印，
   只有显式 `CROP_WATERMARK=1` 才裁切；关于页注明枚依头像与贴纸为 AI 生成素材。

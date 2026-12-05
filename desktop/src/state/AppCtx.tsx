@@ -14,6 +14,20 @@ export interface ScanDialogPreset {
   mode?: ScanMode;
   /** 预填目标（资产页 / 定时任务页「用同样参数扫一次」） */
   target?: string;
+  /* v2.1 A4：待定项「带条件重扫」用的预填（见 services/nextAction.ts） */
+  /** 需要用户填高权账号（口令绝不预填，只提示） */
+  needAuthLogin?: boolean;
+  /** 需要用户填低权账号 */
+  needSurfaceAccount?: boolean;
+  /** 需要手工配置 OAST 回调（弹窗暂无该输入，只提示） */
+  needOast?: boolean;
+  /** 时间预算（秒），0/undefined = 不限 */
+  timeBudget?: number;
+  /** 请求超时（秒） */
+  timeout?: number;
+  bypassWaf?: "auto" | "on" | "off";
+  /** 为什么带这些条件（来自 UNKNOWN 的建议参数原文） */
+  reason?: string;
 }
 
 interface AppCtx {

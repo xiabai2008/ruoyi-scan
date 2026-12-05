@@ -179,8 +179,16 @@ flowchart TD
 | GET | `/api/scan/{task_id}/results` | 结果列表 |
 
 `POST /api/scan` 请求体 `ScanCreateRequest` 的关键字段：
-`target`、`mode`、`cms`、`threads`、`rate`、`timeout`、`report_format`、`auth`、
-`pass_level`、`portscan`、`crawl`、`components`、`oast` 等（与 `ScanRequest` 对齐）。
+`target`、`mode`、`cms`、`threads`、`rate`、`timeout`、`report_format`、
+`pass_level`、`portscan`、`components`、`oast`，
+以及 v2.1 起的四组「带条件重扫」参数（与 `ScanRequest` 对齐）：
+
+| 字段 | 含义 | 落地方式 |
+|---|---|---|
+| `auth_login` | 高权账号 `user:pass` | 编排器在**扫描线程内**登录（不阻塞 HTTP 路由），凭据不落盘、不进报告与任务快照 |
+| `auth_cookie` | Cookie 串 `k=v; k2=v2` | 直接注入会话；与 `auth_login` 同给时 Cookie 优先 |
+| `surface_account` | 低权账号 `user:pass`（可多次） | 越权类插件做对照，缺省时这些插件返回 UNKNOWN |
+| `time_budget` | 单目标时间预算秒（0 = 不限） | 引擎截止点；超预算的插件判 `budget_exceeded` |
 
 ### 定时扫描 `schedule_router`
 
