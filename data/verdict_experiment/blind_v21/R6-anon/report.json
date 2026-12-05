@@ -2,7 +2,7 @@
   "schema": "ruoyi-scan-verdict-report-slim",
   "site": "R6",
   "target": "http://R6/",
-  "scan_time": "2026-12-05 14:04:59",
+  "scan_time": "2026-12-05 15:12:00",
   "mode": "综合扫描",
   "results": [
     {
@@ -108,6 +108,58 @@
       "unknown_reason": ""
     },
     {
+      "kind": "vuln",
+      "name": "RuoYi Swagger 未授权访问",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19106/prod-api/v3/api-docs",
+      "evidence": "/v3/api-docs 返回可用 API 文档（139 条接口定义）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "both",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/v3/api-docs"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Swagger API 文档泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19106/prod-api/",
+      "evidence": "发现 2 个 API 文档端点: /v3/api-docs, /v3/api-docs/swagger-config",
+      "extra": {
+        "paths": [
+          "/v3/api-docs",
+          "/v3/api-docs/swagger-config"
+        ],
+        "plugin_capability": {
+          "path_scope": "both",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
       "kind": "info",
       "name": "RuoYi 代码生成模块 SSTI",
       "severity": "high",
@@ -173,6 +225,30 @@
           "scope": "site",
           "reason": "与目标同源同端口",
           "probe": "http://127.0.0.1:19106/prod-api/system/role/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "denied"
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator env 配置覆盖 RCE",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19106/prod-api/actuator/env",
+      "evidence": "POST 返回 200 但响应体无 Actuator env 配置特征，无法确认可写入，前 200 字节：{\"msg\":\"请求访问：/actuator/env，认证失败，无法访问系统资源\",\"code\":401}",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/actuator/env"
         },
         "sources": [],
         "hit_count": 1
@@ -283,7 +359,7 @@
       "severity": "low",
       "status": "UNKNOWN",
       "url": "http://127.0.0.1:19106/prod-api/",
-      "evidence": "扫描 696 条，命中 26 条；剔除兜底页 670 条（与基线响应等价，非独立路径）；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___ed463b788aba4f968a39321f5a9965f7/does-not-exist-ed463b788aba4f968a39321f5a9965f7.txt 返回 200 / 192 字节），已启用内容比对",
+      "evidence": "扫描 696 条，命中 26 条；剔除兜底页 670 条（与基线响应等价，非独立路径）；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___9b9d94b18eed4ea9bfb15918c35fa0d6/does-not-exist-9b9d94b18eed4ea9bfb15918c35fa0d6.txt 返回 200 / 192 字节），已启用内容比对",
       "extra": {
         "hits": [
           {
@@ -419,7 +495,7 @@
         ],
         "fail_reasons": {},
         "soft_removed": 670,
-        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___ed463b788aba4f968a39321f5a9965f7/does-not-exist-ed463b788aba4f968a39321f5a9965f7.txt 返回 200 / 192 字节），已启用内容比对",
+        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___9b9d94b18eed4ea9bfb15918c35fa0d6/does-not-exist-9b9d94b18eed4ea9bfb15918c35fa0d6.txt 返回 200 / 192 字节），已启用内容比对",
         "plugin_capability": {
           "path_scope": "api",
           "vuln_type": "",
@@ -510,6 +586,30 @@
     },
     {
       "kind": "info",
+      "name": "Spring Cloud Config 配置未授权读取",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/application/default",
+      "evidence": "未发现非空 propertySources",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/application/default"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
       "name": "Gateway 路由表泄露（RuoYi-Cloud）",
       "severity": "medium",
       "status": "SAFE",
@@ -538,7 +638,7 @@
       "severity": "medium",
       "status": "SAFE",
       "url": "http://127.0.0.1:19106/",
-      "evidence": "未发现 IDE/SCM 残留文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___e9110c03f3ca4243860583784ef81130/does-not-exist-e9110c03f3ca4243860583784ef81130.txt 返回 200 / 12992 字节），已启用内容比对",
+      "evidence": "未发现 IDE/SCM 残留文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___991f9a28d4e44c00bd868cccd3db4a85/does-not-exist-991f9a28d4e44c00bd868cccd3db4a85.txt 返回 200 / 12992 字节），已启用内容比对",
       "extra": {
         "plugin_capability": {
           "path_scope": "root",
@@ -558,38 +658,14 @@
     },
     {
       "kind": "info",
-      "name": "RuoYi Swagger 未授权访问",
+      "name": "Spring Boot Admin 未授权访问",
       "severity": "medium",
       "status": "SAFE",
-      "url": "http://127.0.0.1:19106/",
-      "evidence": "Swagger/Doc 路径未公开",
+      "url": "http://127.0.0.1:19106/prod-api/",
+      "evidence": "未发现 SBA 未授权端点",
       "extra": {
         "plugin_capability": {
-          "path_scope": "both",
-          "vuln_type": "info_leak",
-          "requires_auth": false,
-          "anonymous_probe": true
-        },
-        "attribution": {
-          "scope": "site",
-          "reason": "与目标同源同端口",
-          "probe": "http://127.0.0.1:19106/"
-        },
-        "sources": [],
-        "hit_count": 1
-      },
-      "unknown_reason": ""
-    },
-    {
-      "kind": "info",
-      "name": "Swagger API 文档泄露",
-      "severity": "medium",
-      "status": "SAFE",
-      "url": "http://127.0.0.1:19106/",
-      "evidence": "未发现公开的 Swagger/OpenAPI/Knife4j 文档端点（Druid 由未授权访问插件单独判定）",
-      "extra": {
-        "plugin_capability": {
-          "path_scope": "both",
+          "path_scope": "api",
           "vuln_type": "",
           "requires_auth": false,
           "anonymous_probe": true
@@ -597,7 +673,7 @@
         "attribution": {
           "scope": "site",
           "reason": "与目标同源同端口",
-          "probe": "http://127.0.0.1:19106/"
+          "probe": "http://127.0.0.1:19106/prod-api/"
         },
         "sources": [],
         "hit_count": 1
@@ -610,7 +686,7 @@
       "severity": "medium",
       "status": "SAFE",
       "url": "http://127.0.0.1:19106/",
-      "evidence": "未发现可访问的备份/交换文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___a8a50c258ae144ecbed2304edc077752/does-not-exist-a8a50c258ae144ecbed2304edc077752.txt 返回 200 / 12992 字节），已启用内容比对",
+      "evidence": "未发现可访问的备份/交换文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___866f37350f6b4403b76337ab0d100689/does-not-exist-866f37350f6b4403b76337ab0d100689.txt 返回 200 / 12992 字节），已启用内容比对",
       "extra": {
         "plugin_capability": {
           "path_scope": "root",
@@ -622,6 +698,78 @@
           "scope": "site",
           "reason": "与目标同源同端口",
           "probe": "http://127.0.0.1:19106/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22947 Spring Cloud Gateway 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/actuator/gateway/routes/ruoyi-scan-probe-bce53088",
+      "evidence": "响应未含 Gateway RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/actuator/gateway/routes/ruoyi-scan-probe-bce53088"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22963 Spring Cloud Function 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/functionRouter",
+      "evidence": "响应未含 Cloud Function RCE 特征（可能未部署或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/functionRouter"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22965 Spring4Shell 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/",
+      "evidence": "根路径 200 但响应未含 Spring4Shell 特征，且未发现可提交表单",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/"
         },
         "sources": [],
         "hit_count": 1
@@ -766,6 +914,198 @@
           "scope": "site",
           "reason": "与目标同源同端口",
           "probe": "http://127.0.0.1:19106/prod-api/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator /mappings 路由映射泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/actuator/mappings",
+      "evidence": "/actuator/mappings 不可达（HTTP 200），未含 dispatcherServlets 映射",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/actuator/mappings"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator /trace 请求历史泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/actuator/trace",
+      "evidence": "/trace 未含泄露特征（HTTP 200），端点不可达或已修复",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/actuator/trace"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator H2 Console 未授权 JNDI RCE",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/h2-console",
+      "evidence": "H2 Console 不可达或已修复（404/401）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/h2-console"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator Jolokia MLet 链远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/actuator/jolokia/list",
+      "evidence": "响应未含 Jolokia MLet 链特征（端点不可达或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/actuator/jolokia/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator Jolokia 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/actuator/jolokia",
+      "evidence": "响应未含 Jolokia RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/actuator/jolokia"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator heapdump 敏感信息泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/actuator/heapdump",
+      "evidence": "heapdump 端点不可达或需认证（404/401）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/actuator/heapdump"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/actuator/env",
+      "evidence": "/actuator 可达但 /actuator/env 需认证（端点已保护）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/actuator/env"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Data REST 信息泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19106/prod-api/api",
+      "evidence": "未发现 Data REST 端点",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19106/prod-api/api"
         },
         "sources": [],
         "hit_count": 1
