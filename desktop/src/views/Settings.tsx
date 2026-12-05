@@ -21,6 +21,7 @@ import { loadWidgetPrefs, saveWidgetPrefs, type WidgetPrefs } from "../state/wid
 import { api, fetchMetrics, setApiBase, type MetricsSnapshot } from "../services/backend";
 import { checkForUpdate, installPendingUpdate, isTauriRuntime, type UpdateInfo } from "../services/updater";
 import { toast } from "../state/toast";
+import oflText from "../assets/fonts/OFL.txt?raw";
 
 type TabId = "look" | "theme" | "mei" | "engine" | "keys" | "about";
 
@@ -820,11 +821,16 @@ export function Settings() {
                   ["技术栈", "Tauri 2 · React 19 · Tailwind 4"],
                   ["报告格式", "6 种（html / json / csv / pdf / docx / xlsx）"],
                   ["设计系统", "描边波普 · INK & POP"],
+                  ["素材说明", "枚依头像与贴纸为 AI 生成，仅作界面装饰"],
                 ]}
               />
               <p className="hint mt">
                 主题、强调色、动效、挂件与操作员配置都保存在本机 localStorage，不上传。主题可在「主题与强调色」里导出成 JSON 分享。
               </p>
+              <details className="lic mt">
+                <summary>第三方许可 · 得意黑 Smiley Sans（SIL OFL 1.1）</summary>
+                <pre>{oflText}</pre>
+              </details>
             </Panel>
           ) : null}
         </div>

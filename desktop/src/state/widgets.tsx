@@ -204,7 +204,7 @@ export function WidgetsLayer({ prefs }: { prefs: WidgetPrefs }) {
       const same = prev.length === next.length && next.every((id) => prev.includes(id));
       return same ? prev : next;
     });
-  }, [prefs.findings, prefs.engine, prefs.progress]);
+  }, [prefs]);
 
   // 窗口尺寸变化后重新 clamp 已保存坐标，避免卡片残留在可视区外
   useEffect(() => {

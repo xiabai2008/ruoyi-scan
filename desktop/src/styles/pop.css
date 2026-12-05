@@ -736,6 +736,8 @@ kbd {
 .tbtn:hover { background: var(--hl); }
 .ul { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.7; }
 .hint .ic, .err .ic, .note .ic { display: inline-block; vertical-align: -3px; margin-right: 4px; }
+.lic summary { cursor: pointer; font-size: 12px; font-weight: 700; color: var(--text-2); }
+.lic pre { max-height: 240px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; border: 1.5px solid var(--line-soft); border-radius: 10px; background: var(--surface-2); color: var(--text-2); font-family: var(--f-mono); font-size: 11px; line-height: 1.5; white-space: pre-wrap; }
 html[data-crt="on"] body::after { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 90; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .1) 0 1px, transparent 1px 3px); }
 html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation: none !important; transition: none !important; }
 .tbl .nw { white-space: nowrap; }

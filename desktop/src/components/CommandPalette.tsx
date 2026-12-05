@@ -100,7 +100,7 @@ export function CommandPalette() {
       out.push({ ic: "vulndb", t: p.name, s: p.severity.toUpperCase() + " · " + p.category, run: () => setPicked(p) });
     }
     return out;
-  }, [NAV, setView, openDialog, theme, setTheme, operator, setOperator, tasks, selectTask, plugins]);
+  }, [setView, openDialog, theme, setTheme, operator, setOperator, tasks, selectTask, plugins]);
 
   const filtered = useMemo(() => {
     const k = q.trim().toLowerCase();

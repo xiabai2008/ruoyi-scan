@@ -29,7 +29,7 @@
 
 ```
 desktop/
-├── src/                 # React 18 + Vite + Tailwind 前端
+├── src/                 # React 19 + Vite 7 + Tailwind 4 前端
 ├── src-tauri/           # Rust 壳（Tauri 2）
 │   ├── build.rs         # 编译期嵌入引擎
 │   ├── src/lib.rs       # 运行时：自解压 + 拉起 + JobObject 回收
@@ -124,15 +124,31 @@ python main.py --serve                                  ← 开发回退（RUOYI
 
 | 目录 | 内容 |
 |------|------|
-| `views/` | 六个主视图：`Overview`、`LiveScan`、`Reports`、`VulnDb`、`Assets`、`Settings` |
-| `components/` | `Sidebar`、`Topbar`、`NewScanDialog`、`SchedulePanel`、`charts/`、`icons/`、`ui/` |
-| `state/` | `AppCtx` / `PersonaCtx` 上下文、`useScanConsole`（WS 事件消费）、`personalize`、`personaHooks`、`widgets/`、`visual/` |
+| `views/` | 七个主视图：`Overview`、`LiveScan`、`VulnDb`、`Assets`、`Reports`、`Schedules`、`Settings`；`useFindings.ts` 负责总览/报告的结果明细聚合 |
+| `components/` | `Sidebar`、`NewScanDialog`、`CommandPalette`（Ctrl K）、`MeiBoard`（枚依看板）、`Toasts`、`ResultDetail`、`pop.tsx` 原子组件、`icons/` |
+| `state/` | `AppCtx` / `PersonaCtx` 上下文、`useScanConsole`（WS 事件消费）、`mei`（枚依心情状态机）、`toast`、`personalize`、`personaHooks`、`widgets`、`visual` |
 | `services/backend.ts` | 后端 HTTP + WebSocket 客户端封装 |
-| `data/mock.ts` | 离线/演示数据 |
-| `persona.ts` / `persona.css` / `tokens.ts` | 主题与角色定制（含 10 个头像资源） |
-| `styles/theme.css` | 全局样式基线 |
+| `data/mock.ts` | 仅导航与共享类型；演示数据已随改版下线 |
+| `persona.ts` / `tokens.ts` | 主题与角色定制（11 个头像；6 张心情贴纸） |
+| `styles/theme.css` / `styles/pop.css` | 全局样式基线 + 「描边波普」设计系统 |
+| `assets/fonts/OFL.txt` | 得意黑 Smiley Sans 的 SIL OFL 1.1 许可全文 |
 
 前端不直接扫描，全部经 `services/backend.ts` → 本地引擎的 REST/WS 接口。
+界面提供四套预设主题（描边波普 / 墨色霓虹 / 蜜桃 CityPop / 白瓷薄荷）与自定义主题；
+三态印章（命中 / 安全 / 待定）在颜色、形状与文案上始终分开，待定不使用安全色。
+
+前端门禁（CI 的 `desktop-lint` 与 `desktop-ui-smoke` 两个 job）：
+
+```bash
+cd desktop
+npm run lint          # eslint src
+npx tsc --noEmit      # 类型检查
+npm test              # vitest，14 个文件 / 157 个用例
+npm run build         # 生产构建
+npm run smoke:ui      # 7 页 + 新建扫描弹窗冒烟
+npm run check:fonts   # JetBrains Mono / VT323 / Silkscreen 切换
+npm run check:ui      # 四主题 / CRT / 自定义主题 / 快捷键
+```
 
 ---
 

@@ -10,7 +10,8 @@
  *   SMILEY_WOFF2=<得意黑 woff2 路径> node tools/make-assets.mjs
  *
  * 流程（每张立绘）：
- *   1. 裁掉底部 220px（右下角「AI生成」水印），ffmpeg 解码成 RGBA 原始帧
+ *   1. 默认保留原图完整 1920x1920（含右下角「AI生成」水印）；只有显式设置
+ *      CROP_WATERMARK=1 才裁掉底部 220px。对外发布前请确认素材授权与 AIGC 标识口径。
  *   2. 从画面边缘洪泛填充背景（近白 / 接近四角底色），只保留与顶边连通的背景，
  *      避免从底边、侧边漏进手臂、衣领等被墨线围住的白色区域
  *   3. 墨线外沿 3px 做软边：浅灰像素改成「墨色 + 按深度折算的 alpha」，去掉 JPEG 白边
@@ -29,7 +30,11 @@ const AVATARS = path.join(REPO, "desktop", "src", "assets", "avatars");
 const OUT = path.resolve(process.argv[2] ?? path.join(ROOT, ".cache", "assets.json"));
 
 const SRC_W = 1920;
-const CROP_H = 1700; // 去掉水印
+const CROP_WATERMARK = process.env.CROP_WATERMARK === "1";
+const CROP_H = CROP_WATERMARK ? 1700 : 1920;
+if (CROP_WATERMARK) {
+  console.warn("⚠️ CROP_WATERMARK=1：将裁掉原图右下角「AI生成」水印；仅限已确认授权与标识口径的使用场景。");
+}
 const SCALE = 3; // 1920 -> 640
 const INK = [21, 21, 28];
 const WHITE = [255, 255, 255];

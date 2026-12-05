@@ -7,6 +7,8 @@
 ## [Unreleased]
 
 ### Fixed
+- **桌面端 hooks 依赖警告**：`CommandPalette` 移除模块常量 `NAV` 的多余依赖，
+  `widgets.tsx` 的同步 effect 改为依赖整个 `prefs`，不再漏 `progress` 等字段。
 - **工具链 pin 三处漂移**：`pyproject.toml` 的 `[dev]` 写 `ruff==0.17.6`、CI 装 `ruff==0.17.4`、
   `requirements-dev.txt` 干脆没声明 ruff/mypy——而三处注释都写着「必须与 ci.yml 完全一致」。
   `ruff format` 的输出随版本演进，版本不一致会让「本地已格式化」的文件在 CI 的
@@ -48,6 +50,14 @@
     Redis / MinIO / RocketMQ 的 socket 探测，属**有意为之**，改为显式标记。
 
 ### Changed
+- **桌面端重构为「描边波普 · INK & POP」**：7 个页面（总览 / 扫描现场 / 漏洞库 / 资产管理 /
+  报告中心 / 定时任务 / 设置）全部换成新设计系统，新增命令面板（Ctrl K）、Toast、枚依看板、
+  结果明细与插件抽屉；四套预设主题 + 自定义主题，三态印章在颜色 / 形状 / 文案上保持分离。
+  删除旧 `Topbar`、`charts`、`ui`、`SchedulePanel`、`persona.css` 与演示数据，`echarts`
+  依赖同步移除；页面全部改读真实 REST/WS。原型源码在 `design/desktop-redesign/`，
+  生成的单文件 `index.html` 与 `.cache/` 不入库。
+- **桌面端测试补齐**：新增命令面板、枚依看板、Toast、浮层焦点陷阱、枚依状态机与结果读取
+  共 34 个用例，桌面测试从 114 增至 **157**；`lint` 的两条 hooks 依赖警告同时归零。
 - **检出能力矩阵门禁归零**：`verification_matrix.py --check --max-none 13` → `3`（实测值）
   → **`0`**。66 个插件源码文件（含 3 个链步骤类）现已全部有自动化验证证据，
   新增插件若不配套验证证据，CI 直接失败——从根上杜绝「插件数涨、验证覆盖率降」。
@@ -66,6 +76,9 @@
   而不是靠「恰好没被 import 到」来保证它们不出现。
 
 ### Added
+- **桌面端字体 / 素材合规基线**：加入得意黑 Smiley Sans 的 SIL OFL 1.1 全文，
+  设置「关于」页可直接展开查看；`make-assets.mjs` 默认保留原图右下角「AI生成」水印，
+  只有显式 `CROP_WATERMARK=1` 才裁切；关于页注明枚依头像与贴纸为 AI 生成素材。
 - **`tests/conftest.py` 禁网护栏**（autouse）：非回环地址的 `connect` / `connect_ex` /
   `create_connection` / `getaddrinfo` / `gethostbyname` 一律抛 `OutboundNetworkBlocked`
   （继承 `OSError`，插件既有的 `except OSError` 分支照常把它当「网络失败」，

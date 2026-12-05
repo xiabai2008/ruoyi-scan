@@ -23,9 +23,9 @@
 
 - **得意黑 Smiley Sans**：SIL Open Font License 1.1，许可全文见
   `desktop/src/assets/fonts/OFL.txt`；分发时需随包保留该许可文本。
-- **枚依头像与派生的 6 张贴纸**：AI 生成素材，仓库内仅作界面装饰。当前
-  `tools/make-assets.mjs` 会裁掉原图右下角的「AI生成」水印，这是原型阶段的本地处理；
-  对外发布前必须确认素材来源/授权与 AIGC 标识口径，不能默认沿用。
+- **枚依头像与派生的 6 张贴纸**：AI 生成素材，仓库内仅作界面装饰。`tools/make-assets.mjs`
+  默认保留原图右下角的「AI生成」水印；只有显式设置 `CROP_WATERMARK=1` 才会裁切。
+  对外发布前必须确认素材来源/授权与 AIGC 标识口径，不能默认沿用已裁切的贴纸。
 - **JetBrains Mono**：SIL Open Font License 1.1，由 `@fontsource/jetbrains-mono` 依赖提供。
 
 ## 设计 token
