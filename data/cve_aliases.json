@@ -1,0 +1,19 @@
+{
+  "schema": "ruoyi-scan-cve-aliases",
+  "updated": "2026-12-05",
+  "source": "OSV API（https://api.osv.dev/v1/vulns/<CVE>）返回的 aliases 字段，逐条核验后手工入库",
+  "note": "CNVD/CNNVD 编号未收录：CNVD 站点对自动化请求返回 521 + JS 挑战（见 issue #111），无权威批量映射源时不编造别名。GHSA/BIT 是 OSV 的权威别名，可在内网按 GHSA 编号反查 CVE。",
+  "aliases": {
+    "CVE-2021-44228": ["GHSA-jfh8-c2jp-5v3q"],
+    "CVE-2016-4437": ["GHSA-p836-389h-j692"],
+    "CVE-2021-23017": ["BIT-nginx-2021-23017", "BIT-nginx-gateway-2021-23017"],
+    "CVE-2021-41773": ["BIT-apache-2021-41773"],
+    "CVE-2021-42013": ["BIT-apache-2021-42013"],
+    "CVE-2018-12613": ["GHSA-x394-g9j8-x7mf"],
+    "CVE-2021-22205": ["BIT-gitlab-2021-22205"],
+    "CVE-2023-33246": ["GHSA-x3cq-8f32-5f63"],
+    "CVE-2022-23221": ["GHSA-45hx-wfhj-473x"],
+    "CVE-2022-22947": ["GHSA-3gx9-37ww-9qw6"],
+    "CVE-2022-22963": ["GHSA-6v73-fgf6-w5j7"]
+  }
+}

@@ -87,6 +87,14 @@
 - **检出能力矩阵门禁归零**：`verification_matrix.py --check --max-none 13` → `3`（实测值）
   → **`0`**。66 个插件源码文件（含 3 个链步骤类）现已全部有自动化验证证据，
   新增插件若不配套验证证据，CI 直接失败——从根上杜绝「插件数涨、验证覆盖率降」。
+- **离线 CVE 库扩容到 30 个组件**（v2.1 C1 / #111）：`data/component_cve_map.json` 新增
+  nginx / apache-httpd / phpmyadmin / confluence / jira / gitlab / rocketmq / h2 /
+  zabbix / harbor / sonarqube / skywalking / openresty / activemq，并补齐 consul /
+  rabbitmq / xxl-job 的 CVE 条目；每条 CVE 的 CVSS 与影响区间均经 NVD API 核验。
+  离线库从 20 条 → **42 条 / 30 个组件**。新增 `data/cve_aliases.json` 保存 OSV 可核验的
+  GHSA/BIT 别名（11 条），并让 `build_offline_cve.py` 在**普通重建**时也带上别名
+  （此前只能靠 `--merge` 保留、重建即丢）。CNVD 站点对自动化请求返回 521 + JS 挑战、
+  无权威批量映射源，未编造 CNVD 别名，口径见 `docs/version-matrix.md` §9。
 - **验证级别升级：23 个 high 插件从 L1 升到 L2**（v2.1 A5 / #109）。新增 5 个真实响应
   靶场（`lab/real-ruoyi-response`、`lab/real-jeecg`、`lab/real-nacos`、`lab/real-common`、
   `lab/real-yudao`）并给 `lab/real-spring` 补 Spring Cloud Config 响应；Redis 用真实

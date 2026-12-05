@@ -31,6 +31,7 @@
     {"range": "*", "cve": "", "fix": "最新版", "cvss": 0.0, "note": "Druid 监控台暴露风险：未授权访问/SQL 监控信息泄露（StatViewServlet 默认无鉴权），未授权与弱口令检测见插件扫描"}
   ],
   "xxl-job": [
+    {"range": ">=2.2.0,<=2.2.0", "cve": "CVE-2020-23811", "fix": "2.3.0+", "cvss": 7.5, "note": "2.2.0 的用户管理接口未做权限校验，可未授权读取用户名/邮箱/口令等敏感信息"},
     {"range": "<2.4.1", "cve": "", "fix": "2.4.1+", "cvss": 9.8, "note": "XXL-JOB <2.4.1 执行器默认 accessToken 为空/硬编码，可被未授权调用任意任务（含 GLUE 模式 RCE 风险）；调度中心默认口令 admin/123456"},
     {"range": "*", "cve": "", "fix": "2.4.1+", "cvss": 0.0, "note": "升级至 2.4.1+ 并配置非空 accessToken，修改调度中心默认口令"}
   ],
@@ -39,6 +40,7 @@
     {"range": "*", "cve": "", "fix": "最新版", "cvss": 0.0, "note": "Solr 管理台暴露：未授权 Core 管理/配置读取，历史多个 RCE（建议限制 8983 暴露面）"}
   ],
   "rabbitmq": [
+    {"range": "<3.8.16", "cve": "CVE-2021-22116", "fix": "3.8.16+", "cvss": 7.5, "note": "AMQP 1.0 客户端连接端点输入校验不当，可被未认证用户触发拒绝服务"},
     {"range": "*", "cve": "", "fix": "最新版", "cvss": 0.0, "note": "RabbitMQ 管理控制台暴露（15672）：检查 guest/guest 默认口令（guest 仅本机默认，公网可达即高危）"}
   ],
   "elasticsearch": [
@@ -81,6 +83,107 @@
     {"range": "*", "cve": "", "fix": "配置鉴权", "cvss": 0.0, "note": "Sentinel 控制台默认口令 sentinel/sentinel，且流量控制规则未授权可被篡改"}
   ],
   "consul": [
+    {"range": "<1.9.17", "cve": "CVE-2022-29153", "fix": "1.9.17+", "cvss": 7.5, "note": "HTTP 健康检查会跟随被检查端点返回的重定向，导致服务端请求伪造（SSRF）"},
+    {"range": ">=1.10.0,<1.10.10", "cve": "CVE-2022-29153", "fix": "1.10.10+", "cvss": 7.5, "note": "健康检查重定向 SSRF（1.10.x 分支）"},
+    {"range": ">=1.11.0,<1.11.5", "cve": "CVE-2022-29153", "fix": "1.11.5+", "cvss": 7.5, "note": "健康检查重定向 SSRF（1.11.x 分支）"},
     {"range": "*", "cve": "", "fix": "配置 ACL", "cvss": 0.0, "note": "Consul API 未授权访问（/v1/agent/self 等）：KV 泄露/服务枚举/注册恶意服务，建议启用 ACL"}
+  ],
+  "nginx": [
+    {"range": ">=0.6.18,<1.20.1", "cve": "CVE-2021-23017", "fix": "1.20.1+", "cvss": 7.7, "note": "resolver 组件 1 字节内存越界（可伪造 DNS 响应触发，导致 worker 崩溃或潜在代码执行）"},
+    {"range": "<1.17.7", "cve": "CVE-2019-20372", "fix": "1.17.7+", "cvss": 5.3, "note": "特定 error_page 配置下的 HTTP 请求走私（可未授权读取上游响应）"},
+    {"range": "*", "cve": "", "fix": "最新稳定版", "cvss": 0.0, "note": "nginx 默认在 Server 头回显版本，建议 server_tokens off 并保持最新稳定版"}
+  ],
+  "apache-httpd": [
+    {"range": ">=2.4.49,<2.4.51", "cve": "CVE-2021-42013", "fix": "2.4.51+", "cvss": 9.8, "note": "路径穿越/远程代码执行（CVE-2021-41773 的修复不完整，2.4.49 与 2.4.50 均受影响）"},
+    {"range": ">=2.4.49,<=2.4.49", "cve": "CVE-2021-41773", "fix": "2.4.51+", "cvss": 9.8, "note": "2.4.49 路径规范化缺陷导致目录穿越（Alias 配置下可读任意文件，开启 CGI 可执行命令）"},
+    {"range": "*", "cve": "", "fix": "最新稳定版", "cvss": 0.0, "note": "Apache HTTP Server 默认在 Server 头回显版本，建议 ServerTokens Prod 并保持最新补丁"}
+  ],
+  "phpmyadmin": [
+    {"range": ">=4.8.0,<4.8.2", "cve": "CVE-2018-12613", "fix": "4.8.2+", "cvss": 8.8, "note": "index.php 的 target 参数本地文件包含（可读取/执行服务器文件，需已登录或配置 allow 无密码）"},
+    {"range": "*", "cve": "", "fix": "最新版", "cvss": 0.0, "note": "phpMyAdmin 暴露面：管理台公网可达 + 弱口令，建议限制来源 IP"}
+  ],
+  "confluence": [
+    {"range": "<7.4.17", "cve": "CVE-2022-26134", "fix": "7.4.17+", "cvss": 9.8, "note": "OGNL 注入未授权远程代码执行（7.4.17 之前全版本）"},
+    {"range": ">=7.13.0,<7.13.7", "cve": "CVE-2022-26134", "fix": "7.13.7+", "cvss": 9.8, "note": "OGNL 注入未授权远程代码执行（7.13.x 分支）"},
+    {"range": ">=7.14.0,<7.14.3", "cve": "CVE-2022-26134", "fix": "7.14.3+", "cvss": 9.8, "note": "OGNL 注入未授权远程代码执行（7.14.x 分支）"},
+    {"range": ">=7.15.0,<7.15.2", "cve": "CVE-2022-26134", "fix": "7.15.2+", "cvss": 9.8, "note": "OGNL 注入未授权远程代码执行（7.15.x 分支）"},
+    {"range": ">=7.16.0,<7.16.4", "cve": "CVE-2022-26134", "fix": "7.16.4+", "cvss": 9.8, "note": "OGNL 注入未授权远程代码执行（7.16.x 分支）"},
+    {"range": ">=7.17.0,<7.17.4", "cve": "CVE-2022-26134", "fix": "7.17.4+", "cvss": 9.8, "note": "OGNL 注入未授权远程代码执行（7.17.x 分支）"},
+    {"range": "<6.13.23", "cve": "CVE-2021-26084", "fix": "6.13.23+", "cvss": 9.8, "note": "OGNL 注入未授权远程代码执行（6.13.23 之前全版本）"},
+    {"range": ">=6.14.0,<7.4.11", "cve": "CVE-2021-26084", "fix": "7.4.11+", "cvss": 9.8, "note": "OGNL 注入未授权远程代码执行（6.14.x–7.4.x 分支）"},
+    {"range": ">=7.5.0,<7.11.6", "cve": "CVE-2021-26084", "fix": "7.11.6+", "cvss": 9.8, "note": "OGNL 注入未授权远程代码执行（7.5.x–7.11.x 分支）"},
+    {"range": ">=7.12.0,<7.12.5", "cve": "CVE-2021-26084", "fix": "7.12.5+", "cvss": 9.8, "note": "OGNL 注入未授权远程代码执行（7.12.x 分支）"},
+    {"range": ">=8.0.0,<8.3.3", "cve": "CVE-2023-22515", "fix": "8.3.3+", "cvss": 9.8, "note": "未授权创建管理员账号（Confluence Data Center/Server 8.x 分支）"},
+    {"range": ">=8.4.0,<8.4.3", "cve": "CVE-2023-22515", "fix": "8.4.3+", "cvss": 9.8, "note": "未授权创建管理员账号（8.4.x 分支）"},
+    {"range": ">=8.5.0,<8.5.2", "cve": "CVE-2023-22515", "fix": "8.5.2+", "cvss": 9.8, "note": "未授权创建管理员账号（8.5.x 分支）"},
+    {"range": "*", "cve": "", "fix": "最新版", "cvss": 0.0, "note": "Confluence 暴露面：页面 meta ajs-version-number 暴露版本，公网暴露建议前置 SSO"}
+  ],
+  "jira": [
+    {"range": "<7.6.14", "cve": "CVE-2019-11581", "fix": "7.6.14+", "cvss": 9.8, "note": "ContactAdministrators/SendBulkMail 服务端模板注入（可致 RCE，需开启联系管理员功能）"},
+    {"range": ">=7.7.0,<7.13.5", "cve": "CVE-2019-11581", "fix": "7.13.5+", "cvss": 9.8, "note": "服务端模板注入（7.7.x–7.13.x 分支）"},
+    {"range": ">=8.0.0,<8.0.3", "cve": "CVE-2019-11581", "fix": "8.0.3+", "cvss": 9.8, "note": "服务端模板注入（8.0.x 分支）"},
+    {"range": ">=8.1.0,<8.1.2", "cve": "CVE-2019-11581", "fix": "8.1.2+", "cvss": 9.8, "note": "服务端模板注入（8.1.x 分支）"},
+    {"range": ">=8.2.0,<8.2.3", "cve": "CVE-2019-11581", "fix": "8.2.3+", "cvss": 9.8, "note": "服务端模板注入（8.2.x 分支）"},
+    {"range": "*", "cve": "", "fix": "最新版", "cvss": 0.0, "note": "Jira 暴露面：登录页 meta ajs-version-number 暴露版本"}
+  ],
+  "gitlab": [
+    {"range": ">=11.9.0,<13.8.8", "cve": "CVE-2021-22205", "fix": "13.8.8+", "cvss": 10.0, "note": "ExifTool 图片解析未授权远程代码执行（11.9 起全部分支）"},
+    {"range": ">=13.9.0,<13.9.6", "cve": "CVE-2021-22205", "fix": "13.9.6+", "cvss": 10.0, "note": "ExifTool 图片解析未授权远程代码执行（13.9.x 分支）"},
+    {"range": ">=13.10.0,<13.10.3", "cve": "CVE-2021-22205", "fix": "13.10.3+", "cvss": 10.0, "note": "ExifTool 图片解析未授权远程代码执行（13.10.x 分支）"},
+    {"range": "*", "cve": "", "fix": "最新版", "cvss": 0.0, "note": "GitLab 暴露面：公开注册 + 项目可见性配置，建议关闭公开注册"}
+  ],
+  "rocketmq": [
+    {"range": "<4.9.6", "cve": "CVE-2023-33246", "fix": "4.9.6+", "cvss": 9.8, "note": "NameServer/Broker 配置更新接口未授权，可通过更新配置执行命令（4.9.6 之前）"},
+    {"range": ">=5.0.0,<5.1.1", "cve": "CVE-2023-33246", "fix": "5.1.1+", "cvss": 9.8, "note": "配置更新接口未授权命令执行（5.0.x–5.1.0）"},
+    {"range": "*", "cve": "", "fix": "最新版", "cvss": 0.0, "note": "RocketMQ 暴露面：NameServer 9876 / Broker 10911 / Dashboard 未授权"}
+  ],
+  "h2": [
+    {"range": ">=1.1.100,<2.1.210", "cve": "CVE-2022-23221", "fix": "2.1.210+", "cvss": 9.8, "note": "H2 Console 的 JDBC URL 支持 INIT 执行任意 SQL（可加载远程类致 RCE，需 Console 可达）"},
+    {"range": "*", "cve": "", "fix": "2.1.210+ 且禁用 Console", "cvss": 0.0, "note": "H2 Console 暴露面：spring.h2.console.enabled=true 且未鉴权时等价于远程命令执行"}
+  ],
+  "spring-cloud-gateway": [
+    {"range": "<3.0.7", "cve": "CVE-2022-22947", "fix": "3.0.7+ / 3.1.1+", "cvss": 10.0, "note": "Actuator gateway 端点暴露时通过 SpEL 注入执行命令（需 /actuator/gateway 可写）"},
+    {"range": ">=3.1.0,<=3.1.0", "cve": "CVE-2022-22947", "fix": "3.1.1+", "cvss": 10.0, "note": "3.1.0 分支同样受 SpEL 注入影响"},
+    {"range": "*", "cve": "", "fix": "关闭 gateway actuator 写端点", "cvss": 0.0, "note": "Spring Cloud Gateway 暴露面：management.endpoints.web.exposure.include 含 gateway 且无鉴权"}
+  ],
+  "spring-cloud-function": [
+    {"range": "<=3.1.6", "cve": "CVE-2022-22963", "fix": "3.1.7+", "cvss": 9.8, "note": "routing function 的 SpEL 注入（spring.cloud.function.routing-expression 头可执行命令）"},
+    {"range": ">=3.2.0,<=3.2.2", "cve": "CVE-2022-22963", "fix": "3.2.3+", "cvss": 9.8, "note": "routing function SpEL 注入（3.2.x 分支）"},
+    {"range": "*", "cve": "", "fix": "3.2.3+", "cvss": 0.0, "note": "Spring Cloud Function 暴露面：/functionRouter 端点公网可达即可被 SpEL 注入"}
+  ],
+  "weblogic": [
+    {"range": "*", "cve": "", "fix": "2021 年 1 月 CPU 起", "cvss": 0.0, "note": "WebLogic 控制台未授权 RCE（CVE-2020-14882/14883）影响 10.3.6.0.0、12.1.3.0.0、12.2.1.3.0、12.2.1.4.0、14.1.1.0.0；这五个版本号是四段格式，而版本比较统一按前三段归一（12.2.1.5.0 与 12.2.1.4.0 都归为 12.2.1），写进离线库会造成误匹配，故只保留人工核对提示"}
+  ],
+  "zabbix": [
+    {"range": ">=6.0.0,<6.0.28", "cve": "CVE-2024-22120", "fix": "6.0.28+ / 7.0.1+", "cvss": 9.1, "note": "Zabbix Server 审计日志 SQL 注入（管理员脚本可致命令执行）"},
+    {"range": ">=6.4.0,<6.4.13", "cve": "CVE-2024-22120", "fix": "6.4.13+", "cvss": 9.1, "note": "Zabbix Server 审计日志 SQL 注入（6.4.x 分支）"},
+    {"range": "*", "cve": "", "fix": "最新 LTS", "cvss": 0.0, "note": "Zabbix 暴露面：登录页页脚暴露版本，默认口令 Admin/zabbix 需检查"}
+  ],
+  "harbor": [
+    {"range": ">=1.7.0,<=1.7.5", "cve": "CVE-2019-16097", "fix": "1.7.6+ / 1.8.3+", "cvss": 6.5, "note": "普通用户可通过 POST /api/users 创建管理员账号（DB 认证且开启自助注册时）"},
+    {"range": ">=1.8.0,<=1.8.2", "cve": "CVE-2019-16097", "fix": "1.8.3+", "cvss": 6.5, "note": "提权创建管理员（1.8.x 分支）"},
+    {"range": "*", "cve": "", "fix": "最新版", "cvss": 0.0, "note": "Harbor 暴露面：/api/v2.0/systeminfo 暴露版本；关闭公开注册，项目默认私有"}
+  ],
+  "sonarqube": [
+    {"range": ">=8.4.2,<=8.4.2", "cve": "CVE-2020-27986", "fix": "8.9+", "cvss": 7.5, "note": "api/settings/values 未授权可读明文 SMTP/SVN/GitLab 凭据（厂商对部分配置项有争议）"},
+    {"range": "*", "cve": "", "fix": "最新 LTS", "cvss": 0.0, "note": "SonarQube 暴露面：/api/server/version 暴露版本；/api/settings/values 未授权读取需检查"}
+  ],
+  "skywalking": [
+    {"range": ">=6.5.0,<=6.5.0", "cve": "CVE-2020-13921", "fix": "8.0.1+ / 8.1.0+", "cvss": 9.8, "note": "GraphQL wildcard 查询 SQL 注入（H2/MySQL/TiDB 存储时）"},
+    {"range": ">=6.6.0,<=6.6.0", "cve": "CVE-2020-13921", "fix": "8.0.1+", "cvss": 9.8, "note": "SQL 注入（6.6.0）"},
+    {"range": ">=7.0.0,<=7.0.0", "cve": "CVE-2020-13921", "fix": "8.0.1+", "cvss": 9.8, "note": "SQL 注入（7.0.0）"},
+    {"range": ">=8.0.0,<=8.0.1", "cve": "CVE-2020-13921", "fix": "8.1.0+", "cvss": 9.8, "note": "SQL 注入（8.0.x）"},
+    {"range": "*", "cve": "", "fix": "最新版", "cvss": 0.0, "note": "SkyWalking UI 暴露面：GraphQL 接口默认无鉴权"}
+  ],
+  "openresty": [
+    {"range": "<1.19.3.2", "cve": "CVE-2021-23017", "fix": "1.19.3.2+", "cvss": 7.7, "note": "resolver 1 字节内存越界（与 nginx CVE-2021-23017 同源）"},
+    {"range": "*", "cve": "", "fix": "最新版", "cvss": 0.0, "note": "OpenResty 默认在 Server 头回显版本（openresty/x.y.z），建议 server_tokens off"}
+  ],
+  "activemq": [
+    {"range": "<5.15.16", "cve": "CVE-2023-46604", "fix": "5.15.16+ / 5.16.7+ / 5.17.6+ / 5.18.3+", "cvss": 10.0, "note": "OpenWire 协议反序列化未授权 RCE（默认 61616 端口，2023 年起被大规模利用）"},
+    {"range": ">=5.16.0,<5.16.7", "cve": "CVE-2023-46604", "fix": "5.16.7+", "cvss": 10.0, "note": "OpenWire 反序列化 RCE（5.16.x 分支）"},
+    {"range": ">=5.17.0,<5.17.6", "cve": "CVE-2023-46604", "fix": "5.17.6+", "cvss": 10.0, "note": "OpenWire 反序列化 RCE（5.17.x 分支）"},
+    {"range": ">=5.18.0,<5.18.3", "cve": "CVE-2023-46604", "fix": "5.18.3+", "cvss": 10.0, "note": "OpenWire 反序列化 RCE（5.18.x 分支）"},
+    {"range": "*", "cve": "", "fix": "5.18.3+", "cvss": 0.0, "note": "ActiveMQ 暴露面：61616 OpenWire / 8161 管理台默认 admin/admin"}
   ]
 }

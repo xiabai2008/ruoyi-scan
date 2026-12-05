@@ -1,187 +1,408 @@
 {
   "schema": "ruoyi-scan-offline-cve",
-  "updated": "2026-09-09",
+  "updated": "2026-12-05",
   "source": "auto-generated from data/component_cve_map.json by scripts/build_offline_cve.py",
   "entries": [
+    {
+      "id": "CVE-2021-22205",
+      "aliases": [
+        "BIT-gitlab-2021-22205"
+      ],
+      "component": "gitlab",
+      "cvss": 10.0,
+      "fix": "13.8.8+ / 13.9.6+ / 13.10.3+",
+      "description": "ExifTool 图片解析未授权远程代码执行（11.9 起全部分支）",
+      "severity": "CRITICAL"
+    },
     {
       "id": "CVE-2021-29441",
       "aliases": [],
       "component": "nacos",
       "cvss": 10.0,
-      "severity": "CRITICAL",
       "fix": "1.4.2+ / 2.0.0+",
-      "description": "AuthFilter 鉴权绕过，未授权访问管理接口"
+      "description": "AuthFilter 鉴权绕过，未授权访问管理接口",
+      "severity": "CRITICAL"
     },
     {
       "id": "CVE-2021-44228",
-      "aliases": [],
+      "aliases": [
+        "GHSA-jfh8-c2jp-5v3q"
+      ],
       "component": "log4j",
       "cvss": 10.0,
-      "severity": "CRITICAL",
       "fix": "2.15.0+（建议 2.17.1+）",
-      "description": "Log4Shell JNDI 注入 RCE"
+      "description": "Log4Shell JNDI 注入 RCE",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2022-22947",
+      "aliases": [
+        "GHSA-3gx9-37ww-9qw6"
+      ],
+      "component": "spring-cloud-gateway",
+      "cvss": 10.0,
+      "fix": "3.0.7+ / 3.1.1+",
+      "description": "Actuator gateway 端点暴露时通过 SpEL 注入执行命令（需 /actuator/gateway 可写）",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2023-46604",
+      "aliases": [],
+      "component": "activemq",
+      "cvss": 10.0,
+      "fix": "5.15.16+ / 5.16.7+ / 5.17.6+ / 5.18.3+",
+      "description": "OpenWire 协议反序列化未授权 RCE（默认 61616 端口，2023 年起被大规模利用）",
+      "severity": "CRITICAL"
     },
     {
       "id": "CVE-2016-4437",
-      "aliases": [],
+      "aliases": [
+        "GHSA-p836-389h-j692"
+      ],
       "component": "shiro",
       "cvss": 9.8,
-      "severity": "CRITICAL",
       "fix": "1.2.5+（强烈建议 1.4.2+ 并更换默认密钥）",
-      "description": "rememberMe 默认密钥反序列化 RCE"
+      "description": "rememberMe 默认密钥反序列化 RCE",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2019-11581",
+      "aliases": [],
+      "component": "jira",
+      "cvss": 9.8,
+      "fix": "7.6.14+ / 7.13.5+ / 8.0.3+ / 8.1.2+ / 8.2.3+",
+      "description": "ContactAdministrators/SendBulkMail 服务端模板注入（可致 RCE，需开启联系管理员功能）",
+      "severity": "CRITICAL"
     },
     {
       "id": "CVE-2019-17558",
       "aliases": [],
       "component": "solr",
       "cvss": 9.8,
-      "severity": "CRITICAL",
       "fix": "8.3.1+",
-      "description": "VelocityResponseWriter 模板注入 RCE（需启用 Velocity 插件，建议人工复核）"
+      "description": "VelocityResponseWriter 模板注入 RCE（需启用 Velocity 插件，建议人工复核）",
+      "severity": "CRITICAL"
     },
     {
       "id": "CVE-2019-7600",
       "aliases": [],
       "component": "kibana",
       "cvss": 9.8,
-      "severity": "CRITICAL",
       "fix": "6.6.1+（建议 7.x）",
-      "description": "Timelion 原型链污染 RCE"
+      "description": "Timelion 原型链污染 RCE",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2020-13921",
+      "aliases": [],
+      "component": "skywalking",
+      "cvss": 9.8,
+      "fix": "8.0.1+ / 8.1.0+",
+      "description": "GraphQL wildcard 查询 SQL 注入（H2/MySQL/TiDB 存储时）",
+      "severity": "CRITICAL"
     },
     {
       "id": "CVE-2020-1938",
       "aliases": [],
       "component": "tomcat",
       "cvss": 9.8,
-      "severity": "CRITICAL",
       "fix": "9.0.31+ / 8.5.51+ / 7.0.100+",
-      "description": "Ghostcat AJP 文件包含/读取（需 AJP 8009 端口可达，HTTP 探测仅版本比对，需人工确认 AJP 暴露）"
+      "description": "Ghostcat AJP 文件包含/读取（需 AJP 8009 端口可达，HTTP 探测仅版本比对，需人工确认 AJP 暴露）",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2021-26084",
+      "aliases": [],
+      "component": "confluence",
+      "cvss": 9.8,
+      "fix": "6.13.23+ / 7.4.11+ / 7.11.6+ / 7.12.5+",
+      "description": "OGNL 注入未授权远程代码执行（6.13.23 之前全版本）",
+      "severity": "CRITICAL"
     },
     {
       "id": "CVE-2021-37580",
       "aliases": [],
       "component": "shenyu",
       "cvss": 9.8,
-      "severity": "CRITICAL",
       "fix": "2.4.1+",
-      "description": "ShenYu Admin JWT 鉴权绕过未授权访问（需人工复核控制台暴露面）"
+      "description": "ShenYu Admin JWT 鉴权绕过未授权访问（需人工复核控制台暴露面）",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2021-41773",
+      "aliases": [
+        "BIT-apache-2021-41773"
+      ],
+      "component": "apache-httpd",
+      "cvss": 9.8,
+      "fix": "2.4.51+",
+      "description": "2.4.49 路径规范化缺陷导致目录穿越（Alias 配置下可读任意文件，开启 CGI 可执行命令）",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2021-42013",
+      "aliases": [
+        "BIT-apache-2021-42013"
+      ],
+      "component": "apache-httpd",
+      "cvss": 9.8,
+      "fix": "2.4.51+",
+      "description": "路径穿越/远程代码执行（CVE-2021-41773 的修复不完整，2.4.49 与 2.4.50 均受影响）",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2022-22963",
+      "aliases": [
+        "GHSA-6v73-fgf6-w5j7"
+      ],
+      "component": "spring-cloud-function",
+      "cvss": 9.8,
+      "fix": "3.1.7+ / 3.2.3+",
+      "description": "routing function 的 SpEL 注入（spring.cloud.function.routing-expression 头可执行命令）",
+      "severity": "CRITICAL"
     },
     {
       "id": "CVE-2022-22965",
       "aliases": [],
       "component": "spring-boot",
       "cvss": 9.8,
-      "severity": "CRITICAL",
       "fix": "2.6.15+ / 2.7.x",
-      "description": "Spring4Shell 远程代码执行（Spring Framework <5.3.18/<5.2.20，需确认 spring-webmvc 组件）"
+      "description": "Spring4Shell 远程代码执行（Spring Framework <5.3.18/<5.2.20，需确认 spring-webmvc 组件）",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2022-23221",
+      "aliases": [
+        "GHSA-45hx-wfhj-473x"
+      ],
+      "component": "h2",
+      "cvss": 9.8,
+      "fix": "2.1.210+",
+      "description": "H2 Console 的 JDBC URL 支持 INIT 执行任意 SQL（可加载远程类致 RCE，需 Console 可达）",
+      "severity": "CRITICAL"
     },
     {
       "id": "CVE-2022-25845",
       "aliases": [],
       "component": "fastjson",
       "cvss": 9.8,
-      "severity": "CRITICAL",
       "fix": "1.2.83 / 2.0.64",
-      "description": "fastjson 反序列化绕过 autoType 限制，可致 RCE"
+      "description": "fastjson 反序列化绕过 autoType 限制，可致 RCE",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2022-26134",
+      "aliases": [],
+      "component": "confluence",
+      "cvss": 9.8,
+      "fix": "7.4.17+ / 7.13.7+ / 7.14.3+ / 7.15.2+ / 7.16.4+ / 7.17.4+",
+      "description": "OGNL 注入未授权远程代码执行（7.4.17 之前全版本）",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2023-22515",
+      "aliases": [],
+      "component": "confluence",
+      "cvss": 9.8,
+      "fix": "8.3.3+ / 8.4.3+ / 8.5.2+",
+      "description": "未授权创建管理员账号（Confluence Data Center/Server 8.x 分支）",
+      "severity": "CRITICAL"
     },
     {
       "id": "CVE-2023-25551",
       "aliases": [],
       "component": "nacos",
       "cvss": 9.8,
-      "severity": "CRITICAL",
       "fix": "2.2.3+",
-      "description": "Nacos 配置中心越权/权限绕过"
+      "description": "Nacos 配置中心越权/权限绕过",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2023-33246",
+      "aliases": [
+        "GHSA-x3cq-8f32-5f63"
+      ],
+      "component": "rocketmq",
+      "cvss": 9.8,
+      "fix": "4.9.6+ / 5.1.1+",
+      "description": "NameServer/Broker 配置更新接口未授权，可通过更新配置执行命令（4.9.6 之前）",
+      "severity": "CRITICAL"
     },
     {
       "id": "CVE-2023-34478",
       "aliases": [],
       "component": "shiro",
       "cvss": 9.8,
-      "severity": "CRITICAL",
       "fix": "1.12.0+",
-      "description": "默认密钥反序列化 RCE（需确认未更换密钥）"
+      "description": "默认密钥反序列化 RCE（需确认未更换密钥）",
+      "severity": "CRITICAL"
     },
     {
       "id": "CVE-2024-23897",
       "aliases": [],
       "component": "jenkins",
       "cvss": 9.8,
-      "severity": "CRITICAL",
       "fix": "2.442+",
-      "description": "CLI 任意文件读取（默认开启 CLI，可读取凭据/密钥，常被组合利用致 RCE）"
+      "description": "CLI 任意文件读取（默认开启 CLI，可读取凭据/密钥，常被组合利用致 RCE）",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2024-22120",
+      "aliases": [],
+      "component": "zabbix",
+      "cvss": 9.1,
+      "fix": "6.0.28+ / 7.0.1+ / 6.4.13+",
+      "description": "Zabbix Server 审计日志 SQL 注入（管理员脚本可致命令执行）",
+      "severity": "CRITICAL"
     },
     {
       "id": "CVE-2021-45046",
       "aliases": [],
       "component": "log4j",
       "cvss": 9.0,
-      "severity": "CRITICAL",
       "fix": "2.16.0+（建议 2.17.1+）",
-      "description": "Log4Shell 绕过修复的变种"
+      "description": "Log4Shell 绕过修复的变种",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2018-12613",
+      "aliases": [
+        "GHSA-x394-g9j8-x7mf"
+      ],
+      "component": "phpmyadmin",
+      "cvss": 8.8,
+      "fix": "4.8.2+",
+      "description": "index.php 的 target 参数本地文件包含（可读取/执行服务器文件，需已登录或配置 allow 无密码）",
+      "severity": "HIGH"
     },
     {
       "id": "CVE-2017-12615",
       "aliases": [],
       "component": "tomcat",
       "cvss": 8.1,
-      "severity": "HIGH",
       "fix": "7.0.80+",
-      "description": "Windows PUT 任意文件写入 RCE（需 readonly=false，建议人工复核）"
+      "description": "Windows PUT 任意文件写入 RCE（需 readonly=false，建议人工复核）",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CVE-2021-23017",
+      "aliases": [
+        "BIT-nginx-2021-23017",
+        "BIT-nginx-gateway-2021-23017"
+      ],
+      "component": "nginx",
+      "cvss": 7.7,
+      "fix": "1.20.1+ / 1.19.3.2+",
+      "description": "resolver 组件 1 字节内存越界（可伪造 DNS 响应触发，导致 worker 崩溃或潜在代码执行）",
+      "severity": "HIGH"
     },
     {
       "id": "CVE-2018-1275",
       "aliases": [],
       "component": "spring-boot",
       "cvss": 7.5,
-      "severity": "HIGH",
       "fix": "2.0+",
-      "description": "Spring Framework 反射绕过漏洞"
+      "description": "Spring Framework 反射绕过漏洞",
+      "severity": "HIGH"
     },
     {
       "id": "CVE-2020-1957",
       "aliases": [],
       "component": "shiro",
       "cvss": 7.5,
-      "severity": "HIGH",
       "fix": "1.5.3+",
-      "description": "Spring 集成下路径绕过认证"
+      "description": "Spring 集成下路径绕过认证",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CVE-2020-23811",
+      "aliases": [],
+      "component": "xxl-job",
+      "cvss": 7.5,
+      "fix": "2.3.0+",
+      "description": "2.2.0 的用户管理接口未做权限校验，可未授权读取用户名/邮箱/口令等敏感信息",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CVE-2020-27986",
+      "aliases": [],
+      "component": "sonarqube",
+      "cvss": 7.5,
+      "fix": "8.9+",
+      "description": "api/settings/values 未授权可读明文 SMTP/SVN/GitLab 凭据（厂商对部分配置项有争议）",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CVE-2021-22116",
+      "aliases": [],
+      "component": "rabbitmq",
+      "cvss": 7.5,
+      "fix": "3.8.16+",
+      "description": "AMQP 1.0 客户端连接端点输入校验不当，可被未认证用户触发拒绝服务",
+      "severity": "HIGH"
     },
     {
       "id": "CVE-2021-34429",
       "aliases": [],
       "component": "jetty",
       "cvss": 7.5,
-      "severity": "HIGH",
       "fix": "9.4.43+ / 10.0.9+",
-      "description": "URI 编码绕过读取 WEB-INF 敏感信息"
+      "description": "URI 编码绕过读取 WEB-INF 敏感信息",
+      "severity": "HIGH"
     },
     {
       "id": "CVE-2021-43798",
       "aliases": [],
       "component": "grafana",
       "cvss": 7.5,
-      "severity": "HIGH",
       "fix": "8.3.1+",
-      "description": "未授权目录穿越读取任意文件（/public/plugins/）"
+      "description": "未授权目录穿越读取任意文件（/public/plugins/）",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CVE-2022-29153",
+      "aliases": [],
+      "component": "consul",
+      "cvss": 7.5,
+      "fix": "1.9.17+ / 1.10.10+ / 1.11.5+",
+      "description": "HTTP 健康检查会跟随被检查端点返回的重定向，导致服务端请求伪造（SSRF）",
+      "severity": "HIGH"
     },
     {
       "id": "CVE-2023-46749",
       "aliases": [],
       "component": "shiro",
       "cvss": 7.5,
-      "severity": "HIGH",
       "fix": "1.13.0+",
-      "description": "认证绕过漏洞"
+      "description": "认证绕过漏洞",
+      "severity": "HIGH"
     },
     {
       "id": "CVE-2021-44832",
       "aliases": [],
       "component": "log4j",
       "cvss": 6.6,
-      "severity": "MEDIUM",
       "fix": "2.17.1+",
-      "description": "JDBC Appender 反序列化"
+      "description": "JDBC Appender 反序列化",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CVE-2019-16097",
+      "aliases": [],
+      "component": "harbor",
+      "cvss": 6.5,
+      "fix": "1.7.6+ / 1.8.3+",
+      "description": "普通用户可通过 POST /api/users 创建管理员账号（DB 认证且开启自助注册时）",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CVE-2019-20372",
+      "aliases": [],
+      "component": "nginx",
+      "cvss": 5.3,
+      "fix": "1.17.7+",
+      "description": "特定 error_page 配置下的 HTTP 请求走私（可未授权读取上游响应）",
+      "severity": "MEDIUM"
     }
   ]
 }

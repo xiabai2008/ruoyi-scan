@@ -63,6 +63,66 @@ class TestOfflineCve(unittest.TestCase):
         self.assertGreaterEqual(len(search_offline()), 15)
 
 
+class TestOfflineLibraryCoverage(unittest.TestCase):
+    """v2.1 #111：离线库组件覆盖 / 别名只有核验过才写入 / 构建可复现"""
+
+    def _doc(self):
+        with open(OFFLINE_CVE_PATH, encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_component_coverage_at_least_30(self):
+        """组件数 ≥ 30（#111 验收）：按 entries 的 component 去重统计"""
+        components = {e["component"] for e in self._doc()["entries"] if e.get("component")}
+        self.assertGreaterEqual(len(components), 30, sorted(components))
+
+    def test_new_components_have_entries(self):
+        """v2.1 新增的组件确实入库（防止映射写了但构建没带上）"""
+        components = {e["component"] for e in self._doc()["entries"]}
+        for name in ("nginx", "apache-httpd", "phpmyadmin", "confluence", "jira", "gitlab", "rocketmq", "h2", "zabbix"):
+            self.assertIn(name, components, name)
+
+    def test_aliases_only_from_verified_file(self):
+        """别名必须来自 data/cve_aliases.json，且都能按别名反查到 CVE"""
+        with open(os.path.join(PROJECT_ROOT, "data", "cve_aliases.json"), encoding="utf-8") as f:
+            aliases_doc = json.load(f)
+        aliases = aliases_doc["aliases"]
+        self.assertTrue(aliases, "别名文件不能为空")
+        by_id = {e["id"]: e for e in self._doc()["entries"]}
+        for cve_id, values in aliases.items():
+            self.assertIn(cve_id, by_id, cve_id)
+            self.assertEqual(by_id[cve_id].get("aliases"), values, cve_id)
+        # 别名反查：按 GHSA 编号也要能查到 CVE
+        info = lookup_offline("GHSA-45hx-wfhj-473x")
+        self.assertIsNotNone(info)
+        self.assertEqual(info.cve_id, "CVE-2022-23221")
+
+    def test_weblogic_not_in_offline_lib(self):
+        """四段版本的 WebLogic 不写入离线库：版本比较只取前三段会误匹配"""
+        components = {e["component"] for e in self._doc()["entries"]}
+        self.assertNotIn("weblogic", components)
+        from lib.component_detect import match_cve
+
+        self.assertEqual(match_cve("weblogic", "12.2.1.5.0").get("cve", ""), "")
+
+    def test_build_entries_is_reproducible(self):
+        """同一份映射表构建两次结果一致（不含时间戳），且别名不会丢"""
+        import importlib.util
+
+        script = os.path.join(PROJECT_ROOT, "scripts", "build_offline_cve.py")
+        spec = importlib.util.spec_from_file_location("build_offline_cve", script)
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(module)
+        first = module.build_entries()
+        second = module.build_entries()
+        self.assertEqual(
+            json.dumps(first, sort_keys=True, ensure_ascii=False),
+            json.dumps(second, sort_keys=True, ensure_ascii=False),
+        )
+        self.assertEqual(len(first), len(self._doc()["entries"]))
+        self.assertTrue(any(e.get("aliases") for e in first), "构建结果必须带别名")
+
+
 class TestLookupChainFallback(unittest.TestCase):
     """查询链兜底：NVD → GHSA → CNVD → offline"""
 
