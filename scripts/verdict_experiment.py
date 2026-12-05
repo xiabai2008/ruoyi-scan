@@ -498,6 +498,12 @@ def render_markdown(result: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _write_text(path: Path, text: str) -> None:
+    """固定 LF 写盘（Path.write_text 的 newline 参数是 3.10+，项目仍支持 3.8）。"""
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+
+
 def main(argv: List[str]) -> int:
     parser = argparse.ArgumentParser(description="Ruoyi-Scan 三态/二态对照实验")
     parser.add_argument("--gt", default=str(GT_PATH), help="GT 表路径")
@@ -515,7 +521,7 @@ def main(argv: List[str]) -> int:
 
     if args.build_gt:
         table = build_gt_table()
-        GT_PATH.write_text(json.dumps(table, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        _write_text(GT_PATH, json.dumps(table, ensure_ascii=False, indent=2) + "\n")
         print(f"[OK] 已生成 {GT_PATH}：{len(table['entries'])} 条 (site, plugin, gt_label)")
         return 0
 
@@ -547,7 +553,7 @@ def main(argv: List[str]) -> int:
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
     if args.emit:
-        Path(args.emit).write_text(md, encoding="utf-8")
+        _write_text(Path(args.emit), md)
         print(f"[OK] 已写入 {args.emit}")
     if args.check:
         print("[OK] 实验数据齐备，指标可计算", file=sys.stderr)
