@@ -1,139 +1,232 @@
 # Ruoyi-Scan Code Wiki
 
-> 面向开发者与维护者的代码结构文档。目标读者：需要读懂、修改、扩展或评审本仓库的人。
-> 文档基于仓库源码（`main` 分支，版本 `2.0.0`）静态分析生成，所有结论均可追溯到具体文件。
+> 面向开发者、维护者与评审者的代码结构文档。内容基于仓库源码（版本 `2.0.0`）静态分析整理，
+> 章节中的模块名、类名、函数名均可直接在源码中检索到。
 
 ---
 
-## 一、这是什么项目
+## 一、项目是什么
 
-Ruoyi-Scan 是一款**若依（RuoYi）专项漏洞扫描器**。核心差异点不在「扫得多」，而在「判得准」：
+Ruoyi-Scan 是一款**若依（RuoYi）生态专项漏洞扫描器**。它不是通用 POC 引擎，核心差异是
+**在若依及其变体上给出可复核的三态结论，并直接产出可交付报告**。
 
-- **插件化**：一个漏洞 = 一个 `PluginBase` 子类，通过 `plugin_list` 显式登记；
-- **三态判定**：每个插件必须给出 `CONFIRMED` / `SAFE` / `UNKNOWN`，网络异常一律 `UNKNOWN`，**绝不冒充 SAFE**；
-- **双入口统一编排**：CLI（`-u/-m/-p/-l`）与 Web API（FastAPI）共用同一个 `ScanOrchestrator`；
-- **多形态分发**：pip 包 / Docker 镜像 / 单文件桌面端 exe（Tauri 壳 + 内嵌 PyInstaller 引擎）。
+三条贯穿全仓库的设计主线：
+
+1. **插件化**：一个漏洞 = 一个 `PluginBase` 子类，在所属包的 `__init__.py::plugin_list` 显式登记。
+2. **三态判定**：`CONFIRMED`（确认存在）/ `SAFE`（确认不存在）/ `UNKNOWN`（无法判定）。
+   网络异常、缺少会话、被 WAF 拦截、证据不足一律 `UNKNOWN`，不得冒充 `SAFE`。
+3. **单一编排**：CLI（`-u/-m/-p/-l`）与 Web API（FastAPI）都构造 `ScanRequest`，
+   交给同一个 `ScanOrchestrator` 执行，避免两套扫描逻辑漂移。
+
+### 系统全景
+
+```mermaid
+flowchart TB
+    subgraph Entry["入口层"]
+        CLI["CLI<br/>main.py + cli/*"]
+        API["Web API<br/>FastAPI + WebSocket"]
+        DESK["桌面端<br/>Tauri 2"]
+    end
+
+    subgraph Orchestration["编排层"]
+        ORCH["ScanOrchestrator<br/>ScanRequest / ScanTask"]
+    end
+
+    subgraph Engines["引擎层"]
+        ENGINE["ScanEngine<br/>并发 / 限速 / 预算"]
+        SESSION["SessionManager<br/>HTTP 出口 / 熔断"]
+        ROUTER["Router<br/>CMS → 变体 → 版本"]
+        FP["Fingerprint<br/>CMS / 变体 / WAF"]
+        REPORT["ReportBuilder<br/>7 种报告格式"]
+    end
+
+    subgraph Capability["能力层"]
+        LIB["lib/*<br/>侦察 / WAF / OAST / AI / 交付"]
+        CHAIN["chains/*<br/>DAG 利用链"]
+    end
+
+    subgraph Plugins["插件层"]
+        BASE["PluginBase"]
+        P1["plugins.ruoyi"]
+        P2["plugins.spring"]
+        P3["plugins.common"]
+        P4["plugins.jeecgboot / yudao"]
+    end
+
+    BASE --> P1 & P2 & P3 & P4
+    CLI --> ORCH
+    API --> ORCH
+    DESK --> API
+    ORCH --> ENGINE
+    ORCH --> SESSION
+    ORCH --> FP
+    ORCH --> ROUTER
+    ROUTER --> BASE
+    ENGINE --> P1 & P2 & P3 & P4
+    P1 & P2 & P3 & P4 --> SESSION
+    ORCH --> LIB
+    ORCH --> CHAIN
+    ORCH --> REPORT
+```
 
 ### 项目速览
 
 | 项目 | 值 |
 |------|-----|
-| 版本 | `2.0.0`（`pyproject.toml` / `config/settings.py` / 桌面端 / CHANGELOG 同步） |
-| Python | >= 3.8（mypy 分析目标 `3.10`，仅影响类型检查） |
-| 核心依赖 | `requests`、`requests-mock`（零系统依赖） |
-| 入口点 | `ruoyi-scan = "main:main"`（`pyproject.toml` `[project.scripts]`） |
+| 版本 | `2.0.0`（`config/settings.py`、`pyproject.toml`、桌面端配置同步） |
+| Python | `>= 3.8`（mypy 分析目标 3.10，仅影响类型检查） |
+| 核心运行依赖 | `requests>=2.34.2`，无系统级依赖 |
+| CLI 入口 | `ruoyi-scan = "main:main"`（`pyproject.toml [project.scripts]`） |
+| 源码入口 | `python main.py ...` |
 | 许可 | MIT |
+| 分发形态 | pip 包 / Docker 镜像 / PyInstaller 单文件 exe / Tauri 桌面端 |
 
-### 代码规模（按 `main` 分支实际文件统计）
+### 代码规模
 
-| 目录 | 模块数 | 说明 |
-|------|--------|------|
-| `core/` | 26 | 核心引擎层（引擎、编排、指纹、路由、会话、报告） |
-| `lib/` | 49 | 工具库层（信息收集、AI、WAF、合规、报告、在线更新等） |
-| `api/` | 14 | FastAPI + WebSocket 服务层 |
-| `cli/` | 11 | CLI 控制层（分发 + 各模式执行器） |
-| `common/` | 5 | 共享基础层（模型、日志、控制台） |
-| `config/` | 2 | 全局配置 |
-| `plugins/` | 63 个已注册插件 | 5 个框架包 + 1 个链专用包（详见 [04](04-plugins-chains.md)） |
-| `chains/` | 3 条利用链 | DAG 编排 |
-| `desktop/` | Tauri 2 + React 19 | 桌面端（含 Rust 壳与 Python 引擎） |
-| `tests/` | 127 个测试文件 | pytest + 回归脚本 |
-| `lab/` | 多套靶场 | 签名靶场（vuln/safe 双模式） |
+| 目录 | 规模 | 说明 |
+|------|------|------|
+| `main.py` | 651 行 | 参数解析 + 配置合并 + 模式校验 + 分发 |
+| `cli/` | 10 个实现模块 | 分发器与各模式执行器 |
+| `core/` | 25 个实现模块 | 编排、引擎、会话、指纹、路由、报告、持久化 |
+| `lib/` | 48 个实现模块 | 可独立复用的能力模块（信息收集、WAF、AI、交付等） |
+| `api/` | 10 个实现模块 | FastAPI 应用、鉴权、REST 路由、WebSocket |
+| `common/` | 4 个实现模块 | 结果模型、日志、控制台、路径安全 |
+| `plugins/` | 63 个已登记插件 | 5 个框架包 + 1 个链步骤包，共 66 个插件文件 |
+| `chains/` | 3 条利用链 | DAG 拓扑编排 |
+| `desktop/` | React 19 + Tauri 2 | 前端 7 个视图 + Rust 壳 + 内嵌引擎 |
+| `tests/` | 128 个 `test_*.py` | pytest + 2 个回归脚本 |
+
+> 插件数量口径：`plugin_list` 登记总数 63；`plugins/` 下插件文件 66（含 `plugins/chain/` 的 3 个链步骤文件）；
+> 通用目标实际执行数 61（减去 2 个 RuoYi-Plus 变体专属插件）。
 
 ---
 
-## 二、阅读路径建议
+## 二、阅读路径
 
-不同目的建议的阅读顺序：
-
-| 你的目的 | 推荐路径 |
+| 你的目的 | 推荐顺序 |
 |----------|----------|
-| **快速跑起来** | 本页 → [02 入口与 CLI](02-entrypoint-cli.md) 的「运行方式」 → 回 `README.md` |
-| **理解整体设计** | [01 整体架构](01-architecture.md) → [03 核心引擎层](03-core.md) |
-| **写一个新 POC** | [04 插件体系](04-plugins-chains.md)（PluginBase 契约 + 发现机制） |
-| **改 Web API** | [06 API 服务](06-api-web.md) |
-| **改桌面端** | [07 桌面端与部署](07-desktop-deploy.md) |
-| **做架构评审 / 加新框架** | [01 架构](01-architecture.md) → [04 插件体系](04-plugins-chains.md) → [08 依赖关系](08-dependencies.md) |
+| 先把项目跑起来 | 本页「四、运行方式」→ [02 入口与 CLI](02-entrypoint-cli.md) |
+| 理解整体设计 | [01 整体架构](01-architecture.md) → [03 core](03-core.md) |
+| 写一个新 POC | [04 插件体系](04-plugins-chains.md) |
+| 改 Web API / 对接前端 | [06 API 服务](06-api-web.md) → [07 桌面端与部署](07-desktop-deploy.md) |
+| 做架构评审 / 加新框架 | [01 架构](01-architecture.md) → [04 插件体系](04-plugins-chains.md) → [08 依赖关系](08-dependencies.md) |
+| 查某个 lib 能力 | [05 lib](05-lib.md) |
 
 ---
 
 ## 三、章节导航
 
-| 章节 | 内容 | 关键问题 |
-|------|------|----------|
-| [01 整体架构](01-architecture.md) | 分层结构、端到端数据流、扫描主流程 9 步、三态判定纪律、关键设计决策 | 项目怎么搭起来的？一次扫描发生什么？ |
-| [02 入口与 CLI](02-entrypoint-cli.md) | `main.py`、`cli/` 分发层、参数全景、预检、环境变量、运行方式 | 命令行怎么进来的？各模式怎么执行？ |
-| [03 核心引擎层](03-core.md) | `core/` 24 个模块逐模块说明（关键类/函数/依赖/设计要点） | 引擎、会话、指纹、路由、报告各自做什么？ |
-| [04 插件体系与利用链](04-plugins-chains.md) | `PluginBase` 契约、5 条插件发现路径、63 个插件清单、3 条链、`data/` 字典 | 插件怎么写、怎么被发现、怎么被路由？ |
-| [05 工具库层](05-lib.md) | `lib/` 模块按功能分组说明 | WAF 绕过、OAST、nuclei 兼容、AI 闭环怎么做？ |
-| [06 API 服务](06-api-web.md) | FastAPI 应用工厂、鉴权分级、全部 REST 端点、WebSocket 事件、定时扫描 | 服务端接口契约是什么？ |
-| [07 桌面端与部署](07-desktop-deploy.md) | Tauri 桌面端、靶场、Docker、监控、CI/Release、测试 | 怎么打包、部署、验收？ |
-| [08 依赖关系](08-dependencies.md) | 内部依赖分层规则、依赖矩阵、第三方依赖、打包分发 | 谁依赖谁？改一处会影响什么？ |
+| 章节 | 内容 | 回答的问题 |
+|------|------|-----------|
+| [01 整体架构](01-architecture.md) | 分层、端到端数据流、`_run` 九阶段、三态降级链、限速与取消 | 一次扫描到底发生了什么？ |
+| [02 入口与 CLI](02-entrypoint-cli.md) | `main.py` 参数体系、`cli/dispatcher.py` 分发顺序、各 runner、退出码、环境变量 | 命令怎么进来、怎么落到执行器？ |
+| [03 核心引擎层](03-core.md) | `core/` 逐模块职责、关键类/函数、调用关系 | 引擎、会话、指纹、路由、报告各自做什么？ |
+| [04 插件体系与利用链](04-plugins-chains.md) | `PluginBase` 契约、5 条发现路径、63 个插件清单、DAG 链引擎 | 插件怎么写、怎么被选中？ |
+| [05 工具库层](05-lib.md) | `lib/` 按能力域分组的模块与关键函数 | WAF 绕过、OAST、nuclei、AI、交付能力在哪？ |
+| [06 API 服务](06-api-web.md) | 应用工厂、生命周期、鉴权分级、REST/WS 契约、持久化与调度 | 服务端接口是什么形状？ |
+| [07 桌面端、靶场与部署](07-desktop-deploy.md) | Tauri 桌面端、lab 靶场、Docker、监控、CI、测试 | 怎么打包、部署、验收？ |
+| [08 依赖关系](08-dependencies.md) | 实测内部依赖矩阵、分层现实、第三方依赖、打包规则 | 谁依赖谁？改一处影响哪里？ |
 
 ---
 
-## 四、目录地图
+## 四、运行方式
 
+### 1. 源码运行
+
+```bash
+pip install -r requirements.txt
+
+# 漏洞检测（仅 vuln 类插件）
+python main.py -p http://target:8080/
+
+# 综合扫描（recon → vuln → brute）
+python main.py -u http://target:8080/
+
+# 批量扫描
+python main.py -f targets.txt -p --report ./reports
+
+# 全格式报告（html/json/csv/pdf/docx/xlsx/sarif）
+python main.py -u http://target:8080/ --report ./reports --report-format all
+
+# Web API（交互文档 http://127.0.0.1:8000/docs）
+python main.py --serve --host 127.0.0.1 --port 8000
 ```
+
+### 2. pip 安装
+
+```bash
+pip install ruoyi-scan
+ruoyi-scan -p http://target:8080/
+```
+
+可选能力按需安装：
+
+```bash
+pip install "ruoyi-scan[serve]"        # FastAPI + WebSocket
+pip install "ruoyi-scan[report]"       # PDF / Word / Excel
+pip install "ruoyi-scan[distributed]"  # Redis 分布式
+pip install "ruoyi-scan[yaml]"         # YAML 配置
+pip install "ruoyi-scan[adversarial]"  # Scrapling 对抗型传输层
+pip install "ruoyi-scan[all]"          # 除 adversarial 外的全部可选依赖
+```
+
+### 3. Docker
+
+```bash
+docker build -t ruoyi-scan .
+docker run --rm ruoyi-scan -p http://target/
+docker run --rm -p 8000:8000 ruoyi-scan --serve --host 0.0.0.0 --port 8000
+docker compose up -d api
+```
+
+### 4. 桌面端
+
+```bash
+cd desktop
+npm install
+npm run tauri dev      # 开发
+npm run build          # 前端类型检查 + 构建
+npm run tauri build    # 生成 NSIS 安装包 / 单文件
+```
+
+### 5. 测试
+
+```bash
+python -m pytest tests/ -q
+python tests/regression_ruoyi.py
+python tests/regression_spring.py
+```
+
+---
+
+## 五、目录地图
+
+```text
 Ruoyi-Scan/
-├── main.py                    # CLI 入口：参数解析 + 模式分发（约 651 行）
-├── config/settings.py         # 全局配置（模块导入时求值）
-├── common/                    # 共享基础层：models / logger / console
-├── cli/                       # CLI 控制层：dispatcher + runner + 各模式执行器
-├── core/                      # 核心引擎层：编排、引擎、会话、指纹、路由、报告
-├── lib/                       # 工具库层：独立能力模块（按能力分组）
-├── plugins/                   # 插件系统
-│   ├── base.py                #   PluginBase 抽象基类 + CVSS 计算
-│   ├── ruoyi/                 #   23 个若依插件（含 2 个 Plus 变体专属）
-│   ├── spring/                #   14 个 Spring Boot POC
-│   ├── common/                #   16 个通用 Web 插件
-│   ├── jeecgboot/             #   8 个 JeecgBoot 插件
-│   ├── yudao/                 #   2 个芋道插件
-│   └── chain/                 #   利用链专用步骤插件（不参与主路由）
-├── chains/                    # 3 条漏洞利用链定义 + registry
-├── api/                       # FastAPI 应用（app/auth/deps/metrics + routes/ws/models）
-├── data/                      # 字典 + CVE 映射 + 基线 + SQLite（cache/tasks）
-├── desktop/                   # Tauri 桌面端（React 前端 + Rust 壳 + Python 引擎）
-├── lab/                       # 签名靶场（vuln/safe 双模式）
-├── monitoring/                # Prometheus + Grafana
-├── tests/                     # pytest 用例 + 回归脚本
-├── scripts/                   # 构建/验收/OpenAPI 导出脚本
-├── docs/                      # 用户文档站（mkdocs-material）
-└── .github/workflows/         # CI / Release / CodeQL / Scorecard 等 8 个 workflow
+├── main.py                  # CLI 入口：解析、配置合并、模式校验、分发
+├── config/settings.py       # 全局常量（导入时求值）
+├── common/                  # 共享基础层：models / logger / console / paths
+├── cli/                     # 控制层：dispatcher + runner + 各模式执行器
+├── core/                    # 核心引擎层：orchestrator / engine / session / fingerprint / router / report
+├── lib/                     # 工具库层：按能力拆分的独立模块
+├── plugins/                 # 插件：base.py + ruoyi/spring/common/jeecgboot/yudao/chain
+├── chains/                  # 利用链定义（3 条）+ 注册表 + DAG 引擎
+├── api/                     # FastAPI：app / auth / routes / ws / models / metrics
+├── data/                    # 口令字典、组件 CVE 映射、离线 CVE、SQLite
+├── desktop/                 # Tauri 2 桌面端（React 前端 + Rust 壳 + 内嵌引擎）
+├── lab/                     # 签名靶场（vuln/safe 双模式）
+├── monitoring/              # Prometheus + Grafana
+├── scripts/                 # 构建、验收、门禁、导出脚本
+├── tests/                   # pytest 用例与回归脚本
+├── docs/                    # mkdocs 文档站（本 Wiki 位于 docs/wiki/）
+└── .github/workflows/       # CI / Release / CodeQL / Scorecard / Docs 等 8 个 workflow
 ```
 
 ---
 
-## 五、文档与实现的一致性说明
+## 六、文档一致性约定
 
-编写本文档时发现以下**文档与代码不一致**之处。文档层的偏差已全部修正，当前仅剩 1 项属代码层问题待后续处理。
-
-### 已修正
-
-| 位置 | 原表述 | 修正为 |
-|------|--------|--------|
-| `README.md`、`README_EN.md`、`docs/index.md` | 「51 个 POC 插件」 | **63**（`plugin_list` 登记总数） |
-| `pyproject.toml` description | 「57 检测插件」 | **63**（与 README 口径统一） |
-| `README.md`、`README_EN.md` 目录结构 | `core/runner.py  # 扫描编排器` | 拆为 `cli/runner.py`（扫描模式执行器）与 `core/orchestrator.py`（CLI/API 共用编排器） |
-| `README.md`、`README_EN.md` | `plugins/ruoyi/` 18 个插件 | **20 个（含 2 个 Plus 变体专属）** |
-| `README.md`、`README_EN.md` | `lib/` 33 个模块 | **41** |
-| `README.md`、`README_EN.md` | `tests/` 51 个测试文件 | **127** |
-| `README.md`、`README_EN.md` | `main.py` ~440 行 | **651 行** |
-| `pyproject.toml` dev 组 | `ruff==0.16.7`、`mypy==2.3.1` | **`ruff==0.16.2`、`mypy==2.1.0`**（与 `ci.yml` 及 CHANGELOG 记载对齐） |
-
-#### 插件数量的三个口径（重要）
-
-原 README 的「51 / 18」并非随手写错，而是**按"通用目标实际执行数"统计**。v2.0 起统一到"登记总数"口径（63 个），并保留 Plus 专属说明；文件总数与执行数仍单独列出，避免混用：
-
-| 口径 | 数量 | 来源 | 说明 |
-|------|------|------|------|
-| `plugins/` 下插件文件总数 | **66** | `scripts/verification_matrix.py` 按文件统计 | 含 `plugins/chain/` 的 3 个链步骤文件 |
-| `plugin_list` 登记总数 | **63** | 各包 `__init__.py` | 本 Wiki 与 README 统一采用此口径 |
-| 通用目标实际执行数 | **61** | `Router().resolve()` | 减去 2 个 RuoYi-Plus 变体专属插件（`PlusAuthLoginProbePlugin`、`PlusJobUnauthPlugin`） |
-
-### 仍待处理（代码层，非文档问题）
-
-| 位置 | 情况 |
-|------|------|
-
-> 本文档中所有模块数、插件数均以 `plugin_list` 与目录实际文件为准。
+- 模块数量与插件数量以**目录实际文件**和**`plugin_list` 登记**为准，不沿用历史宣传口径。
+- 代码位置以「模块/类/函数」描述，避免在文档中固定行号（重构后易失效）。
+- 依赖关系以实际 `import` 为准（见 [08](08-dependencies.md)），不按理想分层臆写。
+- 发现文档与代码不一致时，先修文档；若是代码缺陷，再单独立项，不在 Wiki 中静默掩盖。

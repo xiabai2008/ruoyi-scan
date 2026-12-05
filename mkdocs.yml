@@ -100,7 +100,8 @@ markdown_extensions:
   - pymdownx.superfences:
       custom_fences:
         # Material 8.2+ 会在页面出现 mermaid 代码块时自动注入运行时，无需 extra_javascript
-        # （当前 docs/ 暂无 mermaid 图；新增时注意与 minify_html 的相互作用，见 plugins 段注释）
+        # 已用于 docs/wiki 的架构图与时序图；构建产物为 <pre class="mermaid">，
+        # minify_html 对 <pre> 内换行与实体的保留已实测（见 plugins 段注释）。
         - name: mermaid
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
@@ -116,8 +117,8 @@ markdown_extensions:
 
 plugins:
   - search
-  # minify_html 压缩 HTML 空白；mermaid 语法对换行敏感，将来新增 mermaid 图时
-  # 需先验证渲染结果，必要时改为 minify_html: false
+  # minify_html 压缩 HTML 空白；已用 docs/wiki 的 Mermaid 图验证：
+  # <pre class="mermaid"> 内的换行与转义实体均被保留，Material 在浏览器端正常渲染为 shadow DOM。
   - minify:
       minify_html: true
 

@@ -1,248 +1,382 @@
 # 01 · 整体架构
 
-本章回答两个问题：**项目是怎么分层的**、**一次扫描从点击到出报告发生了什么**。
+本章回答两个问题：**项目怎么分层**、**一次扫描从参数到报告发生了什么**。
 
 ---
 
 ## 一、分层结构
 
-项目采用自上而下的单向分层，越靠下的层被越多上层依赖：
-
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│  接入层   main.py（参数解析）· desktop/（Tauri+React）· api/（HTTP）   │
-└───────────────────────────┬──────────────────────────────────────────┘
-                            │  Namespace / HTTP
-┌───────────────────────────▼──────────────────────────────────────────┐
-│  控制层   cli/（dispatcher · runner · preflight · 各模式执行器）      │
-│           api/（FastAPI 应用工厂 · 路由 · WebSocket · 鉴权）          │
-└───────────────────────────┬──────────────────────────────────────────┘
-                            │  ScanRequest
-┌───────────────────────────▼──────────────────────────────────────────┐
-│  编排层   core/orchestrator.py —— ScanOrchestrator（CLI/API 共用）     │
-└───────────────────────────┬──────────────────────────────────────────┘
-                            │  插件类列表 + SessionManager
-┌───────────────────────────▼──────────────────────────────────────────┐
-│  引擎层   core/engine.py（并发 + 令牌桶）                             │
-│           chains/engine.py（利用链 DAG 引擎）                            │
-└───────────────────────────┬──────────────────────────────────────────┘
-                            │  verify(target, session)
-┌───────────────────────────▼──────────────────────────────────────────┐
-│  插件层   plugins/base.py（PluginBase 契约）                          │
-│           ruoyi/ · spring/ · common/ · jeecgboot/ · chain/            │
-└───────────────────────────┬──────────────────────────────────────────┘
-                            │  基础能力调用
-┌───────────────────────────▼──────────────────────────────────────────┐
-│  能力层   core/session.py（网络）· core/fingerprint.py（识别）         │
-│           lib/*（独立工具模块，按能力分组）                           │
-└───────────────────────────┬──────────────────────────────────────────┘
-                            │
-┌───────────────────────────▼──────────────────────────────────────────┐
-│  基础层   common/models.py（ScanResult 三态）· common/logger.py        │
-│           config/settings.py · data/（字典与 CVE 映射）                │
-└──────────────────────────────────────────────────────────────────────┘
+```text
+┌─────────────────────────────────────────────────────────────┐
+│ 入口层                                                       │
+│   main.py（参数解析 / 配置合并 / 模式校验）                    │
+│   cli/dispatcher.py → cli/*_runner.py（CLI 控制层）            │
+│   api/app.py → api/routes/*、api/ws/*（服务层）                │
+├─────────────────────────────────────────────────────────────┤
+│ 编排层                                                       │
+│   core/orchestrator.py  ScanRequest / ScanTask / ScanOrchestrator │
+├─────────────────────────────────────────────────────────────┤
+│ 引擎层                                                       │
+│   core/engine.py    并发调度 + 插件级限速 + 时间预算            │
+│   core/session.py   请求出口 + 连接池 + 熔断 + 请求级限速       │
+│   core/router.py    指纹 → 插件包（CMS / 变体 / 版本三层收窄）  │
+│   core/loader.py    插件发现与加载                             │
+│   core/fingerprint.py 指纹与 WAF 识别                          │
+│   core/report.py    报告渲染（+ PDF/Word/Excel/SARIF）          │
+├─────────────────────────────────────────────────────────────┤
+│ 能力层                                                       │
+│   lib/*  可独立复用的能力（侦察、WAF、OAST、nuclei、AI、交付）  │
+│   chains/*  DAG 利用链                                        │
+├─────────────────────────────────────────────────────────────┤
+│ 插件层                                                       │
+│   plugins/base.py  PluginBase 契约                            │
+│   plugins/{ruoyi,spring,common,jeecgboot,yudao}/*.py          │
+├─────────────────────────────────────────────────────────────┤
+│ 基础层                                                       │
+│   common/models.py（ScanResult / UnknownReason）              │
+│   common/logger.py、common/console.py、common/paths.py        │
+│   config/settings.py（全局常量）                               │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-### 各层职责与约束
+### 分层依赖图
 
-| 层 | 目录 | 职责 | 关键约束 |
-|----|------|------|----------|
-| 接入层 | `main.py`、`desktop/` | 参数解析、UI 呈现 | `main.py` **只做参数解析 + 分发**，业务编排全部下沉（P0 重构） |
-| 控制层 | `cli/`、`api/` | 把用户输入翻译成 `ScanRequest`，消费事件与结果 | 不直接调用插件；事件输出与业务编排解耦 |
-| 编排层 | `core/orchestrator.py` | 串起「预检 → 识别 → 加载 → 执行 → 报告」 | CLI 与 API **共用同一实现**，避免双份逻辑漂移 |
-| 引擎层 | `core/engine.py`、`chains/engine.py` | 并发调度、限速、结果收集、链式拓扑执行 | 引擎不关心插件语义，只负责「跑起来 + 兜异常」 |
-| 插件层 | `plugins/` | 单漏洞判定逻辑 | 每个插件必须返回三态；异常由引擎兜为 `UNKNOWN` |
-| 能力层 | `core/session.py`、`core/fingerprint.py`、`lib/*` | 可复用的横切能力 | `lib/` 模块之间尽量互不依赖，通过编排层组合 |
-| 基础层 | `common/`、`config/`、`data/` | 数据模型、日志、配置、字典 | `common/` + `core/` 启用 mypy `--strict`（见 [08](08-dependencies.md)） |
+```mermaid
+flowchart TB
+    subgraph L1["入口层"]
+        MAIN["main.py<br/>参数解析 / 配置合并"]
+        CLI["cli/dispatcher.py<br/>模式分发"]
+        APIA["api/app.py<br/>FastAPI 应用"]
+    end
+
+    subgraph L2["编排层"]
+        ORCH["core/orchestrator.py<br/>ScanOrchestrator"]
+    end
+
+    subgraph L3["引擎层"]
+        ENG["core/engine.py"]
+        SES["core/session.py"]
+        RTR["core/router.py"]
+        LDR["core/loader.py"]
+        FPR["core/fingerprint.py"]
+        RPT["core/report.py"]
+        STG["core/storage.py<br/>task_registry.py"]
+    end
+
+    subgraph L4["能力层"]
+        LIB["lib/*"]
+        CHN["chains/*"]
+    end
+
+    subgraph L5["插件层"]
+        BASE["plugins/base.py"]
+        PKGS["plugins.ruoyi / spring<br/>common / jeecgboot / yudao"]
+    end
+
+    subgraph L6["基础层"]
+        MODELS["common/models.py"]
+        LOG["common/logger.py<br/>console.py / paths.py"]
+        CFG["config/settings.py"]
+    end
+
+    MAIN --> CLI
+    APIA --> ORCH
+    CLI --> ORCH
+    ORCH --> ENG & SES & RTR & FPR & RPT & STG
+    RTR --> LDR
+    LDR --> BASE
+    ENG --> PKGS
+    PKGS --> SES
+    ORCH --> LIB & CHN
+    LIB --> SES
+    BASE --> MODELS
+    ORCH --> MODELS
+    LIB --> MODELS
+    CLI --> LOG
+    ORCH --> CFG
+```
+
+> 实际依赖并非严格单向：`plugins/` 大量依赖 `lib/`（134 处）与 `core/`（68 处）；
+> `core/` 与 `lib/` 之间存在双向依赖（见 [08 依赖关系](08-dependencies.md)）。
+> 上图表示的是**职责层次**，不是编译期依赖方向。评审时不要据此假设「下层不会反向依赖上层」。
 
 ---
 
-## 二、端到端数据流
+## 二、核心数据模型
 
-### 2.1 核心数据对象
+全部定义在 `common/models.py`。
 
-| 对象 | 定义位置 | 作用 |
-|------|----------|------|
-| `ScanResult` | [common/models.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/common/models.py) | **全局结果契约**。含 `kind/name/severity/status/url/evidence/extra/fix/fix_detail/reproduce/cve/cvss_score/cvss_vector/compliance` |
-| `FingerprintResult` | 同上 | 指纹识别结果：`cms/version/confidence/matched/variant` |
-| `ComponentVersionResult` | 同上 | 组件版本检测结果（`lib/component_detect.py` 产出） |
-| `ScanRequest` | [core/orchestrator.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/core/orchestrator.py) | **跨 CLI/API 的输入契约**，封装一次扫描的全部参数 |
-| `ScanTask` | 同上 | 任务句柄：状态、结果、计时、报告路径，供 `TaskRegistry` 管理 |
+### 1. `ScanResult`
 
-> 设计要点：`ScanRequest` 与 `ScanResult` 分别是系统的**输入契约**与**输出契约**。CLI 与 API 都只构造 `ScanRequest`，这让「HTTP 提交的扫描」和「命令行扫描」走完全相同的代码路径。
+一条插件结论，报告、API、持久化共用同一形状。
 
-### 2.2 结果对象的三态语义
+| 字段 | 含义 |
+|------|------|
+| `kind` | `vuln` / `brute` / `dir` / `info` / `error` |
+| `name` | 中文漏洞名 |
+| `severity` | `high` / `medium` / `low` |
+| `status` | `CONFIRMED` / `SAFE` / `UNKNOWN` |
+| `url` / `evidence` | 触发地址与可复核证据 |
+| `extra` | 扩展字段（`path_scope`、归属级别、去重键等） |
+| `fix` / `fix_detail` / `reproduce` | 修复概要、修复详情、复现命令 |
+| `cve` / `cvss_score` / `cvss_vector` / `compliance` | 漏洞编号与合规映射 |
+| `unknown_reason` | `UnknownReason` 原因码，仅 UNKNOWN 有效 |
 
-```python
-STATUS_CONFIRMED = "CONFIRMED"  # 确认存在
-STATUS_SAFE      = "SAFE"       # 确认不存在
-STATUS_UNKNOWN   = "UNKNOWN"    # 无法判定（网络异常等）
-```
+`to_dict()` 手写序列化键序，并注入 `severity_cn`，保证 CLI/API/报告/持久化使用同一 JSON 形状。
 
-`ScanResult.kind` 与 `status` 是**联动**的：只有 `CONFIRMED` 才能是 `kind="vuln"`，其余一律 `kind="info"`。这个归一化在 [plugins/base.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/plugins/base.py) 的 `PluginBase.enrich()` 中强制执行，防止 `SAFE` 结果被下游报告当成漏洞渲染。
+### 2. `FingerprintResult`
+
+`cms`、`version`、`confidence`、`matched`、`variant`。其中 `variant` 用于若依变体细分
+（Vue3 / App / Plus / Cloud-Plus / Magic），`version` 用于版本感知过滤。
+
+### 3. `UnknownReason`
+
+UNKNOWN 的**结构化原因码**（14 个）：`auth_wall`、`no_session`、`no_lowpriv`、`denied`、
+`unreachable`、`oast_no_callback`、`no_login_page`、`brute_blocked`、`no_evidence`、
+`blocked`、`budget_exceeded`、`endpoint_absent`、`insufficient_evidence`、`unclassified`。
+
+设计约束：
+
+- 原因码必须由**产生点在写 `status=UNKNOWN` 的同时写入**，不能事后靠 evidence 文本猜测；
+- 只允许追加新值，不允许修改既有值（旧报告与旧消费者依赖它做统计）；
+- `unclassified` 占比必须可计数并持续压低。
 
 ---
 
 ## 三、一次扫描的完整流程
 
-`ScanOrchestrator._run()`（[core/orchestrator.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/core/orchestrator.py)）是全局主流程，共 9 步：
+`ScanOrchestrator._run()`（`core/orchestrator.py`）是唯一主流程，CLI 与 API 都走它。
 
-```
-run_sync(req, on_event)                      ← CLI 入口
-  └── 构造 ScanTask（uuid12） → _run(task, on_event)
-
-submit(req) → TaskRegistry.register()        ← API 入口
-  └── _DaemonThreadPoolExecutor.submit(_run) → 返回 task_id
-```
-
-`_run()` 内部步骤（代码中带编号注释，可直接对照）：
-
-| 步骤 | 动作 | 关键实现 |
-|------|------|----------|
-| 1 | **端口扫描**（可选 `--portscan`） | `core.portscan.PortScanner`，纯 socket，不依赖 nmap |
-| 1′ | **主动信息收集**（可选 `--crawl/--subdomain/--js-extract`） | `_run_recon()`：爬虫 + 子域名 + JS 端点提取，使用**独立临时 session** 避免污染主 session |
-| 2 | **创建会话与引擎** | `SessionManager(proxy, debug, timeout)` + `ScanEngine(threads, rate)`；注入 `req.auth` 认证信息 |
-| 3 | **口令字典分级** | 按 `pass_level` 解析 top100 / top1000 / full 字典路径，注入 `session.password_dict`（扫描级隔离，不改写 `settings.PASSWORD_DICT`） |
-| 4 | **指纹识别** | 人工 `--cms` 走 `Router.resolve_by_name()`；否则 `detect_cms()` 自动识别（含若依变体与版本） |
-| 5 | **WAF 探测 + 组件检测**（可选） | `detect_waf()` → `_build_waf_bypass()` 构造绕过协调器；`--components` 走 `ComponentDetector` |
-| 6 | **插件加载与路由** | 路由结果 + `plugins.common`（始终参与）+ 外部路径 + 用户安装目录 + entry_points + nuclei 模板；再按 `--template` 过滤 |
-| 6′ | **按 category 分组** | `u=[recon,vuln,brute]`、`m=[recon]`、`p=[vuln]`、`l=[brute]` |
-| 7 | **引擎执行** | 逐 category 调 `engine.run(classes, target, session, on_result, waf_bypass_coordinator)` |
-| 8 | **报告生成**（可选 `report_dir`） | `ReportBuilder.render_all()` + 版本对照矩阵 `build_version_matrix()` |
-| 9 | **完成 / 异常** | 成功发 `complete` 事件；异常发 `error` + `status=failed`，**已收集的结果仍返回** |
-
-### 3.1 引擎内部单插件执行序列
-
-`ScanEngine._exec()`（[core/engine.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/core/engine.py)）对每个插件类做 5 件事：
-
-```
-1. _rate_limit()            ← 令牌桶限速（sleep 在锁外，避免并发退化）
-2. inst = cls()
-3. result = inst.verify(target, session)
-4. WAF 绕过                 ← 仅当：协调器存在 + 插件 supports_waf_bypass + 原状态非 CONFIRMED
-5. inst.enrich(result)      ← 元信息回填（cve/cvss/compliance/fix_detail/reproduce）
-   except Exception → ScanResult(kind="error", status=UNKNOWN)   ← 绝不判 SAFE
+```text
+ScanRequest
+   │
+   ├─ 0. 目标归一化 + 可达性预检（preflight，配代理时跳过直连探测）
+   ├─ 1. 端口扫描（可选，--portscan）
+   ├─ 1′ 主动侦察（可选，--crawl / --subdomain / --js-extract）
+   ├─ 2. 会话创建（SessionManager）+ 引擎创建（ScanEngine）
+   │      ├─ 认证注入（--auth / --auth-file / --auth-login）
+   │      ├─ 口令字典按 --pass-level 注入本次会话
+   │      └─ 低权账号注入（--surface-account）
+   ├─ 2.9 OAST 回调服务器（可选，--oast）
+   ├─ 3.5 全站拦截探测（detect_blocked）
+   ├─ 3.6 登录墙探测（detect_auth_wall）
+   ├─ 4. 指纹识别（--cms 优先；否则 detect_cms + context-path 兜底）
+   ├─ 5. 能力阶段
+   │      ├─ WAF 探测（detect_waf）
+   │      ├─ 组件版本检测（--components）
+   │      ├─ Log4j OAST（--oast 且未开 --components）
+   │      ├─ WAF 绕过协调器（--bypass-waf）
+   │      ├─ API 前缀探测（detect_api_base → plugin_target）
+   │      └─ 登录页探测（仅 u/l 模式，供 brute 插件跳过）
+   ├─ 6. 插件加载 → 过滤 → 按 category 分组
+   ├─ 7. 引擎执行（逐 category 调用 ScanEngine.run）
+   ├─ 7.1 三态降级 / 归属标注 / UNKNOWN 原因码补齐 / 组件结果并入
+   ├─ 8. 报告生成（仅 API/嵌入式路径传 report_dir；CLI 自行出报告）
+   └─ 9. 完成事件（status=done + complete 统计）
 ```
 
-> **共享会话的认证状态泄漏**：引擎所有插件复用同一个 `SessionManager`，而某些插件（如 `job_invoke_target`）会在其上登录。代码中明确注释：**不能用 cookie 快照/还原做隔离**（Shiro 认证状态存在服务端 session，按 `JSESSIONID` 索引，还原 cookie 无效）——需鉴权的插件必须**自建独立会话**。
+### 扫描时序（单目标）
 
-### 3.2 事件机制（on_event）
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as 用户 / API 调用方
+    participant CLI as cli/runner
+    participant O as ScanOrchestrator
+    participant S as SessionManager
+    participant F as Fingerprint
+    participant R as Router
+    participant E as ScanEngine
+    participant P as Plugin
+    participant RP as ReportBuilder
 
-编排层的 `_emit(event_type, payload)` 有**两个消费方**：
+    U->>CLI: 参数 / ScanRequest
+    CLI->>O: run_sync(req)
+    O->>O: normalize_target + preflight
+    Note over O,CLI: 目标不可达时抛 TargetUnreachable<br/>CLI 退出码 3 / 任务 status=failed
 
-| 消费方 | 通道 | 用途 |
-|--------|------|------|
-| CLI | `on_event` 回调 | `cli/runner.py:_cli_event_handler()` 把事件渲染成彩色终端输出 |
-| API | `registry.notify()` | 推送到 WebSocket 订阅队列，并落 SQLite 历史 |
+    opt --portscan / --crawl
+        O->>S: 端口扫描 / 主动侦察
+    end
 
-事件类型由编排层 `_emit` 与引擎定义（没有单独常量表）：`status`、`complete`、`fingerprint`、`waf`、`portscan`、`category_start`、`result`、`progress`、`report`、`error`，以及 `recon`/`component`/`auth`/`template`/`plugins_loaded`/各类降级事件。
-编排层额外发出：`recon`、`recon_start`、`recon_error`、`auth`、`template`、`component`、`waf_bypass`、`plugin_fallback`、`plugins_loaded`、`nuclei_error`。
+    O->>S: 创建主会话 + 认证注入
+    O->>F: detect_cms / detect_waf
+    F-->>O: FingerprintResult + WAF
+    O->>R: resolve(cms, variant, version)
+    R->>R: 加载并过滤 plugin_list
+    R-->>O: 候选插件
 
-> **注意**：`submit()` 调用 `_run(task, None)` 时 `on_event` 传 `None`。原因是事件推送已统一走 `_emit` 内的 `registry.notify`，若再传回调会导致每个事件被推送两次（代码中有明确注释）。
+    loop 每个 category
+        O->>E: run(plugins, target, session)
+        loop 插件（线程池 / 限速）
+            E->>P: verify(target, session)
+            P->>S: HTTP 请求
+            S-->>P: Response
+            P-->>E: ScanResult(CONFIRMED/SAFE/UNKNOWN)
+        end
+        E-->>O: results + plugin_metrics
+    end
 
----
-
-## 四、核心设计纪律
-
-这些约束贯穿全代码库，是本项目与通用扫描器的主要区别，改动代码时不应破坏。
-
-### 4.1 三态判定纪律
-
-- 网络异常、执行异常、无法取证 → 一律 `UNKNOWN`；
-- **绝不把无法判定降级为 SAFE**（`ScanEngine._exec` 的 `except` 分支、`SessionManager` 的熔断异常都遵守）；
-- 报告与 UI 中 SAFE / UNKNOWN 与 CONFIRMED **分开展示**，不做「结果全红」；
-- WAF 绕过异常也不降级为 SAFE，只把错误写进 `result.extra["waf_bypass_error"]`。
-
-### 4.2 保守过滤：识别不出就不筛
-
-`Router.resolve()` 的策略是**信息不足时跑全部 POC**：
-
-```python
-# 版本未识别（空串）→ 不过滤
-if not version: return plugins
-# 变体未识别 → 不过滤（插件 variant='' 表示全变体适用）
+    O->>O: _stage_degrade（三态降级 + 原因码）
+    O->>RP: 生成报告（API 路径）
+    RP-->>O: html/json/csv/pdf/docx/xlsx/sarif
+    O-->>CLI: 最终 results + summary
+    CLI->>RP: CLI 报告与后处理
+    CLI-->>U: 终端结论 + 报告路径
 ```
 
-理由：漏报的代价高于多跑几个 POC 的代价。
+异常与取消路径：
 
-### 4.3 目标无响应熔断
-
-`SessionManager` 维护**按 host 分键**的连续超时熔断（`_HostBreaker`，模块级共享）：
-
-| 机制 | 说明 |
+| 情形 | 行为 |
 |------|------|
-| 阈值 | `settings.TIMEOUT_BREAKER_THRESHOLD = 5` |
-| 触发后 | 抛出 `TargetUnresponsiveError`（继承 `ConnectionError`），后续请求**立即失败** |
-| 为何继承 `ConnectionError` | 插件既有的 `except Exception` 语义不变，结果仍按三态降级为 `UNKNOWN` |
-| 为何按 host 分键 | 批量扫描时某个死目标不应短路其余目标 |
-| 为何模块级而非实例级 | 一次扫描会创建多个 `SessionManager`（侦察/漏洞/爆破/认证链），实例级计数会让每个新实例重新积累阈值 |
-| 超时识别 | `is_timeout_error()` 沿 `reason/__cause__/__context__` 链判定——启用 Retry 后超时会被包装成 `MaxRetryError → ConnectionError`，只看最外层类型熔断永不触发 |
-| 计数复位规则 | 仅在**确实收到响应**时复位；超时与其他错误交替的目标不会让计数反复归零 |
-
-熔断异常消息**刻意不含请求 URL**（否则每条路径异常文本不同，下游按原因去重失效、报告 evidence 被撑爆）。
-
-### 4.4 TLS 校验默认关闭
-
-`settings.VERIFY_TLS = False`（可用 `--verify-tls` 打开）。理由：内网若依部署普遍用自签名证书，开启校验会让每个请求抛 `SSLError`，插件按三态纪律全部降级为 `UNKNOWN`——工具对这类目标完全失效且没有提示。关闭时同步 `urllib3.disable_warnings(InsecureRequestWarning)` 避免刷屏。
-
-### 4.5 结果去重聚合
-
-`core/dedup.py` 用 `sha1(endpoint | vuln_type | payload_class)` 构造指纹，把「同一漏洞被多个插件/多条 payload 命中」合并为一条：
-
-- endpoint 归一化：去参数、去尾部括号；
-- 合并策略：证据拼接、`extra` 合并、URL 主记录取代表；
-- 输出 `DedupReport`（`original_count` / `aggregated_count` / `merged_groups`），CLI 会打印去重统计；
-- `--no-dedup` 可关闭。
-
-### 4.6 版本感知与变体感知过滤
-
-三层收窄，逐层兜底：
-
-```
-Router.candidates(fp)   → 按 cms + variant 收窄（插件 variant='' 表示通用）
-Router.resolve(fp)      → 再按 affected_versions 版本范围收窄
-build_version_matrix()  → 用「未过滤候选集」生成对照表，展示哪些插件因版本被跳过
-```
-
-若依变体在 `core/fingerprint_features.py` 中以数据驱动方式定义：`ruoyi-vue3`、`ruoyi-app`、`ruoyi-plus`、`ruoyi-cloud-plus`、`ruoyi-magic`，全部共享 `plugins.ruoyi` 插件包（`Router.mapping`）。
-
-### 4.7 CLI / API 共用编排
-
-`ScanOrchestrator` 的架构红线（源码注释原文）：
-
-> `core/engine.py` 零修改（通过 `on_result` 回调）、`core/router.py` 零修改、`core/models.py` 零修改
-
-即：新增能力应通过**回调与组合**接入，而不是修改引擎核心。这是 CLI 与 API 行为一致、且新增 D 系列特性不互相打架的原因。
-
-### 4.8 daemon 线程池
-
-`_DaemonThreadPoolExecutor` 重写 `_adjust_thread_count()`，**不把线程注册到 `concurrent.futures.thread._threads_queues`**。原因：标准 `ThreadPoolExecutor` 的 `_python_exit` atexit 处理器会 join 所有注册线程（即使 daemon），导致 API 测试中后台扫描线程阻止 pytest 退出（CI 挂起根因）。
+| `TaskCancelled` | 保留已收集结果，状态 `cancelled`，不生成半程报告 |
+| `TargetUnreachable` | 状态 `failed`，错误码 `unreachable`，已收集结果仍落盘 |
+| 其他异常 | 状态 `failed`，保留部分结果，补 UNKNOWN 原因码后落盘 |
+| 正常/异常统一出口 | `finally` 关闭 OAST 与 Session，刷新真实请求数 |
 
 ---
 
-## 五、命令与代码路径对照
+## 四、三态纪律：降级链
 
-| 用户命令 | 代码路径 |
-|----------|----------|
-| `-p <url>` | `main.main` → `cli.dispatcher.dispatch` → `preflight_target` → `cli.runner.run_mode('p')` → `ScanOrchestrator.run_sync` |
-| `-u <url>` | 同上，`mode='u'`，category 顺序 `recon → vuln → brute` |
-| `-f targets.txt -p` | `cli.runner.run_mode_batch` → 逐目标 `preflight` + `run_mode` → `BatchReport` |
-| `-f targets.txt -p --async` | `cli.runner._run_batch_async` → `lib.async_engine.scan_batch_targets` |
-| `--serve` | `cli.serve_runner.run_serve_mode` → `api.app.create_app` → `uvicorn.run` |
-| `--chain <name>` | `cli.chain_runner.run_chain_mode` → `chains.engine.ChainEngine.run` |
-| `--passive` | `cli.passive_runner.run_passive_mode` → `core.proxy_server` |
-| `--plugin-*` / `--wiki` / `--ci-init` / `--diff-only` / `--template-list` | `cli.plugin_runner` / `cli.tool_runner`（纯工具模式，不扫描） |
-| `--ai` / `--ai-validate` / `--cve-sync` / `--oast-server` | `lib/*` 对应的 `run_*_mode()` |
+`_stage_degrade()` 在引擎结束后、报告生成前执行，顺序固定：
+
+1. **组件结果并入**：`lib.component_detect.to_scan_result()`。
+2. **401/403/429 的 SAFE → UNKNOWN**：`upgrade_denied_safe_to_unknown()`。
+   端点拒绝访问不等于漏洞不存在。
+3. **无证据 SAFE → UNKNOWN**：`downgrade_evidence_less_safe()`。
+   SAFE 必须带可复核证据。
+4. **登录墙下的 SAFE → UNKNOWN**：`downgrade_auth_wall_safe()`。
+5. **全站拦截下的 SAFE → UNKNOWN**：`downgrade_safe_results()`。
+   WAF/网关统一拒绝时，「N 项确认不存在」是假安全感。
+6. **归属标注**：`lib.attribution.annotate()` 标注站点级/宿主级，只标注不降级。
+7. **需会话插件的 CONFIRMED/SAFE → UNKNOWN**：
+   `downgrade_auth_required_results()`，原因码 `no_session`。
+8. **补齐 UNKNOWN 原因码**：`fill_unknown_reasons()`。
+
+```mermaid
+flowchart TD
+    A["插件原始结果"] --> B["并入组件检测结果"]
+    B --> C{"401 / 403 / 429<br/>导致的 SAFE?"}
+    C -->|是| C1["→ UNKNOWN<br/>endpoint_absent / blocked"]
+    C -->|否| D{"SAFE 且无证据?"}
+    D -->|是| D1["→ UNKNOWN<br/>no_evidence"]
+    D -->|否| E{"登录墙下的 SAFE?"}
+    E -->|是| E1["→ UNKNOWN<br/>auth_wall"]
+    E -->|否| F{"全站拦截下的 SAFE?"}
+    F -->|是| F1["→ UNKNOWN<br/>blocked"]
+    F -->|否| G["归属标注<br/>站点级 / 宿主级"]
+    G --> H{"requires_auth 且<br/>auth_status ≠ ok?"}
+    H -->|是| H1["CONFIRMED / SAFE → UNKNOWN<br/>no_session"]
+    H -->|否| I["保留原判定"]
+    C1 & D1 & E1 & F1 & H1 & I --> J["fill_unknown_reasons<br/>补齐原因码"]
+    J --> K["报告 / 持久化 / WS"]
+```
+
+此外，引擎内部还有两处**打印前降级**，保证终端输出与报告口径一致：
+
+- `requires_auth=True` 且 `session.authenticated is False` → `no_session`；
+- `consumes_surface=True` 且 `session.surface is None` → `insufficient_evidence`。
+
+### 相关能力声明（`PluginBase`）
+
+| 声明 | 语义 | 引擎行为 |
+|------|------|----------|
+| `requires_auth=True` | 必须登录才能测 | 无高权会话时 CONFIRMED/SAFE 降级 |
+| `anonymous_probe=True` | 必须**不登录**才能测 | 插件自行用 `session.anonymous()`；与 `requires_auth` 互斥，加载期硬校验 |
+| `path_scope="api"` | 探后端接口 | 跟随探测到的 API 前缀 |
+| `path_scope="root"` | 探 web 根静态资源 | 固定使用站点根 |
+| `path_scope="both"` | 两种位置都可能 | 引擎对两个基准各跑一次，取更严重结果 |
+| `requires_oast=True` | 依赖带外回调 | 未启用 `--oast` 时加载期过滤 |
+| `consumes_surface=True` | 依赖攻击面清单 | 清单缺失时降级为 `insufficient_evidence` |
+| `requires_login_page=True` | 依赖登录页 | 明确无登录页时跳过，返回插件自声明占位结果 |
 
 ---
 
-## 六、架构上的取舍记录
+## 五、指纹 → 插件路由：三层收窄
 
-| 取舍 | 选择 | 代价/理由 |
+`core/router.py::Router`：
+
+1. **CMS 层**：`mapping` 显式映射（ruoyi 全变体、spring、jeecgboot、yudao），
+   未命中时动态尝试 `plugins.<cms>`。
+2. **变体层**：`candidates()` 过滤 `cls.variant`（空串=全变体适用）。
+3. **版本层**：`resolve()` 用 `version_in_range()` 过滤 `affected_versions`；
+   版本未识别时**不过滤**，保守跑全部 POC。
+
+`--cms` 手动指定时跳过指纹识别，直接 `resolve_by_name()`。
+
+---
+
+```mermaid
+flowchart LR
+    A["FingerprintResult<br/>cms / variant / version"] --> B{"--cms 手动指定?"}
+    B -->|是| C["resolve_by_name(cms)"]
+    B -->|否| D["Router.candidates(cms, variant)"]
+    D --> E["显式 mapping<br/>ruoyi / spring / jeecgboot / yudao"]
+    E -->|未命中| F["动态尝试 plugins.对应包"]
+    C --> G["候选插件"]
+    F --> G
+    G --> H{"版本可识别?"}
+    H -->|是| I["按 affected_versions 过滤"]
+    H -->|否| J["不过滤（保守全跑）"]
+    I --> K["最终执行集合"]
+    J --> K
+```
+
+## 六、并发、限速与预算
+
+- **并发粒度**：`ScanEngine.threads` 控制**插件之间**的并发；单插件内部请求仍由插件自身逻辑串行/并发。
+- **限速作用域**（`--rate-scope`）：
+  - `request`（默认）：`SessionManager._send()` 出口的 `TokenBucket`，约束真实 QPS；
+  - `plugin`：引擎入口的 `TokenBucket`，约束插件启动速率（兼容旧行为）。
+  - 两者互斥，避免双重限速把 QPS 压成 1/N。
+- **时间预算**：`--time-budget` 生成 `deadline`，超时插件直接返回 `UNKNOWN(budget_exceeded)`。
+- **取消**：协作式 `threading.Event`，在阶段边界与每个插件入口检查；已启动插件无法强杀，
+  最多等待一个 HTTP 超时。
+- **超时熔断**：`core/session.py::_HostBreaker` 按 host 统计连续超时，
+  达到 `TIMEOUT_BREAKER_THRESHOLD`（默认 5）后后续请求快速失败。
+
+---
+
+## 七、会话与认证纪律
+
+`core/session.py::SessionManager` 统一管理：
+
+- UA、代理/代理池、超时、TLS 校验、连接池、urllib3 重试；
+- 请求计数（主会话、匿名会话、侦察会话共享同一个 `RequestCounter`）；
+- 请求级令牌桶；
+- 扫描级注入项：`password_dict`、`surface`、`deadline`、`surface_account`、`oast_client`、`exploit`。
+
+**认证隔离原则**：
+
+- 共享会话可能被默认口令类插件登录，后续插件若以「未认证基线」判定，会产生假 CONFIRMED；
+- 未授权类插件必须使用 `session.anonymous()` 的独立会话，不能靠 cookie 快照/还原
+  （Shiro 的服务端 session 按 JSESSIONID 索引，还原同一 ID 仍被视为已认证）；
+- 需要登录的插件应自建独立会话（参考 `plugins/ruoyi/job_invoke_target.py`）。
+
+---
+
+## 八、结果输出与报告
+
+`core/report.py::ReportBuilder`：
+
+- `risk_distribution()`：三态与严重度分布；
+- `compliance_summary()` / `render_compliance_html()`：等保 2.0 / OWASP 章节；
+- `to_json()` / `to_csv()` / `to_html()`；
+- `render_all()`：`html/json/csv/pdf/docx/xlsx/sarif`，可选依赖缺失时**降级跳过**而不是中断；
+- `BatchReport`：多目标汇总报告。
+
+`--report-template` 走 `lib/report_docx_template.py` 的 docx 模板占位符渲染；
+`--remediation` 走 `lib/remediation.py` 与基线对比生成整改验证报告。
+
+---
+
+## 九、关键设计决策与代价
+
+| 决策 | 原因 | 代价/约束 |
 |------|------|-----------|
-| 插件并发 vs 结果顺序 | `threads<=1` 时串行保证顺序稳定；`>1` 用 `as_completed`（无序） | 顺序在报告可读性上有价值，默认 `THREADS=1` |
-| 限速实现 | 时间戳滑动窗口令牌桶 | 简单、无外部依赖；sleep 必须在锁外 |
-| 配置求值时机 | `settings` 模块导入时求值 | 简单直接；运行时的扫描级差异（如 `pass_level` 字典）改为注入 `session`，不再改写全局 |
-| 循环依赖规避 | 函数内**延迟导入**（如 `cli/runner.py` 底部导入子模块） | 保持模块顶层依赖图清晰，代价是可读性略降 |
-| 报告无第三方依赖 | HTML/JSON/CSV 用标准库；PDF/DOCX/XLSX 走可选依赖组 | `pip install ruoyi-scan` 保持极轻（仅 requests） |
-| 新增框架不改代码 | 指纹特征库 + `Router` 动态 `plugins.<cms>` 推导 | JeecgBoot 是第一个实证（`plugins/jeecgboot/`，指纹/路由/三态/报告零改动接入） |
+| 非 src-layout 分发 | 保持 `python main.py` 直接可跑 | site-packages 下出现 `core/common/lib/cli` 顶层名，需 `lib/namespace_guard.py` 早期冲突检测 |
+| 三态而非二态 | 无法判定时必须如实表达 | 报告更复杂，UNKNOWN 需要原因码与解锁提示 |
+| CLI/API 共用编排器 | 防止两套扫描逻辑漂移 | `ScanRequest` 字段持续膨胀，需保持向后兼容 |
+| 可选依赖惰性导入 | 核心安装保持零系统依赖 | 每条可选能力都要处理 ImportError 降级 |
+| 插件在 `__init__.py` 显式登记 | 避免静默漏加载 | 新增插件必须同步 `plugin_list` 与门禁脚本 |
+| 版本感知过滤 | 不同版本结论必须不同 | 版本识别失败时退回全量，可能多跑无关 POC |

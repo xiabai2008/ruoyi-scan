@@ -1,378 +1,267 @@
 # 02 · 入口与 CLI
 
-> 这一章回答：命令行的参数是怎么被解析的？一次扫描从敲下回车到发出第一个 HTTP 请求，中间经过了哪些层？
->
-> 相关源码：[main.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/main.py) · [cli/](https://github.com/xiabai2008/Ruoyi-Scan/tree/main/cli)
+> 回答：命令行参数如何解析、如何合并配置与模板、如何分发到执行器，以及各模式实际做什么。
 
 ---
 
-## 1. 入口三件套
+## 一、入口 `main.py`
 
-`main.py` 在 P0 重构后被刻意削薄——**只做参数解析与模式分发**，业务编排全部下沉到 `cli/runner.py`。
+`main.py` 只做四件事，业务编排已下沉到 `cli/runner.py` 与 `core/orchestrator.py`。
 
-| 函数 | 位置 | 职责 |
-| --- | --- | --- |
-| `print_banner()` | [main.py#L15-L29](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/main.py#L15-L29) | 打印 ASCII Art banner（绿色）+ 版本/作者/GitHub 信息（黄色） |
-| `build_parser()` | [main.py#L75-L417](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/main.py#L75-L417) | 构建 argparse 解析器；参数按功能分组，长选项从 `known_categories()` 派生 |
-| `print_help()` | [main.py#L460-L473](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/main.py#L460-L473) | 帮助输出：**从 `build_parser()` 自动生成分组表**，不再维护第二份手写参数表 |
-| `main(argv=None)` | [main.py#L475-L594](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/main.py#L475-L594) | 主入口：编码兜底 → 日志 → TLS 策略 → banner → YAML 回填 → 模板 → 校验 → 分发 |
+### 1. 启动前置：命名空间冲突检测
 
-### 1.1 为什么禁用 argparse 内置 `-h`
+`main.py` 在**任何项目内部导入之前**，按文件路径独立加载 `lib/namespace_guard.py` 并调用
+`check_early()`。原因是本项目非 src-layout，安装后 `core/common/lib/cli` 都是顶层包；
+若用户项目存在同名包且排在 `sys.path` 前面，内部 `from core.http import ...` 会导入到用户模块。
+检测失败绝不阻断 CLI（`except Exception: pass`）。
 
-```python
-parser = argparse.ArgumentParser(add_help=False)
-group.add_argument("-h", dest="help", nargs="?", const="flag", default=None, help="帮助")
+### 启动时序
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant M as main.py
+    participant G as namespace_guard
+    participant P as argparse
+    participant C as config_loader
+    participant T as scan_profiles
+    participant D as cli.dispatcher
+    participant R as cli.runner
+
+    U->>M: python main.py -u http://target
+    M->>G: check_early()
+    G-->>M: 冲突则告警（不阻断）
+    M->>P: parse_args(argv)
+    P-->>M: Namespace
+    M->>C: explicit_keys_from_argv(argv)
+    C-->>M: 用户显式参数集合
+    M->>C: 加载 YAML（--config）
+    C-->>M: 回填 mode / target
+    M->>T: apply_template(--template)
+    T-->>M: 覆盖默认参数与插件过滤
+    M->>M: has_mode 校验
+    alt 无任何模式
+        M-->>U: 打印帮助
+    else 有模式
+        M->>D: dispatch(args)
+        D->>R: run_mode / run_mode_batch
+        R-->>U: 扫描结果 + 报告
+    end
 ```
 
-`-h/--help` 注册为 `action="store_true"`（`dest="help"`），把帮助输出交给 `print_help()` 控制排版；同时避免 argparse 默认 `-h` 与自定义帮助重复。
+### 2. `build_parser()`
 
-### 1.2 `const="__flag__"` 的技巧
+- 禁用 argparse 内置 `-h`，自建 `-h/--help`（`store_true`），帮助文本由 action 元数据派生，
+  避免手写帮助表与真实参数漂移（`print_help()` → `_print_grouped_options()`）。
+- `-u/-m/-p/-l` 使用 `nargs="?"` + `const="__flag__"`：
+  - `-p http://x` → 携带目标；
+  - `-f targets.txt -p` → 仅作为模式开关。
+- `--cms` 与 `--framework/--category` 的 choices 来自 `core.loader.known_categories()`，
+  新增插件包后无需改 `main.py`。
 
-```python
-group.add_argument("-u", metavar="target", nargs="?", const="__flag__", default=None, help="综合扫描")
+参数分组（与 `build_parser()` 一致）：
+
+| 分组 | 代表参数 |
+|------|----------|
+| 核心参数（向后兼容） | `-h` `-u` `-m` `-p` `-l` `-f` |
+| 通用参数 | `--proxy` `--threads` `--rate` `--rate-scope` `--timeout` `--time-budget` `--cms` `--pass-level` |
+| 扫描模式 | `--portscan` `--passive` `--components` `--nuclei*` `--base-path` `--redis-port` |
+| 报告 | `--report` `--report-format` `--report-template` `--remediation` `--no-dedup` |
+| 利用链 | `--chain` `--chain-list` `--exploit` |
+| WAF | `--bypass-waf` `--adversarial-transport` |
+| Web API | `--serve` `--host` `--port` `--api-key` `--cors-origins` `--db-path` |
+| 定时扫描 | `--schedule` `--schedule-target` |
+| 信息收集 | `--crawl*` `--subdomain` `--js-extract` |
+| 模板/配置 | `--template` `--template-list` `--config` |
+| 差异/通知 | `--diff` `--diff-only` `--save-baseline` `--notify` |
+| 认证 | `--auth` `--auth-file` `--auth-login` |
+| 插件 SDK/仓库 | `--plugin-init/check/list/path/export/manifest/update` `--framework` |
+| 在线更新 | `--check-update` `--self-update` `--update-url` |
+| AI | `--ai` `--ai-validate` `--ai-triage` `--ai-report` `--ai-api-key` `--ai-model` |
+| CI/CD | `--ci` `--severity-threshold` `--ci-init` |
+| 知识库 | `--wiki` `--wiki-output` |
+| OAST | `--oast*` |
+| 业务逻辑/认证后扫描 | `--logic-scan*` `--auth-surface*` |
+| CVE/SIEM/异步/分布式 | `--cve-*` `--siem-*` `--async*` `--distributed*` |
+
+### 3. 配置与模板合并（顺序敏感）
+
+```text
+parse_args
+  → explicit_keys_from_argv(argv)        # 记录用户显式指定的 dest
+  → setup_logging(--debug)
+  → settings.VERIFY_TLS（--verify-tls）
+  → 加载 YAML（--config）
+       · CLI 未指定模式时，用 YAML 的 mode/target 回填
+  → 应用扫描模板（--template）
+  → 应用 --redis-port（必须在配置/模板之后）
+  → has_mode 校验
+  → cli.dispatcher.dispatch(args)
 ```
 
-`nargs="?"` + `const="__flag__"` 让 `-u` 同时支持三种形态：
+`explicit_keys_from_argv()` 的存在原因：不能在合并层自己扫 `sys.argv`，
+否则 pytest 等宿主注入的 `--timeout=30` 会被误认为用户显式参数，导致配置值失效。
 
-| 写法 | `args.u` 的值 | 含义 |
-| --- | --- | --- |
-| 未指定 | `None` | 该模式未被选中 |
-| `-u` | `"__flag__"` | 只标记模式，目标是别的参数给的（配合 `-f` 批量用） |
-| `-u http://x` | `"http://x"` | 模式 + 目标 |
+### 4. `main()` 的模式判定
 
-这个设计是为 `-f targets.txt -p` 这种「批量 + 指定模式」的组合服务的：`-p` 只负责声明"用漏洞检测类别"，目标列表来自文件。
+`has_mode` 覆盖：`u/m/p/l/file/passive/chain/chain_list/serve/template_list/diff_only/
+plugin_*/ai/ai_validate/ai_triage/ci_init/wiki/oast_server/check_update/self_update/
+cve_sync/cve_id/cve_offline/remediation/distributed/nuclei_validate`。
+
+未指定任何模式或显式 `-h` → 打印帮助并返回。
 
 ---
 
-## 2. `main()` 的初始化顺序
+## 二、`cli/` 控制层
 
+| 模块 | 职责 | 关键函数 |
+|------|------|----------|
+| `dispatcher.py` | 按优先级分发模式 | `dispatch(args)` |
+| `runner.py` | 单目标/批量扫描主流程，事件打印，报告后处理 | `run_mode()`、`run_mode_batch()`、`_build_scan_request()`、`final_prompt()` |
+| `reporting.py` | CLI 报告生成与后处理（基线、差异、通知、SIEM、CI） | `run_cli_report()` |
+| `preflight.py` | 扫描前可达性预检 | `preflight_target()` |
+| `chain_runner.py` | 利用链执行 | `run_chain_mode()` |
+| `serve_runner.py` | Web API 启动 | `run_serve_mode()` |
+| `passive_runner.py` | 被动代理模式 | `run_passive_mode()` |
+| `distributed_runner.py` | 分布式 master/worker/standalone | `run_distributed_mode()` |
+| `plugin_runner.py` | 插件 SDK 与模板仓库 | `run_plugin_*_mode()` |
+| `tool_runner.py` | 模板列表、差异、更新、CI 配置、知识库、nuclei 校验 | `run_template_list_mode()` 等 |
+
+### 分发优先级（`dispatch()`）
+
+```text
+纯工具模式
+  diff-only → template-list → plugin-init → plugin-check → plugin-list
+  → ci-init → wiki → oast-server → cve-* → nuclei-validate
+  → check-update/self-update → plugin-export/manifest/update
+  → ai-validate <path> → ai-triage 参数校验 → remediation 参数校验 → ai
+
+服务/独立进程模式
+  serve → chain-list/--chain list → chain → passive
+
+分布式（必须先于标准扫描）
+  distributed
+
+标准扫描
+  -f + 模式开关 → run_mode_batch
+  单目标        → preflight_target → run_mode
+  只有裸开关    → 参数错误（exit 2）
 ```
-force_utf8_stdio()                     # Windows ANSI 代码页兜底，避免中文乱码
-        ↓
-setup_logging(debug=args.debug)        # 默认 WARNING 静默，--debug 开 DEBUG 到 stderr
-        ↓
-if args.verify_tls: settings.VERIFY_TLS = True   # 写入全局 settings（与 core/session 同一事实来源）
-        ↓
-print_banner()
-        ↓
-if args.config:  load_yaml_config → normalize_config_keys → apply_config_to_args
-                 （仅在命令行未显式给 -u/-m/-p/-l 时，才用 YAML 的 mode/target 回填）
-        ↓
-if args.template:  apply_template(args, template)   # D19 扫描模板
-        ↓
-has_mode = any([...28 个可执行模式...])
-        ↓
-if args.help is not None or not has_mode:  print_help(); return
-        ↓
-from cli.dispatcher import dispatch;  dispatch(args)
+
+```mermaid
+flowchart TD
+    A["dispatch(args)"] --> B["纯工具模式"]
+    B --> B1["diff-only / template-list / plugin-*"]
+    B1 --> B2["ci-init / wiki / oast-server"]
+    B2 --> B3["cve-* / nuclei-validate"]
+    B3 --> B4["check-update / self-update"]
+    B4 --> B5["ai-validate / ai-triage / remediation / ai"]
+
+    A --> C["服务与独立进程"]
+    C --> C1["serve"]
+    C --> C2["chain-list / chain"]
+    C --> C3["passive"]
+
+    A --> D["分布式（必须先于标准扫描）"]
+    D --> D1["--distributed<br/>master / worker / standalone"]
+
+    A --> E["标准扫描"]
+    E --> E1{"-f 且带模式开关?"}
+    E1 -->|是| E2["run_mode_batch"]
+    E1 -->|否| E3{"有单目标?"}
+    E3 -->|是| E4["preflight_target → run_mode"]
+    E3 -->|否| E5["参数错误 exit 2"]
 ```
 
-两个关键纪律：
+关键约束：
 
-1. **TLS 策略入 `settings`**：`VERIFY_TLS` 不是散落在各处的局部变量，而是写进 `config/settings.py` 的模块级常量。这样 `core/session.py`（实际发请求）和 `core/http.py`（可达性预检）读的是同一个值，**策略只有一处定义**。
-2. **YAML 不覆盖命令行**：`cli_has_mode` 为真时跳过 YAML 的 `mode/target` 回填。命令行显式意图 > 配置文件默认值。
+- `--distributed` 必须排在标准扫描之前，否则 master/standalone 会被当成单机批量扫描；
+- `-f` 必须配合 `-u/-m/-p/-l` 之一，否则 exit 2；
+- 裸 `-p` 没有目标时 exit 2，而不是静默退出 0；
+- 目标未带协议时在分发层补 `http://`（`core.http.ensure_scheme`），
+  否则 requests 抛 `InvalidSchema`，插件可能把异常写成 SAFE。
 
 ---
 
-## 3. 参数分组全景
+## 三、扫描模式语义
 
-`build_parser()` 里的 23 个参数组，按「用户视角的功能」聚类，组名直接带上了设计编号（D7/D9/E9…），便于反查设计文档：
+| 模式 | 执行内容 | 典型用途 |
+|------|----------|----------|
+| `-p` | 仅 `vuln` 类插件 | 已知目标快速确认漏洞 |
+| `-m` | 目录扫描（recon） | 资产/路径枚举 |
+| `-l` | 口令爆破（brute） | Druid/后台默认口令 |
+| `-u` | recon → vuln → brute 全流程 | 全面评估 |
+| `-f` | 批量目标，需配合模式开关 | 多站点巡检 |
 
-| 参数组 | 代表参数 | 设计编号 |
-| --- | --- | --- |
-| 核心参数（向后兼容） | `-h` `-u` `-m` `-p` `-l` `-f` | — |
-| 通用参数 | `--proxy` `--threads` `--rate` `--timeout` `--cms` `--skip-preflight` `--verify-tls` | — |
-| 扫描模式 | `--portscan` `--ports` `--passive` `--components` `--nuclei*` | E2 / E4 |
-| 报告 | `--report-format` `--remediation` `--report-template` `--no-dedup` | G5 |
-| D6 利用链 | `--chain` `--chain-list` | D6 |
-| D7 WAF 绕过 | `--bypass-waf auto\|on\|off` | D7 |
-| D9 Web API 服务 | `--serve` `--host` `--port` | D9 |
-| D11 API 鉴权 | `--api-key` `--cors-origins` `--db-path` | D11 |
-| E9 定时扫描 | `--schedule` `--schedule-target` | E9 |
-| D14 信息收集 | `--crawl` `--subdomain` `--js-extract` | D14 |
-| D19 扫描模板 | `--template` `--template-list` | D19 |
-| D27 YAML 配置 | `--config` | D27 |
-| D20 差异对比 | `--diff` `--diff-only` `--save-baseline` | D20 |
-| D21 通知 | `--notify TYPE=TARGET` | D21 |
-| D26 认证扫描 | `--auth` `--auth-file` `--auth-login` | D26 |
-| D25 插件 SDK | `--plugin-init/check/list/path` `--framework` | D25 |
-| E5 插件模板仓库 | `--plugin-export` `--plugin-manifest` `--plugin-update` | E5 |
-| E7 AI 插件生成 | `--ai` `--ai-triage` `--ai-validate` `--ai-*` | E7 / G3 |
-| E8 AI 报告解读 | `--ai-report [zh\|en]` | E8 |
-| D28 CI/CD 集成 | `--ci` `--severity-threshold` `--ci-init` | D28 |
-| D29 漏洞知识库 | `--wiki` `--wiki-output` | D29 |
-| D30 OAST 带外验证 | `--oast` `--oast-host` `--oast-bind` `--oast-port` `--oast-timeout` / `--oast-server` | D30 |
-| D31 业务逻辑检测 | `--logic-scan` `--logic-endpoints` `--logic-concurrency` | D31 |
-| G1 认证后深度扫描 | `--auth-surface` `--surface-account` `--surface-output` | G1 |
-| D32 CVE 同步 | `--cve-sync` `--cve-id` `--cve-offline` `--nvd-api-key` | D32 |
-| D33 SIEM 集成 | `--siem-export` `--siem-output` `--siem-syslog` | D33 |
-| D34 异步引擎 | `--async` `--async-workers` | D34 |
-| D36 分布式扫描 | `--distributed` `--redis-url` `--distributed-rate` | D36 |
+`_build_scan_request()` 把 CLI `Namespace` 翻译为 `ScanRequest`：
 
-> 参数数量是这个项目「能力密度」的直接体现：CLI 层几乎是一个功能矩阵的入口清单。v1.8 起帮助文本由 `build_parser()` 自动生成（`_print_grouped_options()`），参数口径只以 parser 为唯一事实源，不再有第二份手写表；`test_architecture.py` 会校验每个 action 都出现在 `--help` 中。
+- 认证三来源合并（`--auth` / `--auth-file` / `--auth-login`），得出 `auth_status`
+  （`ok` / `failed` / `mfa_required` / `not_attempted`）；
+- `report_dir=""`：CLI 自行处理报告与后处理，编排器不重复出报告；
+- 字典级别、代理池、OAST、nuclei、侦察、组件检测等参数逐项映射。
+
+### 批量扫描
+
+`run_mode_batch()`：
+
+- 读取目标文件、去重、逐目标调用 `run_mode()`；
+- `--async` 时转 `_run_batch_async()`（`ThreadPoolExecutor`，默认 10 workers）；
+- 每个目标独立报告（安全文件名），最后生成 `BatchReport` 汇总。
+
+### 认证失败处理
+
+- `auth_status=failed` / `mfa_required`：终端显式警告「需会话插件的结论不可信」；
+- 单目标默认以 `EXIT_PARTIAL` 退出，便于 CI 感知覆盖不全；批量由上层统一判定。
 
 ---
 
-## 4. `cli/` 控制层：9 个模块
+## 四、预检与退出码
 
-`cli/` 是 **CLI 专属的编排层**，与 `core/` 的区别在于：`core/` 只管"怎么扫"，`cli/` 管"扫完之后怎么落盘、怎么打印、怎么退出"。
+`cli/preflight.py`：
 
-| 模块 | 职责 | 关键入口 |
-| --- | --- | --- |
-| [dispatcher.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/dispatcher.py) | 模式分发总闸：按 args 决定走哪条路 | `dispatch(args)` |
-| [runner.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/runner.py) | 核心扫描：`run_mode` / `run_mode_batch`（报告后处理见 `reporting.py`） | `run_mode()` `run_mode_batch()` `final_prompt()` |
-| [reporting.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/reporting.py) | CLI 报告生成与后处理（模板/整改/降噪/基线/差异/通知/AI 解读） | `run_cli_report()` |
-| [preflight.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/preflight.py) | 目标可达性预检（单目标/批量/链 三种入口共用） | `preflight_target()` `EXIT_UNREACHABLE` |
-| [chain_runner.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/chain_runner.py) | 漏洞利用链执行 | `run_chain_mode()` |
-| [passive_runner.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/passive_runner.py) | 被动代理模式 | `run_passive_mode()` |
-| [plugin_runner.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/plugin_runner.py) | 插件管理（init/check/list/export/manifest/update） | `run_plugin_*_mode()` |
-| [serve_runner.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/serve_runner.py) | 启动 Web API 服务（uvicorn） | `run_serve_mode()` |
-| [tool_runner.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/tool_runner.py) | 纯工具模式（diff/wiki/ci-init/template-list…） | `run_diff_only_mode()` 等 |
+| 常量 | 值 | 含义 |
+|------|----|------|
+| `EXIT_UNREACHABLE` | 3 | 目标不可达 |
+| `EXIT_PARTIAL` | 4 | 认证失败/MFA，扫描覆盖不完整 |
+| 参数错误 | 2 | argparse 或分发层参数校验失败 |
+| 成功 | 0 | 正常完成 |
 
-### 4.1 为什么 `preflight` 要独立成模块
-
-[preflight.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/preflight.py) 的模块 docstring 给出了理由：
-
-> 独立成模块的原因：`dispatcher`、`runner`、`chain_runner` 三者都需要它，而 `chain_runner` 由 `runner` 导入——若把实现放在 `dispatcher` 会形成循环导入。
-
-这是**用模块拆分切断循环依赖**的典型手法：把「三方共用的叶子能力」提到依赖图的最外层。
-
-### 4.2 两级探测量什么
-
-```python
-ok, reason = probe_reachable(target)          # TCP 层：秒级判定端口是否可连
-if not ok: return False
-ok, reason = probe_http_responsive(target)    # HTTP 层：端口通但服务不回数据
-```
-
-第二级探测的存在理由（原文 docstring）：
-
-> 端口可连接但服务无响应（防火墙接受 SYN 后丢包、服务假死）——TCP 探测会放行，而每个插件都要等满超时，实测这类目标 120 秒仅完成数个插件。
-
-即：**两级探测是为了避免"扫描看似在进行、实则全在等超时"的假进度**。
-
-### 4.3 `EXIT_UNREACHABLE = 3`
-
-退出码是刻意与 CI 模式错开的：
-
-| 退出码 | 含义 |
-| --- | --- |
-| `0` | CI 模式：通过（未超阈值） |
-| `1` | CI 模式：扫出漏洞且超阈值 |
-| `2` | 异常 |
-| `3` | **目标不可达**（`EXIT_UNREACHABLE`） |
-
-让脚本能区分「扫描没跑成」与「扫出漏洞了」两种失败——前者是环境问题，后者是安全结论，CI 里的处置动作完全不同。
-
-**代理存在时跳过预检**：配置了 `--proxy` / `--proxy-file` 就直连探测会误判（目标可能只对代理侧可达），因此直接放行。
+`--skip-preflight` 可跳过预检（代理链路等场景）；
+`--ci` 模式下退出码由 `lib/ci_runner.get_ci_exit_code()` 按严重度阈值决定。
 
 ---
 
-## 5. 模式分发决策树
-
-[dispatcher.dispatch()](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/dispatcher.py#L35-L175) 是一条**严格有序**的 `if` 链，顺序即优先级：
-
-```
-dispatch(args)
-│
-├─【第一段：纯工具模式（不扫描，立即 return）】
-│   --diff-only → --template-list → --plugin-init → --plugin-check
-│   → --plugin-list → --ci-init → --wiki → --oast-server → --cve-sync/--cve-id/--cve-offline
-│   → --nuclei-validate → --plugin-export → --plugin-manifest → --plugin-update
-│   → --ai-validate <path>（sys.exit(返回码)）
-│   → --ai-triage 守卫（无扫描模式则报错返回）
-│   → --ai
-│
-├─【第二段：独立进程模式（自己占住终端/端口）】
-│   --serve → --chain-list / --chain list → --chain <name> → --passive
-│
-└─【第三段：标准扫描模式】
-    ├─ -f <file>：需配合 -u/-m/-p/-l 开关指定扫描类型 → run_mode_batch()
-    ├─ 单目标：按 u → m → p → l 取第一个有效目标
-    │           preflight_target() 失败 → sys.exit(EXIT_UNREACHABLE)
-    │           成功 → run_mode(k, target, args)
-    └─ final_prompt()   # 收尾提示
-```
-
-### 5.1 顺序背后的三条规则
-
-1. **工具 > 服务 > 扫描**。纯工具模式（生成配置、生成 CI 模板、验证模板）不算扫描，先处理并 `return`，避免被后续扫描分支误捕获。
-2. **`--ai-triage` 是「修饰符」而非「模式」**。它单独出现无意义——[dispatcher.py#L111-L115](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/dispatcher.py#L111-L115) 显式拦截并给出提示，要求配合扫描模式使用。这是**防止参数误用**的显式守卫，而不是静默忽略。
-3. **单目标优先级 `u > m > p > l` 隐含在元组顺序里**。同时给多个目标时只有第一个会被执行，且不警告。这是继承自原脚本的行为。
-
-### 5.2 `-f` 批量模式的约束
-
-```python
-if args.file:
-    mode = None
-    for k in ("u", "m", "p", "l"):
-        if k in flag_for:      # flag_for 只收 value == "__flag__" 的键
-            mode = k
-            break
-    if not mode:
-        print("[-f 批量扫描需配合 -u/-m/-p/-l 指定扫描模式]")
-        return
-```
-
-批量模式**必须**知道用哪个扫描类别，因此 `-f targets.txt` 单用会报错，要写成 `-f targets.txt -p`。这里的 `flag_for` / `target_for` 拆分正是 §1.2 那个 `"__flag__"` 设计的落地——把"开关"与"目标值"分开收集，才能正确识别 `-p`（开关）和 `-p http://x`（带目标）的区别。
-
----
-
-## 6. `runner.run_mode()` 的主干
-
-`run_mode()` 是 CLI 扫描的实际执行者，[cli/runner.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/runner.py)：
-
-```
-run_mode(mode, target, args, show_cta=True)
-│
-├─ 1. _build_scan_request(mode, target, args)   # 把 Namespace 收敛成 ScanRequest
-│       └─ D26 认证三来源合并（--auth / --auth-file / --auth-login → auto_login）
-├─ 2. ScanOrchestrator().run_sync(request)      # ← 进入 core 层（见 03 章）
-├─ 3. 报告后处理链（顺序敏感）：
-│       report_template（G5 模板渲染）
-│       → remediation（G5 整改复测对比）
-│       → ai_triage（G3 UNKNOWN 聚类降噪）
-│       → save_baseline（D20 存基线）
-│       → diff（D20 与历史对比）
-│       → notify（D21 通知推送）
-│       → ai_report（E8 AI 摘要）
-│       → logic_scan / auth_surface / siem_export / ci
-└─ 4. print_star_cta()（除非 --no-cta）
-```
-
-设计要点：
-
-- **`report_dir=""` 刻意留空**：CLI 自己负责报告的落盘与后处理链，`ScanOrchestrator` 只负责产出结果对象。这样 API 模式可以复用同一个 orchestrator 而不带上 CLI 的文件副作用。
-- **认证三来源合并且有兜底**：三条来源（参数、文件、自动登录）合并进同一个 `auth_config`；若最终 `cookies` 与 `headers` 都为空，整体回退为 `None`——**避免传一个"空认证对象"给下游导致语义歧义**。
-
-### 6.1 `MODE_CATEGORIES`：模式 → 插件类别
-
-```python
-MODE_CATEGORIES = {
-    "u": ["recon", "vuln", "brute"],   # 综合
-    "m": ["recon"],                    # 目录扫描
-    "p": ["vuln"],                     # 漏洞检测
-    "l": ["brute"],                    # 登录爆破
-}
-```
-
-四个字母模式最终被翻译成**插件 `category` 过滤条件**。这是 CLI 与插件体系之间唯一的耦合点——CLI 不需要知道有哪些插件，只需要说"我要 recon/vuln/brute 三类"。
-
-### 6.2 指纹回流给报告
-
-`runner.py` 在每次 `run_mode()` 调用内用闭包变量（`detected_fingerprint`）捕获指纹，由 `_cli_event_handler()` 在收到 `fingerprint` 事件时写入。作用：CLI 报告要写明"目标是什么 CMS / 什么版本"，而这个信息由 `core/orchestrator` 在扫描早期产生，需要跨层带到报告阶段。
-
----
-
-## 7. 环境变量表
-
-| 变量 | 默认值 | 作用域 | 说明 |
-| --- | --- | --- | --- |
-| `RUOYI_SCAN_DEBUG` | 空 | [common/logger.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/common/logger.py) | 非空即启用 DEBUG 日志级别 |
-| `RUOYI_SCAN_REPORT_DIR` | `<BASE_DIR>/reports` | [config/settings.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/config/settings.py) | 覆盖报告默认输出目录 |
-| `RUOYI_SCAN_API_KEY` | 空 | [api/auth.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/api/auth.py) / [cli/serve_runner.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/cli/serve_runner.py) | API Key 兜底来源（`--api-key` 优先） |
-| `RUOYI_SCAN_LOWPRIV_USER` | `scanner_low` | [config/settings.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/config/settings.py) | G1 垂直越权对比用低权账号 |
-| `RUOYI_SCAN_LOWPRIV_PASS` | `LowPriv_2026` | 同上 | 低权账号密码 |
-| `RUOYI_SCAN_LOWPRIV_TARGET` | `1` | 同上 | 越权对比目标用户 ID |
-| `RUOYI_SCAN_HOME` | `<home>/Ruoyi-Scan` | [desktop/engine/ruoyi_scan_engine.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/desktop/engine/ruoyi_scan_engine.py) | 桌面端引擎解压目录 |
-| `RUOYI_AI_API_KEY` | 空 | [lib/ai_generator.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/lib/ai_generator.py) | LLM Key（无 Key 时降级规则模板） |
-| `RUOYI_AI_BASE_URL` | `https://api.openai.com/v1` | 同上 | LLM 接口地址（可指向兼容网关） |
-| `RUOYI_AI_MODEL` | `gpt-4o-mini` | 同上 | LLM 模型名 |
-| `RUOYI_AI_TIMEOUT` | `60` | 同上 | LLM 请求超时秒数 |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | — | [lib/notifier.py](https://github.com/xiabai2008/Ruoyi-Scan/blob/main/lib/notifier.py) | D21 邮件通知 SMTP 配置 |
-
----
-
-## 8. 运行方式
-
-### 8.1 安装
+## 五、运行方式与环境变量
 
 ```bash
-# 从源码（开发）
-pip install -e ".[dev]"
-
-# 最小运行（仅 CLI 扫描）
-pip install -e .
-
-# 按需装可选依赖组
-pip install -e ".[report]"      # pdf/docx/xlsx 报告
-pip install -e ".[serve]"       # FastAPI Web 服务
-pip install -e ".[distributed]" # Redis 分布式
-pip install -e ".[all]"         # 全量
+python main.py -h
+python main.py -p http://target:8080/
+python main.py -u http://target:8080/ --report ./reports --report-format all
+python main.py -f targets.txt -p --async --report ./reports
+python main.py --serve --host 127.0.0.1 --port 8000 --api-key key1:admin
+python main.py --chain ruoyi_sql_to_rce -u http://target:8080/
+python main.py --template deep -u http://target:8080/
+python main.py --config scan.yaml -u http://target:8080/
 ```
 
-安装后可直接调用 `ruoyi-scan`（`[project.scripts] ruoyi-scan = "main:main"`）；未安装时用 `python main.py`。
+常用环境变量：
 
-### 8.2 四种核心扫描模式
-
-```bash
-python main.py -u http://target:8080        # 综合（recon + vuln + brute）
-python main.py -m http://target:8080        # 目录扫描（recon）
-python main.py -p http://target:8080        # 漏洞检测（vuln）
-python main.py -l http://target:8080        # 登录爆破（brute）
-
-python main.py -f targets.txt -p            # 批量（必须带模式开关）
-```
-
-### 8.3 常用组合
-
-```bash
-# 带报告与并发
-python main.py -u http://t:8080 --threads 10 --rate 20 --report ./out --report-format all
-
-# 指定 CMS 跳过指纹识别 + 端口扫描
-python main.py -p http://t:8080 --cms ruoyi --portscan --ports 8080,8848,6379
-
-# WAF 场景
-python main.py -u http://t:8080 --bypass-waf on
-
-# 认证后深度扫描（G1 越权矩阵）
-python main.py -p http://t:8080 --auth-login admin:admin123 \
-    --auth-surface --surface-account user:user123 --surface-output assets.json
-
-# CI 集成（退出码驱动）
-python main.py -p http://t:8080 --ci --severity-threshold high
-
-# 漏洞利用链
-python main.py --chain-list                        # 列出可用链
-python main.py --chain ruoyi_sql_to_rce -u http://t:8080   # 执行指定链
-
-# Web API 服务
-python main.py --serve --host 0.0.0.0 --port 8000 \
-    --api-key "key1:read,key2:scan,key3:admin"
-
-# 定时扫描
-python main.py --serve --schedule "0 2 * * *" --schedule-target http://t:8080
-
-# 配置文件驱动
-python main.py --config scan.yaml
-python main.py --template deep -u http://t:8080
-```
-
-### 8.4 预检与排障
-
-| 现象 | 原因 | 处置 |
-| --- | --- | --- |
-| 输出后立即退出，码 `3` | 目标不可达/无 HTTP 响应 | 检查地址端口；经代理时加 `--proxy`；必要时 `--skip-preflight` |
-| 中文乱码 | Windows 代码页 | 已由 `force_utf8_stdio()` 兜底；仍乱码则设 `PYTHONIOENCODING=utf-8` |
-| TLS 报错 | 目标自签名证书 | 默认 `VERIFY_TLS=False` 已兼容；反向需求加 `--verify-tls` |
-| 想看请求细节 | 默认静默 | `--debug`（写 stderr）或 `RUOYI_SCAN_DEBUG=1` |
-
-### 8.5 测试
-
-```bash
-pytest                    # 默认 -q --timeout=30 --timeout-method=thread
-ruff check .
-mypy                      # common.*/core.* 走 strict；lib.*/api.* 被 ignore
-```
+| 变量 | 作用 |
+|------|------|
+| `RUOYI_SCAN_HOST` | API 默认监听地址 |
+| `RUOYI_SCAN_API_KEY` | API Key（`--api-key` 未指定时回退） |
+| `RUOYI_SCAN_REPORT_DIR` | 默认报告目录（冻结环境重定向） |
+| `RUOYI_SCAN_REDIS_PORT` | Redis 未授权检测端口 |
+| `RUOYI_SCAN_LOWPRIV_TARGET` | 越权探测目标用户 ID |
+| `RUOYI_AI_API_KEY` | AI 能力的 LLM Key |
+| `RUOYI_SCAN_TEST_ALLOW_NETWORK` | 测试允许真实外网（默认跳过） |
 
 ---
 
-## 9. 本章小结
+## 六、CLI 阅读建议
 
-- `main.py` 是纯参数层，`cli/` 是 CLI 编排层，`core/` 是无 CLI 依赖的引擎层——**三层各自可独立测试**。
-- 「模式」在 CLI 层被翻译成 `category` 过滤条件后才进入引擎，CLI 不知道任何具体插件。
-- 分发顺序是有语义的：工具 → 服务 → 扫描；`--ai-triage` 这类修饰符有显式守卫。
-- 预检的两级探测与 `EXIT_UNREACHABLE=3` 都是为了**让失败可区分**，而不是让失败静默。
-
-→ 下一章：[03 · core 核心引擎](03-core.md)
+1. 先看 `main.py::build_parser()` 了解参数全集；
+2. 再看 `cli/dispatcher.py::dispatch()` 了解模式优先级；
+3. 最后看 `cli/runner.py::_build_scan_request()` 与 `run_mode()`，
+   理解 CLI 如何把参数交给 `ScanOrchestrator`，以及报告后处理在哪一层完成。
