@@ -40,6 +40,13 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 REPO = Path(__file__).resolve().parent.parent
+
+# Windows 的 stdout/stderr 默认走 ANSI 代码页（CI 实测 cp1252），本脚本输出中文
+# 路径与提示，直接 print 会 UnicodeEncodeError（与 verdict_experiment.py 同款处理）。
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 DEFAULT_SOURCE = REPO / "artifacts" / "blind_v4"
 # 注意：不要放在 `data/verdict_experiment/reports/` 下——`.gitignore:35` 的
 # `reports/` 会匹配任意层级的同名目录，整棵子树被排除，加例外反而更难维护。

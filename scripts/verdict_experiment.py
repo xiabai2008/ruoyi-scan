@@ -44,6 +44,13 @@ REPO = Path(__file__).resolve().parent.parent
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+# Windows 的 stdout/stderr 默认走 ANSI 代码页（CI 实测 cp1252），报告是中文
+# Markdown，直接 print 会 UnicodeEncodeError 让「可复跑」门禁崩在编码上。
+# errors="replace" 保证个别字符不会再中断流程（写文件走 _write_text，显式 UTF-8）。
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 from common.models import STATUS_UNKNOWN, ScanResult, UnknownReason  # noqa: E402
 from core.orchestrator import fill_unknown_reasons  # noqa: E402
 
