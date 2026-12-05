@@ -1,0 +1,225 @@
+{
+  "tag": "C2-2",
+  "url": "http://127.0.0.1:19313",
+  "kind": "spring",
+  "elapsed": 0.1,
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=",
+      "error": ""
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=",
+      "error": ""
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=",
+      "error": ""
+    },
+    {
+      "id": "g_lsvn",
+      "path": "/.svn/entries",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=",
+      "error": ""
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=",
+      "error": ""
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=",
+      "error": ""
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=",
+      "error": ""
+    },
+    {
+      "id": "g_favicon",
+      "path": "/favicon.ico",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=",
+      "error": ""
+    },
+    {
+      "id": "g_docs_sql",
+      "path": "/docs/ry_20210415.sql",
+      "status": 404,
+      "len": 724,
+      "ctype": "text/html;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=",
+      "error": ""
+    },
+    {
+      "id": "g_idea",
+      "path": "/.idea/workspace.xml",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=",
+      "error": ""
+    },
+    {
+      "id": "g_fingerprint",
+      "root_status": 200,
+      "root_len": 1432,
+      "root_title": "园区设备登记",
+      "login_status": 404,
+      "login_title": "HTTP状态 404 - 未找到",
+      "copyright": ""
+    },
+    {
+      "id": "sp_actuator",
+      "path": "/actuator",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {fon"
+    },
+    {
+      "id": "sp_env",
+      "path": "/actuator/env",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {fon"
+    },
+    {
+      "id": "sp_health",
+      "path": "/actuator/health",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {fon"
+    },
+    {
+      "id": "sp_mappings",
+      "path": "/actuator/mappings",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {fon"
+    },
+    {
+      "id": "sp_heapdump",
+      "path": "/actuator/heapdump",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {fon"
+    },
+    {
+      "id": "sp_gw_routes",
+      "path": "/actuator/gateway/routes",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {fon"
+    },
+    {
+      "id": "sp_h2",
+      "path": "/h2-console",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {fon"
+    },
+    {
+      "id": "sp_jolokia",
+      "path": "/jolokia/list",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {fon"
+    },
+    {
+      "id": "sp_datarest",
+      "path": "/api",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {fon"
+    },
+    {
+      "id": "sp_config",
+      "path": "/application/default",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {fon"
+    },
+    {
+      "id": "sp_sba",
+      "path": "/applications",
+      "status": 404,
+      "len": 648,
+      "ctype": "text/html;charset=utf-8",
+      "head": "<!doctype html><html lang=\"zh\"><head><title>HTTP状态 404 - 未找到</title><style type=\"text/css\">body {fon"
+    }
+  ]
+}

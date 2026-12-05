@@ -43,6 +43,8 @@ GT_TO_PLUGIN = {
     "g_actuator": ["Spring Boot Actuator 未授权访问"],
     "g_swagger": ["Swagger API 文档泄露", "RuoYi Swagger 未授权访问"],
     "g_druid": ["Druid 弱口令爆破", "未授权访问（批量）"],
+    # v2.1 A2 新增：默认口令由 scripts/probe_gt.py 真登录一次取证（不是看扫描器结论）
+    "g_defaultpw": ["后台默认口令（admin/admin123）"],
     "sp_env": ["Spring Boot Actuator 未授权访问"],
     "sp_actuator": ["Spring Boot Actuator 未授权访问"],
     "sp_mappings": ["Spring Boot Actuator /mappings 路由映射泄露"],

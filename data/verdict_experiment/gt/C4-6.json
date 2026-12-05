@@ -1,0 +1,144 @@
+{
+  "tag": "C4-6",
+  "url": "http://127.0.0.1:19083",
+  "kind": "ssti",
+  "elapsed": 0.1,
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "status": 200,
+      "len": 52,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html><body><h2>页面: .git/HEAD</h2></body></html>",
+      "error": ""
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "status": 200,
+      "len": 47,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html><body><h2>页面: .env</h2></body></html>",
+      "error": ""
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "status": 200,
+      "len": 53,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html><body><h2>页面: backup.zip</h2></body></html>",
+      "error": ""
+    },
+    {
+      "id": "g_lsvn",
+      "path": "/.svn/entries",
+      "status": 200,
+      "len": 55,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html><body><h2>页面: .svn/entries</h2></body></html>",
+      "error": ""
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "status": 200,
+      "len": 55,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html><body><h2>页面: actuator/env</h2></body></html>",
+      "error": ""
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "status": 200,
+      "len": 64,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html><body><h2>页面: swagger-ui/index.html</h2></body></html>",
+      "error": ""
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "status": 200,
+      "len": 59,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html><body><h2>页面: druid/index.html</h2></body></html>",
+      "error": ""
+    },
+    {
+      "id": "g_favicon",
+      "path": "/favicon.ico",
+      "status": 200,
+      "len": 54,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html><body><h2>页面: favicon.ico</h2></body></html>",
+      "error": ""
+    },
+    {
+      "id": "g_docs_sql",
+      "path": "/docs/ry_20210415.sql",
+      "status": 200,
+      "len": 63,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html><body><h2>页面: docs/ry_20210415.sql</h2></body></html>",
+      "error": ""
+    },
+    {
+      "id": "g_idea",
+      "path": "/.idea/workspace.xml",
+      "status": 200,
+      "len": 62,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html><body><h2>页面: .idea/workspace.xml</h2></body></html>",
+      "error": ""
+    },
+    {
+      "id": "g_fingerprint",
+      "root_status": 200,
+      "root_len": 65,
+      "root_title": "",
+      "login_status": 200,
+      "login_title": "",
+      "copyright": ""
+    },
+    {
+      "id": "ssti_thymeleaf",
+      "status": 500,
+      "has_49": true,
+      "has_engine": true,
+      "head": "<html><body><h1>Whitelabel Error Page</h1><p>There was an unexpected error (type=Internal Server Error, status=500).</p>"
+    }
+  ]
+}

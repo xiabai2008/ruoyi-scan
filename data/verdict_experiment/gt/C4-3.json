@@ -1,0 +1,165 @@
+{
+  "tag": "C4-3",
+  "url": "http://127.0.0.1:19080",
+  "kind": "rocketmq",
+  "elapsed": 34.9,
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "status": 0,
+      "len": 0,
+      "ctype": "",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "",
+      "error": "HTTPConnectionPool(host='127.0.0.1', port=19080): Max retries exceeded with url: /.git/HEAD (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x0000021C58024B90>: Failed to establish a new connection: [WinError 10061] 由于目标计算机积极拒绝，无法连接。'))"
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "status": 0,
+      "len": 0,
+      "ctype": "",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "",
+      "error": "HTTPConnectionPool(host='127.0.0.1', port=19080): Max retries exceeded with url: /.env (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x0000021C58025580>: Failed to establish a new connection: [WinError 10061] 由于目标计算机积极拒绝，无法连接。'))"
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "status": 0,
+      "len": 0,
+      "ctype": "",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "",
+      "error": "HTTPConnectionPool(host='127.0.0.1', port=19080): Max retries exceeded with url: /backup.zip (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x0000021C58024AD0>: Failed to establish a new connection: [WinError 10061] 由于目标计算机积极拒绝，无法连接。'))"
+    },
+    {
+      "id": "g_lsvn",
+      "path": "/.svn/entries",
+      "status": 0,
+      "len": 0,
+      "ctype": "",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "",
+      "error": "HTTPConnectionPool(host='127.0.0.1', port=19080): Max retries exceeded with url: /.svn/entries (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x0000021C58025700>: Failed to establish a new connection: [WinError 10061] 由于目标计算机积极拒绝，无法连接。'))"
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "status": 0,
+      "len": 0,
+      "ctype": "",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "",
+      "error": "HTTPConnectionPool(host='127.0.0.1', port=19080): Max retries exceeded with url: /actuator/env (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x0000021C57FD32C0>: Failed to establish a new connection: [WinError 10061] 由于目标计算机积极拒绝，无法连接。'))"
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "status": 0,
+      "len": 0,
+      "ctype": "",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "",
+      "error": "HTTPConnectionPool(host='127.0.0.1', port=19080): Max retries exceeded with url: /swagger-ui/index.html (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x0000021C57FD0AA0>: Failed to establish a new connection: [WinError 10061] 由于目标计算机积极拒绝，无法连接。'))"
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "status": 0,
+      "len": 0,
+      "ctype": "",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "",
+      "error": "HTTPConnectionPool(host='127.0.0.1', port=19080): Max retries exceeded with url: /druid/index.html (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x0000021C57FD0740>: Failed to establish a new connection: [WinError 10061] 由于目标计算机积极拒绝，无法连接。'))"
+    },
+    {
+      "id": "g_favicon",
+      "path": "/favicon.ico",
+      "status": 0,
+      "len": 0,
+      "ctype": "",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "",
+      "error": "HTTPConnectionPool(host='127.0.0.1', port=19080): Max retries exceeded with url: /favicon.ico (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x0000021C57FD0320>: Failed to establish a new connection: [WinError 10061] 由于目标计算机积极拒绝，无法连接。'))"
+    },
+    {
+      "id": "g_docs_sql",
+      "path": "/docs/ry_20210415.sql",
+      "status": 0,
+      "len": 0,
+      "ctype": "",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "",
+      "error": "HTTPConnectionPool(host='127.0.0.1', port=19080): Max retries exceeded with url: /docs/ry_20210415.sql (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x0000021C57FD2E40>: Failed to establish a new connection: [WinError 10061] 由于目标计算机积极拒绝，无法连接。'))"
+    },
+    {
+      "id": "g_idea",
+      "path": "/.idea/workspace.xml",
+      "status": 0,
+      "len": 0,
+      "ctype": "",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "",
+      "error": "HTTPConnectionPool(host='127.0.0.1', port=19080): Max retries exceeded with url: /.idea/workspace.xml (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x0000021C57FD0500>: Failed to establish a new connection: [WinError 10061] 由于目标计算机积极拒绝，无法连接。'))"
+    },
+    {
+      "id": "g_fingerprint",
+      "root_status": 0,
+      "root_len": 0,
+      "root_title": "",
+      "login_status": 0,
+      "login_title": "",
+      "copyright": ""
+    },
+    {
+      "id": "r_root",
+      "path": "/",
+      "status": 0,
+      "len": 0,
+      "has_marker": false
+    },
+    {
+      "id": "r_prefix",
+      "path": "/rocketmq/",
+      "status": 0,
+      "len": 0,
+      "has_marker": false
+    },
+    {
+      "id": "r_dashboard",
+      "path": "/dashboard/",
+      "status": 0,
+      "len": 0,
+      "has_marker": false
+    },
+    {
+      "id": "r_ng",
+      "path": "/rocketmq-console-ng/",
+      "status": 0,
+      "len": 0,
+      "has_marker": false
+    }
+  ]
+}

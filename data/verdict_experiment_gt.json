@@ -1,6 +1,6 @@
 {
   "schema": "ruoyi-scan-verdict-gt",
-  "version": "1.0",
+  "version": "1.1",
   "description": "WP-2 三态/二态对照实验 GT 表：site × plugin → vulnerable/safe/unknown；逐条注明来源",
   "entries": [
     {
@@ -8,7 +8,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/A2.json#g_lev"
+        "data/verdict_experiment/gt/A2.json#g_lev"
       ]
     },
     {
@@ -16,7 +16,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/A2.json#g_leh"
+        "data/verdict_experiment/gt/A2.json#g_leh"
       ]
     },
     {
@@ -24,7 +24,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/A2.json#g_druid"
+        "data/verdict_experiment/gt/A2.json#g_druid"
       ]
     },
     {
@@ -32,9 +32,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/A2.json#g_docs_sql",
-        "artifacts/blind_v2/gt/A2.json#g_idea",
-        "artifacts/blind_v2/gt/A2.json#g_lsvn"
+        "data/verdict_experiment/gt/A2.json#g_docs_sql",
+        "data/verdict_experiment/gt/A2.json#g_idea",
+        "data/verdict_experiment/gt/A2.json#g_lsvn"
       ]
     },
     {
@@ -42,7 +42,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/A2.json#g_swagger"
+        "data/verdict_experiment/gt/A2.json#g_swagger"
       ]
     },
     {
@@ -50,7 +50,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/A2.json#g_actuator"
+        "data/verdict_experiment/gt/A2.json#g_actuator"
       ]
     },
     {
@@ -58,7 +58,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/A2.json#g_swagger"
+        "data/verdict_experiment/gt/A2.json#g_swagger"
       ]
     },
     {
@@ -66,8 +66,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/A2.json#g_docs_sql",
-        "artifacts/blind_v2/gt/A2.json#g_lbak"
+        "data/verdict_experiment/gt/A2.json#g_docs_sql",
+        "data/verdict_experiment/gt/A2.json#g_lbak"
       ]
     },
     {
@@ -75,7 +75,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/A2.json#g_druid"
+        "data/verdict_experiment/gt/A2.json#g_druid"
       ]
     },
     {
@@ -83,7 +83,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-1.json#g_lev"
+        "data/verdict_experiment/gt/C1-1.json#g_lev"
       ]
     },
     {
@@ -91,7 +91,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-1.json#g_leh"
+        "data/verdict_experiment/gt/C1-1.json#g_leh"
       ]
     },
     {
@@ -99,7 +99,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-1.json#g_druid"
+        "data/verdict_experiment/gt/C1-1.json#g_druid"
       ]
     },
     {
@@ -107,9 +107,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-1.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C1-1.json#g_idea",
-        "artifacts/blind_v2/gt/C1-1.json#g_lsvn"
+        "data/verdict_experiment/gt/C1-1.json#g_docs_sql",
+        "data/verdict_experiment/gt/C1-1.json#g_idea",
+        "data/verdict_experiment/gt/C1-1.json#g_lsvn"
       ]
     },
     {
@@ -117,7 +117,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-1.json#g_swagger"
+        "data/verdict_experiment/gt/C1-1.json#g_swagger"
       ]
     },
     {
@@ -125,7 +125,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/C1-1.json#g_actuator"
+        "data/verdict_experiment/gt/C1-1.json#g_actuator"
       ]
     },
     {
@@ -133,7 +133,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-1.json#g_swagger"
+        "data/verdict_experiment/gt/C1-1.json#g_swagger"
       ]
     },
     {
@@ -141,8 +141,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-1.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C1-1.json#g_lbak"
+        "data/verdict_experiment/gt/C1-1.json#g_docs_sql",
+        "data/verdict_experiment/gt/C1-1.json#g_lbak"
       ]
     },
     {
@@ -150,7 +150,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-1.json#g_druid"
+        "data/verdict_experiment/gt/C1-1.json#g_druid"
       ]
     },
     {
@@ -158,7 +158,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-2.json#g_lev"
+        "data/verdict_experiment/gt/C1-2.json#g_lev"
       ]
     },
     {
@@ -166,7 +166,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-2.json#g_leh"
+        "data/verdict_experiment/gt/C1-2.json#g_leh"
       ]
     },
     {
@@ -174,7 +174,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-2.json#g_druid"
+        "data/verdict_experiment/gt/C1-2.json#g_druid"
       ]
     },
     {
@@ -182,9 +182,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-2.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C1-2.json#g_idea",
-        "artifacts/blind_v2/gt/C1-2.json#g_lsvn"
+        "data/verdict_experiment/gt/C1-2.json#g_docs_sql",
+        "data/verdict_experiment/gt/C1-2.json#g_idea",
+        "data/verdict_experiment/gt/C1-2.json#g_lsvn"
       ]
     },
     {
@@ -192,7 +192,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-2.json#g_swagger"
+        "data/verdict_experiment/gt/C1-2.json#g_swagger"
       ]
     },
     {
@@ -200,7 +200,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-2.json#g_actuator"
+        "data/verdict_experiment/gt/C1-2.json#g_actuator"
       ]
     },
     {
@@ -208,7 +208,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-2.json#g_swagger"
+        "data/verdict_experiment/gt/C1-2.json#g_swagger"
       ]
     },
     {
@@ -216,8 +216,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-2.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C1-2.json#g_lbak"
+        "data/verdict_experiment/gt/C1-2.json#g_docs_sql",
+        "data/verdict_experiment/gt/C1-2.json#g_lbak"
       ]
     },
     {
@@ -225,7 +225,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-2.json#g_druid"
+        "data/verdict_experiment/gt/C1-2.json#g_druid"
       ]
     },
     {
@@ -233,7 +233,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-3.json#g_lev"
+        "data/verdict_experiment/gt/C1-3.json#g_lev"
       ]
     },
     {
@@ -241,7 +241,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-3.json#g_leh"
+        "data/verdict_experiment/gt/C1-3.json#g_leh"
       ]
     },
     {
@@ -249,7 +249,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-3.json#g_druid"
+        "data/verdict_experiment/gt/C1-3.json#g_druid"
       ]
     },
     {
@@ -257,9 +257,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-3.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C1-3.json#g_idea",
-        "artifacts/blind_v2/gt/C1-3.json#g_lsvn"
+        "data/verdict_experiment/gt/C1-3.json#g_docs_sql",
+        "data/verdict_experiment/gt/C1-3.json#g_idea",
+        "data/verdict_experiment/gt/C1-3.json#g_lsvn"
       ]
     },
     {
@@ -267,7 +267,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-3.json#g_swagger"
+        "data/verdict_experiment/gt/C1-3.json#g_swagger"
       ]
     },
     {
@@ -275,7 +275,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-3.json#g_actuator"
+        "data/verdict_experiment/gt/C1-3.json#g_actuator"
       ]
     },
     {
@@ -283,7 +283,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-3.json#g_swagger"
+        "data/verdict_experiment/gt/C1-3.json#g_swagger"
       ]
     },
     {
@@ -291,8 +291,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-3.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C1-3.json#g_lbak"
+        "data/verdict_experiment/gt/C1-3.json#g_docs_sql",
+        "data/verdict_experiment/gt/C1-3.json#g_lbak"
       ]
     },
     {
@@ -300,7 +300,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-3.json#g_druid"
+        "data/verdict_experiment/gt/C1-3.json#g_druid"
       ]
     },
     {
@@ -308,7 +308,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-4.json#g_lev"
+        "data/verdict_experiment/gt/C1-4.json#g_lev"
       ]
     },
     {
@@ -316,7 +316,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-4.json#g_leh"
+        "data/verdict_experiment/gt/C1-4.json#g_leh"
       ]
     },
     {
@@ -324,7 +324,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-4.json#g_druid"
+        "data/verdict_experiment/gt/C1-4.json#g_druid"
       ]
     },
     {
@@ -332,9 +332,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-4.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C1-4.json#g_idea",
-        "artifacts/blind_v2/gt/C1-4.json#g_lsvn"
+        "data/verdict_experiment/gt/C1-4.json#g_docs_sql",
+        "data/verdict_experiment/gt/C1-4.json#g_idea",
+        "data/verdict_experiment/gt/C1-4.json#g_lsvn"
       ]
     },
     {
@@ -342,7 +342,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-4.json#g_swagger"
+        "data/verdict_experiment/gt/C1-4.json#g_swagger"
       ]
     },
     {
@@ -350,7 +350,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-4.json#g_actuator"
+        "data/verdict_experiment/gt/C1-4.json#g_actuator"
       ]
     },
     {
@@ -358,7 +358,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-4.json#g_swagger"
+        "data/verdict_experiment/gt/C1-4.json#g_swagger"
       ]
     },
     {
@@ -366,8 +366,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-4.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C1-4.json#g_lbak"
+        "data/verdict_experiment/gt/C1-4.json#g_docs_sql",
+        "data/verdict_experiment/gt/C1-4.json#g_lbak"
       ]
     },
     {
@@ -375,7 +375,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C1-4.json#g_druid"
+        "data/verdict_experiment/gt/C1-4.json#g_druid"
       ]
     },
     {
@@ -383,7 +383,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1a.json#g_lev"
+        "data/verdict_experiment/gt/C2-1a.json#g_lev"
       ]
     },
     {
@@ -391,7 +391,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1a.json#g_leh"
+        "data/verdict_experiment/gt/C2-1a.json#g_leh"
       ]
     },
     {
@@ -399,7 +399,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1a.json#g_druid"
+        "data/verdict_experiment/gt/C2-1a.json#g_druid"
       ]
     },
     {
@@ -407,9 +407,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1a.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C2-1a.json#g_idea",
-        "artifacts/blind_v2/gt/C2-1a.json#g_lsvn"
+        "data/verdict_experiment/gt/C2-1a.json#g_docs_sql",
+        "data/verdict_experiment/gt/C2-1a.json#g_idea",
+        "data/verdict_experiment/gt/C2-1a.json#g_lsvn"
       ]
     },
     {
@@ -417,7 +417,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1a.json#g_swagger"
+        "data/verdict_experiment/gt/C2-1a.json#g_swagger"
       ]
     },
     {
@@ -425,7 +425,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1a.json#g_actuator"
+        "data/verdict_experiment/gt/C2-1a.json#g_actuator"
       ]
     },
     {
@@ -433,7 +433,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1a.json#g_swagger"
+        "data/verdict_experiment/gt/C2-1a.json#g_swagger"
       ]
     },
     {
@@ -441,8 +441,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1a.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C2-1a.json#g_lbak"
+        "data/verdict_experiment/gt/C2-1a.json#g_docs_sql",
+        "data/verdict_experiment/gt/C2-1a.json#g_lbak"
       ]
     },
     {
@@ -450,7 +450,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1a.json#g_druid"
+        "data/verdict_experiment/gt/C2-1a.json#g_druid"
       ]
     },
     {
@@ -458,7 +458,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1b.json#g_lev"
+        "data/verdict_experiment/gt/C2-1b.json#g_lev"
       ]
     },
     {
@@ -466,7 +466,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1b.json#g_leh"
+        "data/verdict_experiment/gt/C2-1b.json#g_leh"
       ]
     },
     {
@@ -474,7 +474,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1b.json#g_druid"
+        "data/verdict_experiment/gt/C2-1b.json#g_druid"
       ]
     },
     {
@@ -482,9 +482,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1b.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C2-1b.json#g_idea",
-        "artifacts/blind_v2/gt/C2-1b.json#g_lsvn"
+        "data/verdict_experiment/gt/C2-1b.json#g_docs_sql",
+        "data/verdict_experiment/gt/C2-1b.json#g_idea",
+        "data/verdict_experiment/gt/C2-1b.json#g_lsvn"
       ]
     },
     {
@@ -492,7 +492,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1b.json#g_swagger"
+        "data/verdict_experiment/gt/C2-1b.json#g_swagger"
       ]
     },
     {
@@ -500,7 +500,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1b.json#g_actuator"
+        "data/verdict_experiment/gt/C2-1b.json#g_actuator"
       ]
     },
     {
@@ -508,7 +508,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1b.json#g_swagger"
+        "data/verdict_experiment/gt/C2-1b.json#g_swagger"
       ]
     },
     {
@@ -516,8 +516,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1b.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C2-1b.json#g_lbak"
+        "data/verdict_experiment/gt/C2-1b.json#g_docs_sql",
+        "data/verdict_experiment/gt/C2-1b.json#g_lbak"
       ]
     },
     {
@@ -525,7 +525,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-1b.json#g_druid"
+        "data/verdict_experiment/gt/C2-1b.json#g_druid"
       ]
     },
     {
@@ -533,7 +533,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-2.json#g_lev"
+        "data/verdict_experiment/gt/C2-2.json#g_lev"
       ]
     },
     {
@@ -541,7 +541,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-2.json#g_leh"
+        "data/verdict_experiment/gt/C2-2.json#g_leh"
       ]
     },
     {
@@ -549,7 +549,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-2.json#g_druid"
+        "data/verdict_experiment/gt/C2-2.json#g_druid"
       ]
     },
     {
@@ -557,9 +557,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-2.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C2-2.json#g_idea",
-        "artifacts/blind_v2/gt/C2-2.json#g_lsvn"
+        "data/verdict_experiment/gt/C2-2.json#g_docs_sql",
+        "data/verdict_experiment/gt/C2-2.json#g_idea",
+        "data/verdict_experiment/gt/C2-2.json#g_lsvn"
       ]
     },
     {
@@ -567,7 +567,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-2.json#g_swagger"
+        "data/verdict_experiment/gt/C2-2.json#g_swagger"
       ]
     },
     {
@@ -575,7 +575,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-2.json#g_actuator"
+        "data/verdict_experiment/gt/C2-2.json#g_actuator"
       ]
     },
     {
@@ -583,7 +583,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-2.json#g_swagger"
+        "data/verdict_experiment/gt/C2-2.json#g_swagger"
       ]
     },
     {
@@ -591,8 +591,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-2.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C2-2.json#g_lbak"
+        "data/verdict_experiment/gt/C2-2.json#g_docs_sql",
+        "data/verdict_experiment/gt/C2-2.json#g_lbak"
       ]
     },
     {
@@ -600,7 +600,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-2.json#g_druid"
+        "data/verdict_experiment/gt/C2-2.json#g_druid"
       ]
     },
     {
@@ -608,7 +608,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "unknown",
       "sources": [
-        "artifacts/blind_v2/gt/C2-3.json#g_lev"
+        "data/verdict_experiment/gt/C2-3.json#g_lev"
       ]
     },
     {
@@ -616,7 +616,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-3.json#g_leh"
+        "data/verdict_experiment/gt/C2-3.json#g_leh"
       ]
     },
     {
@@ -624,7 +624,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-3.json#g_druid"
+        "data/verdict_experiment/gt/C2-3.json#g_druid"
       ]
     },
     {
@@ -632,9 +632,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-3.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C2-3.json#g_idea",
-        "artifacts/blind_v2/gt/C2-3.json#g_lsvn"
+        "data/verdict_experiment/gt/C2-3.json#g_docs_sql",
+        "data/verdict_experiment/gt/C2-3.json#g_idea",
+        "data/verdict_experiment/gt/C2-3.json#g_lsvn"
       ]
     },
     {
@@ -642,7 +642,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-3.json#g_swagger"
+        "data/verdict_experiment/gt/C2-3.json#g_swagger"
       ]
     },
     {
@@ -650,7 +650,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-3.json#g_actuator"
+        "data/verdict_experiment/gt/C2-3.json#g_actuator"
       ]
     },
     {
@@ -658,7 +658,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-3.json#g_swagger"
+        "data/verdict_experiment/gt/C2-3.json#g_swagger"
       ]
     },
     {
@@ -666,8 +666,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "unknown",
       "sources": [
-        "artifacts/blind_v2/gt/C2-3.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C2-3.json#g_lbak"
+        "data/verdict_experiment/gt/C2-3.json#g_docs_sql",
+        "data/verdict_experiment/gt/C2-3.json#g_lbak"
       ]
     },
     {
@@ -675,7 +675,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C2-3.json#g_druid"
+        "data/verdict_experiment/gt/C2-3.json#g_druid"
       ]
     },
     {
@@ -683,7 +683,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/C3.json#g_lev"
+        "data/verdict_experiment/gt/C3.json#g_lev"
       ]
     },
     {
@@ -691,7 +691,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/C3.json#g_leh"
+        "data/verdict_experiment/gt/C3.json#g_leh"
       ]
     },
     {
@@ -699,7 +699,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/C3.json#g_druid"
+        "data/verdict_experiment/gt/C3.json#g_druid"
       ]
     },
     {
@@ -707,9 +707,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "unknown",
       "sources": [
-        "artifacts/blind_v2/gt/C3.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C3.json#g_idea",
-        "artifacts/blind_v2/gt/C3.json#g_lsvn"
+        "data/verdict_experiment/gt/C3.json#g_docs_sql",
+        "data/verdict_experiment/gt/C3.json#g_idea",
+        "data/verdict_experiment/gt/C3.json#g_lsvn"
       ]
     },
     {
@@ -717,7 +717,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "unknown",
       "sources": [
-        "artifacts/blind_v2/gt/C3.json#g_swagger"
+        "data/verdict_experiment/gt/C3.json#g_swagger"
       ]
     },
     {
@@ -725,7 +725,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/C3.json#g_actuator"
+        "data/verdict_experiment/gt/C3.json#g_actuator"
       ]
     },
     {
@@ -733,7 +733,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "unknown",
       "sources": [
-        "artifacts/blind_v2/gt/C3.json#g_swagger"
+        "data/verdict_experiment/gt/C3.json#g_swagger"
       ]
     },
     {
@@ -741,8 +741,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "unknown",
       "sources": [
-        "artifacts/blind_v2/gt/C3.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C3.json#g_lbak"
+        "data/verdict_experiment/gt/C3.json#g_docs_sql",
+        "data/verdict_experiment/gt/C3.json#g_lbak"
       ]
     },
     {
@@ -750,7 +750,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/C3.json#g_druid"
+        "data/verdict_experiment/gt/C3.json#g_druid"
       ]
     },
     {
@@ -758,7 +758,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-2.json#g_lev"
+        "data/verdict_experiment/gt/C4-2.json#g_lev"
       ]
     },
     {
@@ -766,7 +766,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-2.json#g_leh"
+        "data/verdict_experiment/gt/C4-2.json#g_leh"
       ]
     },
     {
@@ -774,7 +774,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-2.json#g_druid"
+        "data/verdict_experiment/gt/C4-2.json#g_druid"
       ]
     },
     {
@@ -782,9 +782,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-2.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C4-2.json#g_idea",
-        "artifacts/blind_v2/gt/C4-2.json#g_lsvn"
+        "data/verdict_experiment/gt/C4-2.json#g_docs_sql",
+        "data/verdict_experiment/gt/C4-2.json#g_idea",
+        "data/verdict_experiment/gt/C4-2.json#g_lsvn"
       ]
     },
     {
@@ -792,7 +792,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-2.json#g_swagger"
+        "data/verdict_experiment/gt/C4-2.json#g_swagger"
       ]
     },
     {
@@ -800,7 +800,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-2.json#g_actuator"
+        "data/verdict_experiment/gt/C4-2.json#g_actuator"
       ]
     },
     {
@@ -808,7 +808,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-2.json#g_swagger"
+        "data/verdict_experiment/gt/C4-2.json#g_swagger"
       ]
     },
     {
@@ -816,8 +816,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-2.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C4-2.json#g_lbak"
+        "data/verdict_experiment/gt/C4-2.json#g_docs_sql",
+        "data/verdict_experiment/gt/C4-2.json#g_lbak"
       ]
     },
     {
@@ -825,7 +825,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-2.json#g_druid"
+        "data/verdict_experiment/gt/C4-2.json#g_druid"
       ]
     },
     {
@@ -833,7 +833,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-3.json#g_lev"
+        "data/verdict_experiment/gt/C4-3.json#g_lev"
       ]
     },
     {
@@ -841,7 +841,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-3.json#g_leh"
+        "data/verdict_experiment/gt/C4-3.json#g_leh"
       ]
     },
     {
@@ -849,7 +849,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-3.json#g_druid"
+        "data/verdict_experiment/gt/C4-3.json#g_druid"
       ]
     },
     {
@@ -857,9 +857,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-3.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C4-3.json#g_idea",
-        "artifacts/blind_v2/gt/C4-3.json#g_lsvn"
+        "data/verdict_experiment/gt/C4-3.json#g_docs_sql",
+        "data/verdict_experiment/gt/C4-3.json#g_idea",
+        "data/verdict_experiment/gt/C4-3.json#g_lsvn"
       ]
     },
     {
@@ -867,7 +867,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-3.json#g_swagger"
+        "data/verdict_experiment/gt/C4-3.json#g_swagger"
       ]
     },
     {
@@ -875,7 +875,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-3.json#g_actuator"
+        "data/verdict_experiment/gt/C4-3.json#g_actuator"
       ]
     },
     {
@@ -883,7 +883,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-3.json#g_swagger"
+        "data/verdict_experiment/gt/C4-3.json#g_swagger"
       ]
     },
     {
@@ -891,8 +891,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-3.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C4-3.json#g_lbak"
+        "data/verdict_experiment/gt/C4-3.json#g_docs_sql",
+        "data/verdict_experiment/gt/C4-3.json#g_lbak"
       ]
     },
     {
@@ -900,7 +900,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-3.json#g_druid"
+        "data/verdict_experiment/gt/C4-3.json#g_druid"
       ]
     },
     {
@@ -908,7 +908,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-4.json#g_lev"
+        "data/verdict_experiment/gt/C4-4.json#g_lev"
       ]
     },
     {
@@ -916,7 +916,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-4.json#g_leh"
+        "data/verdict_experiment/gt/C4-4.json#g_leh"
       ]
     },
     {
@@ -924,7 +924,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-4.json#g_druid"
+        "data/verdict_experiment/gt/C4-4.json#g_druid"
       ]
     },
     {
@@ -932,9 +932,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-4.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C4-4.json#g_idea",
-        "artifacts/blind_v2/gt/C4-4.json#g_lsvn"
+        "data/verdict_experiment/gt/C4-4.json#g_docs_sql",
+        "data/verdict_experiment/gt/C4-4.json#g_idea",
+        "data/verdict_experiment/gt/C4-4.json#g_lsvn"
       ]
     },
     {
@@ -942,7 +942,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-4.json#g_swagger"
+        "data/verdict_experiment/gt/C4-4.json#g_swagger"
       ]
     },
     {
@@ -950,7 +950,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-4.json#g_actuator"
+        "data/verdict_experiment/gt/C4-4.json#g_actuator"
       ]
     },
     {
@@ -958,7 +958,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-4.json#g_swagger"
+        "data/verdict_experiment/gt/C4-4.json#g_swagger"
       ]
     },
     {
@@ -966,8 +966,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-4.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C4-4.json#g_lbak"
+        "data/verdict_experiment/gt/C4-4.json#g_docs_sql",
+        "data/verdict_experiment/gt/C4-4.json#g_lbak"
       ]
     },
     {
@@ -975,7 +975,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-4.json#g_druid"
+        "data/verdict_experiment/gt/C4-4.json#g_druid"
       ]
     },
     {
@@ -983,7 +983,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-5.json#g_lev"
+        "data/verdict_experiment/gt/C4-5.json#g_lev"
       ]
     },
     {
@@ -991,7 +991,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-5.json#g_leh"
+        "data/verdict_experiment/gt/C4-5.json#g_leh"
       ]
     },
     {
@@ -999,7 +999,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-5.json#g_druid"
+        "data/verdict_experiment/gt/C4-5.json#g_druid"
       ]
     },
     {
@@ -1007,9 +1007,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-5.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C4-5.json#g_idea",
-        "artifacts/blind_v2/gt/C4-5.json#g_lsvn"
+        "data/verdict_experiment/gt/C4-5.json#g_docs_sql",
+        "data/verdict_experiment/gt/C4-5.json#g_idea",
+        "data/verdict_experiment/gt/C4-5.json#g_lsvn"
       ]
     },
     {
@@ -1017,7 +1017,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-5.json#g_swagger"
+        "data/verdict_experiment/gt/C4-5.json#g_swagger"
       ]
     },
     {
@@ -1025,7 +1025,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-5.json#g_actuator"
+        "data/verdict_experiment/gt/C4-5.json#g_actuator"
       ]
     },
     {
@@ -1033,7 +1033,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-5.json#g_swagger"
+        "data/verdict_experiment/gt/C4-5.json#g_swagger"
       ]
     },
     {
@@ -1041,8 +1041,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-5.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C4-5.json#g_lbak"
+        "data/verdict_experiment/gt/C4-5.json#g_docs_sql",
+        "data/verdict_experiment/gt/C4-5.json#g_lbak"
       ]
     },
     {
@@ -1050,7 +1050,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-5.json#g_druid"
+        "data/verdict_experiment/gt/C4-5.json#g_druid"
       ]
     },
     {
@@ -1058,7 +1058,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-6.json#g_lev"
+        "data/verdict_experiment/gt/C4-6.json#g_lev"
       ]
     },
     {
@@ -1066,7 +1066,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-6.json#g_leh"
+        "data/verdict_experiment/gt/C4-6.json#g_leh"
       ]
     },
     {
@@ -1074,7 +1074,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-6.json#g_druid"
+        "data/verdict_experiment/gt/C4-6.json#g_druid"
       ]
     },
     {
@@ -1082,9 +1082,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-6.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C4-6.json#g_idea",
-        "artifacts/blind_v2/gt/C4-6.json#g_lsvn"
+        "data/verdict_experiment/gt/C4-6.json#g_docs_sql",
+        "data/verdict_experiment/gt/C4-6.json#g_idea",
+        "data/verdict_experiment/gt/C4-6.json#g_lsvn"
       ]
     },
     {
@@ -1092,7 +1092,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-6.json#g_swagger"
+        "data/verdict_experiment/gt/C4-6.json#g_swagger"
       ]
     },
     {
@@ -1100,7 +1100,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-6.json#g_actuator"
+        "data/verdict_experiment/gt/C4-6.json#g_actuator"
       ]
     },
     {
@@ -1108,7 +1108,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-6.json#g_swagger"
+        "data/verdict_experiment/gt/C4-6.json#g_swagger"
       ]
     },
     {
@@ -1116,8 +1116,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-6.json#g_docs_sql",
-        "artifacts/blind_v2/gt/C4-6.json#g_lbak"
+        "data/verdict_experiment/gt/C4-6.json#g_docs_sql",
+        "data/verdict_experiment/gt/C4-6.json#g_lbak"
       ]
     },
     {
@@ -1125,7 +1125,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/C4-6.json#g_druid"
+        "data/verdict_experiment/gt/C4-6.json#g_druid"
       ]
     },
     {
@@ -1133,7 +1133,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/D1.json#g_lev"
+        "data/verdict_experiment/gt/D1.json#g_lev"
       ]
     },
     {
@@ -1141,7 +1141,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/D1.json#g_leh"
+        "data/verdict_experiment/gt/D1.json#g_leh"
       ]
     },
     {
@@ -1149,7 +1149,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/D1.json#g_druid"
+        "data/verdict_experiment/gt/D1.json#g_druid"
       ]
     },
     {
@@ -1157,9 +1157,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/D1.json#g_docs_sql",
-        "artifacts/blind_v2/gt/D1.json#g_idea",
-        "artifacts/blind_v2/gt/D1.json#g_lsvn"
+        "data/verdict_experiment/gt/D1.json#g_docs_sql",
+        "data/verdict_experiment/gt/D1.json#g_idea",
+        "data/verdict_experiment/gt/D1.json#g_lsvn"
       ]
     },
     {
@@ -1167,7 +1167,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/D1.json#g_swagger"
+        "data/verdict_experiment/gt/D1.json#g_swagger"
       ]
     },
     {
@@ -1175,7 +1175,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/D1.json#g_actuator"
+        "data/verdict_experiment/gt/D1.json#g_actuator"
       ]
     },
     {
@@ -1183,7 +1183,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/D1.json#g_swagger"
+        "data/verdict_experiment/gt/D1.json#g_swagger"
       ]
     },
     {
@@ -1191,8 +1191,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/D1.json#g_docs_sql",
-        "artifacts/blind_v2/gt/D1.json#g_lbak"
+        "data/verdict_experiment/gt/D1.json#g_docs_sql",
+        "data/verdict_experiment/gt/D1.json#g_lbak"
       ]
     },
     {
@@ -1200,7 +1200,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/D1.json#g_druid"
+        "data/verdict_experiment/gt/D1.json#g_druid"
       ]
     },
     {
@@ -1208,7 +1208,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R1.json#g_lev"
+        "data/verdict_experiment/gt/R1.json#g_lev"
       ]
     },
     {
@@ -1216,7 +1216,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R1.json#g_leh"
+        "data/verdict_experiment/gt/R1.json#g_leh"
       ]
     },
     {
@@ -1224,17 +1224,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R1.json#g_druid"
-      ]
-    },
-    {
-      "site": "R1",
-      "plugin": "IDE/SCM 残留文件泄露",
-      "gt_label": "safe",
-      "sources": [
-        "artifacts/blind_v2/gt/R1.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R1.json#g_idea",
-        "artifacts/blind_v2/gt/R1.json#g_lsvn"
+        "data/verdict_experiment/gt/R1.json#g_druid"
       ]
     },
     {
@@ -1242,7 +1232,8 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R1.json#g_swagger"
+        "data/verdict_experiment/gt/R1.json#g_swagger",
+        "data/verdict_experiment/gt/R1.json#j_doc"
       ]
     },
     {
@@ -1250,7 +1241,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R1.json#g_actuator"
+        "data/verdict_experiment/gt/R1.json#g_actuator"
       ]
     },
     {
@@ -1258,7 +1249,16 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R1.json#g_swagger"
+        "data/verdict_experiment/gt/R1.json#g_swagger",
+        "data/verdict_experiment/gt/R1.json#j_doc"
+      ]
+    },
+    {
+      "site": "R1",
+      "plugin": "后台默认口令（admin/admin123）",
+      "gt_label": "vulnerable",
+      "sources": [
+        "data/verdict_experiment/gt/R1.json#g_defaultpw"
       ]
     },
     {
@@ -1266,8 +1266,7 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R1.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R1.json#g_lbak"
+        "data/verdict_experiment/gt/R1.json#g_lbak"
       ]
     },
     {
@@ -1275,82 +1274,73 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R1.json#g_druid"
+        "data/verdict_experiment/gt/R1.json#g_druid"
       ]
     },
     {
       "site": "R10",
       "plugin": ".env 配置文件泄露",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R10.json#g_lev"
+        "data/verdict_experiment/gt/R10.json#g_lev"
       ]
     },
     {
       "site": "R10",
       "plugin": ".git 源码泄露",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R10.json#g_leh"
+        "data/verdict_experiment/gt/R10.json#g_leh"
       ]
     },
     {
       "site": "R10",
       "plugin": "Druid 弱口令爆破",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R10.json#g_druid"
-      ]
-    },
-    {
-      "site": "R10",
-      "plugin": "IDE/SCM 残留文件泄露",
-      "gt_label": "unknown",
-      "sources": [
-        "artifacts/blind_v2/gt/R10.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R10.json#g_idea",
-        "artifacts/blind_v2/gt/R10.json#g_lsvn"
+        "data/verdict_experiment/gt/R10.json#g_druid"
       ]
     },
     {
       "site": "R10",
       "plugin": "RuoYi Swagger 未授权访问",
-      "gt_label": "unknown",
+      "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R10.json#g_swagger"
+        "data/verdict_experiment/gt/R10.json#g_swagger",
+        "data/verdict_experiment/gt/R10.json#j_doc"
       ]
     },
     {
       "site": "R10",
       "plugin": "Spring Boot Actuator 未授权访问",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R10.json#g_actuator"
+        "data/verdict_experiment/gt/R10.json#g_actuator"
       ]
     },
     {
       "site": "R10",
       "plugin": "Swagger API 文档泄露",
-      "gt_label": "unknown",
+      "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R10.json#g_swagger"
+        "data/verdict_experiment/gt/R10.json#g_swagger",
+        "data/verdict_experiment/gt/R10.json#j_doc"
       ]
     },
     {
       "site": "R10",
       "plugin": "备份文件泄露",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R10.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R10.json#g_lbak"
+        "data/verdict_experiment/gt/R10.json#g_lbak"
       ]
     },
     {
       "site": "R10",
       "plugin": "未授权访问（批量）",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R10.json#g_druid"
+        "data/verdict_experiment/gt/R10.json#g_druid"
       ]
     },
     {
@@ -1358,7 +1348,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R11.json#g_lev"
+        "data/verdict_experiment/gt/R11.json#g_lev"
       ]
     },
     {
@@ -1366,7 +1356,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R11.json#g_leh"
+        "data/verdict_experiment/gt/R11.json#g_leh"
       ]
     },
     {
@@ -1374,17 +1364,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R11.json#g_druid"
-      ]
-    },
-    {
-      "site": "R11",
-      "plugin": "IDE/SCM 残留文件泄露",
-      "gt_label": "safe",
-      "sources": [
-        "artifacts/blind_v2/gt/R11.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R11.json#g_idea",
-        "artifacts/blind_v2/gt/R11.json#g_lsvn"
+        "data/verdict_experiment/gt/R11.json#g_druid"
       ]
     },
     {
@@ -1392,7 +1372,8 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R11.json#g_swagger"
+        "data/verdict_experiment/gt/R11.json#g_swagger",
+        "data/verdict_experiment/gt/R11.json#j_doc"
       ]
     },
     {
@@ -1400,7 +1381,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R11.json#g_actuator"
+        "data/verdict_experiment/gt/R11.json#g_actuator"
       ]
     },
     {
@@ -1408,7 +1389,8 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R11.json#g_swagger"
+        "data/verdict_experiment/gt/R11.json#g_swagger",
+        "data/verdict_experiment/gt/R11.json#j_doc"
       ]
     },
     {
@@ -1416,8 +1398,7 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R11.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R11.json#g_lbak"
+        "data/verdict_experiment/gt/R11.json#g_lbak"
       ]
     },
     {
@@ -1425,7 +1406,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R11.json#g_druid"
+        "data/verdict_experiment/gt/R11.json#g_druid"
       ]
     },
     {
@@ -1433,7 +1414,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R12.json#g_lev"
+        "data/verdict_experiment/gt/R12.json#g_lev"
       ]
     },
     {
@@ -1441,7 +1422,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R12.json#g_leh"
+        "data/verdict_experiment/gt/R12.json#g_leh"
       ]
     },
     {
@@ -1449,7 +1430,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R12.json#g_druid"
+        "data/verdict_experiment/gt/R12.json#g_druid"
       ]
     },
     {
@@ -1457,9 +1438,9 @@
       "plugin": "IDE/SCM 残留文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R12.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R12.json#g_idea",
-        "artifacts/blind_v2/gt/R12.json#g_lsvn"
+        "data/verdict_experiment/gt/R12.json#g_docs_sql",
+        "data/verdict_experiment/gt/R12.json#g_idea",
+        "data/verdict_experiment/gt/R12.json#g_lsvn"
       ]
     },
     {
@@ -1467,7 +1448,7 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R12.json#g_swagger"
+        "data/verdict_experiment/gt/R12.json#g_swagger"
       ]
     },
     {
@@ -1475,7 +1456,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R12.json#g_actuator"
+        "data/verdict_experiment/gt/R12.json#g_actuator"
       ]
     },
     {
@@ -1483,7 +1464,7 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R12.json#g_swagger"
+        "data/verdict_experiment/gt/R12.json#g_swagger"
       ]
     },
     {
@@ -1491,8 +1472,8 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R12.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R12.json#g_lbak"
+        "data/verdict_experiment/gt/R12.json#g_docs_sql",
+        "data/verdict_experiment/gt/R12.json#g_lbak"
       ]
     },
     {
@@ -1500,7 +1481,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R12.json#g_druid"
+        "data/verdict_experiment/gt/R12.json#g_druid"
       ]
     },
     {
@@ -1508,7 +1489,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R2.json#g_lev"
+        "data/verdict_experiment/gt/R2.json#g_lev"
       ]
     },
     {
@@ -1516,7 +1497,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R2.json#g_leh"
+        "data/verdict_experiment/gt/R2.json#g_leh"
       ]
     },
     {
@@ -1524,17 +1505,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R2.json#g_druid"
-      ]
-    },
-    {
-      "site": "R2",
-      "plugin": "IDE/SCM 残留文件泄露",
-      "gt_label": "safe",
-      "sources": [
-        "artifacts/blind_v2/gt/R2.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R2.json#g_idea",
-        "artifacts/blind_v2/gt/R2.json#g_lsvn"
+        "data/verdict_experiment/gt/R2.json#g_druid"
       ]
     },
     {
@@ -1542,7 +1513,8 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R2.json#g_swagger"
+        "data/verdict_experiment/gt/R2.json#g_swagger",
+        "data/verdict_experiment/gt/R2.json#j_doc"
       ]
     },
     {
@@ -1550,7 +1522,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R2.json#g_actuator"
+        "data/verdict_experiment/gt/R2.json#g_actuator"
       ]
     },
     {
@@ -1558,7 +1530,16 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R2.json#g_swagger"
+        "data/verdict_experiment/gt/R2.json#g_swagger",
+        "data/verdict_experiment/gt/R2.json#j_doc"
+      ]
+    },
+    {
+      "site": "R2",
+      "plugin": "后台默认口令（admin/admin123）",
+      "gt_label": "vulnerable",
+      "sources": [
+        "data/verdict_experiment/gt/R2.json#g_defaultpw"
       ]
     },
     {
@@ -1566,8 +1547,7 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R2.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R2.json#g_lbak"
+        "data/verdict_experiment/gt/R2.json#g_lbak"
       ]
     },
     {
@@ -1575,7 +1555,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R2.json#g_druid"
+        "data/verdict_experiment/gt/R2.json#g_druid"
       ]
     },
     {
@@ -1583,7 +1563,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R3.json#g_lev"
+        "data/verdict_experiment/gt/R3.json#g_lev"
       ]
     },
     {
@@ -1591,7 +1571,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R3.json#g_leh"
+        "data/verdict_experiment/gt/R3.json#g_leh"
       ]
     },
     {
@@ -1599,17 +1579,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R3.json#g_druid"
-      ]
-    },
-    {
-      "site": "R3",
-      "plugin": "IDE/SCM 残留文件泄露",
-      "gt_label": "safe",
-      "sources": [
-        "artifacts/blind_v2/gt/R3.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R3.json#g_idea",
-        "artifacts/blind_v2/gt/R3.json#g_lsvn"
+        "data/verdict_experiment/gt/R3.json#g_druid"
       ]
     },
     {
@@ -1617,7 +1587,8 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R3.json#g_swagger"
+        "data/verdict_experiment/gt/R3.json#g_swagger",
+        "data/verdict_experiment/gt/R3.json#j_doc"
       ]
     },
     {
@@ -1625,7 +1596,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R3.json#g_actuator"
+        "data/verdict_experiment/gt/R3.json#g_actuator"
       ]
     },
     {
@@ -1633,7 +1604,16 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R3.json#g_swagger"
+        "data/verdict_experiment/gt/R3.json#g_swagger",
+        "data/verdict_experiment/gt/R3.json#j_doc"
+      ]
+    },
+    {
+      "site": "R3",
+      "plugin": "后台默认口令（admin/admin123）",
+      "gt_label": "vulnerable",
+      "sources": [
+        "data/verdict_experiment/gt/R3.json#g_defaultpw"
       ]
     },
     {
@@ -1641,8 +1621,7 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R3.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R3.json#g_lbak"
+        "data/verdict_experiment/gt/R3.json#g_lbak"
       ]
     },
     {
@@ -1650,7 +1629,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R3.json#g_druid"
+        "data/verdict_experiment/gt/R3.json#g_druid"
       ]
     },
     {
@@ -1658,7 +1637,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R4.json#g_lev"
+        "data/verdict_experiment/gt/R4.json#g_lev"
       ]
     },
     {
@@ -1666,7 +1645,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R4.json#g_leh"
+        "data/verdict_experiment/gt/R4.json#g_leh"
       ]
     },
     {
@@ -1674,17 +1653,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R4.json#g_druid"
-      ]
-    },
-    {
-      "site": "R4",
-      "plugin": "IDE/SCM 残留文件泄露",
-      "gt_label": "safe",
-      "sources": [
-        "artifacts/blind_v2/gt/R4.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R4.json#g_idea",
-        "artifacts/blind_v2/gt/R4.json#g_lsvn"
+        "data/verdict_experiment/gt/R4.json#g_druid"
       ]
     },
     {
@@ -1692,7 +1661,8 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R4.json#g_swagger"
+        "data/verdict_experiment/gt/R4.json#g_swagger",
+        "data/verdict_experiment/gt/R4.json#j_doc"
       ]
     },
     {
@@ -1700,7 +1670,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R4.json#g_actuator"
+        "data/verdict_experiment/gt/R4.json#g_actuator"
       ]
     },
     {
@@ -1708,7 +1678,16 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R4.json#g_swagger"
+        "data/verdict_experiment/gt/R4.json#g_swagger",
+        "data/verdict_experiment/gt/R4.json#j_doc"
+      ]
+    },
+    {
+      "site": "R4",
+      "plugin": "后台默认口令（admin/admin123）",
+      "gt_label": "vulnerable",
+      "sources": [
+        "data/verdict_experiment/gt/R4.json#g_defaultpw"
       ]
     },
     {
@@ -1716,8 +1695,7 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R4.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R4.json#g_lbak"
+        "data/verdict_experiment/gt/R4.json#g_lbak"
       ]
     },
     {
@@ -1725,7 +1703,7 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R4.json#g_druid"
+        "data/verdict_experiment/gt/R4.json#g_druid"
       ]
     },
     {
@@ -1733,7 +1711,7 @@
       "plugin": ".env 配置文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R5.json#g_lev"
+        "data/verdict_experiment/gt/R5.json#g_lev"
       ]
     },
     {
@@ -1741,7 +1719,7 @@
       "plugin": ".git 源码泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R5.json#g_leh"
+        "data/verdict_experiment/gt/R5.json#g_leh"
       ]
     },
     {
@@ -1749,17 +1727,7 @@
       "plugin": "Druid 弱口令爆破",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R5.json#g_druid"
-      ]
-    },
-    {
-      "site": "R5",
-      "plugin": "IDE/SCM 残留文件泄露",
-      "gt_label": "safe",
-      "sources": [
-        "artifacts/blind_v2/gt/R5.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R5.json#g_idea",
-        "artifacts/blind_v2/gt/R5.json#g_lsvn"
+        "data/verdict_experiment/gt/R5.json#g_druid"
       ]
     },
     {
@@ -1767,7 +1735,8 @@
       "plugin": "RuoYi Swagger 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R5.json#g_swagger"
+        "data/verdict_experiment/gt/R5.json#g_swagger",
+        "data/verdict_experiment/gt/R5.json#j_doc"
       ]
     },
     {
@@ -1775,7 +1744,7 @@
       "plugin": "Spring Boot Actuator 未授权访问",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R5.json#g_actuator"
+        "data/verdict_experiment/gt/R5.json#g_actuator"
       ]
     },
     {
@@ -1783,7 +1752,16 @@
       "plugin": "Swagger API 文档泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R5.json#g_swagger"
+        "data/verdict_experiment/gt/R5.json#g_swagger",
+        "data/verdict_experiment/gt/R5.json#j_doc"
+      ]
+    },
+    {
+      "site": "R5",
+      "plugin": "后台默认口令（admin/admin123）",
+      "gt_label": "vulnerable",
+      "sources": [
+        "data/verdict_experiment/gt/R5.json#g_defaultpw"
       ]
     },
     {
@@ -1791,8 +1769,7 @@
       "plugin": "备份文件泄露",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R5.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R5.json#g_lbak"
+        "data/verdict_experiment/gt/R5.json#g_lbak"
       ]
     },
     {
@@ -1800,15 +1777,15 @@
       "plugin": "未授权访问（批量）",
       "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R5.json#g_druid"
+        "data/verdict_experiment/gt/R5.json#g_druid"
       ]
     },
     {
       "site": "R6",
       "plugin": ".env 配置文件泄露",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R6.json#g_lev"
+        "data/verdict_experiment/gt/R6.json#g_lev"
       ]
     },
     {
@@ -1816,74 +1793,65 @@
       "plugin": ".git 源码泄露",
       "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R6.json#g_leh"
+        "data/verdict_experiment/gt/R6.json#g_leh"
       ]
     },
     {
       "site": "R6",
       "plugin": "Druid 弱口令爆破",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R6.json#g_druid"
-      ]
-    },
-    {
-      "site": "R6",
-      "plugin": "IDE/SCM 残留文件泄露",
-      "gt_label": "unknown",
-      "sources": [
-        "artifacts/blind_v2/gt/R6.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R6.json#g_idea",
-        "artifacts/blind_v2/gt/R6.json#g_lsvn"
+        "data/verdict_experiment/gt/R6.json#g_druid"
       ]
     },
     {
       "site": "R6",
       "plugin": "RuoYi Swagger 未授权访问",
-      "gt_label": "unknown",
+      "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R6.json#g_swagger"
+        "data/verdict_experiment/gt/R6.json#g_swagger",
+        "data/verdict_experiment/gt/R6.json#j_doc"
       ]
     },
     {
       "site": "R6",
       "plugin": "Spring Boot Actuator 未授权访问",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R6.json#g_actuator"
+        "data/verdict_experiment/gt/R6.json#g_actuator"
       ]
     },
     {
       "site": "R6",
       "plugin": "Swagger API 文档泄露",
-      "gt_label": "unknown",
+      "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R6.json#g_swagger"
+        "data/verdict_experiment/gt/R6.json#g_swagger",
+        "data/verdict_experiment/gt/R6.json#j_doc"
       ]
     },
     {
       "site": "R6",
       "plugin": "备份文件泄露",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R6.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R6.json#g_lbak"
+        "data/verdict_experiment/gt/R6.json#g_lbak"
       ]
     },
     {
       "site": "R6",
       "plugin": "未授权访问（批量）",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R6.json#g_druid"
+        "data/verdict_experiment/gt/R6.json#g_druid"
       ]
     },
     {
       "site": "R7",
       "plugin": ".env 配置文件泄露",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R7.json#g_lev"
+        "data/verdict_experiment/gt/R7.json#g_lev"
       ]
     },
     {
@@ -1891,141 +1859,123 @@
       "plugin": ".git 源码泄露",
       "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R7.json#g_leh"
+        "data/verdict_experiment/gt/R7.json#g_leh"
       ]
     },
     {
       "site": "R7",
       "plugin": "Druid 弱口令爆破",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R7.json#g_druid"
-      ]
-    },
-    {
-      "site": "R7",
-      "plugin": "IDE/SCM 残留文件泄露",
-      "gt_label": "vulnerable",
-      "sources": [
-        "artifacts/blind_v2/gt/R7.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R7.json#g_idea",
-        "artifacts/blind_v2/gt/R7.json#g_lsvn"
+        "data/verdict_experiment/gt/R7.json#g_druid"
       ]
     },
     {
       "site": "R7",
       "plugin": "RuoYi Swagger 未授权访问",
-      "gt_label": "unknown",
+      "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R7.json#g_swagger"
+        "data/verdict_experiment/gt/R7.json#g_swagger",
+        "data/verdict_experiment/gt/R7.json#j_doc"
       ]
     },
     {
       "site": "R7",
       "plugin": "Spring Boot Actuator 未授权访问",
-      "gt_label": "unknown",
+      "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R7.json#g_actuator"
+        "data/verdict_experiment/gt/R7.json#g_actuator"
       ]
     },
     {
       "site": "R7",
       "plugin": "Swagger API 文档泄露",
-      "gt_label": "unknown",
+      "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R7.json#g_swagger"
+        "data/verdict_experiment/gt/R7.json#g_swagger",
+        "data/verdict_experiment/gt/R7.json#j_doc"
       ]
     },
     {
       "site": "R7",
       "plugin": "备份文件泄露",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R7.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R7.json#g_lbak"
+        "data/verdict_experiment/gt/R7.json#g_lbak"
       ]
     },
     {
       "site": "R7",
       "plugin": "未授权访问（批量）",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R7.json#g_druid"
+        "data/verdict_experiment/gt/R7.json#g_druid"
       ]
     },
     {
       "site": "R9",
       "plugin": ".env 配置文件泄露",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R9.json#g_lev"
+        "data/verdict_experiment/gt/R9.json#g_lev"
       ]
     },
     {
       "site": "R9",
       "plugin": ".git 源码泄露",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R9.json#g_leh"
+        "data/verdict_experiment/gt/R9.json#g_leh"
       ]
     },
     {
       "site": "R9",
       "plugin": "Druid 弱口令爆破",
-      "gt_label": "unknown",
+      "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R9.json#g_druid"
-      ]
-    },
-    {
-      "site": "R9",
-      "plugin": "IDE/SCM 残留文件泄露",
-      "gt_label": "unknown",
-      "sources": [
-        "artifacts/blind_v2/gt/R9.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R9.json#g_idea",
-        "artifacts/blind_v2/gt/R9.json#g_lsvn"
+        "data/verdict_experiment/gt/R9.json#g_druid"
       ]
     },
     {
       "site": "R9",
       "plugin": "RuoYi Swagger 未授权访问",
-      "gt_label": "unknown",
+      "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R9.json#g_swagger"
+        "data/verdict_experiment/gt/R9.json#g_swagger",
+        "data/verdict_experiment/gt/R9.json#j_doc"
       ]
     },
     {
       "site": "R9",
       "plugin": "Spring Boot Actuator 未授权访问",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R9.json#g_actuator"
+        "data/verdict_experiment/gt/R9.json#g_actuator"
       ]
     },
     {
       "site": "R9",
       "plugin": "Swagger API 文档泄露",
-      "gt_label": "unknown",
+      "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R9.json#g_swagger"
+        "data/verdict_experiment/gt/R9.json#g_swagger",
+        "data/verdict_experiment/gt/R9.json#j_doc"
       ]
     },
     {
       "site": "R9",
       "plugin": "备份文件泄露",
-      "gt_label": "unknown",
+      "gt_label": "safe",
       "sources": [
-        "artifacts/blind_v2/gt/R9.json#g_docs_sql",
-        "artifacts/blind_v2/gt/R9.json#g_lbak"
+        "data/verdict_experiment/gt/R9.json#g_lbak"
       ]
     },
     {
       "site": "R9",
       "plugin": "未授权访问（批量）",
-      "gt_label": "unknown",
+      "gt_label": "vulnerable",
       "sources": [
-        "artifacts/blind_v2/gt/R9.json#g_druid"
+        "data/verdict_experiment/gt/R9.json#g_druid"
       ]
     },
     {
@@ -2079,6 +2029,14 @@
     {
       "site": "lab-ruoyi-safe",
       "plugin": "Druid 弱口令爆破",
+      "gt_label": "safe",
+      "sources": [
+        "data/acceptance_baseline.json#lab-ruoyi-safe:expected_safe_all"
+      ]
+    },
+    {
+      "site": "lab-ruoyi-safe",
+      "plugin": "Gateway 路由表泄露（RuoYi-Cloud）",
       "gt_label": "safe",
       "sources": [
         "data/acceptance_baseline.json#lab-ruoyi-safe:expected_safe_all"
@@ -2167,6 +2125,14 @@
     {
       "site": "lab-ruoyi-safe",
       "plugin": "MinIO 未授权访问",
+      "gt_label": "safe",
+      "sources": [
+        "data/acceptance_baseline.json#lab-ruoyi-safe:expected_safe_all"
+      ]
+    },
+    {
+      "site": "lab-ruoyi-safe",
+      "plugin": "Nacos 控制台默认口令（RuoYi-Cloud）",
       "gt_label": "safe",
       "sources": [
         "data/acceptance_baseline.json#lab-ruoyi-safe:expected_safe_all"
@@ -2390,6 +2356,14 @@
     },
     {
       "site": "lab-ruoyi-safe",
+      "plugin": "前端 SourceMap 源码泄露",
+      "gt_label": "safe",
+      "sources": [
+        "data/acceptance_baseline.json#lab-ruoyi-safe:expected_safe_all"
+      ]
+    },
+    {
+      "site": "lab-ruoyi-safe",
       "plugin": "后台默认口令（admin/admin123）",
       "gt_label": "safe",
       "sources": [
@@ -2422,7 +2396,23 @@
     },
     {
       "site": "lab-ruoyi-safe",
+      "plugin": "时间盲注（dept）",
+      "gt_label": "safe",
+      "sources": [
+        "data/acceptance_baseline.json#lab-ruoyi-safe:expected_safe_all"
+      ]
+    },
+    {
+      "site": "lab-ruoyi-safe",
       "plugin": "未授权访问（批量）",
+      "gt_label": "safe",
+      "sources": [
+        "data/acceptance_baseline.json#lab-ruoyi-safe:expected_safe_all"
+      ]
+    },
+    {
+      "site": "lab-ruoyi-safe",
+      "plugin": "爬取攻击面盘点",
       "gt_label": "safe",
       "sources": [
         "data/acceptance_baseline.json#lab-ruoyi-safe:expected_safe_all"
@@ -2439,6 +2429,22 @@
     {
       "site": "lab-ruoyi-safe",
       "plugin": "目录遍历探测",
+      "gt_label": "safe",
+      "sources": [
+        "data/acceptance_baseline.json#lab-ruoyi-safe:expected_safe_all"
+      ]
+    },
+    {
+      "site": "lab-ruoyi-safe",
+      "plugin": "盲 SSRF（带外确认）",
+      "gt_label": "safe",
+      "sources": [
+        "data/acceptance_baseline.json#lab-ruoyi-safe:expected_safe_all"
+      ]
+    },
+    {
+      "site": "lab-ruoyi-safe",
+      "plugin": "盲 XXE（带外确认）",
       "gt_label": "safe",
       "sources": [
         "data/acceptance_baseline.json#lab-ruoyi-safe:expected_safe_all"
@@ -2510,6 +2516,14 @@
     },
     {
       "site": "lab-ruoyi-vuln",
+      "plugin": "Gateway 路由表泄露（RuoYi-Cloud）",
+      "gt_label": "unknown",
+      "sources": [
+        "data/acceptance_baseline.json#lab-ruoyi-vuln:allowed_confirmed"
+      ]
+    },
+    {
+      "site": "lab-ruoyi-vuln",
       "plugin": "HTTP 方法探测",
       "gt_label": "unknown",
       "sources": [
@@ -2519,6 +2533,14 @@
     {
       "site": "lab-ruoyi-vuln",
       "plugin": "IDE/SCM 残留文件泄露",
+      "gt_label": "unknown",
+      "sources": [
+        "data/acceptance_baseline.json#lab-ruoyi-vuln:allowed_confirmed"
+      ]
+    },
+    {
+      "site": "lab-ruoyi-vuln",
+      "plugin": "Nacos 控制台默认口令（RuoYi-Cloud）",
       "gt_label": "unknown",
       "sources": [
         "data/acceptance_baseline.json#lab-ruoyi-vuln:allowed_confirmed"

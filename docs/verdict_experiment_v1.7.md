@@ -1,5 +1,11 @@
 # v1.7 WP-2 · 三态 vs 二态对照实验
 
+> **历史快照**：本文件对应 GT v1.0（vulnerable 11 条）。GT 已在 v2.1 扩容到 v1.1
+> （vulnerable 26 条，新增默认口令 / Swagger / Actuator / Druid / .git 等实测项），
+> 因此用当前脚本复跑 data/verdict_experiment/blind_v4 会得到不同的数字——那是 GT 变了，
+> 不是代码进了退。当前口径见 [docs/verdict_experiment_v2.1.md](verdict_experiment_v2.1.md)。
+
+
 ## 实验假设
 
 **H1**：在自建靶场 GT 上，三态判定（CONFIRMED / SAFE / UNKNOWN）相对二态判定，
