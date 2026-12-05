@@ -166,6 +166,15 @@ def build_parser():
         default=False,
         help="校验目标 TLS 证书（默认不校验，内网自签名证书目标可用）",
     )
+    # v2.1 A6：实验性/弃用能力的确认开关。刻意只关提示、不关功能——
+    # v2.1 不含破坏性变更，加硬门禁会让升级者突然跑不动（方案 §B2「运行时行为不变」）。
+    group.add_argument(
+        "--experimental",
+        dest="experimental_ack",
+        action="store_true",
+        default=False,
+        help="确认使用实验性/已弃用能力：关闭启动时的能力分级提示（不改变行为，见 docs/capability-levels.md）",
+    )
 
     group = parser.add_argument_group("扫描模式")
     group.add_argument(
@@ -189,7 +198,10 @@ def build_parser():
     group.add_argument("--passive-port", type=int, default=8080, help="代理监听端口")
     # E2：组件版本检测（fastjson/SpringBoot/Shiro/Nacos/Log4j）
     group.add_argument(
-        "--components", action="store_true", default=False, help="组件版本检测（fastjson/SpringBoot/Shiro/Nacos/Log4j）"
+        "--components",
+        action="store_true",
+        default=False,
+        help="[实验性]组件版本检测（fastjson/SpringBoot/Shiro/Nacos/Log4j）",
     )
     # E4：nuclei YAML 模板兼容层
     group.add_argument(
@@ -206,7 +218,7 @@ def build_parser():
         "--remediation",
         default=None,
         metavar="BASELINE_JSON",
-        help="整改复测：与基线对比出整改验证报告（复测扫描后执行）",
+        help="[实验性]整改复测：与基线对比出整改验证报告（复测扫描后执行）",
     )
     group.add_argument(
         "--report-template",
@@ -216,7 +228,7 @@ def build_parser():
     )
     group.add_argument("--no-dedup", action="store_true", default=False, help="关闭结果去重")
 
-    group = parser.add_argument_group("D6 利用链")
+    group = parser.add_argument_group("D6 利用链 [实验性]")
     group.add_argument("--chain", default=None, metavar="NAME", help="执行漏洞利用链")
     group.add_argument("--chain-list", action="store_true", default=False, help="列出可用链")
     group.add_argument(
@@ -224,7 +236,7 @@ def build_parser():
         action="store_true",
         default=False,
         help=(
-            "仅用于已授权目标：对 Spring4Shell 做真实利用验证（会写入一个无害 JSP）。\n"
+            "[实验性]仅用于已授权目标：对 Spring4Shell 做真实利用验证（会写入一个无害 JSP）。\n"
             "默认关闭；非回环/内网目标自动拒绝。"
         ),
     )
@@ -235,7 +247,7 @@ def build_parser():
         "--adversarial-transport",
         action="store_true",
         default=False,
-        help="启用对抗型传输层（Scrapling 指纹/隐身浏览器）兜底绕过 CF/JS 挑战，需 pip install 'ruoyi-scan[adversarial]'",
+        help="[实验性]启用对抗型传输层（Scrapling 指纹/隐身浏览器）兜底绕过 CF/JS 挑战，需 pip install 'ruoyi-scan[adversarial]'",
     )
 
     group = parser.add_argument_group("D9 Web API 服务")
@@ -257,30 +269,30 @@ def build_parser():
     group.add_argument("--cors-origins", default=None, help="CORS 源（逗号分隔）")
     group.add_argument("--db-path", default=None, help="SQLite 数据库路径")
 
-    group = parser.add_argument_group("E9 定时扫描")
+    group = parser.add_argument_group("E9 定时扫描 [实验性]")
     group.add_argument("--schedule", default=None, metavar="CRON", help="定时扫描表达式（cron 5 段式 或 every:<秒>）")
     group.add_argument("--schedule-target", default=None, metavar="URL", help="定时扫描目标 URL")
 
-    group = parser.add_argument_group("D14 信息收集")
+    group = parser.add_argument_group("D14 信息收集 [实验性]")
     group.add_argument("--crawl", action="store_true", default=False, help="主动爬虫")
     group.add_argument("--crawl-depth", type=int, default=2, help="爬虫深度")
     group.add_argument("--crawl-max-pages", type=int, default=50, help="爬虫最大页面数")
     group.add_argument("--subdomain", action="store_true", default=False, help="子域名枚举")
     group.add_argument("--js-extract", action="store_true", default=False, help="JS 端点提取")
 
-    group = parser.add_argument_group("D19 扫描模板")
+    group = parser.add_argument_group("D19 扫描模板 [实验性]")
     group.add_argument("--template", default=None, choices=["quick", "deep", "compliance", "dengbao"], help="扫描模板")
     group.add_argument("--template-list", action="store_true", default=False, help="列出模板")
 
-    group = parser.add_argument_group("D27 YAML 配置")
+    group = parser.add_argument_group("D27 YAML 配置 [实验性]")
     group.add_argument("--config", default=None, metavar="PATH", help="YAML 配置文件")
 
-    group = parser.add_argument_group("D20 差异对比")
+    group = parser.add_argument_group("D20 差异对比 [实验性]")
     group.add_argument("--diff", default=None, metavar="OLD_REPORT", help="与历史报告对比")
     group.add_argument("--diff-only", nargs=2, metavar=("OLD", "NEW"), help="仅对比两个 JSON 报告")
     group.add_argument("--save-baseline", action="store_true", default=False, help="保存基线")
 
-    group = parser.add_argument_group("D21 通知")
+    group = parser.add_argument_group("D21 通知 [实验性]")
     group.add_argument("--notify", action="append", default=None, metavar="TYPE=TARGET", help="扫描完成通知")
 
     group = parser.add_argument_group("D26 认证扫描")
@@ -311,7 +323,7 @@ def build_parser():
         help="插件所属框架（从 plugins/ 派生；--category 为兼容别名）",
     )
 
-    group = parser.add_argument_group("E5 插件模板仓库")
+    group = parser.add_argument_group("E5 插件模板仓库 [仅代码]")
     group.add_argument("--plugin-export", default=None, metavar="DIR", help="导出插件源码与元信息到目录（模板仓库）")
     group.add_argument("--plugin-manifest", default=None, metavar="DIR", help="生成/校验 manifest.json（Ed25519 签名）")
     group.add_argument(
@@ -323,7 +335,7 @@ def build_parser():
         help="从模板仓库更新插件（默认官方仓库；强制 Ed25519 验签，需 cryptography + 可信公钥）",
     )
 
-    group = parser.add_argument_group("F1 在线更新")
+    group = parser.add_argument_group("F1 在线更新 [仅代码]")
     group.add_argument("--check-update", action="store_true", default=False, help="检查是否有新版本（不安装）")
     group.add_argument(
         "--self-update",
@@ -338,13 +350,13 @@ def build_parser():
         help="覆盖更新清单地址（默认 GitHub Release latest/version.json）",
     )
 
-    group = parser.add_argument_group("E7 AI 插件生成")
+    group = parser.add_argument_group("E7 AI 插件生成 [实验性]")
     group.add_argument("--ai", default=None, metavar="DESC", help="AI 生成插件（漏洞描述）")
     group.add_argument(
         "--ai-triage",
         action="store_true",
         default=False,
-        help="G3 UNKNOWN 智能降噪：扫描后对无法判定结果聚类分流（LLM 可选）",
+        help="[实验性]G3 UNKNOWN 智能降噪：扫描后对无法判定结果聚类分流（LLM 可选）",
     )
     group.add_argument(
         "--ai-validate",
@@ -359,19 +371,19 @@ def build_parser():
     group.add_argument("--ai-model", default=None, metavar="MODEL", help="LLM 模型名（默认 gpt-4o-mini）")
     group.add_argument("--ai-retries", type=int, default=3, help="AI 自验证最大重试轮数")
 
-    group = parser.add_argument_group("E8 AI 报告解读")
+    group = parser.add_argument_group("E8 AI 报告解读 [实验性]")
     group.add_argument(
         "--ai-report", default=None, nargs="?", const="zh", metavar="zh|en", help="AI 生成漏洞分析摘要（报告生成后）"
     )
 
-    group = parser.add_argument_group("D28 CI/CD 集成")
+    group = parser.add_argument_group("D28 CI/CD 集成 [实验性]")
     group.add_argument("--ci", action="store_true", default=False, help="CI 模式")
     group.add_argument("--severity-threshold", default="high", choices=["low", "medium", "high"], help="CI 阈值")
     group.add_argument(
         "--ci-init", default=None, metavar="PLATFORM", choices=["github", "gitlab", "jenkins"], help="生成 CI 配置"
     )
 
-    group = parser.add_argument_group("D29 漏洞知识库")
+    group = parser.add_argument_group("D29 漏洞知识库 [实验性]")
     group.add_argument("--wiki", action="store_true", default=False, help="生成漏洞知识库")
     group.add_argument("--wiki-output", default=None, metavar="PATH", help="知识库输出路径")
 
@@ -417,12 +429,12 @@ def build_parser():
         help="单次带外回调等待秒数（默认 8）",
     )
 
-    group = parser.add_argument_group("D31 业务逻辑检测")
+    group = parser.add_argument_group("D31 业务逻辑检测 [实验性]")
     group.add_argument("--logic-scan", action="store_true", default=False, help="业务逻辑漏洞检测")
     group.add_argument("--logic-endpoints", default=None, metavar="FILE", help="端点列表文件")
     group.add_argument("--logic-concurrency", type=int, default=10, help="竞争条件并发数")
 
-    group = parser.add_argument_group("G1 认证后深度扫描")
+    group = parser.add_argument_group("G1 认证后深度扫描 [实验性]")
     group.add_argument(
         "--auth-surface",
         action="store_true",
@@ -438,7 +450,7 @@ def build_parser():
     )
     group.add_argument("--surface-output", default=None, metavar="PATH", help="资产清单 JSON 输出路径")
 
-    group = parser.add_argument_group("D32 CVE 同步")
+    group = parser.add_argument_group("D32 CVE 同步 [实验性]")
     group.add_argument("--cve-sync", action="store_true", default=False, help="同步 NVD CVE")
     group.add_argument("--cve-id", default=None, metavar="CVE-ID", help="查询 CVE 信息")
     group.add_argument(
@@ -449,17 +461,17 @@ def build_parser():
     )
     group.add_argument("--nvd-api-key", default=None, help="NVD API Key")
 
-    group = parser.add_argument_group("D33 SIEM 集成")
+    group = parser.add_argument_group("D33 SIEM 集成 [实验性] [已弃用 v3.0]")
     group.add_argument("--siem-export", default=None, metavar="FORMAT", help="SIEM 格式导出")
     group.add_argument("--siem-output", default=None, metavar="PATH", help="SIEM 输出路径")
     group.add_argument("--siem-syslog", default=None, metavar="HOST[:PORT]", help="Syslog 服务器")
     group.add_argument("--siem-protocol", default="udp", choices=["udp", "tcp"], help="Syslog 协议")
 
-    group = parser.add_argument_group("D34 异步引擎")
+    group = parser.add_argument_group("D34 异步引擎 [实验性]")
     group.add_argument("--async", dest="async_mode", action="store_true", default=False, help="批量并发（仅 -f 生效）")
     group.add_argument("--async-workers", type=int, default=10, help="异步线程数")
 
-    group = parser.add_argument_group("D36 分布式扫描")
+    group = parser.add_argument_group("D36 分布式扫描 [实验性] [已弃用 v3.0]")
     group.add_argument(
         "--distributed", default=None, metavar="MODE", choices=["master", "worker", "standalone"], help="分布式模式"
     )
@@ -524,6 +536,41 @@ def print_help():
     print(SEPARATOR)
     _print_grouped_options()
     print(SEPARATOR)
+
+
+def _announce_capability_levels(args, parser, explicit_keys) -> None:
+    """v2.1 A6：用了非「已验证」能力时给一行提示（只提示，不改行为）。
+
+    分级事实源是 config/capability_levels.py，同一份数据决定 docs、--help 与桌面端
+    设置页，三处由 scripts/export_capability_levels.py --check 绑定。
+
+    「是否使用」只看两件事，不看参数默认值——`--ai-retries`、`--async-workers` 这类
+    带默认值的参数若按「值非空」判断，`--help` 都会被误判成在用 AI（实测踩到）。
+    """
+    from config.capability_levels import CAPABILITIES, LEVEL_LABEL, LEVEL_VERIFIED
+
+    if getattr(args, "experimental_ack", False):
+        return
+    hits = []
+    for cap in CAPABILITIES:
+        if cap["level"] == LEVEL_VERIFIED and not cap.get("deprecated"):
+            continue
+        used = []
+        for dest in cap.get("flags") or []:
+            if dest in explicit_keys or getattr(args, dest, None) != parser.get_default(dest):
+                used.append(dest)
+        if used:
+            hits.append((cap, used))
+    if not hits:
+        return
+
+    print(f"{YELLOW}[能力分级] 本次使用了 {len(hits)} 项非「已验证」能力（v2.1 只做标注，行为不变）：{RESET}")
+    for cap, used in hits:
+        level = LEVEL_LABEL[str(cap["level"])]
+        dep = "，v%s 删除" % cap["deprecated"] if cap.get("deprecated") else ""
+        flags = " ".join("--" + d.replace("_", "-") for d in used)
+        print(f"{YELLOW}  · {cap['name']}（{level}{dep}）{flags}{RESET}")
+    print(f"{YELLOW}  依据与证据见 docs/capability-levels.md；加 --experimental 可关闭本提示。{RESET}")
 
 
 # ── 主入口 ──
@@ -640,6 +687,10 @@ def main(argv=None):
     if args.help or not has_mode:
         print_help()
         return
+
+    # v2.1 A6：参数定型后再判能力分级（YAML/模板可能把实验性能力打开）；
+    # 放在帮助分支之后，否则 --help 也会被当成「正在使用实验性能力」。
+    _announce_capability_levels(args, parser, explicit_keys)
 
     # P1：模式分发委托给 cli/dispatcher.py
     from cli.dispatcher import dispatch

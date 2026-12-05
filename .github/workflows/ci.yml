@@ -102,6 +102,11 @@ jobs:
         # 历史盲测快照（29/54 等）由上下文白名单保留，不改历史数据。
         run: python scripts/check_plugin_count_ssot.py
 
+      - name: 非插件能力分级（docs / --help / 桌面端三处一致）
+        # v2.1 A6：34 项非插件能力的分级是 docs、--help 标记、桌面端设置页的共同来源。
+        # 三处各自手改迟早漂移（插件数量已经漂移过三次），故用生成物 + 门禁绑死。
+        run: python scripts/export_capability_levels.py --check
+
       - name: 版本号一致性（settings / pyproject / 桌面端 / CHANGELOG）
         # 版本号散落 5 个文件，任何一处漏改都不会让测试失败，但会让用户装到
         # 「自称 1.5.2、实际 1.5.1」的包。基准是 config/settings.py 的 VERSION。

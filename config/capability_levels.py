@@ -1,0 +1,375 @@
+"""v2.1 A6：非插件能力的唯一分级事实源。
+
+为什么要有这个文件
+==================
+v2.0 把能力铺到了 63 个插件之外（SIEM 导出、分布式、AI 生成/解读/降噪、利用链、
+passive/crawl、通知集成……），但对外口径只有「插件数」，这些能力的可信度从未被
+声明过：`--help` 里它们与已验证能力平铺，README 不说，桌面端也不标。用户无法判
+断「这个功能能不能在真实项目上用」。
+
+这里按**证据类型**分三级，规则固定、可机械校验：
+
+  已验证（verified）
+      有 CI 常驻的端到端证据：真实靶场对拍（lab-* 签名靶场 / nightly acceptance）、
+      真实协议交互（进程内 loopback 回调）、或专门的 CI job。attest 到具体 job。
+  实验性（experimental）
+      只有单元测试（mock 掉外部依赖），没有端到端证据；或需要外部服务/凭证/可选
+      依赖才能工作，默认关闭。
+  仅代码（code-only）
+      仓库里没有任何自动化测试引用它（连 mock 单测都没有）。
+
+三级不是「质量评级」，是「证据强度」声明。升级靠补证据，不靠补文档。
+
+维护约定
+========
+- 新增非插件能力时必须在此登记；漏登记由 `scripts/export_capability_levels.py --check`
+  抓（它会比对 build_parser() 的 group 标题与这里的 help_group）。
+- `deprecated` 字段只能新增不能删除，删除能力要在 v3.0 按 MIGRATION 流程做。
+- 本文件是 `docs/capability-levels.md` 与 `desktop/src/data/capabilities.ts` 的唯一
+  来源，两处都由脚本生成，禁止手改。
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List
+
+LEVEL_VERIFIED = "verified"
+LEVEL_EXPERIMENTAL = "experimental"
+LEVEL_CODE_ONLY = "code-only"
+
+LEVEL_LABEL = {
+    LEVEL_VERIFIED: "已验证",
+    LEVEL_EXPERIMENTAL: "实验性",
+    LEVEL_CODE_ONLY: "仅代码",
+}
+
+LEVEL_RULE = {
+    LEVEL_VERIFIED: "有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job）",
+    LEVEL_EXPERIMENTAL: "只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭",
+    LEVEL_CODE_ONLY: "仓库内无任何自动化测试引用，只有实现与入口",
+}
+
+MARKER = {
+    LEVEL_VERIFIED: "",
+    LEVEL_EXPERIMENTAL: "[实验性]",
+    LEVEL_CODE_ONLY: "[仅代码]",
+}
+
+DEPRECATED_MARKER = "[已弃用 v3.0]"
+
+# flags：argparse 的 dest 名（用于运行时检测「用户是否用了该能力」）。
+# help_group：build_parser() 里的 group 标题；标题带标记即视为整组已标注。
+# help_flags_self_marked：组内混有已验证能力时，改为逐条 flag 的 help 自带标记。
+CAPABILITIES: List[Dict[str, Any]] = [
+    {
+        "id": "scan-core",
+        "name": "扫描引擎（综合 / 目录 / 漏洞 / 批量模式 + 63 插件）",
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `Signature Labs E2E` + nightly `lab/run_acceptance.py`（vuln 漏报门禁 / safe 误报门禁）",
+        "note": "插件级别的验证深度见 docs/verification-matrix.md（L1/L2/L3）",
+        "flags": [],
+    },
+    {
+        "id": "report-core",
+        "name": "报告 HTML / JSON / CSV",
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `D8 Report Formats`（7 格式冒烟）+ tests/test_cli_reports.py",
+        "note": "",
+        "flags": [],
+    },
+    {
+        "id": "report-office",
+        "name": "报告 PDF / Word / Excel",
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `D8 Report Formats`（render_all formats=all → 7 文件）+ 三个格式单测",
+        "note": "依赖 reportlab / python-docx / openpyxl（[report] extra），未装时显式降级",
+        "flags": [],
+    },
+    {
+        "id": "report-sarif",
+        "name": "SARIF 导出",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "仅 tests/test_diff_notify_sarif_auth.py 单测",
+        "note": "未在 CI 对真实平台导入做过验证",
+        "flags": [],
+    },
+    {
+        "id": "web-api",
+        "name": "Web API 服务（FastAPI + WebSocket + 任务编排）",
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `D9 Web API`（orchestrator + API + WebSocket + 报告下载）",
+        "note": "桌面端即消费者的真实用法",
+        "flags": ["serve"],
+    },
+    {
+        "id": "desktop",
+        "name": "桌面端（React + Tauri）",
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `Desktop Lint`（vitest 157 用例）+ `Desktop UI Smoke`（CDP 真点击 + 控制台错误即失败）",
+        "note": "",
+        "flags": [],
+    },
+    {
+        "id": "waf-bypass",
+        "name": "WAF 绕过（策略库 / 引擎 / 成功率统计）",
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `D7 WAF Bypass`（tamper + bypass + origin + engine + acceptance + stats 全量）",
+        "note": "",
+        "flags": ["bypass_waf"],
+        "help_group": "D7 WAF 绕过",
+    },
+    {
+        "id": "adversarial-transport",
+        "name": "对抗型传输层（指纹伪装 / 隐身浏览器）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "仅 tests/test_auth_endpoint.py 中的可达性断言；无真实 CF/JS 挑战对拍",
+        "note": "需 pip install 'ruoyi-scan[adversarial]'（拉 playwright/patchright，约 150MB+），刻意不并入 all",
+        "flags": ["adversarial_transport"],
+        "help_flags_self_marked": True,
+    },
+    {
+        "id": "nuclei-templates",
+        "name": "nuclei 模板包",
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `Nuclei Template Pack`（模板校验 + vuln 模式 ≥3 命中 + safe 模式 0 误报）",
+        "note": "nuclei 二进制版本在 CI 内 pin 并校验 SHA256",
+        "flags": ["nuclei", "nuclei_tags", "nuclei_severity"],
+    },
+    {
+        "id": "oast",
+        "name": "OAST 带外验证（Log4j JNDI / 盲 SSRF / 盲 XXE）",
+        "level": LEVEL_VERIFIED,
+        "evidence": "tests/test_oast_scan.py 用进程内真实 HTTP/TCP 回调对拍：有回调=CONFIRMED、无回调=UNKNOWN",
+        "note": "回调服务与扫描器同进程，属真实协议交互，非 mock",
+        "flags": ["oast", "oast_server"],
+        "help_group": "D30 OAST 带外验证",
+    },
+    {
+        "id": "auth-scan",
+        "name": "认证扫描（--auth-login / --auth-surface / 越权矩阵）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_auth_endpoint.py、test_auth_surface.py 单测；签名靶场没有真实登录链与低权账号",
+        "note": "无 --auth-login 时越权类插件诚实降级 UNKNOWN（见 signature-e2e 的 allow-safe 名单）",
+        "flags": ["auth", "auth_file", "auth_login", "auth_surface", "surface_account"],
+        "help_group": "G1 认证后深度扫描",
+    },
+    {
+        "id": "chain-engine",
+        "name": "利用链引擎（3 条链 / DAG 编排）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_chain*.py 覆盖注册表与引擎；3 条链的步骤类只有 L1 签名靶场验证",
+        "note": "CI 未对靶场跑过 --chain 端到端",
+        "flags": ["chain", "chain_list"],
+        "help_group": "D6 利用链",
+    },
+    {
+        "id": "exploit",
+        "name": "真实利用验证（Spring4Shell --exploit）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "仅 tests/test_spring4shell_exploit.py 单测",
+        "note": "默认关闭；非回环/内网目标自动拒绝；会写入一个无害 JSP",
+        "flags": ["exploit"],
+    },
+    {
+        "id": "recon",
+        "name": "信息收集（主动爬虫 / 被动代理 / 子域名 / JS 端点提取）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "仅有单测（被动模式只断言 run_passive_mode 可调用，未跑真实代理流量）",
+        "note": "爬虫与 JS 提取的结果会影响攻击面盘点，但没有对靶场的端到端断言",
+        "flags": ["crawl", "passive", "subdomain", "js_extract"],
+        "help_group": "D14 信息收集",
+    },
+    {
+        "id": "scan-templates",
+        "name": "扫描模板（--template / --template-list）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_scan_profiles_config.py 单测",
+        "note": "",
+        "flags": ["template", "template_list"],
+        "help_group": "D19 扫描模板",
+    },
+    {
+        "id": "yaml-config",
+        "name": "YAML 配置合并",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_scan_profiles_config.py 单测；需 [yaml] extra",
+        "note": "优先级链（CLI > 模板 > YAML > 默认）有测试，但无端到端场景",
+        "flags": ["config"],
+        "help_group": "D27 YAML 配置",
+    },
+    {
+        "id": "report-diff",
+        "name": "差异对比 / 基线保存",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_diff_notify_sarif_auth.py 单测",
+        "note": "",
+        "flags": ["diff", "diff_only", "save_baseline"],
+        "help_group": "D20 差异对比",
+    },
+    {
+        "id": "remediation",
+        "name": "整改复测（--remediation）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_remediation.py 单测",
+        "note": "真实复测要两次扫描同一目标，CI 未覆盖",
+        "flags": ["remediation"],
+    },
+    {
+        "id": "notify",
+        "name": "扫描完成通知集成",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_diff_notify_sarif_auth.py 用 mock 覆盖渠道组装；无真实 webhook/邮件/IM 投递验证",
+        "note": "有使用迹象但无端到端验收，故不升「已验证」；v2.1 只做标注，不改行为",
+        "flags": ["notify"],
+        "help_group": "D21 通知",
+    },
+    {
+        "id": "schedule",
+        "name": "定时扫描（cron / every）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_schedule_api.py 覆盖 API 与表达式解析；CI 未真的等一次定时触发",
+        "note": "未装 apscheduler 时降级为每 5 分钟，UI/API 会提示",
+        "flags": ["schedule", "schedule_target"],
+        "help_group": "E9 定时扫描",
+    },
+    {
+        "id": "plugin-sdk",
+        "name": "插件 SDK（init / check / list / path / export / manifest）",
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `插件清单与插件源码一致`、`框架注册完整性`、`SSOT` 三道门禁 + tests/test_plugin_sdk_ci_wiki.py",
+        "note": "框架接入漏登记会直接卡 CI（v1.6 教训固化）",
+        "flags": ["plugin_init", "plugin_check", "plugin_list", "plugin_path", "plugin_export"],
+        "help_group": "D25 插件 SDK",
+    },
+    {
+        "id": "plugin-update",
+        "name": "插件模板仓库更新（Ed25519 验签）",
+        "level": LEVEL_CODE_ONLY,
+        "evidence": "仓库内无任何测试引用 --plugin-update / verify_signature",
+        "note": "强制验签需要 cryptography 与可信公钥，从未端到端跑通",
+        "flags": ["plugin_update"],
+        "help_group": "E5 插件模板仓库",
+    },
+    {
+        "id": "self-update",
+        "name": "在线更新（--check-update / --self-update）",
+        "level": LEVEL_CODE_ONLY,
+        "evidence": "仓库内无任何测试引用 update 流程",
+        "note": "依赖 GitHub Release 清单与 pip/单文件 exe 分支，未验证",
+        "flags": ["check_update", "self_update", "update_url"],
+        "help_group": "F1 在线更新",
+    },
+    {
+        "id": "ai-generate",
+        "name": "AI 插件生成 / 生成即验证",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_ai_g3.py 用 mock LLM 覆盖生成、重试与验证分支",
+        "note": "需 LLM API Key（RUOYI_AI_API_KEY）；真实模型输出质量未评估",
+        "flags": ["ai", "ai_validate", "ai_name", "ai_model", "ai_retries"],
+        "help_group": "E7 AI 插件生成",
+    },
+    {
+        "id": "ai-triage",
+        "name": "AI 降噪（UNKNOWN 聚类分流）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_ai_g3.py 的 triage 分支；无真实 LLM 端到端",
+        "note": "有使用迹象但无端到端验收；LLM 不可用时降级为规则分流",
+        "flags": ["ai_triage"],
+    },
+    {
+        "id": "ai-report",
+        "name": "AI 报告解读（zh/en 摘要）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_ai_report.py 单测（mock LLM）",
+        "note": "",
+        "flags": ["ai_report"],
+        "help_group": "E8 AI 报告解读",
+    },
+    {
+        "id": "ci-integration",
+        "name": "CI/CD 集成（--ci / --ci-init）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_plugin_sdk_ci_wiki.py 单测覆盖配置模板生成",
+        "note": "未在真实流水线里跑过生成的配置",
+        "flags": ["ci", "ci_init", "severity_threshold"],
+        "help_group": "D28 CI/CD 集成",
+    },
+    {
+        "id": "wiki",
+        "name": "漏洞知识库生成（--wiki）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_plugin_sdk_ci_wiki.py 单测",
+        "note": "",
+        "flags": ["wiki", "wiki_output"],
+        "help_group": "D29 漏洞知识库",
+    },
+    {
+        "id": "logic-scan",
+        "name": "业务逻辑检测（竞争条件 / 越权流）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_oast_logic_cve_siem.py 单测",
+        "note": "需要业务端点清单（--logic-endpoints），CI 无真实业务目标",
+        "flags": ["logic_scan", "logic_endpoints"],
+        "help_group": "D31 业务逻辑检测",
+    },
+    {
+        "id": "cve-sync",
+        "name": "CVE 同步 / 离线库查询",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_cve_offline_cnvd.py 单测；离线库当前 20 条且 aliases 基本为空（见 #111）",
+        "note": "数据新鲜度与别名覆盖率是主要短板，不是代码路径",
+        "flags": ["cve_sync", "cve_id", "cve_offline"],
+        "help_group": "D32 CVE 同步",
+    },
+    {
+        "id": "async-engine",
+        "name": "异步批量引擎（--async）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_async_distributed.py 单测",
+        "note": "仅 -f 批量模式生效；CI 未对多目标批量跑端到端",
+        "flags": ["async_mode", "async_workers"],
+        "help_group": "D34 异步引擎",
+    },
+    {
+        "id": "component-detect",
+        "name": "组件版本检测（fastjson / Spring / Shiro / Nacos / Log4j）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_component_detect.py 单测；综合扫描会调用，但无独立端到端断言",
+        "note": "指纹判定的准确率直接决定 CVE 匹配质量，值得后续单独立靶场",
+        "flags": ["components"],
+    },
+    {
+        "id": "siem-export",
+        "name": "SIEM 导出（CEF / syslog）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "仅有单测（格式组装），从未对真实 syslog/SIEM 端点投递过",
+        "note": "v2.1 只标弃用与实验性，行为不变；v3.0 删除",
+        "flags": ["siem_export", "siem_output", "siem_syslog", "siem_protocol"],
+        "help_group": "D33 SIEM 集成",
+        "deprecated": "3.0",
+    },
+    {
+        "id": "distributed",
+        "name": "分布式扫描（Redis Master-Worker）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_async_distributed.py / test_distributed_cli_wiring.py / test_distributed_recovery.py 单测；无真实 Redis 集群端到端",
+        "note": "v2.1 只标弃用与实验性，行为不变；v3.0 删除",
+        "flags": ["distributed", "redis_url", "worker_max_tasks", "distributed_timeout"],
+        "help_group": "D36 分布式扫描",
+        "deprecated": "3.0",
+    },
+]
+
+
+def by_id(capability_id: str) -> Dict[str, Any]:
+    for cap in CAPABILITIES:
+        if cap["id"] == capability_id:
+            return cap
+    raise KeyError(capability_id)
+
+
+def counts() -> Dict[str, int]:
+    out = {LEVEL_VERIFIED: 0, LEVEL_EXPERIMENTAL: 0, LEVEL_CODE_ONLY: 0}
+    for cap in CAPABILITIES:
+        out[cap["level"]] += 1
+    return out

@@ -294,15 +294,30 @@ v1.7 起改用带 Ground Truth 的标准指标（自建靶场、匿名视角，*
 | 业务逻辑检测 | IDOR / 越权 / 参数篡改 / 竞争条件 4 类检测器 |
 | 认证后深度扫描 | `--auth-surface` 登录态接口资产盘点 + 越权矩阵（匿名重放判未授权 / 低权重放判垂直越权） |
 | CVE 同步 | NVD + GHSA 双源回退 + 24h TTL 缓存 + CWE→OWASP/等保 合规映射 |
-| SIEM 集成 | ECS / CEF / LEEF / JSON 4 格式导出 + Syslog 转发 |
+| SIEM 集成 | ECS / CEF / LEEF / JSON 4 格式导出 + Syslog 转发（**[已弃用 v3.0]**，见下方能力分级） |
 | 异步引擎 | ThreadPoolExecutor 批量并发扫描（`--async`，仅批量模式） |
-| 分布式扫描 | Redis Master-Worker 队列 + Standalone 降级模式 |
+| 分布式扫描 | Redis Master-Worker 队列 + Standalone 降级模式（**[已弃用 v3.0]**，见下方能力分级） |
 | 代理池 | `--proxy-file` 每行一个代理 + round-robin/random/least-fail 轮换 |
 | 扫描模板 | quick / deep / compliance / dengbao 4 种预设策略 |
 | 认证扫描 | Cookie / Token / Bearer / 自动登录 4 种认证注入 |
 | 插件 SDK | 模板生成 + 验证 + 枚举（`--plugin-init` / `--plugin-check`） |
 | CI/CD 集成 | 严重度阈值退出 + GitHub Code Scanning（SARIF）+ GitLab/Jenkins 模板 |
 | 漏洞知识库 | 离线 HTML Wiki + JSON API |
+
+### 非插件能力分级（v2.1）
+
+上表里 63 个插件之外的能力，此前没有任何可信度声明——用户看不出「Web API」和「通知集成」的差别。v2.1 起按**证据强度**分三级，同一份事实源决定本表、`--help` 标记与桌面端设置页：
+
+| 级别 | 判定标准 | 能力数 |
+|---|---|---:|
+| **已验证** | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 9 |
+| **实验性** | 只有单元测试（外部依赖被 mock），或需外部服务 / 凭证 / 可选依赖，默认关闭 | 23 |
+| **仅代码** | 仓库内无任何自动化测试引用，只有实现与入口 | 2 |
+
+- 仅代码的 2 项：`--plugin-update`（插件模板仓库，强制 Ed25519 验签）、`--self-update`（在线更新）——**不建议在生产依赖**。
+- 已弃用（v3.0 删除，v2.1 行为不变）：`--siem-export` 系列、`--distributed` 系列。
+- 运行到实验性能力时 CLI 会打印一行分级提示；`--experimental` 可关闭该提示（只关提示，不关功能）。
+- **分级是证据强度声明，不是质量评级；升级靠补证据，不靠补文档。** 完整证据、逐项理由与升级路径见 [docs/capability-levels.md](docs/capability-levels.md)。
 
 ---
 
