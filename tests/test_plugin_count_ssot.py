@@ -5,9 +5,16 @@
 # 这里锁定收窄后的行为：只豁免引号内部，引号外的数字照样检查。
 
 from scripts.check_plugin_count_ssot import _check_line
+from scripts.export_plugin_list import collect
 
-RUNTIME = 62
-PKG = {21, 14, 13, 8, 2}
+# 运行时口径动态取，不在测试里硬编码数字：此前写死 62/21/14/13/8/2，插件涨到 63 后
+# 这些用例仍在「验证」一个已经不存在的口径（v2.1 C5 的一类静默漂移）。
+_PLUGINS = collect()
+RUNTIME = len(_PLUGINS)
+_COUNTS: dict = {}
+for _p in _PLUGINS:
+    _COUNTS[_p["package"]] = _COUNTS.get(_p["package"], 0) + 1
+PKG = set(_COUNTS.values())
 
 
 def _errors(line: str):
@@ -28,12 +35,13 @@ def test_historical_phrase_inside_quote_is_allowed():
 
 
 def test_current_total_is_allowed():
-    assert _errors("引擎与 62 个 POC 全部编译进同一个可执行文件") == []
+    assert _errors("引擎与 %d 个 POC 全部编译进同一个可执行文件" % RUNTIME) == []
 
 
 def test_package_level_counts_are_allowed():
-    """分项行允许出现包级数字（21/14/13/8/2）。"""
-    assert _errors("ruoyi 21 / spring 14 / common 13 / jeecgboot 8 / yudao 2") == []
+    """分项行允许出现包级数字（与运行时各包数量一致）。"""
+    line = " / ".join("%s %d" % (k, v) for k, v in sorted(_COUNTS.items()))
+    assert _errors(line) == []
 
 
 def test_ratio_with_wrong_denominator_is_caught():
@@ -45,3 +53,32 @@ def test_ratio_with_wrong_denominator_is_caught():
 def test_history_context_line_is_exempt():
     """带明确历史上下文的整行豁免仍然保留（盲测基线表依赖此行为）。"""
     assert _errors("盲测 v3 产出 46/54，也不覆盖 56 个插件") == []
+
+
+# ── v2.1 C5：门禁自身的两个边界 ─────────────────────────────────────
+# 一次误报（把「插件文件数」当登记插件数）和一次真实漂移（docstring 停在 62）
+# 同时被 CI 抓到时，才发现门禁只有「正例」用例、没有边界用例。
+
+
+def test_plugin_file_count_is_not_registered_count():
+    """`plugins/` 下 66 个源码文件（含 3 个链步骤类）≠ 63 个登记插件。
+
+    docs/wiki/README.md:94 曾因此整行报错，把门禁从「校验」变成「噪音」。
+    """
+    line = "| `plugins/` | 63 个已登记插件 | 5 个框架包 + 1 个链步骤包，共 66 个插件文件 |"
+    assert _errors(line) == []
+
+
+def test_registered_count_drift_still_caught():
+    """收窄正则后，真正的总数漂移必须照旧被抓到（防止把门禁改哑）。"""
+    errs = _errors("覆盖共 %d 个插件" % (RUNTIME - 1))
+    assert len(errs) == 1 and str(RUNTIME - 1) in errs[0]
+
+
+def test_docstring_matches_runtime():
+    """docstring 长期写 62、运行时是 63：这类漂移不会让任何测试失败，只会误导维护者。"""
+    import scripts.check_plugin_count_ssot as mod
+    from scripts.export_plugin_list import collect
+
+    runtime = len(collect())
+    assert ("当前为 %d：" % runtime) in (mod.__doc__ or ""), "SSOT docstring 的插件总数与运行时不一致"
