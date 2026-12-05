@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 import re
 import sys
 from collections import defaultdict
@@ -181,7 +182,11 @@ def build_gt_table() -> Dict[str, Any]:
         rows.append(rec)
     return {
         "schema": "ruoyi-scan-verdict-gt",
-        "version": "1.0",
+        # 1.0 → 1.1（v2.1 A2）：GT 扩容。新增 10 个 R 站点的独立探测（默认口令 /
+        # Swagger / Actuator / Druid / .git 等），vulnerable 11 → 26。
+        # 版本号必须跟着变：v1.7 文档的数字对应 1.0，拿 1.1 的 GT 去复跑会得到不同结果，
+        # 不标版本就会变成「同一份文档两种数字」的经典口径事故。
+        "version": "1.1",
         "description": "WP-2 三态/二态对照实验 GT 表：site × plugin → vulnerable/safe/unknown；逐条注明来源",
         "entries": rows,
     }
@@ -291,6 +296,21 @@ def _confusion(gt: str, status: str, mode: str) -> str:
     if negative:
         return "FN" if gt == LABEL_VULN else "TN"
     return "unknown"
+
+
+def _wilson(k: int, n: int, z: float = 1.96) -> Tuple[float, float]:
+    """Wilson 区间：小样本下比正态近似可靠（本实验 TP 常只有一二十条）。
+
+    必须给区间：v1.7 的报告只写点估计，recall=81.8% 看起来不错，但 n=11 时
+    95% 区间宽到 52%–95%，「优于」这种结论根本立不住。
+    """
+    if n <= 0:
+        return (0.0, 0.0)
+    p = k / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return (max(0.0, centre - half), min(1.0, centre + half))
 
 
 def _metrics(counts: Dict[str, int]) -> Dict[str, float]:
@@ -404,10 +424,10 @@ def evaluate(gt: Dict[str, Any], reports_dir: Path, anon_only: bool = True) -> D
 # ─────────────────────────────────────────────────────────────
 # 输出
 # ─────────────────────────────────────────────────────────────
-def render_markdown(result: Dict[str, Any]) -> str:
+def render_markdown(result: Dict[str, Any], title: str = "三态 vs 二态对照实验") -> str:
     ds = result["dataset"]
     lines = [
-        "# v1.7 WP-2 · 三态 vs 二态对照实验",
+        "# %s" % title,
         "",
         "## 实验假设",
         "",
@@ -484,6 +504,32 @@ def render_markdown(result: Dict[str, Any]) -> str:
     g0 = result["modes"]["G0"]
     g1 = result["modes"]["G1"]
     g2 = result["modes"]["G2"]
+
+    # 样本量与区间：只给点估计等于掩盖不确定性（n=11 时 recall 的 95% 区间能宽到 40 个点）
+    lines += [
+        "",
+        "## 样本量与置信区间（Wilson 95%）",
+        "",
+        "| 组 | 正样本数(GT vulnerable) | 负样本数(GT safe) | Precision 及其区间 | Recall 及其区间 |",
+        "|---|---:|---:|---|---|",
+    ]
+    for mode in ("G0", "G1", "G2"):
+        m = result["modes"][mode]
+        pos = m["tp"] + m["fn"]
+        neg = m["tn"] + m["fp"]
+        p_lo, p_hi = _wilson(m["tp"], m["tp"] + m["fp"])
+        r_lo, r_hi = _wilson(m["tp"], pos)
+        lines.append(
+            "| %s | %d | %d | %.2f%%（%.2f%%–%.2f%%） | %.2f%%（%.2f%%–%.2f%%） |"
+            % (mode, pos, neg, m["precision"] * 100, p_lo * 100, p_hi * 100, m["recall"] * 100, r_lo * 100, r_hi * 100)
+        )
+    lines += [
+        "",
+        "> 正样本只有个位数时，区间比点估计更接近事实：**不要**用「precision 高于 X%」这种话下结论，",
+        "> 除非区间下界也高于 X。这正是 v1.7 报告被要求补区间的原因。",
+        "",
+    ]
+
     delta_g1 = round(g0["youden_j"] - g1["youden_j"], 4)
     unknown_n = ds.get("statuses", {}).get("UNKNOWN", 0)
     if g0["youden_j"] > g1["youden_j"] + 0.01:
@@ -515,13 +561,16 @@ def render_markdown(result: Dict[str, Any]) -> str:
             continue
         g0, g1, g2 = (info["modes"][m]["youden_j"] for m in ("G0", "G1", "G2"))
         lines.append(f"| {site} | {info['entries']} | {g0:.3f} | {g1:.3f} | {g2:.3f} | `{info['report']}` |")
+    skipped = ds["sites_total"] - ds["sites_evaluated"]
     lines += [
         "",
         "## 适用边界",
         "",
         "- 数据来自自建靶场与匿名视角，不能外推到生产环境；",
-        "- GT 只覆盖手工探过的项，GT 未覆盖的结果不计入混淆矩阵；当前 GT 表 30 个站点中 27 个有报告，3 个签名靶场报告不在工作区；",
+        f"- GT 只覆盖手工探过的项，GT 未覆盖的结果不计入混淆矩阵；当前 GT 表 {ds['sites_total']} 个站点中 "
+        f"{ds['sites_evaluated']} 个有报告，{skipped} 个无报告（跳过）；",
         "- 二态 G1/G2 是分析层折叠，不改变扫描器运行时的三态语义；",
+        f"- 正样本仅 {result['modes']['G0']['tp'] + result['modes']['G0']['fn']} 条，结论必须连同上表的区间一起读；",
         "- 若 G0 的 Youden J 不高于 G1/G2，应如实写入报告并分析三态的成本，不得美化。",
         "",
     ]
@@ -547,6 +596,7 @@ def main(argv: List[str]) -> int:
     parser.add_argument("--emit", default="", help="输出 Markdown 路径")
     parser.add_argument("--check", action="store_true", help="只校验数据/指标可计算，退出码 0/1")
     parser.add_argument("--json", action="store_true", help="同时输出机器可读 JSON")
+    parser.add_argument("--title", default="三态 vs 二态对照实验", help="报告标题（区分不同数据集/版本的复跑）")
     args = parser.parse_args(argv)
 
     if args.build_gt:
@@ -584,7 +634,7 @@ def main(argv: List[str]) -> int:
         print("[ERROR] 没有任何站点可评估（报告集与 GT 站点不匹配）", file=sys.stderr)
         return 1
 
-    md = render_markdown(result)
+    md = render_markdown(result, title=args.title)
     print(md)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))

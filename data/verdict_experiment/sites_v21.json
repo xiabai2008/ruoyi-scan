@@ -1,0 +1,17 @@
+{
+  "schema": "ruoyi-scan-verdict-sites",
+  "version": "v21",
+  "description": "v2.1 复跑用的盲测靶场站点清单（R 系列，本地编排 若依系统/scripts/03_start.bat）。C/A/D 系列靶场后端已不存在，其报告保留为 v1.5.4 历史集。",
+  "sites": [
+    { "site": "R1", "url": "http://127.0.0.1:19101/", "variant": "single 4.5.1" },
+    { "site": "R2", "url": "http://127.0.0.1:19102/", "variant": "single" },
+    { "site": "R3", "url": "http://127.0.0.1:19103/", "variant": "single" },
+    { "site": "R4", "url": "http://127.0.0.1:19104/", "variant": "single" },
+    { "site": "R5", "url": "http://127.0.0.1:19105/", "variant": "single" },
+    { "site": "R6", "url": "http://127.0.0.1:19106/", "variant": "vue" },
+    { "site": "R7", "url": "http://127.0.0.1:19107/", "variant": "vue" },
+    { "site": "R9", "url": "http://127.0.0.1:19109/", "variant": "plus" },
+    { "site": "R10", "url": "http://127.0.0.1:19110/", "variant": "jeecg" },
+    { "site": "R11", "url": "http://127.0.0.1:19111/", "variant": "custom" }
+  ]
+}

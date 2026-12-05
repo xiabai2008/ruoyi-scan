@@ -133,6 +133,12 @@ def build_from_reports(source: Path, out: Path, dry_run: bool) -> int:
 
 
 def _scan_one(site: str, url: str, tmp_dir: Path) -> int:
+    """扫一个站点，只关心「报告有没有产出」。
+
+    刻意不加 `--ci`：CI 模式在「确认漏洞数超阈值」时返回非 0，那是门禁结论，
+    不是扫描失败。v2.1 首次 rescan 就踩了这个坑——R1-R7 有确认漏洞 → rc≠0 →
+    7 份报告被当成失败丢弃，只有 0 漏洞的 R9-R11 留下来。
+    """
     cmd: List[str] = [
         sys.executable,
         str(REPO / "main.py"),
@@ -143,7 +149,7 @@ def _scan_one(site: str, url: str, tmp_dir: Path) -> int:
         "--report-format",
         "json",
         "--no-pause",
-        "--ci",
+        "--no-cta",
     ]
     print("[scan] %s → %s" % (site, url))
     return subprocess.call(cmd, cwd=str(REPO))

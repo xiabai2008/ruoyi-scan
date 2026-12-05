@@ -27,7 +27,8 @@ pip install ruoyi-scan
 
 > **⚠️ 成熟度声明与共建邀请**
 > Ruoyi-Scan 的验证环境是一套自建的[仿真靶场](https://github.com/xiabai2008/ruoyi-lab)（真实版本栈 / 真实组件 / 二开项目 / 负样本与蜜罐），
-> **尚未经过大规模实战项目检验**，因此**不对漏洞检出率（产出率）、漏报率与误报率做任何承诺** —— 拿不准的项一律如实标注 UNKNOWN，不凑数。
+> **尚未经过大规模实战项目检验**。因此这里给的不是「检出率承诺」，而是**在自建靶场 GT 上实测出来的数字 + 适用边界 + 可复跑的命令**（见下文「仿真靶场 · 检出能力的标尺」）：
+> 拿不准的项一律如实标注 UNKNOWN，不凑数；数字不好看也照发。
 > 靶场是开源的，能力声明欢迎复核，也欢迎拿它去测别的扫描器。
 > 项目会保持小步快跑的迭代节奏，判定质量逐版本持续收敛。
 > 欢迎共建：提交 [Issue](https://github.com/xiabai2008/Ruoyi-Scan/issues/new/choose) 或 [PR](https://github.com/xiabai2008/Ruoyi-Scan/pulls)；
@@ -222,9 +223,33 @@ v1.7 起改用带 Ground Truth 的标准指标（自建靶场、匿名视角，*
 
 | 版本 | 判定口径 | Precision | Recall | F1 | Youden J | UNKNOWN 率 |
 |---|---|---:|---:|---:|---:|---:|
-| v1.7 | 三态（CONFIRMED/SAFE/UNKNOWN） | 75.00% | 81.82% | 0.7826 | 0.7963 | 23.46% |
+| v1.7（GT v1.0，27 站） | 三态（CONFIRMED/SAFE/UNKNOWN） | 75.00% | 81.82% | 0.7826 | 0.7963 | 23.46% |
+| **v2.1（GT v1.1，10 站重跑）** | 三态 | **63.64%** | **41.18%** | **0.5000** | **0.2827** | **43.53%** |
 
-> 实验数据集：27 个有 GT 的自建站点 × 匿名报告，243 个 GT 条目；完整方法、二态对照组（G1/G2）与适用边界见 [docs/verdict_experiment_v1.7.md](docs/verdict_experiment_v1.7.md)。
+> v2.1 的数字比 v1.7 低，**不是代码退步**：GT 从 v1.0 扩到 v1.1（vulnerable 11 → 26），新增的都是「默认口令 / Swagger / Actuator / Druid / .git」这类真实存在的暴露项，而 v1.7 的 GT 在这些站点上几乎全是 safe（J=0 的站点占多数）。两行数字**不可直接比较**。
+
+**v2.1 实测样本与区间**（Wilson 95%）：
+
+| 组 | GT 正样本 | Precision | Recall |
+|---|---:|---|---|
+| G0 三态 | 18 | 63.64%（35.38%–84.83%） | 41.18%（21.61%–63.99%） |
+
+**三条适用边界**（超出即不成立）：
+
+1. **自建靶场**：R 系列 RuoYi/JeecgBoot 变体（single / vue / plus / jeecg / custom），不是客户生产环境；
+2. **匿名视角**：未登录扫描，认证后能力（越权矩阵、后台功能）不在这个数字里；
+3. **GT 覆盖范围**：GT v1.1 = 10 个活靶场站 × 9 项独立探测（8 条路径存在性 + 默认口令真登录），C/A/D 系列靶场后端已不存在，其报告保留为历史集、**不参与** v2.1 数字。
+
+**可复跑**（三条命令，最后一条需要靶场在线）：
+
+```bash
+python scripts/verdict_experiment.py --reports-dir data/verdict_experiment/blind_v21 --check   # 复算指标
+python scripts/probe_gt.py                                                                     # 独立重建 GT（不读扫描器结论）
+python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experiment/sites_v21.json  # 用当前代码重扫
+```
+
+> 完整方法、二态对照组（G1/G2）、逐站结果与置信区间见 [docs/verdict_experiment_v2.1.md](docs/verdict_experiment_v2.1.md)；
+> v1.7 历史快照（GT v1.0）见 [docs/verdict_experiment_v1.7.md](docs/verdict_experiment_v1.7.md)。
 
 靶场本身也可以拿来用：克隆 [ruoyi-lab](https://github.com/xiabai2008/ruoyi-lab) 后 `python scripts/lab.py up`
 按需启停，三级判定（UP / DEGRADED / DOWN）避免「端口在监听但后端已死」的假活。
