@@ -87,6 +87,12 @@
 - **检出能力矩阵门禁归零**：`verification_matrix.py --check --max-none 13` → `3`（实测值）
   → **`0`**。66 个插件源码文件（含 3 个链步骤类）现已全部有自动化验证证据，
   新增插件若不配套验证证据，CI 直接失败——从根上杜绝「插件数涨、验证覆盖率降」。
+- **桌面端遗留收口**（v2.1 C4 / #114）：`desktop/scripts` 三个验收脚本按「描边波普」
+  新版 DOM 重写并真跑通过（`verify-persona.cjs` 13/13、`verify-batches.cjs` 14/14、
+  `capture-readme-shots.cjs` 六页全部产出）；README 六张截图按 1440×900@2x 重拍。
+  新增 `scripts/rebuild_reports.py`：默认 **dry-run 只预览**，`--apply` 后逐个确认
+  （`--yes` 才批量放行），已用它对线上库的 14 个历史失效报告做一次性重建（14 成功 /
+  0 失败），报告中心不再出现「可重建」标记。设置页挂件避让与文案沿用 #119 的实现。
 - **离线 CVE 库扩容到 30 个组件**（v2.1 C1 / #111）：`data/component_cve_map.json` 新增
   nginx / apache-httpd / phpmyadmin / confluence / jira / gitlab / rocketmq / h2 /
   zabbix / harbor / sonarqube / skywalking / openresty / activemq，并补齐 consul /
