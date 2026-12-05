@@ -134,6 +134,7 @@ nav:
       - 1.x→2.0 迁移: MIGRATION_2.0.md
       - 版本矩阵: version-matrix.md
       - 检出能力矩阵: verification-matrix.md
+      - 非插件能力分级: capability-levels.md
       - 安全报告说明: security_report.md
   - 验证与实验:
       - v1.7 三态对照实验: verdict_experiment_v1.7.md

@@ -1,0 +1,73 @@
+# 非插件能力分级（v2.1）
+
+> 本文件由 `scripts/export_capability_levels.py` 从 `config/capability_levels.py` 生成，禁止手改。
+> 同一份事实源也决定 `--help` 的标记与桌面端设置页的能力清单，三处由 CI 门禁绑定。
+
+## 为什么分级
+
+v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证据强度从未被声明」。
+插件有 `docs/verification-matrix.md` 的 L1/L2/L3，非插件能力此前什么都没有：
+用户看不出「通知集成」和「Web API」的可信度差别。
+
+**分级不是质量评级，是证据强度声明。升级靠补证据，不靠补文档。**
+
+## 三级标准
+
+| 级别 | 判定标准 | 能力数 |
+|---|---|---:|
+| 已验证 | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 9 |
+| 实验性 | 只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭 | 23 |
+| 仅代码 | 仓库内无任何自动化测试引用，只有实现与入口 | 2 |
+
+## 能力清单
+
+| 能力 | 级别 | 证据 | 说明 | CLI |
+|---|---|---|---|---|
+| 扫描引擎（综合 / 目录 / 漏洞 / 批量模式 + 63 插件） | 已验证 | CI `Signature Labs E2E` + nightly `lab/run_acceptance.py`（vuln 漏报门禁 / safe 误报门禁） | 插件级别的验证深度见 docs/verification-matrix.md（L1/L2/L3） | — |
+| 报告 HTML / JSON / CSV | 已验证 | CI `D8 Report Formats`（7 格式冒烟）+ tests/test_cli_reports.py | — | — |
+| 报告 PDF / Word / Excel | 已验证 | CI `D8 Report Formats`（render_all formats=all → 7 文件）+ 三个格式单测 | 依赖 reportlab / python-docx / openpyxl（[report] extra），未装时显式降级 | — |
+| SARIF 导出 | 实验性<br>[实验性] | 仅 tests/test_diff_notify_sarif_auth.py 单测 | 未在 CI 对真实平台导入做过验证 | — |
+| Web API 服务（FastAPI + WebSocket + 任务编排） | 已验证 | CI `D9 Web API`（orchestrator + API + WebSocket + 报告下载） | 桌面端即消费者的真实用法 | `--serve` |
+| 桌面端（React + Tauri） | 已验证 | CI `Desktop Lint`（vitest 157 用例）+ `Desktop UI Smoke`（CDP 真点击 + 控制台错误即失败） | — | — |
+| WAF 绕过（策略库 / 引擎 / 成功率统计） | 已验证 | CI `D7 WAF Bypass`（tamper + bypass + origin + engine + acceptance + stats 全量） | — | `--bypass-waf <bypass-waf>` |
+| 对抗型传输层（指纹伪装 / 隐身浏览器） | 实验性<br>[实验性] | 仅 tests/test_auth_endpoint.py 中的可达性断言；无真实 CF/JS 挑战对拍 | 需 pip install 'ruoyi-scan[adversarial]'（拉 playwright/patchright，约 150MB+），刻意不并入 all | `--adversarial-transport` |
+| nuclei 模板包 | 已验证 | CI `Nuclei Template Pack`（模板校验 + vuln 模式 ≥3 命中 + safe 模式 0 误报） | nuclei 二进制版本在 CI 内 pin 并校验 SHA256 | `--nuclei DIR/FILE`<br>`--nuclei-tags a,b`<br>`--nuclei-severity high,medium` |
+| OAST 带外验证（Log4j JNDI / 盲 SSRF / 盲 XXE） | 已验证 | tests/test_oast_scan.py 用进程内真实 HTTP/TCP 回调对拍：有回调=CONFIRMED、无回调=UNKNOWN | 回调服务与扫描器同进程，属真实协议交互，非 mock | `--oast`<br>`--oast-server` |
+| 认证扫描（--auth-login / --auth-surface / 越权矩阵） | 实验性<br>[实验性] | tests/test_auth_endpoint.py、test_auth_surface.py 单测；签名靶场没有真实登录链与低权账号 | 无 --auth-login 时越权类插件诚实降级 UNKNOWN（见 signature-e2e 的 allow-safe 名单） | `--auth TYPE=VALUE`<br>`--auth-file PATH`<br>`--auth-login USER:PASS`<br>`--auth-surface`<br>`--surface-account USER:PASS` |
+| 利用链引擎（3 条链 / DAG 编排） | 实验性<br>[实验性] | tests/test_chain*.py 覆盖注册表与引擎；3 条链的步骤类只有 L1 签名靶场验证 | CI 未对靶场跑过 --chain 端到端 | `--chain NAME`<br>`--chain-list` |
+| 真实利用验证（Spring4Shell --exploit） | 实验性<br>[实验性] | 仅 tests/test_spring4shell_exploit.py 单测 | 默认关闭；非回环/内网目标自动拒绝；会写入一个无害 JSP | `--exploit` |
+| 信息收集（主动爬虫 / 被动代理 / 子域名 / JS 端点提取） | 实验性<br>[实验性] | 仅有单测（被动模式只断言 run_passive_mode 可调用，未跑真实代理流量） | 爬虫与 JS 提取的结果会影响攻击面盘点，但没有对靶场的端到端断言 | `--crawl`<br>`--passive`<br>`--subdomain`<br>`--js-extract` |
+| 扫描模板（--template / --template-list） | 实验性<br>[实验性] | tests/test_scan_profiles_config.py 单测 | — | `--template <template>`<br>`--template-list` |
+| YAML 配置合并 | 实验性<br>[实验性] | tests/test_scan_profiles_config.py 单测；需 [yaml] extra | 优先级链（CLI > 模板 > YAML > 默认）有测试，但无端到端场景 | `--config PATH` |
+| 差异对比 / 基线保存 | 实验性<br>[实验性] | tests/test_diff_notify_sarif_auth.py 单测 | — | `--diff OLD_REPORT`<br>`--diff-only ('OLD', 'NEW')`<br>`--save-baseline` |
+| 整改复测（--remediation） | 实验性<br>[实验性] | tests/test_remediation.py 单测 | 真实复测要两次扫描同一目标，CI 未覆盖 | `--remediation BASELINE_JSON` |
+| 扫描完成通知集成 | 实验性<br>[实验性] | tests/test_diff_notify_sarif_auth.py 用 mock 覆盖渠道组装；无真实 webhook/邮件/IM 投递验证 | 有使用迹象但无端到端验收，故不升「已验证」；v2.1 只做标注，不改行为 | `--notify TYPE=TARGET` |
+| 定时扫描（cron / every） | 实验性<br>[实验性] | tests/test_schedule_api.py 覆盖 API 与表达式解析；CI 未真的等一次定时触发 | 未装 apscheduler 时降级为每 5 分钟，UI/API 会提示 | `--schedule CRON`<br>`--schedule-target URL` |
+| 插件 SDK（init / check / list / path / export / manifest） | 已验证 | CI `插件清单与插件源码一致`、`框架注册完整性`、`SSOT` 三道门禁 + tests/test_plugin_sdk_ci_wiki.py | 框架接入漏登记会直接卡 CI（v1.6 教训固化） | `--plugin-init NAME`<br>`--plugin-check PATH`<br>`--plugin-list`<br>`--plugin-path DIR/FILE`<br>`--plugin-export DIR` |
+| 插件模板仓库更新（Ed25519 验签） | 仅代码<br>[仅代码] | 仓库内无任何测试引用 --plugin-update / verify_signature | 强制验签需要 cryptography 与可信公钥，从未端到端跑通 | `--plugin-update URL` |
+| 在线更新（--check-update / --self-update） | 仅代码<br>[仅代码] | 仓库内无任何测试引用 update 流程 | 依赖 GitHub Release 清单与 pip/单文件 exe 分支，未验证 | `--check-update`<br>`--self-update`<br>`--update-url URL` |
+| AI 插件生成 / 生成即验证 | 实验性<br>[实验性] | tests/test_ai_g3.py 用 mock LLM 覆盖生成、重试与验证分支 | 需 LLM API Key（RUOYI_AI_API_KEY）；真实模型输出质量未评估 | `--ai DESC`<br>`--ai-validate PLUGIN.py`<br>`--ai-name NAME`<br>`--ai-model MODEL`<br>`--ai-retries <ai-retries>` |
+| AI 降噪（UNKNOWN 聚类分流） | 实验性<br>[实验性] | tests/test_ai_g3.py 的 triage 分支；无真实 LLM 端到端 | 有使用迹象但无端到端验收；LLM 不可用时降级为规则分流 | `--ai-triage` |
+| AI 报告解读（zh/en 摘要） | 实验性<br>[实验性] | tests/test_ai_report.py 单测（mock LLM） | — | `--ai-report zh|en` |
+| CI/CD 集成（--ci / --ci-init） | 实验性<br>[实验性] | tests/test_plugin_sdk_ci_wiki.py 单测覆盖配置模板生成 | 未在真实流水线里跑过生成的配置 | `--ci`<br>`--ci-init PLATFORM`<br>`--severity-threshold <severity-threshold>` |
+| 漏洞知识库生成（--wiki） | 实验性<br>[实验性] | tests/test_plugin_sdk_ci_wiki.py 单测 | — | `--wiki`<br>`--wiki-output PATH` |
+| 业务逻辑检测（竞争条件 / 越权流） | 实验性<br>[实验性] | tests/test_oast_logic_cve_siem.py 单测 | 需要业务端点清单（--logic-endpoints），CI 无真实业务目标 | `--logic-scan`<br>`--logic-endpoints FILE` |
+| CVE 同步 / 离线库查询 | 实验性<br>[实验性] | tests/test_cve_offline_cnvd.py 单测；离线库当前 20 条且 aliases 基本为空（见 #111） | 数据新鲜度与别名覆盖率是主要短板，不是代码路径 | `--cve-sync`<br>`--cve-id CVE-ID`<br>`--cve-offline COMPONENT` |
+| 异步批量引擎（--async） | 实验性<br>[实验性] | tests/test_async_distributed.py 单测 | 仅 -f 批量模式生效；CI 未对多目标批量跑端到端 | `--async`<br>`--async-workers <async-workers>` |
+| 组件版本检测（fastjson / Spring / Shiro / Nacos / Log4j） | 实验性<br>[实验性] | tests/test_component_detect.py 单测；综合扫描会调用，但无独立端到端断言 | 指纹判定的准确率直接决定 CVE 匹配质量，值得后续单独立靶场 | `--components` |
+| SIEM 导出（CEF / syslog） | 实验性<br>[实验性] [已弃用 v3.0] | 仅有单测（格式组装），从未对真实 syslog/SIEM 端点投递过 | v2.1 只标弃用与实验性，行为不变；v3.0 删除 | `--siem-export FORMAT`<br>`--siem-output PATH`<br>`--siem-syslog HOST[:PORT]`<br>`--siem-protocol <siem-protocol>` |
+| 分布式扫描（Redis Master-Worker） | 实验性<br>[实验性] [已弃用 v3.0] | tests/test_async_distributed.py / test_distributed_cli_wiring.py / test_distributed_recovery.py 单测；无真实 Redis 集群端到端 | v2.1 只标弃用与实验性，行为不变；v3.0 删除 | `--distributed MODE`<br>`--redis-url <redis-url>`<br>`--worker-max-tasks <worker-max-tasks>`<br>`--distributed-timeout <distributed-timeout>` |
+
+## 弃用预告（v3.0）
+
+v2.1 **不删除任何能力，运行时行为不变**。以下能力在 v2.1 标为实验性 + 弃用，v3.0 删除：
+
+- **SIEM 导出（CEF / syslog）**（`siem-export`）：v3.0 删除。v2.1 只标弃用与实验性，行为不变；v3.0 删除
+- **分布式扫描（Redis Master-Worker）**（`distributed`）：v3.0 删除。v2.1 只标弃用与实验性，行为不变；v3.0 删除
+
+## 怎么升级一级
+
+| 从 | 到 | 需要的证据 |
+|---|---|---|
+| 仅代码 | 实验性 | 至少一条单测（外部依赖可 mock） |
+| 实验性 | 已验证 | CI 常驻的端到端证据：真实靶场对拍、真实协议交互（非 mock），或专用 CI job |

@@ -36,6 +36,7 @@ export function Reports() {
   const [actionErr, setActionErr] = useState("");
   const [preview, setPreview] = useState<ScanTask | null>(null);
   const [exports, setExports] = useState<ExportRec[]>([]);
+  const [batchOpen, setBatchOpen] = useState(false);
 
   // 终态任务 → 逐个查询可用报告格式。依赖用 id+状态串：任务轮询每 2.5s 换一批新对象，
   // 引用比较会每次都重拉一遍全部 reportMeta。
@@ -120,6 +121,43 @@ export function Reports() {
     }
   };
 
+  // v21-10：历史任务（旧版本把所有任务写进同一个共享 report.*）的报告文件
+  // 已被归属校验正确拒认，UI 显示「历史报告已失效」。这些任务的结果明细还在库里，
+  // 可以按当前任务的 {task_id}_report.* 重新生成。
+  // 批量重建会写磁盘，所以分两步：先在弹窗里列出「将要重建哪些」，逐个确认后才执行。
+  const stale = rows.filter((r) => r.formats.length === 0);
+
+  const rebuildAll = async () => {
+    if (busy || stale.length === 0) return;
+    setBusy("batch:rebuild");
+    setActionErr("");
+    let ok = 0;
+    const failed: string[] = [];
+    for (const row of stale) {
+      try {
+        await api.rebuildReport(row.task.task_id);
+        ok += 1;
+      } catch (e) {
+        failed.push("#" + row.task.task_id.slice(0, 8) + " " + (e instanceof Error ? e.message : String(e)));
+      }
+    }
+    // 只刷一次全量元数据：逐个 reportMeta 会把 6 种格式 × N 任务放大成 N 次请求风暴
+    const refreshed = await Promise.all(
+      rows.map(async (row): Promise<ReportRow> => {
+        try {
+          return { task: row.task, formats: (await api.reportMeta(row.task.task_id)).formats };
+        } catch {
+          return { task: row.task, formats: [] };
+        }
+      }),
+    );
+    setRows(refreshed);
+    setBusy("");
+    setBatchOpen(false);
+    if (ok > 0) toast("批量重建完成", ok + " 个任务已重建" + (failed.length ? "，" + failed.length + " 个失败" : ""));
+    if (failed.length) setActionErr("以下任务重建失败：" + failed.join("；"));
+  };
+
   return (
     <>
       <PageHead
@@ -167,7 +205,7 @@ export function Reports() {
                     {rows.map((r) => (
                       <option key={r.task.task_id} value={r.task.task_id}>
                         #{r.task.task_id.slice(0, 8)} · {shortTarget(r.task.target)} · {modeName(r.task.mode)}
-                        {r.formats.length === 0 ? "（报告缺失，可重建）" : ""}
+                        {r.formats.length === 0 ? "（历史报告已失效，可重建）" : ""}
                       </option>
                     ))}
                   </select>
@@ -213,6 +251,14 @@ export function Reports() {
                   报告由引擎在扫描完成时自动生成（默认 json / html / csv）。PDF / DOCX / XLSX 需后端安装 reportlab / python-docx / openpyxl；
                   任务没有报告文件时可用「重建报告」按持久化的结果明细重新生成。
                 </p>
+                {stale.length > 0 ? (
+                  <div className="inline wrap mt">
+                    <button type="button" className="btn btn-sm" disabled={busy !== ""} onClick={() => setBatchOpen(true)}>
+                      <Icon n="refresh" s={14} />
+                      批量重建历史报告（{stale.length}）
+                    </button>
+                  </div>
+                ) : null}
               </>
             )}
           </Panel>
@@ -307,6 +353,39 @@ export function Reports() {
           )}
         </Panel>
       </div>
+
+      {batchOpen ? (
+        <Modal
+          title="批量重建历史报告"
+          sub={"将写入 " + stale.length + " 个任务的新报告文件（不改动原始结果）"}
+          onClose={() => setBatchOpen(false)}
+          width={720}
+        >
+          <p className="hint">
+            以下任务的报告文件已失效（旧版本所有任务共用同一个 report.*，新版本按归属校验拒绝认领）。
+            重建会用库里持久化的结果明细重新生成 <code>{"{task_id}_report.*"}</code>，每个任务写 3 个文件（html / json / csv）。
+          </p>
+          <dl className="kv cols">
+            {stale.map((r) => (
+              <div key={r.task.task_id} style={{ display: "contents" }}>
+                <dt>#{r.task.task_id.slice(0, 8)}</dt>
+                <dd>
+                  {shortTarget(r.task.target)} · {modeName(r.task.mode)} · {r.task.result_count || 0} 条结果
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="inline wrap mt">
+            <button type="button" className="btn btn-primary" disabled={busy !== ""} onClick={() => void rebuildAll()}>
+              <Icon n="refresh" s={16} />
+              {busy === "batch:rebuild" ? "重建中…" : "确认重建 " + stale.length + " 个任务"}
+            </button>
+            <button type="button" className="btn" disabled={busy !== ""} onClick={() => setBatchOpen(false)}>
+              取消
+            </button>
+          </div>
+        </Modal>
+      ) : null}
 
       {preview ? (
         <Modal

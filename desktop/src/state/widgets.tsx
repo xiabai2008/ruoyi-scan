@@ -193,6 +193,7 @@ function DraggableCard({ id, pos, onMove }: { id: WidgetId; pos: { x: number; y:
 
 /** 全局 Widgets 层：挂在 Shell 内，prefs 全 false 时渲染 null */
 export function WidgetsLayer({ prefs }: { prefs: WidgetPrefs }) {
+  const { view } = useApp();
   const [pos, setPos] = useState<PosMap>(() => loadPos());
   const [enabled, setEnabled] = useState<WidgetId[]>(() =>
     (Object.keys(prefs) as WidgetId[]).filter((k) => prefs[k]),
@@ -231,6 +232,10 @@ export function WidgetsLayer({ prefs }: { prefs: WidgetPrefs }) {
   };
 
   if (enabled.length === 0) return null;
+  // v21-10 挂件避让：设置页是唯一「满屏控件」的页面，浮窗会盖住开关（实测 CRT 开关
+  // 被 RUNNING 卡片挡住，点不到）。这里按视图让位——不改用户保存的坐标，回到其他
+  // 页面即恢复原位，避免「避让一次就把用户摆好的位置改掉」。
+  if (view === "settings") return null;
   return (
     <>
       {enabled.map((id) => (

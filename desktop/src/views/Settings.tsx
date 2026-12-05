@@ -22,6 +22,13 @@ import { api, fetchMetrics, setApiBase, type MetricsSnapshot } from "../services
 import { checkForUpdate, installPendingUpdate, isTauriRuntime, type UpdateInfo } from "../services/updater";
 import { toast } from "../state/toast";
 import oflText from "../assets/fonts/OFL.txt?raw";
+import {
+  CAPABILITIES,
+  CAPABILITY_COUNTS,
+  CAPABILITY_LEVEL_LABEL,
+  CAPABILITY_LEVEL_RULE,
+  type CapabilityLevel,
+} from "../data/capabilities";
 
 type TabId = "look" | "theme" | "mei" | "engine" | "keys" | "about";
 
@@ -827,6 +834,30 @@ export function Settings() {
               <p className="hint mt">
                 主题、强调色、动效、挂件与操作员配置都保存在本机 localStorage，不上传。主题可在「主题与强调色」里导出成 JSON 分享。
               </p>
+              <details className="lic mt" data-testid="capability-levels">
+                <summary>
+                  能力分级 · 已验证 {CAPABILITY_COUNTS.verified} / 实验性 {CAPABILITY_COUNTS.experimental} / 仅代码{" "}
+                  {CAPABILITY_COUNTS["code-only"]}
+                </summary>
+                <p className="hint">
+                  分级是「证据强度」声明，不是质量评级。与 `--help` 标记、`docs/capability-levels.md` 同源生成。
+                </p>
+                {(["experimental", "code-only"] as CapabilityLevel[]).map((lv) => (
+                  <div key={lv} className="mt">
+                    <strong>
+                      {CAPABILITY_LEVEL_LABEL[lv]}：{CAPABILITY_LEVEL_RULE[lv]}
+                    </strong>
+                    <ul>
+                      {CAPABILITIES.filter((c) => c.level === lv).map((c) => (
+                        <li key={c.id}>
+                          {c.name}
+                          {c.deprecatedVersion ? `（v${c.deprecatedVersion} 删除）` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </details>
               <details className="lic mt">
                 <summary>第三方许可 · 得意黑 Smiley Sans（SIL OFL 1.1）</summary>
                 <pre>{oflText}</pre>

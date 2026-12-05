@@ -1,0 +1,67 @@
+// 由 scripts/export_capability_levels.py 从 config/capability_levels.py 生成，禁止手改。
+// 设置页只展示「级别 + 名称 + 备注」，完整证据见 docs/capability-levels.md。
+
+export type CapabilityLevel = "verified" | "experimental" | "code-only";
+
+export const CAPABILITY_LEVEL_LABEL: Record<CapabilityLevel, string> = {
+  verified: "已验证",
+  experimental: "实验性",
+  "code-only": "仅代码",
+};
+
+export const CAPABILITY_LEVEL_RULE: Record<CapabilityLevel, string> = {
+  verified: "有 CI 常驻的端到端证据",
+  experimental: "只有单元测试，或需外部服务/凭证/可选依赖",
+  "code-only": "仓库内无任何自动化测试引用",
+};
+
+export type Capability = {
+  id: string;
+  name: string;
+  level: CapabilityLevel;
+  deprecatedVersion?: string;
+  note: string;
+};
+
+export const CAPABILITIES: Capability[] = [
+  { id: "scan-core", name: "扫描引擎（综合 / 目录 / 漏洞 / 批量模式 + 63 插件）", level: "verified", note: "插件级别的验证深度见 docs/verification-matrix.md（L1/L2/L3）" },
+  { id: "report-core", name: "报告 HTML / JSON / CSV", level: "verified", note: "" },
+  { id: "report-office", name: "报告 PDF / Word / Excel", level: "verified", note: "依赖 reportlab / python-docx / openpyxl（[report] extra），未装时显式降级" },
+  { id: "report-sarif", name: "SARIF 导出", level: "experimental", note: "未在 CI 对真实平台导入做过验证" },
+  { id: "web-api", name: "Web API 服务（FastAPI + WebSocket + 任务编排）", level: "verified", note: "桌面端即消费者的真实用法" },
+  { id: "desktop", name: "桌面端（React + Tauri）", level: "verified", note: "" },
+  { id: "waf-bypass", name: "WAF 绕过（策略库 / 引擎 / 成功率统计）", level: "verified", note: "" },
+  { id: "adversarial-transport", name: "对抗型传输层（指纹伪装 / 隐身浏览器）", level: "experimental", note: "需 pip install 'ruoyi-scan[adversarial]'（拉 playwright/patchright，约 150MB+），刻意不并入 all" },
+  { id: "nuclei-templates", name: "nuclei 模板包", level: "verified", note: "nuclei 二进制版本在 CI 内 pin 并校验 SHA256" },
+  { id: "oast", name: "OAST 带外验证（Log4j JNDI / 盲 SSRF / 盲 XXE）", level: "verified", note: "回调服务与扫描器同进程，属真实协议交互，非 mock" },
+  { id: "auth-scan", name: "认证扫描（--auth-login / --auth-surface / 越权矩阵）", level: "experimental", note: "无 --auth-login 时越权类插件诚实降级 UNKNOWN（见 signature-e2e 的 allow-safe 名单）" },
+  { id: "chain-engine", name: "利用链引擎（3 条链 / DAG 编排）", level: "experimental", note: "CI 未对靶场跑过 --chain 端到端" },
+  { id: "exploit", name: "真实利用验证（Spring4Shell --exploit）", level: "experimental", note: "默认关闭；非回环/内网目标自动拒绝；会写入一个无害 JSP" },
+  { id: "recon", name: "信息收集（主动爬虫 / 被动代理 / 子域名 / JS 端点提取）", level: "experimental", note: "爬虫与 JS 提取的结果会影响攻击面盘点，但没有对靶场的端到端断言" },
+  { id: "scan-templates", name: "扫描模板（--template / --template-list）", level: "experimental", note: "" },
+  { id: "yaml-config", name: "YAML 配置合并", level: "experimental", note: "优先级链（CLI > 模板 > YAML > 默认）有测试，但无端到端场景" },
+  { id: "report-diff", name: "差异对比 / 基线保存", level: "experimental", note: "" },
+  { id: "remediation", name: "整改复测（--remediation）", level: "experimental", note: "真实复测要两次扫描同一目标，CI 未覆盖" },
+  { id: "notify", name: "扫描完成通知集成", level: "experimental", note: "有使用迹象但无端到端验收，故不升「已验证」；v2.1 只做标注，不改行为" },
+  { id: "schedule", name: "定时扫描（cron / every）", level: "experimental", note: "未装 apscheduler 时降级为每 5 分钟，UI/API 会提示" },
+  { id: "plugin-sdk", name: "插件 SDK（init / check / list / path / export / manifest）", level: "verified", note: "框架接入漏登记会直接卡 CI（v1.6 教训固化）" },
+  { id: "plugin-update", name: "插件模板仓库更新（Ed25519 验签）", level: "code-only", note: "强制验签需要 cryptography 与可信公钥，从未端到端跑通" },
+  { id: "self-update", name: "在线更新（--check-update / --self-update）", level: "code-only", note: "依赖 GitHub Release 清单与 pip/单文件 exe 分支，未验证" },
+  { id: "ai-generate", name: "AI 插件生成 / 生成即验证", level: "experimental", note: "需 LLM API Key（RUOYI_AI_API_KEY）；真实模型输出质量未评估" },
+  { id: "ai-triage", name: "AI 降噪（UNKNOWN 聚类分流）", level: "experimental", note: "有使用迹象但无端到端验收；LLM 不可用时降级为规则分流" },
+  { id: "ai-report", name: "AI 报告解读（zh/en 摘要）", level: "experimental", note: "" },
+  { id: "ci-integration", name: "CI/CD 集成（--ci / --ci-init）", level: "experimental", note: "未在真实流水线里跑过生成的配置" },
+  { id: "wiki", name: "漏洞知识库生成（--wiki）", level: "experimental", note: "" },
+  { id: "logic-scan", name: "业务逻辑检测（竞争条件 / 越权流）", level: "experimental", note: "需要业务端点清单（--logic-endpoints），CI 无真实业务目标" },
+  { id: "cve-sync", name: "CVE 同步 / 离线库查询", level: "experimental", note: "数据新鲜度与别名覆盖率是主要短板，不是代码路径" },
+  { id: "async-engine", name: "异步批量引擎（--async）", level: "experimental", note: "仅 -f 批量模式生效；CI 未对多目标批量跑端到端" },
+  { id: "component-detect", name: "组件版本检测（fastjson / Spring / Shiro / Nacos / Log4j）", level: "experimental", note: "指纹判定的准确率直接决定 CVE 匹配质量，值得后续单独立靶场" },
+  { id: "siem-export", name: "SIEM 导出（CEF / syslog）", level: "experimental", deprecatedVersion: "3.0", note: "v2.1 只标弃用与实验性，行为不变；v3.0 删除" },
+  { id: "distributed", name: "分布式扫描（Redis Master-Worker）", level: "experimental", deprecatedVersion: "3.0", note: "v2.1 只标弃用与实验性，行为不变；v3.0 删除" },
+];
+
+export const CAPABILITY_COUNTS: Record<CapabilityLevel, number> = {
+  verified: 9,
+  experimental: 23,
+  "code-only": 2,
+};

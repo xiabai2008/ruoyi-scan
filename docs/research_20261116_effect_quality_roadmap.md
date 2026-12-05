@@ -152,9 +152,9 @@ v1.6.0 单版 164 次下载里：desktop.exe 62（38%）、CLI exe 37（23%）�
 
 1. **过时**：48/54 是 v1.5.6 基线，v1.6.0 已 56 插件，新增 2 个 yudao 插件从未进任何一轮盲测，`artifacts/lab_manifest_v4.json` 里 Y1 为 DOWN。
 2. **不可复现**：`artifacts/blind_v4/aggregate.py` 读的 `docs/promo/ruoyi-scan-plugins.txt` 现在已是 56 项，重跑会得到与 54 口径不一致的结果。
-3. **泛化未证**：`docs/_plan_v1.6_labs.md:9-39` 记载 48 个有产出插件里 **31 个（65%）只在 1 个站点验证过**；spring 3 座 / jeecg 2 座 / cloud 1 座。盲测 v4 靶场快照 33 项中 **UP 5 / DEGRADED 10 / DOWN 18**。
+3. **泛化未证**：`docs/_plan_v1.6_labs.md:9-39`（该文件已在 v2.1 清理时删除，数据保留于本文） 记载 48 个有产出插件里 **31 个（65%）只在 1 个站点验证过**；spring 3 座 / jeecg 2 座 / cloud 1 座。盲测 v4 靶场快照 33 项中 **UP 5 / DEGRADED 10 / DOWN 18**。
 
-6 个零产出项：2 个 recon 类（设计上不产 CONFIRMED）、Shiro 指纹（已收口为 recon）、2 个任意文件读取（靶场侧缺未授权读点）、Plus 定时任务（真实版本端点已不存在）。`docs/_plan_v1.6_labs.md:156-210` 明确放弃补造 R14，结论是「维持 48/54」。
+6 个零产出项：2 个 recon 类（设计上不产 CONFIRMED）、Shiro 指纹（已收口为 recon）、2 个任意文件读取（靶场侧缺未授权读点）、Plus 定时任务（真实版本端点已不存在）。`docs/_plan_v1.6_labs.md:156-210`（同上，原文件已删除） 明确放弃补造 R14，结论是「维持 48/54」。
 
 ### 3.3 三态判定的未攻之地：30.7% UNKNOWN
 
