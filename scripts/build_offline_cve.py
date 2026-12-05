@@ -8,16 +8,21 @@
 #   python scripts/build_offline_cve.py                # 生成/更新离线库
 #   python scripts/build_offline_cve.py --merge        # 保留已有 CNVD 别名等手工字段
 #
+# 别名来源（v2.1 #111）：
+#   data/cve_aliases.json 保存**逐条核验过**的 CVE↔别名映射（当前来自 OSV API 的
+#   GHSA/BIT 编号）。CNVD/CNNVD 站点对自动化请求返回 521 + JS 挑战、无权威批量
+#   映射源，因此不自动编造；能核验多少写多少，覆盖率在 issue #111 里如实记录。
+#
 # 手工扩充：直接编辑 data/cve_offline.json 的 entries（--merge 时保留手工字段）。
-# CNVD 别名（aliases）字段：可后续人工补充已知 CVE↔CNVD 对应关系；不自动编造。
 import argparse
 import json
 import os
 import sys
-from typing import Optional
+from typing import Dict, List, Optional
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMPONENT_MAP = os.path.join(PROJECT_ROOT, "data", "component_cve_map.json")
+ALIASES_PATH = os.path.join(PROJECT_ROOT, "data", "cve_aliases.json")
 OFFLINE_OUT = os.path.join(PROJECT_ROOT, "data", "cve_offline.json")
 
 
@@ -53,6 +58,35 @@ def merge_cvss(a: Optional[float], b: Optional[float]) -> Optional[float]:
     if b is None:
         return a
     return max(a, b)
+
+
+def load_aliases() -> Dict[str, List[str]]:
+    """加载人工核验过的 CVE 别名映射（缺失/格式错误时返回空表并告警）
+
+    别名是「加分项」而不是构建前提：文件缺失不能让整个离线库生不出来，
+    但格式错误必须显式告警——静默吞掉会让别名一夜之间全丢。
+    """
+    if not os.path.exists(ALIASES_PATH):
+        return {}
+    try:
+        with open(ALIASES_PATH, encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as e:
+        print(f"[!] 别名文件无法解析，按空表处理：{e}")
+        return {}
+    raw = doc.get("aliases") if isinstance(doc, dict) else None
+    if not isinstance(raw, dict):
+        print("[!] 别名文件缺少 aliases 对象，按空表处理")
+        return {}
+    aliases: Dict[str, List[str]] = {}
+    for cve_id, values in raw.items():
+        if not isinstance(cve_id, str) or not isinstance(values, list):
+            print(f"[!] 别名条目格式非法，已跳过：{str(cve_id)[:40]}")
+            continue
+        cleaned = [str(v).strip() for v in values if str(v).strip()]
+        if cleaned:
+            aliases[cve_id] = cleaned
+    return aliases
 
 
 def build_entries() -> list:
@@ -102,6 +136,16 @@ def build_entries() -> list:
             e["severity"] = "UNKNOWN"
         else:
             e["severity"] = severity_from_cvss(e["cvss"])
+
+    # 别名：只填人工核验过的映射；别名文件里存在但映射表已无的 CVE 要显式告警
+    aliases = load_aliases()
+    for e in merged.values():
+        if e["id"] in aliases:
+            e["aliases"] = list(aliases[e["id"]])
+    stale = sorted(set(aliases) - set(merged))
+    if stale:
+        preview = ", ".join(stale[:5]) + (" ..." if len(stale) > 5 else "")
+        print(f"[!] 别名文件中有 {len(stale)} 个 CVE 不在组件映射表内（别名未生效）：{preview}")
     if unknown_cvss:
         preview = ", ".join(unknown_cvss[:5]) + (" ..." if len(unknown_cvss) > 5 else "")
         print(f"[!] {len(unknown_cvss)} 条源数据缺少/非法 cvss，severity 记为 UNKNOWN：{preview}")
@@ -133,8 +177,11 @@ def main() -> int:
             if not prev:
                 continue
             matched.add(e["id"])
-            if prev.get("aliases"):
-                e["aliases"] = prev["aliases"]
+            prev_aliases = prev.get("aliases") or []
+            if prev_aliases:
+                # 与别名文件取并集：旧库里可能有人工追加、文件里没有的别名，不丢
+                merged_aliases = list(dict.fromkeys(list(e.get("aliases") or []) + list(prev_aliases)))
+                e["aliases"] = merged_aliases
         # 映射表已不含的旧条目（人工增补）显式保留——文件头承诺手工数据不因 --merge 丢失
         unmatched = [e for oid, e in old_by_id.items() if oid not in matched]
         if unmatched:
@@ -152,6 +199,9 @@ def main() -> int:
         json.dump(doc, f, ensure_ascii=False, indent=2)
         f.write("\n")
     print(f"[+]离线 CVE 库已生成: {OFFLINE_OUT}（{len(entries)} 条）")
+    components = sorted({str(e.get("component", "")) for e in entries if e.get("component")})
+    with_alias = sum(1 for e in entries if e.get("aliases"))
+    print(f"[+]覆盖组件 {len(components)} 个；含别名条目 {with_alias} 条（别名来源见 data/cve_aliases.json）")
     return 0
 
 

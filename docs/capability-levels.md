@@ -52,7 +52,7 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 | CI/CD 集成（--ci / --ci-init） | 实验性<br>[实验性] | tests/test_plugin_sdk_ci_wiki.py 单测覆盖配置模板生成 | 未在真实流水线里跑过生成的配置 | `--ci`<br>`--ci-init PLATFORM`<br>`--severity-threshold <severity-threshold>` |
 | 漏洞知识库生成（--wiki） | 实验性<br>[实验性] | tests/test_plugin_sdk_ci_wiki.py 单测 | — | `--wiki`<br>`--wiki-output PATH` |
 | 业务逻辑检测（竞争条件 / 越权流） | 实验性<br>[实验性] | tests/test_oast_logic_cve_siem.py 单测 | 需要业务端点清单（--logic-endpoints），CI 无真实业务目标 | `--logic-scan`<br>`--logic-endpoints FILE` |
-| CVE 同步 / 离线库查询 | 实验性<br>[实验性] | tests/test_cve_offline_cnvd.py 单测；离线库当前 20 条且 aliases 基本为空（见 #111） | 数据新鲜度与别名覆盖率是主要短板，不是代码路径 | `--cve-sync`<br>`--cve-id CVE-ID`<br>`--cve-offline COMPONENT` |
+| CVE 同步 / 离线库查询 | 实验性<br>[实验性] | tests/test_cve_offline_cnvd.py 单测；离线库 42 条 / 30 个组件 / 11 条含别名（v2.1 #111） | 数据新鲜度与别名覆盖率是主要短板，不是代码路径 | `--cve-sync`<br>`--cve-id CVE-ID`<br>`--cve-offline COMPONENT` |
 | 异步批量引擎（--async） | 实验性<br>[实验性] | tests/test_async_distributed.py 单测 | 仅 -f 批量模式生效；CI 未对多目标批量跑端到端 | `--async`<br>`--async-workers <async-workers>` |
 | 组件版本检测（fastjson / Spring / Shiro / Nacos / Log4j） | 实验性<br>[实验性] | tests/test_component_detect.py 单测；综合扫描会调用，但无独立端到端断言 | 指纹判定的准确率直接决定 CVE 匹配质量，值得后续单独立靶场 | `--components` |
 | SIEM 导出（CEF / syslog） | 实验性<br>[实验性] [已弃用 v3.0] | 仅有单测（格式组装），从未对真实 syslog/SIEM 端点投递过 | v2.1 只标弃用与实验性，行为不变；v3.0 删除 | `--siem-export FORMAT`<br>`--siem-output PATH`<br>`--siem-syslog HOST[:PORT]`<br>`--siem-protocol <siem-protocol>` |

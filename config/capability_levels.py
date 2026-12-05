@@ -316,7 +316,7 @@ CAPABILITIES: List[Dict[str, Any]] = [
         "id": "cve-sync",
         "name": "CVE 同步 / 离线库查询",
         "level": LEVEL_EXPERIMENTAL,
-        "evidence": "tests/test_cve_offline_cnvd.py 单测；离线库当前 20 条且 aliases 基本为空（见 #111）",
+        "evidence": "tests/test_cve_offline_cnvd.py 单测；离线库 42 条 / 30 个组件 / 11 条含别名（v2.1 #111）",
         "note": "数据新鲜度与别名覆盖率是主要短板，不是代码路径",
         "flags": ["cve_sync", "cve_id", "cve_offline"],
         "help_group": "D32 CVE 同步",

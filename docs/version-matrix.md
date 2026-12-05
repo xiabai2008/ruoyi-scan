@@ -167,3 +167,68 @@ VERSION_PATTERN = re.compile(r"\b(4|5)\.(\d+)\.(\d+)\b")
 | Cloud | 11 | 5 | 5 | 2 | 🟡 较好 |
 
 > **结论**：v4.6.0 以下版本覆盖最全面；v4.7.x 因多个核心漏洞被修复而覆盖下降，建议优先补充 Shiro 反序列化等 v4.7.x 适用的新 POC。
+
+---
+
+## 9. 组件 CVE 离线库覆盖（v2.1 / #111）
+
+离线库 `data/cve_offline.json` 由 `scripts/build_offline_cve.py` 从
+`data/component_cve_map.json` 生成，供内网（NVD/GHSA/CNVD 均不可达）时
+`lib/cve_sync.lookup_offline` 兜底查询。v2.1 重建后：**42 条 / 30 个组件 / 11 条含别名**。
+
+| 组件 | CVE 数 | 条目 |
+|:--|--:|:--|
+| activemq | 1 | CVE-2023-46604 |
+| apache-httpd | 2 | CVE-2021-41773, CVE-2021-42013 |
+| confluence | 3 | CVE-2021-26084, CVE-2022-26134, CVE-2023-22515 |
+| consul | 1 | CVE-2022-29153 |
+| fastjson | 1 | CVE-2022-25845 |
+| gitlab | 1 | CVE-2021-22205 |
+| grafana | 1 | CVE-2021-43798 |
+| h2 | 1 | CVE-2022-23221 |
+| harbor | 1 | CVE-2019-16097 |
+| jenkins | 1 | CVE-2024-23897 |
+| jetty | 1 | CVE-2021-34429 |
+| jira | 1 | CVE-2019-11581 |
+| kibana | 1 | CVE-2019-7600 |
+| log4j | 3 | CVE-2021-44228, CVE-2021-44832, CVE-2021-45046 |
+| nacos | 2 | CVE-2021-29441, CVE-2023-25551 |
+| nginx | 2 | CVE-2019-20372, CVE-2021-23017 |
+| phpmyadmin | 1 | CVE-2018-12613 |
+| rabbitmq | 1 | CVE-2021-22116 |
+| rocketmq | 1 | CVE-2023-33246 |
+| shenyu | 1 | CVE-2021-37580 |
+| shiro | 4 | CVE-2016-4437, CVE-2020-1957, CVE-2023-34478, CVE-2023-46749 |
+| skywalking | 1 | CVE-2020-13921 |
+| solr | 1 | CVE-2019-17558 |
+| sonarqube | 1 | CVE-2020-27986 |
+| spring-boot | 2 | CVE-2018-1275, CVE-2022-22965 |
+| spring-cloud-function | 1 | CVE-2022-22963 |
+| spring-cloud-gateway | 1 | CVE-2022-22947 |
+| tomcat | 2 | CVE-2017-12615, CVE-2020-1938 |
+| xxl-job | 1 | CVE-2020-23811 |
+| zabbix | 1 | CVE-2024-22120 |
+
+### 9.1 数据来源与口径
+
+- **CVE / CVSS / 影响区间**：逐条以 NVD API（`services.nvd.nist.gov/rest/json/cves/2.0`）
+  核验后写入；影响区间按 CPE `versionStartIncluding` / `versionEndExcluding` 转写，
+  修复版本取 `versionEndExcluding`。
+- **别名（aliases）**：仅收录 **OSV API 可核验** 的 GHSA/BIT 编号，映射表在
+  `data/cve_aliases.json`，随离线库一起重建。当前 11 条（log4j、shiro、nginx、
+  apache-httpd、phpmyadmin、gitlab、rocketmq、h2、spring-cloud-gateway、
+  spring-cloud-function）。
+- **CNVD/CNNVD 未收录**：CNVD 站点对自动化请求返回 **HTTP 521 + JS 挑战**
+  （`www.cnvd.org.cn/flaw/show/...` 实测），没有权威批量映射源；按「不编造别名」
+  的纪律留空，后续可用浏览器人工核验后补进 `data/cve_aliases.json`。
+- **WebLogic 不入离线库**：CVE-2020-14882/14883 的受影响版本是四段格式
+  （12.2.1.4.0 等），而版本比较统一按前三段归一（12.2.1.5.0 与 12.2.1.4.0 都归为
+  12.2.1），写入会造成误匹配；映射表里保留人工核对提示，不生成条目。
+
+### 9.2 自动探测覆盖 vs 离线库覆盖
+
+离线库面向「按 CVE 编号 / 组件名查询」，其中 5 个组件有版本自动探测
+（fastjson / spring-boot / shiro / nacos / log4j），另有 15 个组件由
+`COMPONENT_SPECS` 数据驱动探测；nginx、apache-httpd 等新增条目当前是
+**库参考数据**，尚未接入 `COMPONENT_SPECS`，因此不会在 `--components` 扫描时自动触发。
+
