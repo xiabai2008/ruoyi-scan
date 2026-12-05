@@ -221,6 +221,29 @@ def discover_reports(reports_dir: Path, anon_only: bool = True) -> Dict[str, Pat
     return found
 
 
+def validate_reports(reports: Dict[str, Path]) -> List[str]:
+    """断言报告里仍有本脚本读取的字段。
+
+    入库数据集由 `scripts/build_verdict_dataset.py` 按字段白名单裁剪，白名单与
+    本脚本的读取逻辑是两处维护的契约。少了这道检查，白名单一旦漏字段，指标会
+    静默变化（甚至把插件判成 MISSING）而不是报错——v2.1 的可复现性就没意义了。
+    """
+    problems: List[str] = []
+    for site, path in sorted(reports.items()):
+        try:
+            rows = json.loads(path.read_text(encoding="utf-8")).get("results", [])
+        except (OSError, ValueError) as exc:
+            problems.append(f"{site}: 无法解析 {_rel(path)}（{exc}）")
+            continue
+        if not rows:
+            problems.append(f"{site}: {_rel(path)} 没有任何 results")
+            continue
+        missing = {k for row in rows for k in ("name", "status") if k not in row}
+        if missing:
+            problems.append(f"{site}: 结果条目缺少字段 {sorted(missing)}")
+    return problems
+
+
 def load_statuses(path: Path) -> Dict[str, str]:
     data = json.loads(path.read_text(encoding="utf-8"))
     rank = {"SAFE": 0, "UNKNOWN": 1, "CONFIRMED": 2}
@@ -548,9 +571,15 @@ def main(argv: List[str]) -> int:
         print("[ERROR] GT 表存在非法 gt_label", file=sys.stderr)
         return 1
 
-    result = evaluate(
-        gt, Path(args.reports_dir) if args.reports_dir else _resolve_reports_dir(), anon_only=not args.all_variants
-    )
+    reports_dir = Path(args.reports_dir) if args.reports_dir else _resolve_reports_dir()
+    problems = validate_reports(discover_reports(reports_dir, anon_only=not args.all_variants))
+    if problems:
+        print("[ERROR] 报告集字段不完整（数据集与脚本的字段契约漂移）：", file=sys.stderr)
+        for p in problems[:10]:
+            print("  " + p, file=sys.stderr)
+        return 1
+
+    result = evaluate(gt, reports_dir, anon_only=not args.all_variants)
     if result["dataset"]["sites_evaluated"] == 0:
         print("[ERROR] 没有任何站点可评估（报告集与 GT 站点不匹配）", file=sys.stderr)
         return 1
