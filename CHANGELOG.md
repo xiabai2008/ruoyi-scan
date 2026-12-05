@@ -53,6 +53,18 @@
     NVD → GHSA → **CNVD（真发 HTTPS 到 www.cnvd.org.cn）** → 离线库，用例只挡了前两级。
   - `tests/test_fp_baseline.py` / `tests/test_logging_hygiene.py`：全插件基线里含
     Redis / MinIO / RocketMQ 的 socket 探测，属**有意为之**，改为显式标记。
+- **`path_scope="both"` 的双探分支从未生效，文档类插件在分离版站点系统性判 SAFE**
+  （2026-12-05 复跑实验暴露）：引擎先把 `both` 的基准裁成站点根，再拿它和站点根比较，
+  条件恒假 → 实际只探了根路径。后果是 R6/R7/R9 的 `/prod-api/v3/api-docs`（真实
+  OpenAPI 文档）、R10 的 `/jeecg-boot/doc.html` 全部判「确认不存在」，而 GT 独立
+  探测证明它们就在那里。现改为按 `_both_bases()` 对「API 前缀基准 + 站点根」各探
+  一次取更严重者；JeecgBoot 的基准会被 `plugin_target_for()` 裁回站点根，故额外用
+  探测到的 `api_base` 补一份 context-path 基准。
+- **强指纹只加载 CMS 专项包，Actuator 类插件连探都不探**：`cms=ruoyi` 置信度 1.0 时
+  只加载 `plugins.ruoyi`，而若依本身就是 Spring Boot 应用。R7 实测
+  `/prod-api/actuator/env` 返回 35 KB 真实 env，扫描器却因为没加载 `plugins.spring`
+  只能记为 MISSING。现对 ruoyi / jeecgboot / yudao 三个 Spring Boot 系 CMS 始终并跑
+  `plugins.spring`（按类对象去重，幂等）。
 
 ### Changed
 - **桌面端重构为「描边波普 · INK & POP」**：7 个页面（总览 / 扫描现场 / 漏洞库 / 资产管理 /

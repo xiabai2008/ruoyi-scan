@@ -26,6 +26,30 @@ logger = get_logger(__name__)
 _STATUS_RANK = {STATUS_SAFE: 0, STATUS_UNKNOWN: 1, STATUS_CONFIRMED: 2}
 
 
+def _both_bases(target: str, root: str, api_base: str) -> List[str]:
+    """path_scope="both" 的探测基准：API 前缀基准 + 站点根（+ 网关 context-path）。
+
+    为什么需要这个 helper（v2.1 #122）：`plugin_target_for()` 对 JeecgBoot
+    刻意返回**站点根**（它的插件路径自带 /jeecg-boot），于是 target == root，
+    原来只比较 target/root 的实现会退化成单次探测，`/jeecg-boot/doc.html`
+    这类文档端点永远探不到；而分离版（/prod-api）里 target 是带前缀的，
+    却又因为另一处比较写成 exec_target（已被裁成 root）而退化。两处都表现为
+    「both 只探根路径」→ R6/R7/R9/R10 的 Swagger 全部判 SAFE（GT 证明确实暴露）。
+
+    顺序：前缀基准在前（结果相同的情况下 markdown 证据更好看），站点根兜底。
+    """
+    prefixed = root.rstrip("/") + api_base + "/" if api_base else ""
+    seen = set()
+    bases: List[str] = []
+    for base in (prefixed, target, root):
+        key = base.rstrip("/")
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        bases.append(base)
+    return bases
+
+
 def _exception_unknown_reason(exc: Exception) -> str:
     """把插件执行异常归到可解释的原因码（v1.7 WP-1）。
 
@@ -81,6 +105,7 @@ class ScanEngine:
         should_stop: Optional[Callable[[], bool]] = None,
         root_target: str = "",
         on_metric: Optional[Callable[[Dict[str, Any]], None]] = None,
+        api_base: str = "",
     ) -> List[ScanResult]:
         """运行插件集合
 
@@ -94,6 +119,8 @@ class ScanEngine:
             root_target: **不带 API 前缀的站点根 URL**（F9）。为空时等价于 target。
                 用于 path_scope="root"/"both" 的插件——它们探的是部署在 web 根的
                 静态资源（.git/.env/备份/IDE 残留），加了前缀反而探不到。
+            api_base: 本轮探测到的 API 前缀（如 /prod-api）。仅 path_scope="both"
+                用：JeecgBoot 的 target 已被裁成站点根，需要它补出 context-path 基准。
         Returns:
             结果列表
         """
@@ -111,10 +138,7 @@ class ScanEngine:
             scope = getattr(cls, "path_scope", "api")
             if scope == "root":
                 return _root
-            # "both" 的完整双探由插件内部处理（它需要比较两个响应），
-            # 这里给它根路径作为基准，插件自己拼前缀版本。
-            if scope == "both" and _root != target:
-                return _root
+            # "both" 不在这里选基准：调用方用 _both_bases() 对每个基准各跑一次。
             # 插件自带的前缀与探测到的 context-path 重合 → 它自己会拼这一段
             self_prefixes = getattr(cls, "self_prefixes", ()) or ()
             if self_prefixes and _root != target:
@@ -189,7 +213,7 @@ class ScanEngine:
                 # API 类插件要跟着前缀走，而根静态资源插件（.git/.env/备份）必须留在根路径。
                 exec_target = _target_for(cls)
                 # v1.6：path_scope="both" 表示「端点既可能在 API 前缀下，也可能在站点根」，
-                # 引擎对两个基准各跑一次，取更严重的结果。
+                # 引擎对每个基准各跑一次，取更严重的结果。
                 #
                 # 为什么需要（Y1 芋道实测 2026-11-03）：网关架构下 API 前缀归业务接口
                 # （/admin-api/system/**），而 Swagger 文档归应用根
@@ -199,10 +223,9 @@ class ScanEngine:
                 # 放在引擎而不是让每个插件自己拼：插件只需声明 both，不必各自实现双探
                 # （file_read/file_read_path 各自维护 passwd 判定最后必须抽到 lib/matcher，
                 #  就是「各写一遍然后漂移」的前车之鉴）。
-                if getattr(cls, "path_scope", "api") == "both" and _root.rstrip("/") != exec_target.rstrip("/"):
+                if getattr(cls, "path_scope", "api") == "both":
                     _pair = [
-                        cast(ScanResult, inst.verify(exec_target, session)),
-                        cast(ScanResult, inst.verify(_root, session)),
+                        cast(ScanResult, inst.verify(base, session)) for base in _both_bases(target, _root, api_base)
                     ]
                     original = max(_pair, key=lambda r: _STATUS_RANK.get(r.status, 0))
                 else:

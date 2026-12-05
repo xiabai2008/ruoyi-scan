@@ -104,6 +104,12 @@ _WEAK_FINGERPRINT_CONFIDENCE = 0.5
 # 顺序即优先级，去重按类对象。
 _EXPANDED_PACKAGES = ("plugins.ruoyi", "plugins.spring", "plugins.jeecgboot")
 
+# 强指纹下仍需并跑 plugins.spring 的 CMS：这三个都是 Spring Boot 应用，
+# Actuator / Jolokia / Gateway 一类端点在它们身上同样可能存在。
+# 不并跑时这些插件连探都不探——R7 实测 /prod-api/actuator/env 返回 35KB 真实
+# env，GT 只能记为 MISSING（不是判错，是根本没跑）。
+_SPRING_BASED_CMS = ("ruoyi", "jeecgboot", "yudao")
+
 
 def _load_plugins_from(packages: tuple[str, ...] | list[str]) -> Tuple[List[type], List[Dict[str, Any]]]:
     """从给定包列表加载插件，按类对象去重。
@@ -699,12 +705,9 @@ class ScanOrchestrator:
             router, fp_result, fp_cache, all_plugins = self._stage_fingerprint(req, target, session, _emit, task)
 
             # 5. 环境能力：WAF / 组件检测 / 绕过协调器 / API 前缀
-            (
-                waf_result,
-                component_results,
-                waf_bypass_coordinator,
-                plugin_target,
-            ) = self._stage_capabilities(req, target, session, fp_result, fp_cache, _emit, task)
+            (waf_result, component_results, waf_bypass_coordinator, plugin_target, api_base) = self._stage_capabilities(
+                req, target, session, fp_result, fp_cache, _emit, task
+            )
 
             # 6. 插件加载 + 过滤 + 分组
             all_plugins, plugins_by_cat, categories = self._stage_load_plugins(
@@ -780,6 +783,7 @@ class ScanOrchestrator:
                     # 探 /prod-api/.git/HEAD 得 502，最终错误判 SAFE）。
                     root_target=target,
                     on_metric=_on_metric,
+                    api_base=api_base,
                 )
 
             task.results = all_results
@@ -1188,8 +1192,13 @@ class ScanOrchestrator:
         fp_cache: Optional[Any],
         emit: Callable[..., None],
         task: ScanTask,
-    ) -> Tuple[Dict[str, Any], List[Any], Optional[Any], str]:
-        """步骤 5-5.5：WAF/组件/绕过协调器/API 前缀，返回探测结果与插件基准 target。"""
+    ) -> Tuple[Dict[str, Any], List[Any], Optional[Any], str, str]:
+        """步骤 5-5.5：WAF/组件/绕过协调器/API 前缀，返回探测结果与插件基准 target。
+
+        返回值末位 api_base 是探测到的 API 前缀（空串=根路径直连后端）。引擎用它对
+        path_scope="both" 的插件补出 context-path 基准——JeecgBoot 的插件基准会被
+        plugin_target_for() 裁回站点根，引擎只看 target/root 两者就会退化成单探。
+        """
         # 5. WAF 探测 + 绕过协调器
         # 传入 fp_cache 复用 detect_cms 已缓存的根响应（未命中才发请求，向后兼容）
         waf_result = detect_waf(target, session, cache=fp_cache)
@@ -1316,7 +1325,7 @@ class ScanOrchestrator:
             except Exception:
                 logger.debug("登录页探测失败，brute 插件保持执行", exc_info=True)
 
-        return waf_result, component_results, waf_bypass_coordinator, plugin_target
+        return waf_result, component_results, waf_bypass_coordinator, plugin_target, api_base
 
     def _stage_load_plugins(
         self,
@@ -1612,8 +1621,39 @@ class ScanOrchestrator:
                         "task_id": task_id,
                     },
                 )
+        elif (getattr(fp_result, "cms", "") or "") in _SPRING_BASED_CMS:
+            all_plugins = self._merge_spring_package(all_plugins, fp_result, emit, task_id)
 
         return all_plugins
+
+    def _merge_spring_package(
+        self,
+        all_plugins: List[type],
+        fp_result: Any,
+        emit: Callable[..., None],
+        task_id: str,
+    ) -> List[type]:
+        """强指纹命中若依/Jeecg/芋道时，把 plugins.spring 并进候选（去重）。
+
+        被测命题：这些 CMS 本身就是 Spring Boot 应用，Actuator/Jolokia/Gateway
+        端点与 CMS 专项漏洞是两件事，不能因为「指纹认出来了」就不探。
+        """
+        extra, detail = _load_plugins_from(("plugins.spring",))
+        known = set(all_plugins)
+        added = [cls for cls in extra if cls not in known]
+        if not added:
+            return all_plugins
+        emit(
+            "plugin_fallback",
+            {
+                "plugin": getattr(fp_result, "cms", ""),
+                "reason": "该 CMS 是 Spring Boot 应用，补加载 plugins.spring（Actuator/Jolokia/Gateway）",
+                "packages": detail,
+                "total_count": len(all_plugins) + len(added),
+                "task_id": task_id,
+            },
+        )
+        return all_plugins + added
 
     def _load_extension_plugins(
         self, req: ScanRequest, all_plugins: List[type], emit: Callable[..., None], task_id: str

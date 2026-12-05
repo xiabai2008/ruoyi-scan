@@ -2,9 +2,61 @@
   "schema": "ruoyi-scan-verdict-report-slim",
   "site": "R10",
   "target": "http://R10/",
-  "scan_time": "2026-12-05 14:05:43",
+  "scan_time": "2026-12-05 15:12:45",
   "mode": "综合扫描",
   "results": [
+    {
+      "kind": "vuln",
+      "name": "RuoYi Swagger 未授权访问",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19110/jeecg-boot/v2/api-docs",
+      "evidence": "/v2/api-docs 返回可用 API 文档（94 条接口定义）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "both",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19110/jeecg-boot/v2/api-docs"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Swagger API 文档泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19110/jeecg-boot/",
+      "evidence": "发现 2 个 API 文档端点: /swagger-resources, /v2/api-docs",
+      "extra": {
+        "paths": [
+          "/swagger-resources",
+          "/v2/api-docs"
+        ],
+        "plugin_capability": {
+          "path_scope": "both",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19110/jeecg-boot/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
     {
       "kind": "info",
       "name": "RuoYi 代码生成模块 SSTI",
@@ -60,7 +112,7 @@
       "severity": "low",
       "status": "UNKNOWN",
       "url": "http://127.0.0.1:19110/jeecg-boot/jmreport/testConnection",
-      "evidence": "接口要求鉴权，SSTI 无法验证（响应含鉴权拒绝特征「Token校验失败」：{\"code\":500,\"success\":false,\"message\":\"Token校验失败，无权限访问！\",\"timestamp\":1796450735104}）；需带有效 Token 复测",
+      "evidence": "接口要求鉴权，SSTI 无法验证（响应含鉴权拒绝特征「Token校验失败」：{\"code\":500,\"success\":false,\"message\":\"Token校验失败，无权限访问！\",\"timestamp\":1796454757049}）；需带有效 Token 复测",
       "extra": {
         "plugin_capability": {
           "path_scope": "api",
@@ -254,12 +306,12 @@
       "severity": "low",
       "status": "UNKNOWN",
       "url": "http://127.0.0.1:19110/",
-      "evidence": "扫描 696 条，命中 0 条；剔除兜底页 696 条（与基线响应等价，非独立路径）；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___a96a70c7494f4120ba2b7ed9dc7b775f/does-not-exist-a96a70c7494f4120ba2b7ed9dc7b775f.txt 返回 200 / 3246 字节），已启用内容比对",
+      "evidence": "扫描 696 条，命中 0 条；剔除兜底页 696 条（与基线响应等价，非独立路径）；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___c00f12950b304f98b43249c16012dd2f/does-not-exist-c00f12950b304f98b43249c16012dd2f.txt 返回 200 / 3246 字节），已启用内容比对",
       "extra": {
         "hits": [],
         "fail_reasons": {},
         "soft_removed": 696,
-        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___a96a70c7494f4120ba2b7ed9dc7b775f/does-not-exist-a96a70c7494f4120ba2b7ed9dc7b775f.txt 返回 200 / 3246 字节），已启用内容比对",
+        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___c00f12950b304f98b43249c16012dd2f/does-not-exist-c00f12950b304f98b43249c16012dd2f.txt 返回 200 / 3246 字节），已启用内容比对",
         "plugin_capability": {
           "path_scope": "api",
           "vuln_type": "",
@@ -498,37 +550,13 @@
       "severity": "medium",
       "status": "SAFE",
       "url": "http://127.0.0.1:19110/",
-      "evidence": "未发现 IDE/SCM 残留文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___824ffec2b142483c97fc657e22d28a31/does-not-exist-824ffec2b142483c97fc657e22d28a31.txt 返回 200 / 3246 字节），已启用内容比对",
+      "evidence": "未发现 IDE/SCM 残留文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___5a49811c21ea473099ee8043f0b16589/does-not-exist-5a49811c21ea473099ee8043f0b16589.txt 返回 200 / 3246 字节），已启用内容比对",
       "extra": {
         "plugin_capability": {
           "path_scope": "root",
           "vuln_type": "",
           "requires_auth": false,
           "anonymous_probe": false
-        },
-        "attribution": {
-          "scope": "site",
-          "reason": "与目标同源同端口",
-          "probe": "http://127.0.0.1:19110/"
-        },
-        "sources": [],
-        "hit_count": 1
-      },
-      "unknown_reason": ""
-    },
-    {
-      "kind": "info",
-      "name": "RuoYi Swagger 未授权访问",
-      "severity": "medium",
-      "status": "SAFE",
-      "url": "http://127.0.0.1:19110/",
-      "evidence": "Swagger/Doc 路径未公开",
-      "extra": {
-        "plugin_capability": {
-          "path_scope": "both",
-          "vuln_type": "info_leak",
-          "requires_auth": false,
-          "anonymous_probe": true
         },
         "attribution": {
           "scope": "site",
@@ -566,35 +594,11 @@
     },
     {
       "kind": "info",
-      "name": "Swagger API 文档泄露",
-      "severity": "medium",
-      "status": "SAFE",
-      "url": "http://127.0.0.1:19110/",
-      "evidence": "未发现公开的 Swagger/OpenAPI/Knife4j 文档端点（Druid 由未授权访问插件单独判定）",
-      "extra": {
-        "plugin_capability": {
-          "path_scope": "both",
-          "vuln_type": "",
-          "requires_auth": false,
-          "anonymous_probe": true
-        },
-        "attribution": {
-          "scope": "site",
-          "reason": "与目标同源同端口",
-          "probe": "http://127.0.0.1:19110/"
-        },
-        "sources": [],
-        "hit_count": 1
-      },
-      "unknown_reason": ""
-    },
-    {
-      "kind": "info",
       "name": "备份文件泄露",
       "severity": "medium",
       "status": "SAFE",
       "url": "http://127.0.0.1:19110/",
-      "evidence": "未发现可访问的备份/交换文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___f827509dd23f433db24c2b30410d18f4/does-not-exist-f827509dd23f433db24c2b30410d18f4.txt 返回 200 / 3246 字节），已启用内容比对",
+      "evidence": "未发现可访问的备份/交换文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___670b79e0751c4214870a7260ca1b3508/does-not-exist-670b79e0751c4214870a7260ca1b3508.txt 返回 200 / 3246 字节），已启用内容比对",
       "extra": {
         "plugin_capability": {
           "path_scope": "root",
@@ -617,7 +621,7 @@
       "name": "CVE-2022-22947 Spring Cloud Gateway 远程代码执行",
       "severity": "low",
       "status": "SAFE",
-      "url": "http://127.0.0.1:19110/actuator/gateway/routes/ruoyi-scan-probe-9ec0ca3c",
+      "url": "http://127.0.0.1:19110/actuator/gateway/routes/ruoyi-scan-probe-1b4c2cba",
       "evidence": "响应未含 Gateway RCE 特征（端点不可达或已修复）",
       "extra": {
         "plugin_capability": {
@@ -629,7 +633,7 @@
         "attribution": {
           "scope": "site",
           "reason": "与目标同源同端口",
-          "probe": "http://127.0.0.1:19110/actuator/gateway/routes/ruoyi-scan-probe-9ec0ca3c"
+          "probe": "http://127.0.0.1:19110/actuator/gateway/routes/ruoyi-scan-probe-1b4c2cba"
         },
         "sources": [],
         "hit_count": 1

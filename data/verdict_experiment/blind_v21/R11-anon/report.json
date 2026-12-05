@@ -2,7 +2,7 @@
   "schema": "ruoyi-scan-verdict-report-slim",
   "site": "R11",
   "target": "http://R11/",
-  "scan_time": "2026-12-05 14:05:53",
+  "scan_time": "2026-12-05 15:12:56",
   "mode": "综合扫描",
   "results": [
     {
@@ -109,7 +109,7 @@
       "severity": "low",
       "status": "UNKNOWN",
       "url": "http://127.0.0.1:19111/monitor/job/edit",
-      "evidence": "探测路径不存在（框架资源不存在包装页，HTTP 404）：{\"timestamp\":\"2026-12-05T06:05:47.878+00:00\",\"status\":404,\"error\":\"Not Found\",\"message\":\"No static resource monitor/job/edit.\",\"path\":\"/monitor/job/edit\"}",
+      "evidence": "探测路径不存在（框架资源不存在包装页，HTTP 404）：{\"timestamp\":\"2026-12-05T07:12:50.675+00:00\",\"status\":404,\"error\":\"Not Found\",\"message\":\"No static resource monitor/job/edit.\",\"path\":\"/monitor/job/edit\"}",
       "extra": {
         "plugin_capability": {
           "path_scope": "api",
@@ -181,12 +181,12 @@
       "severity": "low",
       "status": "UNKNOWN",
       "url": "http://127.0.0.1:19111/",
-      "evidence": "扫描 696 条，命中 0 条；基线 /__ruoyi_scan_soft404_probe___86dfc6b1f019417ab37ffdc6aabf159e/does-not-exist-86dfc6b1f019417ab37ffdc6aabf159e.txt 返回 404，状态码可信",
+      "evidence": "扫描 696 条，命中 0 条；基线 /__ruoyi_scan_soft404_probe___6905b1de56c74466a0815936370822c1/does-not-exist-6905b1de56c74466a0815936370822c1.txt 返回 404，状态码可信",
       "extra": {
         "hits": [],
         "fail_reasons": {},
         "soft_removed": 0,
-        "baseline": "基线 /__ruoyi_scan_soft404_probe___86dfc6b1f019417ab37ffdc6aabf159e/does-not-exist-86dfc6b1f019417ab37ffdc6aabf159e.txt 返回 404，状态码可信",
+        "baseline": "基线 /__ruoyi_scan_soft404_probe___6905b1de56c74466a0815936370822c1/does-not-exist-6905b1de56c74466a0815936370822c1.txt 返回 404，状态码可信",
         "plugin_capability": {
           "path_scope": "api",
           "vuln_type": "",
@@ -449,7 +449,7 @@
       "severity": "medium",
       "status": "SAFE",
       "url": "http://127.0.0.1:19111/",
-      "evidence": "未发现 IDE/SCM 残留文件；基线 /__ruoyi_scan_soft404_probe___0b10d150b4a24058b7869ec8ae42fd61/does-not-exist-0b10d150b4a24058b7869ec8ae42fd61.txt 返回 404，状态码可信",
+      "evidence": "未发现 IDE/SCM 残留文件；基线 /__ruoyi_scan_soft404_probe___28c423243dad4b3496da03ac6d742de6/does-not-exist-28c423243dad4b3496da03ac6d742de6.txt 返回 404，状态码可信",
       "extra": {
         "plugin_capability": {
           "path_scope": "root",
@@ -545,7 +545,7 @@
       "severity": "medium",
       "status": "SAFE",
       "url": "http://127.0.0.1:19111/",
-      "evidence": "未发现可访问的备份/交换文件；基线 /__ruoyi_scan_soft404_probe___e1d16731da4546f08a5a21ff29132d32/does-not-exist-e1d16731da4546f08a5a21ff29132d32.txt 返回 404，状态码可信",
+      "evidence": "未发现可访问的备份/交换文件；基线 /__ruoyi_scan_soft404_probe___3e895913e25c4437a2b0b254336eb555/does-not-exist-3e895913e25c4437a2b0b254336eb555.txt 返回 404，状态码可信",
       "extra": {
         "plugin_capability": {
           "path_scope": "root",
@@ -568,7 +568,7 @@
       "name": "CVE-2022-22947 Spring Cloud Gateway 远程代码执行",
       "severity": "low",
       "status": "SAFE",
-      "url": "http://127.0.0.1:19111/actuator/gateway/routes/ruoyi-scan-probe-61ccc5d6",
+      "url": "http://127.0.0.1:19111/actuator/gateway/routes/ruoyi-scan-probe-2000e8e2",
       "evidence": "响应未含 Gateway RCE 特征（端点不可达或已修复）",
       "extra": {
         "plugin_capability": {
@@ -580,7 +580,7 @@
         "attribution": {
           "scope": "site",
           "reason": "与目标同源同端口",
-          "probe": "http://127.0.0.1:19111/actuator/gateway/routes/ruoyi-scan-probe-61ccc5d6"
+          "probe": "http://127.0.0.1:19111/actuator/gateway/routes/ruoyi-scan-probe-2000e8e2"
         },
         "sources": [],
         "hit_count": 1
@@ -1230,7 +1230,7 @@
       "severity": "low",
       "status": "SAFE",
       "url": "http://127.0.0.1:19111/common/upload",
-      "evidence": "响应未含上传字段：{\"timestamp\":\"2026-12-05T06:05:47.871+00:00\",\"status\":404,\"error\":\"Not Found\",\"message\":\"No static resource common/upload.\",\"path\":\"/common/upload\"}",
+      "evidence": "响应未含上传字段：{\"timestamp\":\"2026-12-05T07:12:50.668+00:00\",\"status\":404,\"error\":\"Not Found\",\"message\":\"No static resource common/upload.\",\"path\":\"/common/upload\"}",
       "extra": {
         "plugin_capability": {
           "path_scope": "api",

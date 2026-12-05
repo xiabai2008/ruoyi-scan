@@ -2,7 +2,7 @@
   "schema": "ruoyi-scan-verdict-report-slim",
   "site": "R5",
   "target": "http://R5/",
-  "scan_time": "2026-12-05 14:04:49",
+  "scan_time": "2026-12-05 15:11:50",
   "mode": "综合扫描",
   "results": [
     {
@@ -159,6 +159,31 @@
     },
     {
       "kind": "info",
+      "name": "Spring Cloud Config 配置未授权读取",
+      "severity": "high",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19105/application/default",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——可加 --auth-login 后重扫；原证据：未发现非空 propertySources",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/application/default"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "auth_wall"
+    },
+    {
+      "kind": "info",
       "name": "CORS 跨域配置不当",
       "severity": "medium",
       "status": "UNKNOWN",
@@ -213,7 +238,7 @@
       "severity": "medium",
       "status": "UNKNOWN",
       "url": "http://127.0.0.1:19105/",
-      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——可加 --auth-login 后重扫（登录后放行才能探测 web 根下的静态文件）；原证据：未发现 IDE/SCM 残留文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___9c3d610bd9204e1db1c762647b0f602b/does-not-exist-9c3d610bd9204e1db1c762647b0f602b.txt 返回 200 / 4198 字节），已启用内容比对",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——可加 --auth-login 后重扫（登录后放行才能探测 web 根下的静态文件）；原证据：未发现 IDE/SCM 残留文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___15b3ba975bc4421a92527d052f9cf8a6/does-not-exist-15b3ba975bc4421a92527d052f9cf8a6.txt 返回 200 / 4198 字节），已启用内容比对",
       "extra": {
         "plugin_capability": {
           "path_scope": "root",
@@ -259,6 +284,31 @@
     },
     {
       "kind": "info",
+      "name": "Spring Boot Admin 未授权访问",
+      "severity": "medium",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19105/",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——本项判定的是「未登录能否访问」，登录后重扫得到的结论无效；应从目标网络侧确认该端点是否真的要求认证；原证据：未发现 SBA 未授权端点",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "auth_wall"
+    },
+    {
+      "kind": "info",
       "name": "Swagger API 文档泄露",
       "severity": "medium",
       "status": "UNKNOWN",
@@ -288,10 +338,85 @@
       "severity": "medium",
       "status": "UNKNOWN",
       "url": "http://127.0.0.1:19105/",
-      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——可加 --auth-login 后重扫（登录后放行才能探测 web 根下的静态文件）；原证据：未发现可访问的备份/交换文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___24896c23efc8448aa778315c2ec620bf/does-not-exist-24896c23efc8448aa778315c2ec620bf.txt 返回 200 / 4198 字节），已启用内容比对",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——可加 --auth-login 后重扫（登录后放行才能探测 web 根下的静态文件）；原证据：未发现可访问的备份/交换文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___b5b1baaed1814e1fbf62309d07a0c83b/does-not-exist-b5b1baaed1814e1fbf62309d07a0c83b.txt 返回 200 / 4198 字节），已启用内容比对",
       "extra": {
         "plugin_capability": {
           "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "auth_wall"
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22947 Spring Cloud Gateway 远程代码执行",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19105/actuator/gateway/routes/ruoyi-scan-probe-99addf77",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——可加 --auth-login 后重扫；原证据：响应未含 Gateway RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/actuator/gateway/routes/ruoyi-scan-probe-99addf77"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "auth_wall"
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22963 Spring Cloud Function 远程代码执行",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19105/functionRouter",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——可加 --auth-login 后重扫；原证据：响应未含 Cloud Function RCE 特征（可能未部署或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/functionRouter"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "auth_wall"
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22965 Spring4Shell 远程代码执行",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19105/",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——可加 --auth-login 后重扫；原证据：根路径 200 但响应未含 Spring4Shell 特征，且未发现可提交表单",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
           "vuln_type": "",
           "requires_auth": false,
           "anonymous_probe": false
@@ -531,6 +656,155 @@
     },
     {
       "kind": "info",
+      "name": "Spring Boot Actuator /mappings 路由映射泄露",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19105/actuator/mappings",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——本项判定的是「未登录能否访问」，登录后重扫得到的结论无效；应从目标网络侧确认该端点是否真的要求认证；原证据：/actuator/mappings 不可达（HTTP 200），未含 dispatcherServlets 映射",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/actuator/mappings"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "auth_wall"
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator /trace 请求历史泄露",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19105/actuator/trace",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——本项判定的是「未登录能否访问」，登录后重扫得到的结论无效；应从目标网络侧确认该端点是否真的要求认证；原证据：/trace 未含泄露特征（HTTP 200），端点不可达或已修复",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/actuator/trace"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "auth_wall"
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator Jolokia MLet 链远程代码执行",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19105/actuator/jolokia/list",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——本项判定的是「未登录能否访问」，登录后重扫得到的结论无效；应从目标网络侧确认该端点是否真的要求认证；原证据：响应未含 Jolokia MLet 链特征（端点不可达或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/actuator/jolokia/list"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "auth_wall"
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator Jolokia 远程代码执行",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19105/actuator/jolokia",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——本项判定的是「未登录能否访问」，登录后重扫得到的结论无效；应从目标网络侧确认该端点是否真的要求认证；原证据：响应未含 Jolokia RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/actuator/jolokia"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "auth_wall"
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator env 配置覆盖 RCE",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19105/actuator/env",
+      "evidence": "POST 返回 200 但响应体无 Actuator env 配置特征，无法确认可写入，前 200 字节：<!DOCTYPE html>\r\n<html lang=\"zh\">\r\n<head>\r\n    <meta charset=\"utf-8\">\r\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0\">\r\n    <title>华投集团财务共享服务平台 - 登录</titl",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/actuator/env"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "Spring Data REST 信息泄露",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19105/api",
+      "evidence": "目标存在登录墙（返回 200 登录页（会话未认证）），需登录后才能判定——本项判定的是「未登录能否访问」，登录后重扫得到的结论无效；应从目标网络侧确认该端点是否真的要求认证；原证据：未发现 Data REST 端点",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/api"
+        },
+        "auth_wall": true,
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "auth_wall"
+    },
+    {
+      "kind": "info",
       "name": "Thymeleaf/SpEL 模板注入",
       "severity": "low",
       "status": "UNKNOWN",
@@ -708,12 +982,12 @@
       "severity": "low",
       "status": "UNKNOWN",
       "url": "http://127.0.0.1:19105/",
-      "evidence": "扫描 696 条，命中 0 条；剔除兜底页 672 条（与基线响应等价，非独立路径）；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___2863f5dcb1a04d4fb79ec92068fd570d/does-not-exist-2863f5dcb1a04d4fb79ec92068fd570d.txt 返回 200 / 4198 字节），已启用内容比对",
+      "evidence": "扫描 696 条，命中 0 条；剔除兜底页 672 条（与基线响应等价，非独立路径）；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___8f24bcfaf02b45b7b2fee3067f6ea494/does-not-exist-8f24bcfaf02b45b7b2fee3067f6ea494.txt 返回 200 / 4198 字节），已启用内容比对",
       "extra": {
         "hits": [],
         "fail_reasons": {},
         "soft_removed": 672,
-        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___2863f5dcb1a04d4fb79ec92068fd570d/does-not-exist-2863f5dcb1a04d4fb79ec92068fd570d.txt 返回 200 / 4198 字节），已启用内容比对",
+        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___8f24bcfaf02b45b7b2fee3067f6ea494/does-not-exist-8f24bcfaf02b45b7b2fee3067f6ea494.txt 返回 200 / 4198 字节），已启用内容比对",
         "plugin_capability": {
           "path_scope": "api",
           "vuln_type": "",
@@ -754,6 +1028,78 @@
         "hit_count": 1
       },
       "unknown_reason": "auth_wall"
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator H2 Console 未授权 JNDI RCE",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19105/h2-console",
+      "evidence": "H2 Console 不可达或已修复（404/401）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/h2-console"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator heapdump 敏感信息泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19105/actuator/heapdump",
+      "evidence": "heapdump 端点不可达或需认证（404/401）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/actuator/heapdump"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19105/actuator",
+      "evidence": "/actuator 不可达（404 或非 JSON 响应）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19105/actuator"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
     }
   ]
 }
