@@ -1,325 +1,328 @@
+/**
+ * 报告中心：选任务 → 选格式 → 下载 / 预览 / 重建。
+ * 报告由引擎在扫描完成时生成；「最近导出」只是本次会话的下载记录（不落库，不假装持久化）。
+ */
 import { useEffect, useMemo, useState } from "react";
-import { Topbar } from "../components/Topbar";
-import { KpiCard } from "../components/ui";
+import { Icon } from "../components/icons";
+import { CmdButton, EmptyState, FmtTag, Modal, PageHead, Panel, Sev, Stamp } from "../components/pop";
 import { useApp } from "../state/AppCtx";
-import { api, MODE_LABEL, type ScanMode, type ScanTask } from "../services/backend";
-import { saveReport, revealPath } from "../services/export";
-import type { ThemeName } from "../tokens";
+import { api, sevToUi, type ScanTask } from "../services/backend";
+import { revealPath, saveReport } from "../services/export";
+import { toast } from "../state/toast";
+import { fingerprintText, fmtDateTime, fmtDur, isTerminal, modeName, shortTarget, sortFindings, wafText } from "./util";
+import { useTaskFindings } from "./useFindings";
 
 const FMT_ALL = ["html", "json", "csv", "pdf", "docx", "xlsx"] as const;
-
-const FMT_LABEL: Record<string, string> = {
-  html: "HTML", json: "JSON", csv: "CSV", pdf: "PDF", docx: "WORD", xlsx: "EXCEL",
-};
-
-const fmtColor: Record<string, string> = {
-  html: "var(--c-accent-primary)",
-  json: "var(--c-accent-purple)",
-  csv: "var(--c-sem-green)",
-  pdf: "var(--c-sem-red)",
-  docx: "var(--c-nav-num)",
-  xlsx: "var(--c-sem-amber)",
-};
 
 interface ReportRow {
   task: ScanTask;
   formats: string[];
-  loading: boolean;
 }
 
-export function Reports({ theme }: { theme: ThemeName }) {
-  const { tasks, online } = useApp();
+interface ExportRec {
+  id: string;
+  target: string;
+  fmt: string;
+  at: string;
+  path: string;
+}
+
+export function Reports() {
+  const { tasks, online, setCmdOpen } = useApp();
   const [rows, setRows] = useState<ReportRow[]>([]);
-  const [query, setQuery] = useState("");
-  const [busyKey, setBusyKey] = useState("");
-  const [toast, setToast] = useState("");
-  const [savedPath, setSavedPath] = useState("");
+  const [pickedId, setPickedId] = useState("");
+  const [fmts, setFmts] = useState<Set<string>>(new Set(["html"]));
+  const [busy, setBusy] = useState("");
   const [actionErr, setActionErr] = useState("");
   const [preview, setPreview] = useState<ScanTask | null>(null);
+  const [exports, setExports] = useState<ExportRec[]>([]);
 
-  // 终态任务 → 逐个查询可用报告格式
+  // 终态任务 → 逐个查询可用报告格式。依赖用 id+状态串：任务轮询每 2.5s 换一批新对象，
+  // 引用比较会每次都重拉一遍全部 reportMeta。
+  const finished = tasks.filter(isTerminal);
+  const key = finished.map((t) => t.task_id + ":" + t.status).join("|");
   useEffect(() => {
     if (!online) {
       setRows([]);
       return;
     }
-    const finished = tasks.filter(
-      (t) => t.status === "done" || t.status === "failed" || t.status === "cancelled" || t.status === "interrupted",
-    );
     let alive = true;
     Promise.all(
       finished.map(async (t): Promise<ReportRow> => {
         try {
           const meta = await api.reportMeta(t.task_id);
-          return { task: t, formats: meta.formats, loading: false };
+          return { task: t, formats: meta.formats };
         } catch {
-          return { task: t, formats: [], loading: false };
+          return { task: t, formats: [] };
         }
       }),
-    ).then((rs) => {
+    ).then((list) => {
       // 有报告的任务 + 有结果但报告缺失的历史任务（可重建），其余不展示
-      if (alive) setRows(rs.filter((r) => r.formats.length > 0 || (r.task.result_count || 0) > 0));
+      if (alive) setRows(list.filter((r) => r.formats.length > 0 || (r.task.result_count || 0) > 0));
     });
-    return () => { alive = false; };
-  }, [tasks, online]);
-
-  const kpis = useMemo(() => {
-    const totalExports = rows.reduce((s, r) => s + r.formats.length, 0);
-    const fmtTally: Record<string, number> = {};
-    for (const r of rows) for (const f of r.formats) fmtTally[f] = (fmtTally[f] || 0) + 1;
-    return {
-      reports: rows.length,
-      exports: totalExports,
-      formats: Object.keys(fmtTally).length,
-      fmtTally,
-      confirmed: rows.reduce((s, r) => s + (r.task.confirmed_count || 0), 0),
+    return () => {
+      alive = false;
     };
-  }, [rows]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, online]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) => r.task.task_id.toLowerCase().includes(q) || r.task.target.toLowerCase().includes(q));
-  }, [rows, query]);
+  const current = useMemo(
+    () => rows.find((r) => r.task.task_id === pickedId) ?? rows.find((r) => r.formats.length > 0) ?? rows[0] ?? null,
+    [rows, pickedId],
+  );
+  const { items, loading } = useTaskFindings(current?.task.task_id ?? null, online);
+  const findings = useMemo(() => sortFindings(items), [items]);
 
-  const flash = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((cur) => (cur === msg ? "" : cur)), 4000);
+  const toggleFmt = (f: string) => {
+    const next = new Set(fmts);
+    if (next.has(f)) {
+      if (next.size > 1) next.delete(f);
+    } else {
+      next.add(f);
+    }
+    setFmts(next);
   };
 
-  const save = async (task: ScanTask, fmt: string) => {
-    const key = `${task.task_id}:${fmt}`;
-    setBusyKey(key);
+  const download = async (task: ScanTask, list: string[]) => {
+    if (list.length === 0 || busy) return;
+    setBusy(task.task_id);
     setActionErr("");
-    setSavedPath("");
     try {
-      const path = await saveReport(task.task_id, fmt);
-      if (!path) return; // 用户取消保存
-      setSavedPath(path);
-      flash(`已保存 ${task.task_id.slice(0, 8)} · ${fmt.toUpperCase()} → ${path}`);
+      for (const fmt of list) {
+        const path = await saveReport(task.task_id, fmt);
+        if (!path) continue; // 用户取消保存
+        setExports((prev) => [
+          { id: task.task_id, target: task.target, fmt, at: fmtDateTime(Date.now() / 1000), path },
+          ...prev,
+        ]);
+        toast("报告已保存", fmt.toUpperCase() + " · " + path);
+      }
     } catch (e) {
-      setActionErr(`下载失败：${e instanceof Error ? e.message : String(e)}`);
+      setActionErr("下载失败：" + (e instanceof Error ? e.message : String(e)));
     } finally {
-      setBusyKey("");
+      setBusy("");
     }
   };
 
   const rebuild = async (task: ScanTask) => {
-    setBusyKey(`${task.task_id}:rebuild`);
+    if (busy) return;
+    setBusy(task.task_id + ":rebuild");
     setActionErr("");
     try {
       const r = await api.rebuildReport(task.task_id);
       const meta = await api.reportMeta(task.task_id);
-      setRows((prev) =>
-        prev.map((row) => (row.task.task_id === task.task_id ? { ...row, formats: meta.formats } : row)),
-      );
-      flash(`已重建 ${r.paths.length} 个报告文件`);
+      setRows((prev) => prev.map((row) => (row.task.task_id === task.task_id ? { ...row, formats: meta.formats } : row)));
+      toast("报告已重建", r.paths.length + " 个文件");
     } catch (e) {
-      setActionErr(`重建失败：${e instanceof Error ? e.message : String(e)}`);
+      setActionErr("重建失败：" + (e instanceof Error ? e.message : String(e)));
     } finally {
-      setBusyKey("");
+      setBusy("");
     }
   };
 
-  const donutData = useMemo(() => {
-    const total = Math.max(1, kpis.exports);
-    return FMT_ALL
-      .filter((f) => kpis.fmtTally[f])
-      .map((f) => ({ fmt: f, label: FMT_LABEL[f], value: kpis.fmtTally[f], pct: `${Math.round((kpis.fmtTally[f] / total) * 100)}%` }));
-  }, [kpis]);
-
   return (
-    <div className="flex h-full flex-col">
-      <Topbar
-        title="报告中心 · REPORTS"
-        sub={online ? `${kpis.reports} REPORTS · ${kpis.exports} EXPORTS · LIVE FROM TASK HISTORY` : "ENGINE OFFLINE"}
-        right={
-          <div className="flex h-[34px] w-[220px] items-center gap-2 rounded border border-edge bg-cardsoft px-3">
-            <input
-              placeholder="搜索任务 ID / 目标"
-              className="w-full bg-transparent text-[11px] text-ink outline-none placeholder:text-ink-3"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
+    <>
+      <PageHead
+        eyebrow="REPORTS · 报告中心"
+        title={<>报告<mark>中心</mark></>}
+        sub={
+          online
+            ? rows.length + " 个任务有报告 · 命中项带证据与复现命令 · 引擎生成，本机保存"
+            : "引擎离线 —— 无法加载报告"
         }
-      />
-
-      {toast ? (
-        <div
-          className="mx-6 mt-1 flex items-center gap-2 rounded border px-3 py-1.5"
-          style={{ borderColor: "var(--c-sem-green-tint)", background: "var(--c-sem-green-tint)" }}
-        >
-          <span className="min-w-0 flex-1 break-all font-mono text-[10px] text-ink">{toast}</span>
-          {savedPath ? (
-            <button
-              onClick={() => revealPath(savedPath)}
-              className="shrink-0 rounded-sm border border-edge bg-card px-1.5 py-0.5 font-mono text-[9px] text-ink-2 hover:bg-cardsoft"
-            >
-              定位
-            </button>
-          ) : null}
-          <button onClick={() => setToast("")} className="shrink-0 font-mono text-[10px] text-ink-3 hover:text-ink">✕</button>
-        </div>
-      ) : null}
-      {actionErr ? (
-        <div className="mx-6 mt-1 rounded border px-3 py-1.5 font-mono text-[10px] text-red" style={{ borderColor: "var(--c-alert-stroke)" }}>
-          {actionErr}
-        </div>
-      ) : null}
-
-      <div className="flex gap-3.5 px-6 pt-1">
-        <KpiCard en="REPORTS" value={String(kpis.reports)} delta={online ? "FROM TASKS" : "OFFLINE"} up={null} tone="accent" zh="可下载报告的任务" />
-        <KpiCard en="EXPORTS" value={String(kpis.exports)} delta={`${kpis.formats} FORMATS`} up={null} tone="green" zh="全格式导出总数" />
-        <KpiCard en="CONFIRMED" value={String(kpis.confirmed)} delta="IN REPORTED TASKS" up={kpis.confirmed > 0} tone="red" zh="报告内已确认漏洞" alert={kpis.confirmed > 0} />
-      </div>
-
-      <div className="flex min-h-0 flex-1 gap-3.5 px-6 pb-5 pt-4">
-        {/* 报告列表 */}
-        <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded border bg-card" style={{ borderColor: "var(--c-border)" }}>
-          <div className="flex items-center justify-between px-3.5 py-3">
-            <h2 className="text-[12px] font-semibold text-ink">报告列表 / REPORT LIST</h2>
-            <span className="font-mono text-[10px] text-ink-3">SOURCE: task.report_paths + /api/report</span>
-          </div>
-          <div className="flex items-center gap-2 bg-cardsoft px-3.5 py-1.5">
-            <span className="w-[86px] text-[10px] text-ink-3">任务</span>
-            <span className="flex-1 text-[10px] text-ink-3">目标</span>
-            <span className="w-[110px] text-[10px] text-ink-3">模式</span>
-            <span className="flex w-[350px] gap-1.5 text-[10px] text-ink-3">可下载格式</span>
-          </div>
-          <div className="thin-scroll min-h-0 flex-1 overflow-auto">
-            {!online ? (
-              <Center text="引擎离线 —— 无法加载报告" />
-            ) : rows.length === 0 ? (
-              <Center text="暂无报告 —— 完成一次扫描后任务会出现在这里" />
-            ) : (
-              filtered.map((r, i) => (
-                <div key={r.task.task_id} className={`flex items-center gap-2 px-3.5 py-2.5 hover:bg-cardsoft ${i % 2 === 1 ? "bg-zebra" : ""}`}>
-                  <span className="w-[86px] font-mono text-[10.5px] text-ink">{r.task.task_id.slice(0, 8)}</span>
-                  <span className="flex-1 truncate font-mono text-[11px] text-ink-2" title={r.task.target}>
-                    {r.task.target.replace(/^https?:\/\//, "")}
-                  </span>
-                  <span className="w-[110px] text-[10.5px] text-ink-2">{MODE_LABEL[r.task.mode as ScanMode]?.split(" ")[0] || r.task.mode}</span>
-                  <span className="flex w-[350px] flex-wrap items-center gap-1.5">
-                    {r.formats.length === 0 ? (
-                      <button
-                        onClick={() => rebuild(r.task)}
-                        disabled={busyKey !== ""}
-                        className="rounded-sm border px-2 py-0.5 font-mono text-[9.5px] disabled:opacity-40"
-                        style={{ borderColor: "var(--c-sem-amber)", color: "var(--c-sem-amber)" }}
-                        title="用持久化的结果明细重新生成该任务的报告"
-                      >
-                        {busyKey === `${r.task.task_id}:rebuild` ? "重建中…" : "重建报告"}
-                      </button>
-                    ) : (
-                      FMT_ALL.filter((f) => r.formats.includes(f)).map((f) => {
-                        const key = `${r.task.task_id}:${f}`;
-                        return (
-                          <button
-                            key={f}
-                            onClick={() => save(r.task, f)}
-                            disabled={busyKey !== ""}
-                            className="rounded-sm border px-2 py-0.5 font-mono text-[9.5px] transition-colors hover:opacity-80 disabled:opacity-40"
-                            style={{ borderColor: fmtColor[f], color: fmtColor[f] }}
-                            title={`保存 ${FMT_LABEL[f]} 报告到本机`}
-                          >
-                            {busyKey === key ? "…" : FMT_LABEL[f]}
-                          </button>
-                        );
-                      })
-                    )}
-                    {r.formats.includes("html") ? (
-                      <button
-                        onClick={() => setPreview(r.task)}
-                        className="rounded-sm border border-edge px-2 py-0.5 font-mono text-[9.5px] text-ink-2 hover:bg-card"
-                        title="在应用内预览 HTML 报告"
-                      >
-                        预览
-                      </button>
-                    ) : null}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-
-        {/* 格式分布 */}
-        <aside className="flex w-[300px] shrink-0 flex-col gap-2.5 rounded border bg-card p-3.5" style={{ borderColor: "var(--c-border)" }}>
-          <h2 className="text-[12px] font-semibold text-ink">导出格式 / FORMATS</h2>
-          <div className="flex flex-col gap-2.5">
-            {donutData.length === 0 ? (
-              <span className="font-mono text-[10px] text-ink-3">暂无数据</span>
-            ) : (
-              donutData.map((d) => (
-                <div key={d.fmt} className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10.5px]" style={{ color: fmtColor[d.fmt] || "var(--c-text-secondary)" }}>
-                      {d.label}
-                    </span>
-                    <span className="font-mono text-[11px] text-ink">{d.value} · {d.pct}</span>
-                  </div>
-                  <div className="h-[6px] overflow-hidden rounded-full" style={{ background: "var(--c-zebra)" }}>
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: d.pct, background: fmtColor[d.fmt] || "var(--c-accent-primary)" }}
-                    />
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-          <div className="mt-auto border-t pt-2.5" style={{ borderColor: "var(--c-border)" }}>
-            <p className="text-[10px] leading-[15px] text-ink-3">
-              报告由引擎在扫描完成时自动生成（默认 json/html/csv）。PDF/DOCX/XLSX 需后端安装 reportlab / python-docx / openpyxl。
-            </p>
-          </div>
-        </aside>
-      </div>
-
-      {preview ? <ReportPreview task={preview} onClose={() => setPreview(null)} /> : null}
-    </div>
-  );
-}
-
-/** 应用内 HTML 报告预览：iframe 指向引擎的 inline 下载端点（sandbox 隔离脚本） */
-function ReportPreview({ task, onClose }: { task: ScanTask; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div
-        className="relative flex h-[86%] w-[86%] flex-col overflow-hidden rounded-lg border shadow-2xl"
-        style={{ borderColor: "var(--c-border)", background: "var(--c-bg-page)" }}
       >
-        <div className="flex items-center justify-between border-b px-4 py-2.5" style={{ borderColor: "var(--c-border)" }}>
-          <span className="font-mono text-[11px] text-ink">
-            报告预览 · {task.task_id} · {task.target}
-          </span>
-          <button onClick={onClose} className="font-mono text-[12px] text-ink-3 hover:text-ink">✕</button>
-        </div>
-        <iframe
-          title="扫描报告预览"
-          src={api.reportPreviewUrl(task.task_id)}
-          sandbox="allow-scripts"
-          className="h-full w-full flex-1 border-0 bg-white"
-        />
-      </div>
-    </div>
-  );
-}
+        <CmdButton onClick={() => setCmdOpen(true)} />
+      </PageHead>
 
-function Center({ text }: { text: string }) {
-  return (
-    <div className="flex h-full items-center justify-center">
-      <span className="font-mono text-[11px] text-ink-3">{text}</span>
-    </div>
+      {actionErr ? (
+        <div className="banner">
+          <Icon n="alert" s={20} />
+          <b>操作失败</b>
+          <span>{actionErr}</span>
+          <button type="button" className="btn btn-sm" onClick={() => setActionErr("")}>
+            知道了
+          </button>
+        </div>
+      ) : null}
+
+      <div className="g g-side">
+        <div className="stack">
+          <Panel title="导出报告" en="EXPORT">
+            {rows.length === 0 ? (
+              <EmptyState
+                icon="reports"
+                title="还没有报告"
+                text={online ? "完成一次扫描后，任务会出现在这里" : "引擎离线"}
+              />
+            ) : (
+              <>
+                <div className="field">
+                  <label htmlFor="rep-task">任务</label>
+                  <select
+                    id="rep-task"
+                    className="select"
+                    value={current?.task.task_id ?? ""}
+                    onChange={(e) => setPickedId(e.target.value)}
+                  >
+                    {rows.map((r) => (
+                      <option key={r.task.task_id} value={r.task.task_id}>
+                        #{r.task.task_id.slice(0, 8)} · {shortTarget(r.task.target)} · {modeName(r.task.mode)}
+                        {r.formats.length === 0 ? "（报告缺失，可重建）" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field mt">
+                  <span className="lb">格式（可多选）</span>
+                  <div className="fmt">
+                    {FMT_ALL.map((f) => (
+                      <button key={f} type="button" aria-pressed={fmts.has(f)} onClick={() => toggleFmt(f)}>
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="inline wrap mt">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!current || !online || busy !== "" || (current.formats.length > 0 && fmts.size === 0)}
+                    onClick={() => {
+                      if (!current) return;
+                      const avail = current.formats.filter((f) => fmts.has(f));
+                      void download(current.task, current.formats.length > 0 ? avail : [...fmts]);
+                    }}
+                  >
+                    <Icon n="download" s={16} />
+                    {busy === current?.task.task_id ? "保存中…" : "生成并下载"}
+                  </button>
+                  {current && current.formats.includes("html") ? (
+                    <button type="button" className="btn" onClick={() => setPreview(current.task)}>
+                      <Icon n="eye" s={16} />
+                      预览 HTML
+                    </button>
+                  ) : null}
+                  {current && current.formats.length === 0 ? (
+                    <button type="button" className="btn" disabled={busy !== ""} onClick={() => void rebuild(current.task)}>
+                      <Icon n="refresh" s={16} />
+                      {busy === current.task.task_id + ":rebuild" ? "重建中…" : "重建报告"}
+                    </button>
+                  ) : null}
+                </div>
+                <p className="hint mt">
+                  报告由引擎在扫描完成时自动生成（默认 json / html / csv）。PDF / DOCX / XLSX 需后端安装 reportlab / python-docx / openpyxl；
+                  任务没有报告文件时可用「重建报告」按持久化的结果明细重新生成。
+                </p>
+              </>
+            )}
+          </Panel>
+
+          {current ? (
+            <Panel title="报告预览" en="PREVIEW">
+              <div className="rep-prev">
+                <div className="rp-h">
+                  <b>Ruoyi-Scan 安全扫描报告</b>
+                  <span className="mono">
+                    #{current.task.task_id.slice(0, 8)} · {fmtDateTime(current.task.started_at)}
+                  </span>
+                </div>
+                <dl className="kv cols">
+                  <dt>目标</dt>
+                  <dd>{current.task.target}</dd>
+                  <dt>模式</dt>
+                  <dd>{modeName(current.task.mode)}</dd>
+                  <dt>指纹</dt>
+                  <dd>{fingerprintText(current.task) || "未识别"}</dd>
+                  <dt>WAF</dt>
+                  <dd>{wafText(current.task.waf) || "—"}</dd>
+                  <dt>耗时</dt>
+                  <dd>{fmtDur(current.task.duration)}</dd>
+                  <dt>判定</dt>
+                  <dd>
+                    命中 {current.task.confirmed_count || 0} / 安全 {current.task.safe_count || 0} / 待定{" "}
+                    {current.task.unknown_count || 0}
+                  </dd>
+                </dl>
+                <div className="rows mt">
+                  {loading ? (
+                    <p className="muted">正在读取结果明细…</p>
+                  ) : findings.length === 0 ? (
+                    <EmptyState icon="check" title="没有发现" text="这个任务没有产生结果明细" />
+                  ) : (
+                    findings.slice(0, 6).map((f, i) => (
+                      <div className="res-row" key={f.name + "|" + f.url + "|" + i}>
+                        <span className="tx">
+                          <b>{f.name || "（未命名）"}</b>
+                          <small>{shortTarget(f.url)}</small>
+                        </span>
+                        <Stamp v={f.status} />
+                        <Sev s={sevToUi(f.severity)} />
+                      </div>
+                    ))
+                  )}
+                </div>
+                {findings.length > 6 ? <p className="hint mt">… 另有 {findings.length - 6} 条，导出后可见</p> : null}
+              </div>
+            </Panel>
+          ) : null}
+        </div>
+
+        <Panel title="最近导出" en="HISTORY">
+          {exports.length === 0 ? (
+            <EmptyState icon="download" title="还没有导出记录" text="选一个任务，点「生成并下载」" />
+          ) : (
+            exports.map((e, i) => (
+              <div className="exp" key={e.id + e.fmt + i}>
+                <div className="exp-main">
+                  <b>
+                    #{e.id.slice(0, 8)}
+                    <FmtTag t={e.fmt.toUpperCase()} />
+                  </b>
+                  <small>
+                    {shortTarget(e.target)} · {e.at} · {e.path}
+                  </small>
+                </div>
+                <div className="acts">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-icon"
+                    aria-label={"在文件管理器中定位 " + e.fmt.toUpperCase() + " 报告"}
+                    title="在文件管理器中定位"
+                    onClick={() => void revealPath(e.path)}
+                  >
+                    <Icon n="target" s={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-icon"
+                    aria-label={"删除 #" + e.id.slice(0, 8) + " 的 " + e.fmt.toUpperCase() + " 记录"}
+                    title="删除这条记录（不删文件）"
+                    onClick={() => setExports((prev) => prev.filter((_, idx) => idx !== i))}
+                  >
+                    <Icon n="trash" s={14} />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </Panel>
+      </div>
+
+      {preview ? (
+        <Modal
+          title="报告预览"
+          sub={"#" + preview.task_id + " · " + preview.target}
+          onClose={() => setPreview(null)}
+          width={1100}
+        >
+          <iframe
+            title="扫描报告预览"
+            src={api.reportPreviewUrl(preview.task_id)}
+            sandbox="allow-scripts"
+            style={{ width: "100%", height: "min(70vh, 720px)", border: 0, background: "#fff", borderRadius: 10 }}
+          />
+        </Modal>
+      ) : null}
+    </>
   );
 }

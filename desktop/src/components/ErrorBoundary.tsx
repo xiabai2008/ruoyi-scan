@@ -29,40 +29,21 @@ export class ErrorBoundary extends Component<Props, State> {
     const { error } = this.state;
     if (!error) return this.props.children;
     return (
-      <div
-        className="flex h-full w-full items-center justify-center p-6"
-        style={{ background: "var(--c-bg-page, #f2f7fd)" }}
-      >
-        <div
-          className="max-w-[680px] rounded-lg border p-6 shadow-xl"
-          style={{ borderColor: "var(--c-border, #dbe3ee)", background: "var(--c-card, #ffffff)" }}
-        >
-          <h1 className="text-[15px] font-semibold" style={{ color: "var(--c-text-primary, #22303f)" }}>
-            界面渲染出错
-          </h1>
-          <p className="mt-2 text-[12px]" style={{ color: "var(--c-text-secondary, #4b5b6e)" }}>
-            页面遇到未处理的错误，已停止渲染以避免状态错乱。可尝试重新加载；若持续出现，请附上下方信息反馈到
-            GitHub Issues。
-          </p>
-          <pre
-            className="mt-3 max-h-40 overflow-auto rounded-sm p-3 font-mono text-[11px] thin-scroll"
-            style={{ background: "var(--c-card-soft, #f6f8fb)", color: "var(--c-text-secondary, #4b5b6e)" }}
-          >
-            {String(error.stack || error.message || error)}
-          </pre>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-4 h-[30px] rounded-sm border px-3 font-mono text-[11px] transition-colors"
-            style={{
-              borderColor: "var(--c-border, #dbe3ee)",
-              background: "var(--c-card-soft, #f6f8fb)",
-              color: "var(--c-text-primary, #22303f)",
-            }}
-          >
-            重新加载
-          </button>
-        </div>
+      <div className="fatal">
+        <section className="pn">
+          <div className="pn-h">
+            <h2>界面渲染出错</h2>
+          </div>
+          <div className="pn-b">
+            <p>
+              页面遇到未处理的错误，已停止渲染以避免状态错乱。可尝试重新加载；若持续出现，请附上下方信息反馈到 GitHub Issues。
+            </p>
+            <pre className="code mt">{String(error.stack || error.message || error)}</pre>
+            <button type="button" className="btn btn-primary mt" onClick={() => window.location.reload()}>
+              重新加载
+            </button>
+          </div>
+        </section>
       </div>
     );
   }

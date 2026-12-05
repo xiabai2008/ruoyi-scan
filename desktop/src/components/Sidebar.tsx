@@ -1,98 +1,105 @@
-import { NAV, type ViewId } from "../data/mock";
-import { StatusDot } from "./icons";
+import { Icon } from "./icons";
+import { NAV } from "../data/mock";
 import { useApp } from "../state/AppCtx";
-import { usePersona, operatorAvatarSrc } from "../state/PersonaCtx";
+import { MOODS, useMei } from "../state/mei";
+import { operatorAvatarSrc, usePersona } from "../state/PersonaCtx";
+import { OPERATORS } from "../persona";
+import { playThemeTick } from "../state/personalize";
+import { toast } from "../state/toast";
 
 export function Sidebar() {
-  const { view, setView, online, engine, tasks } = useApp();
-  const { operator } = usePersona();
+  const { view, setView, online, engine, tasks, apiBase, theme, setTheme, setCmdOpen } = useApp();
+  const { operator, setOperator } = usePersona();
+  const mei = useMei();
   const running = tasks.filter((t) => t.status === "running").length;
   const queued = tasks.filter((t) => t.status === "pending").length;
   const activeCount = running + queued;
-  const nav = (id: ViewId) => setView(id);
 
-  let base: string;
-  if (!online) base = "引擎未连接，先到设置页检查后端。";
-  else if (activeCount > 0) base = `${activeCount} 个任务进行中，保持节奏！`;
-  else if (view === "livescan") base = "扫描队列已就绪，随时可以开工！";
-  else base = "引擎在线，随时可以开工！";
+  const host = (apiBase || "http://127.0.0.1:8123").replace(/^https?:\/\//, "");
+  const engineLine = !online ? "离线" : running > 0 ? running + " 运行中" : queued > 0 ? queued + " 排队" : "空闲";
+  // 离线时只说离线，不接口头禅（否则会出现「引擎离线…回眸一笑，扫描开跑！」）
+  const statusLine = MOODS[mei.mood].st + " · " + (online ? operator.greet || "引擎在线，随时开工" : "先到设置页检查后端");
+  // 侧栏徽标跟随操作员：预设按序号（OP-01…OP-11），自定义头像标 CUSTOM，未知 id 兜底 OP-01
+  const opIndex = OPERATORS.findIndex((o) => o.id === operator.id);
+  const opTag = opIndex >= 0 ? "OP-" + String(opIndex + 1).padStart(2, "0") : operator.id === "custom" ? "CUSTOM" : "OP-01";
 
-  let engineStatus: string;
-  if (!online) engineStatus = "—";
-  else if (running > 0) engineStatus = `${running} RUNNING`;
-  else if (queued > 0) engineStatus = `${queued} QUEUED`;
-  else engineStatus = "IDLE";
+  const toggleTheme = () => {
+    const next = theme === "darkneon" ? "bluewhite" : "darkneon";
+    setTheme(next);
+    playThemeTick();
+    toast("主题", next === "darkneon" ? "墨色霓虹（夜间）" : "描边波普（日间）");
+  };
 
-  // 离线时不再追加口头禅：旧实现同时出现 ENGINE OFFLINE / OFFLINE，
-  // 问候语还是“引擎未连接…回眸一笑，扫描开跑！”（测评 P2-17）。
-  const greeting = online && operator.greet ? `${base} ${operator.greet}！` : base;
+  const toggleSound = () => {
+    setOperator({ ...operator, sound: !operator.sound });
+    if (!operator.sound) playThemeTick();
+    toast("音效", operator.sound ? "已关闭" : "已开启");
+  };
 
   return (
-    <aside className="flex h-full w-[216px] shrink-0 flex-col border-r border-line bg-sidebar">
-      {/* 品牌行 */}
-      <div className="flex items-center gap-2 px-3.5 pb-2.5 pt-3.5">
-        <img
-          src={operatorAvatarSrc(operator)}
-          alt="Ruoyi-Scan"
-          className="h-7 w-7 rounded-lg object-cover"
-        />
-        <span className="text-[13px] font-semibold tracking-wide text-ink">Ruoyi-Scan</span>
-        <span className="ml-auto font-mono text-[9px] text-ink-3">{engine ? `v${engine.version}` : "v—"}</span>
-      </div>
-
-      {/* 操作员卡片 */}
-      <div className="mx-3 mb-3 flex items-center gap-2.5 rounded-lg border border-edge-soft bg-card p-2.5">
-        <img
-          src={operatorAvatarSrc(operator)}
-          alt={operator.callsign}
-          className="h-10 w-10 shrink-0 rounded-full object-cover"
-        />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="truncate text-[12.5px] font-semibold text-ink">{operator.callsign}</span>
-            <span className="shrink-0 font-mono text-[8px] tracking-wider text-pink">OPERATOR-01</span>
-          </div>
-          <p className="mt-0.5 line-clamp-2 text-[10px] leading-[14px] text-ink-2">{greeting}</p>
+    <aside className="side">
+      <div className="brand">
+        <span className="logo">
+          <Icon n="bolt" s={20} />
+        </span>
+        <div>
+          <b>Ruoyi-Scan</b>
+          <small>
+            <span className="mono">{engine ? "v" + engine.version : "v—"}</span> · {online ? "ONLINE" : "OFFLINE"}
+          </small>
         </div>
       </div>
 
-      {/* 导航 */}
-      <nav className="flex flex-1 flex-col gap-0.5 px-2.5">
-        {NAV.map((item) => {
-          const active = item.id === view;
-          return (
-            <button
-              key={item.id}
-              onClick={() => nav(item.id)}
-              className={`flex cursor-pointer items-center gap-2.5 rounded-lg p-2.5 text-left transition-colors ${
-                active ? "bg-activetab" : "hover:bg-cardsoft"
-              }`}
-            >
-              <span
-                className={`font-mono text-[9px] ${active ? "text-accent" : "text-ink-3"}`}
-              >
-                {item.num}
-              </span>
-              <span className={`text-[13px] ${active ? "font-medium text-ink" : "text-ink-2"}`}>
-                {item.label}
-              </span>
-              {item.id === "livescan" && activeCount > 0 ? (
-                <span className="ml-auto h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-              ) : null}
-            </button>
-          );
-        })}
+      <div className="opcard">
+        <img src={operatorAvatarSrc(operator)} alt={operator.callsign} />
+        <div>
+          <div className="nm">
+            {operator.callsign}
+            <span className="tag">{opTag}</span>
+          </div>
+          <div className="st">{statusLine}</div>
+        </div>
+      </div>
+
+      <nav className="nav" aria-label="主导航">
+        {NAV.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-current={item.id === view ? "page" : undefined}
+            onClick={() => setView(item.id)}
+            title={item.label + "（Alt " + item.num + "）"}
+          >
+            <Icon n={item.icon} s={18} />
+            <span>{item.label}</span>
+            {item.id === "livescan" && activeCount > 0 ? <span className="dot" /> : null}
+          </button>
+        ))}
       </nav>
 
-      {/* 引擎状态 */}
-      <div className="m-3 flex items-center justify-between rounded-lg bg-page px-2.5 py-2">
-        <div className="flex items-center gap-1.5">
-          <StatusDot color={online ? "var(--c-sem-green)" : "var(--c-sem-red)"} />
-          <span className="font-mono text-[9px]" style={{ color: online ? "var(--c-sem-green)" : "var(--c-sem-red)" }}>
-            {online ? "ENGINE ONLINE" : "ENGINE OFFLINE"}
-          </span>
+      <div className="side-foot">
+        <div className="eng" data-off={online ? "0" : "1"}>
+          <i />
+          <span>引擎 {host}</span>
+          <em>{engineLine}</em>
         </div>
-        <span className="font-mono text-[9px] text-ink-3">{engineStatus}</span>
+        <div className="tools">
+          <button
+            type="button"
+            aria-label="切换日间或夜间主题"
+            title="切换日间 / 夜间"
+            aria-pressed={theme === "darkneon"}
+            onClick={toggleTheme}
+          >
+            <Icon n={theme === "darkneon" ? "sun" : "moon"} s={16} />
+          </button>
+          <button type="button" aria-label="音效开关" title="音效开关" aria-pressed={!!operator.sound} onClick={toggleSound}>
+            <Icon n={operator.sound ? "sound" : "mute"} s={16} />
+          </button>
+          <button type="button" aria-label="命令面板" title="命令面板 Ctrl K" onClick={() => setCmdOpen(true)}>
+            <Icon n="cmd" s={16} />
+          </button>
+        </div>
       </div>
     </aside>
   );

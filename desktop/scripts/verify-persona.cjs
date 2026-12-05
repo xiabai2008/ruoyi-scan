@@ -1,4 +1,9 @@
 /**
+ * ⚠️ 尚未随「描边波普」改版整体重写（2026-12 移植）。
+ * 本脚本的流程与选择器按旧版 DOM 编写：只做了导航文案 / 变量名 / 类名的机械修正，
+ * 没有回归运行，结果不可信。需要重新作为验收脚本时，请按新版结构重写后再用。
+ */
+/**
  * 人格系统端到端验证（puppeteer + 本机 Chrome headless → vite 5173）
  * 检查项：
  *  1. 设置页「操作员人格」板块渲染：11 预设头像 + 自定义格 + 2 输入 + 3 开关
@@ -129,7 +134,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // ---- 4. LiveScan 页 SUPPORT 卡 ----
   await page.evaluate(() => {
     const btns = [...document.querySelectorAll("aside nav button")];
-    const live = btns.find((b) => b.textContent.includes("扫描任务"));
+    const live = btns.find((b) => b.textContent.includes("扫描现场"));
     if (live) live.click();
   });
   await wait(1500);

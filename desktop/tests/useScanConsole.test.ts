@@ -43,6 +43,7 @@ vi.mock("../src/services/backend", async (importOriginal) => {
 vi.mock("../src/state/personaHooks", () => ({
   fireScanDone: vi.fn(),
   fireConfirmAlert: vi.fn(),
+  fireUnknownAlert: vi.fn(),
 }));
 
 import { useScanConsole } from "../src/state/useScanConsole";
@@ -129,6 +130,38 @@ describe("事件 → 状态", () => {
 
     expect(result.current.tally).toEqual({ CONFIRMED: 1, SAFE: 1, UNKNOWN: 1 });
     expect(result.current.resultCount).toBe(3);
+  });
+
+  it("result 事件累积结果明细（判定结果列表直接渲染它）", () => {
+    const { result } = renderHook(() => useScanConsole(TASK, "k"));
+
+    emit(ev("result", { status: "CONFIRMED", name: "SQL 注入", severity: "high", url: "http://a/x", evidence: "boom" }));
+    emit(ev("result", { status: "MAYBE", name: "y", severity: "low" }));
+
+    expect(result.current.results).toHaveLength(2);
+    expect(result.current.results[0]).toMatchObject({
+      name: "SQL 注入",
+      status: "CONFIRMED",
+      severity: "high",
+      url: "http://a/x",
+      evidence: "boom",
+    });
+    expect(result.current.results[1].status).toBe("UNKNOWN");
+  });
+
+  it("UNKNOWN 触发待定告警，SAFE 不触发", async () => {
+    const hooks = await import("../src/state/personaHooks");
+    const { result } = renderHook(() => useScanConsole(TASK, "k"));
+
+    emit(ev("result", { status: "UNKNOWN", name: "部门树越权", severity: "medium" }));
+    emit(ev("result", { status: "SAFE", name: "安全项", severity: "low" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.tally.UNKNOWN).toBe(1);
+    expect(hooks.fireUnknownAlert).toHaveBeenCalledWith("部门树越权");
+    expect(hooks.fireUnknownAlert).not.toHaveBeenCalledWith("安全项");
   });
 
   it("未知 verdict 归 UNKNOWN，不新增第四种状态", () => {
@@ -252,6 +285,36 @@ describe("终态兜底", () => {
     expect(result.current.resultCount).toBe(4);
   });
 
+  it("REST 兜底整体替换结果明细（WS 期间只收到一部分时也以落库为准）", async () => {
+    h.taskResults.mockResolvedValue([
+      { name: "a", status: "CONFIRMED", severity: "high", url: "u1" } as ScanResultItem,
+    ]);
+    const { result } = renderHook(() => useScanConsole(TASK, "k"));
+
+    emit(ev("result", { status: "SAFE", name: "ws-only", severity: "low" }));
+    emit(ev("complete", { result_count: 1, confirmed_count: 1, duration: 1 }));
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.results.map((r) => r.name)).toEqual(["a"]);
+  });
+
+  it("选中已是终态的任务时直接走 REST 兜底（WS 不可用也能看到结果）", async () => {
+    h.taskResults.mockResolvedValue([
+      { name: "a", status: "SAFE", severity: "low", url: "u" } as ScanResultItem,
+    ]);
+    const { result } = renderHook(() => useScanConsole({ ...TASK, status: "done" }, "k"));
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(h.taskResults).toHaveBeenCalledWith("t-001");
+    expect(result.current.results).toHaveLength(1);
+  });
+
   it("REST 兜底失败时不推翻 WS 已有统计", async () => {
     h.taskResults.mockRejectedValue(new Error("引擎已退出"));
     const { result } = renderHook(() => useScanConsole(TASK, "k"));
@@ -264,5 +327,60 @@ describe("终态兜底", () => {
     });
 
     expect(result.current.tally.CONFIRMED).toBe(1);
+  });
+});
+
+describe("WS 补播与 REST 兜底去重", () => {
+  it("同一发现重复送达只计一次（列表与统计不翻倍，终端行照常落）", () => {
+    const { result } = renderHook(() => useScanConsole(TASK, "k"));
+    const e = ev("result", { status: "CONFIRMED", name: "x", severity: "high", url: "u", evidence: "e" });
+
+    emit(e);
+    emit(e);
+
+    expect(result.current.results).toHaveLength(1);
+    expect(result.current.tally.CONFIRMED).toBe(1);
+    expect(result.current.resultCount).toBe(1);
+    expect(result.current.lines.filter((l) => l.level === "confirmed")).toHaveLength(2);
+  });
+
+  it("历史任务：REST 兜底与 WS 补播送同一批发现时统计与列表不翻倍", async () => {
+    h.taskResults.mockResolvedValue([
+      { name: "a", status: "CONFIRMED", severity: "high", url: "u1", evidence: "e1" } as ScanResultItem,
+      { name: "b", status: "SAFE", severity: "low", url: "u2", evidence: "e2" } as ScanResultItem,
+    ]);
+    const { result } = renderHook(() => useScanConsole({ ...TASK, status: "done" }, "k"));
+    await act(async () => {
+      await Promise.resolve(); // REST 兜底先落定
+    });
+
+    // WS 补播把同一批发现再送一遍
+    emit(ev("result", { status: "CONFIRMED", name: "a", severity: "high", url: "u1", evidence: "e1" }));
+    emit(ev("result", { status: "SAFE", name: "b", severity: "low", url: "u2", evidence: "e2" }));
+
+    expect(result.current.results).toHaveLength(2);
+    expect(result.current.tally).toEqual({ CONFIRMED: 1, SAFE: 1, UNKNOWN: 0 });
+    expect(result.current.resultCount).toBe(2);
+  });
+
+  it("历史任务回放不触发告警与完成提示", async () => {
+    const hooks = await import("../src/state/personaHooks");
+    vi.mocked(hooks.fireConfirmAlert).mockClear();
+    vi.mocked(hooks.fireScanDone).mockClear();
+
+    const { result } = renderHook(() => useScanConsole({ ...TASK, status: "done" }, "k"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    emit(ev("result", { status: "CONFIRMED", name: "x", severity: "high", url: "u", evidence: "e" }));
+    emit(ev("complete", { result_count: 1, confirmed_count: 1, duration: 1 }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(hooks.fireConfirmAlert).not.toHaveBeenCalled();
+    expect(hooks.fireScanDone).not.toHaveBeenCalled();
+    expect(result.current.results).toHaveLength(1);
   });
 });

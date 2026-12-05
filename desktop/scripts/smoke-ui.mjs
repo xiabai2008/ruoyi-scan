@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
-const NAV_LABELS = ["总览", "扫描任务", "漏洞库", "资产管理", "报告中心", "定时任务", "设置"];
+const NAV_LABELS = ["总览", "扫描现场", "漏洞库", "资产管理", "报告中心", "定时任务", "设置"];
 const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 
 const MIME = {
@@ -316,7 +316,7 @@ async function run() {
     await clickByText(cdp, "新建扫描");
     await waitFor(
       cdp,
-      "!!document.querySelector('.z-40') && document.body.innerText.includes('扫描目标')",
+      "!!document.querySelector('.backdrop .modal') && document.body.innerText.includes('目标地址')",
       8000,
       "新建扫描弹窗渲染",
     );
@@ -326,9 +326,9 @@ async function run() {
       throw new Error(`弹窗打开后 DOM 异常（html length=${dialogLength}，疑似整树卸载）`);
     }
 
-    // 关闭弹窗（点击遮罩）
-    await evaluate(cdp, "document.querySelector('.z-40 > div')?.click(); true");
-    await waitFor(cdp, "!document.querySelector('.z-40')", 5000, "关闭新建扫描弹窗");
+    // 关闭弹窗（点标题栏的关闭按钮）
+    await evaluate(cdp, "document.querySelector('.modal-h button')?.click(); true");
+    await waitFor(cdp, "!document.querySelector('.backdrop .modal')", 5000, "关闭新建扫描弹窗");
 
     for (const label of NAV_LABELS) {
       await clickByText(cdp, label);

@@ -1,4 +1,9 @@
 /**
+ * ⚠️ 尚未随「描边波普」改版整体重写（2026-12 移植）。
+ * 本脚本的流程与选择器按旧版 DOM 编写：只做了导航文案 / 变量名 / 类名的机械修正，
+ * 没有回归运行，结果不可信。需要重新作为验收脚本时，请按新版结构重写后再用。
+ */
+/**
  * 抓取桌面端 README 展示截图（6 个页面）
  *
  * 前置条件：
@@ -21,7 +26,7 @@ const OUT = path.join(ROOT, "docs/images");
 
 const PAGES = [
   { file: "desktop-01-overview.png", label: "总览" },
-  { file: "desktop-02-livescan.png", label: "扫描任务", expand: "结果明细" },
+  { file: "desktop-02-livescan.png", label: "扫描现场" },
   { file: "desktop-03-vulndb.png", label: "漏洞库" },
   { file: "desktop-04-assets.png", label: "资产管理" },
   { file: "desktop-05-reports.png", label: "报告中心" },

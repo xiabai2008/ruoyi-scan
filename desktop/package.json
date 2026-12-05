@@ -12,7 +12,8 @@
     "smoke:ui": "node scripts/smoke-ui.mjs",
     "tauri": "tauri",
     "check:fonts": "node scripts/check-font-switch.mjs",
-    "check:ui": "node scripts/check-ui-runtime.mjs"
+    "check:ui": "node scripts/check-ui-runtime.mjs",
+    "check:tauri": "node scripts/check-tauri-versions.mjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-sc": "^5.3.1",
@@ -21,11 +22,10 @@
     "@fontsource/silkscreen": "^5.2.5",
     "@fontsource/vt323": "^5.2.5",
     "@tauri-apps/api": "^2.13.0",
-    "@tauri-apps/plugin-dialog": "^2.8.4",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-notification": "^2.8.1",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
-    "echarts": "^6.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

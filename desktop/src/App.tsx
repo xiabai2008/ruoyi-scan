@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { NewScanDialog } from "./components/NewScanDialog";
+import { CommandPalette } from "./components/CommandPalette";
+import { Toasts } from "./components/Toasts";
+import { Icon } from "./components/icons";
 import { Overview } from "./views/Overview";
 import { LiveScan } from "./views/LiveScan";
 import { VulnDb } from "./views/VulnDb";
@@ -8,13 +11,14 @@ import { Assets } from "./views/Assets";
 import { Reports } from "./views/Reports";
 import { Schedules } from "./views/Schedules";
 import { Settings } from "./views/Settings";
+import { NAV } from "./data/mock";
 import { applyTheme } from "./tokens";
 import { checkForUpdate, isTauriRuntime, type UpdateInfo } from "./services/updater";
 import { AppProvider, useApp } from "./state/AppCtx";
 import { PersonaProvider } from "./state/PersonaCtx";
-import { useVisualBoot } from "./state/visual";
+import { setBaseline } from "./state/mei";
+import { applyVisual, getVisual, useVisualBoot } from "./state/visual";
 import { WidgetsLayer, loadWidgetPrefs, type WidgetPrefs } from "./state/widgets";
-import "./persona.css";
 
 /** rs.widgets 反序列化收敛：脏数据/缺字段一律视为 false，避免盲断言把非法形状带进 UI */
 function sanitizeWidgetPrefs(raw: unknown): WidgetPrefs {
@@ -22,31 +26,54 @@ function sanitizeWidgetPrefs(raw: unknown): WidgetPrefs {
   return { findings: !!o.findings, engine: !!o.engine, progress: !!o.progress };
 }
 
-/** 主体直接铺满 Tauri 窗口（不再做 1440×900 画布缩放） */
+/** 主体直接铺满 Tauri 窗口：墨色书脊侧栏 + 可滚动的页面区 + 浮层 */
 function Shell() {
-  const { theme, setTheme, customRev, view, setView, dialogOpen } = useApp();
+  const { theme, setTheme, customRev, view, setView, dialogOpen, openDialog, online, tasks, setCmdOpen } = useApp();
   useVisualBoot();
   // customRev 参与依赖：theme 已是 "custom" 时再改调色板，theme 值没变
   // （React 会 bail out），只有计数变化能让这里重新 applyTheme。
   // 缺少它会导致「应用自定义主题 / 导入 JSON 后界面毫无变化」。
-  useEffect(() => applyTheme(theme), [theme, customRev]);
+  // applyVisual 跟着重跑：强调色分日 / 夜两套，主题换了明暗要重新落值。
+  useEffect(() => {
+    applyTheme(theme);
+    applyVisual(getVisual());
+  }, [theme, customRev]);
 
-  // Ctrl+K：聚焦总览搜索（旧设置页把 Ctrl+K 列成快捷键，但全前端没有 handler）
-  // 弹窗打开时不抢焦点：否则焦点被移到遮罩背后的搜索框，弹窗内 Esc / Ctrl+Enter
-  // 依赖的 keydown 再也冒不上来，用户按 Esc 关不掉弹窗、输入还会静默落进搜索框。
+  // 枚依基线心情：离线 > 有任务在跑 > 待命。命中 / 待定 / 完成这类瞬时心情由事件顶着。
+  useEffect(() => {
+    if (!online) {
+      setBaseline("offline");
+      return;
+    }
+    setBaseline(tasks.some((t) => t.status === "running" || t.status === "pending") ? "scanning" : "idle");
+  }, [online, tasks]);
+
+  // 全局快捷键：Ctrl K 命令面板、Ctrl N 新建扫描、Alt 1–7 切换页面。
+  // Esc 与 Ctrl Enter 交给浮层自己（焦点陷阱 / 弹窗容器），避免两处重复处理。
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) return;
+      // 弹窗打开时全局快捷键整体让位：命令面板叠在弹窗上会抢焦点，Alt 1–7 会在弹窗下面换页
       if (dialogOpen) return;
-      e.preventDefault();
-      setView("overview");
-      requestAnimationFrame(() => {
-        document.getElementById("rs-global-search")?.focus();
-      });
+      if (e.ctrlKey || e.metaKey) {
+        const k = e.key.toLowerCase();
+        if (k === "k") {
+          e.preventDefault();
+          setCmdOpen((open) => !open);
+        } else if (k === "n") {
+          e.preventDefault();
+          openDialog();
+        }
+        return;
+      }
+      if (e.altKey && /^[1-7]$/.test(e.key)) {
+        e.preventDefault();
+        setView(NAV[Number(e.key) - 1].id);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setView, dialogOpen]);
+  }, [setCmdOpen, openDialog, dialogOpen, setView]);
+
   // Widgets 偏好做成 state：Settings 里开关 → 立即驱动 WidgetsLayer 重渲染
   const [widgetPrefs, setWidgetPrefs] = useState<WidgetPrefs>(() => loadWidgetPrefs());
   const [updateAvailable, setUpdateAvailable] = useState<UpdateInfo | null>(null);
@@ -94,32 +121,43 @@ function Shell() {
   }, []);
 
   return (
-    <div className="theme-fade relative flex h-full w-full overflow-hidden bg-page">
-      <Sidebar />
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {view === "overview" && <Overview />}
-        {view === "livescan" && <LiveScan />}
-        {view === "vulndb" && <VulnDb />}
-        {view === "assets" && <Assets />}
-        {view === "reports" && <Reports theme={theme} />}
-        {view === "schedules" && <Schedules />}
-        {view === "settings" && <Settings theme={theme} onTheme={setTheme} />}
-      </main>
+    <>
+      <div className="app">
+        <Sidebar />
+        <main className="main">
+          {/* key={view}：换页时整块重挂，页面元素的入场动画才会重播 */}
+          <div className="view" key={view} tabIndex={-1}>
+            {view === "overview" && <Overview />}
+            {view === "livescan" && <LiveScan />}
+            {view === "vulndb" && <VulnDb />}
+            {view === "assets" && <Assets />}
+            {view === "reports" && <Reports />}
+            {view === "schedules" && <Schedules />}
+            {view === "settings" && <Settings />}
+          </div>
+        </main>
+      </div>
+
+      <NewScanDialog />
+      <CommandPalette />
+      <Toasts />
+      <WidgetsLayer prefs={widgetPrefs} />
 
       {updateAvailable ? (
         <button
+          type="button"
+          className="upd"
           onClick={() => { setUpdateAvailable(null); setView("settings"); }}
-          className="fixed bottom-4 right-4 z-50 rounded-md border border-[var(--c-accent-primary)] bg-page px-3 py-2 text-left shadow-lg hover:bg-cardsoft"
           title="打开设置页安装更新"
         >
-          <span className="block font-mono text-[10px] text-ink-3">UPDATE AVAILABLE</span>
-          <span className="block text-[11px] font-semibold text-ink">发现新版本 v{updateAvailable.version} · 点击升级</span>
+          <Icon n="download" s={18} />
+          <span>
+            <b>发现新版本 v{updateAvailable.version}</b>
+            <small>点击到设置页安装</small>
+          </span>
         </button>
       ) : null}
-
-      <NewScanDialog />
-      <WidgetsLayer prefs={widgetPrefs} />
-    </div>
+    </>
   );
 }
 

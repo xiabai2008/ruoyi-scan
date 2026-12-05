@@ -1,23 +1,32 @@
+/**
+ * 总览：判定分布（页面主张）→ 近 7 天 → 优先处理 → 最近任务 / 资产速览 / 定时任务。
+ * 数字全部从 AppCtx 的任务列表派生；发现明细按需从最近几个终态任务拉取。
+ */
 import { useEffect, useMemo, useState } from "react";
-import { KpiCard, SeverityText, VerdictChip } from "../components/ui";
-import { Topbar } from "../components/Topbar";
-import { MixDonut, TrendChart } from "../components/charts";
-import { PlusIcon } from "../components/icons";
+import { Icon } from "../components/icons";
+import { MeiBoard } from "../components/MeiBoard";
+import { ResultDetail } from "../components/ResultDetail";
+import { CmdButton, EmptyState, PageHead, Panel, SchPill, Sev, StatusPill, Tri } from "../components/pop";
 import { useApp } from "../state/AppCtx";
-import { api, fmtClock, sevToUi, type ScanResultItem, type ScanTask, type Verdict } from "../services/backend";
-import type { Severity, Verdict as MockVerdict } from "../data/mock";
+import { api, sevToUi, type ScanResultItem, type ScanTask, type ScheduleJob } from "../services/backend";
+import {
+  dayKey, fingerprintText, fmtDateTime, fmtDay, fmtDur, hostOf, isRunning, modeName, sevRank, shortTarget,
+} from "./util";
+import { useRecentFindings } from "./useFindings";
 
-const todayStr = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+interface TriageGroup {
+  name: string;
+  sev: string;
+  targets: Set<string>;
+  item: ScanResultItem;
+}
 
 export function Overview() {
-  // theme 用于图表配色：写死 "bluewhite" 会让暗夜霓虹下的网格线仍是近白色，
-  // 铺在 #0A0A14 上非常刺眼。
-  const { tasks, online, engine, openDialog, apiBase, theme } = useApp();
+  const { tasks, online, openDialog, setView, selectTask, setCmdOpen } = useApp();
   const [pluginCount, setPluginCount] = useState<number | null>(null);
-  const [query, setQuery] = useState("");
+  const [jobs, setJobs] = useState<ScheduleJob[]>([]);
+  const [detail, setDetail] = useState<ScanResultItem | null>(null);
+  const rows = useRecentFindings(tasks, online);
 
   useEffect(() => {
     if (!online) {
@@ -29,285 +38,414 @@ export function Overview() {
     return () => { alive = false; };
   }, [online]);
 
-  /* KPI：全部由任务列表聚合 */
-  const kpis = useMemo(() => {
-    const targets = new Set(tasks.map((t) => t.target.replace(/\/+$/, ""))).size;
-    const today = tasks.filter((t) => {
-      const d = new Date(t.started_at * 1000);
-      const dd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      return dd === todayStr();
-    }).length;
-    const confirmed = tasks.reduce((s, t) => s + (t.confirmed_count || 0), 0);
-    const safe = tasks.reduce((s, t) => s + (t.safe_count || 0), 0);
-    const unknown = tasks.reduce((s, t) => s + (t.unknown_count || 0), 0);
-    return {
-      targets,
-      today,
-      confirmed,
-      findings: tasks.reduce((s, t) => s + (t.result_count || 0), 0),
-      verdictMix: [
-        { label: "CONFIRMED 已确认", value: confirmed, pct: "" },
-        { label: "SAFE 安全", value: Math.max(0, safe), pct: "" },
-        { label: "UNKNOWN 待定", value: Math.max(0, unknown), pct: "" },
-      ],
-    };
-  }, [tasks]);
-
-  const latest: ScanTask | null = useMemo(
-    () => tasks.find((t) => t.status === "done" || t.status === "running") ?? null,
-    [tasks],
-  );
-
-  // 图表轴标签与分桶共用同一参考时刻，避免两处各自的 “now” 产生边界漂移
-  const chartNow = Date.now();
-
-  return (
-    <div className="flex h-full flex-col">
-      <Topbar
-        title="总览 · OVERVIEW"
-        sub={
-          online
-            ? `ENGINE v${engine?.version ?? "?"} · ${tasks.length} TASKS · LAST ${latest ? latest.task_id.slice(0, 8) : "—"}`
-            : `ENGINE OFFLINE · ${apiBase}`
-        }
-        right={
-          <>
-            <div className="flex h-[34px] w-[220px] items-center gap-2 rounded border border-edge bg-cardsoft px-3">
-              <input
-                id="rs-global-search"
-                aria-label="搜索目标、漏洞名称或 URL"
-                placeholder="搜索目标 / 漏洞 / URL（Ctrl+K）"
-                className="w-full bg-transparent text-[11px] text-ink outline-none placeholder:text-ink-3"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </div>
-            <button
-              onClick={() => openDialog()}
-              className="flex h-[34px] items-center gap-1.5 rounded-sm bg-accent px-3.5 text-[12px] font-semibold text-btntext"
-            >
-              <PlusIcon /> 新建扫描
-            </button>
-          </>
-        }
-      />
-
-      {/* KPI 行 */}
-      <div className="flex gap-3.5 px-6 pt-1">
-        <KpiCard en="TARGETS" value={String(kpis.targets)} delta={online ? "DB: TASKS" : "OFFLINE"} up={online} tone="green" zh="历史扫描目标" />
-        <KpiCard en="SCANS TODAY" value={String(kpis.today)} delta={online ? "+ TODAY" : "—"} up={online} tone="accent" zh="今日任务" />
-        <KpiCard en="CONFIRMED" value={String(kpis.confirmed)} delta={`${kpis.findings} FINDINGS`} up={kpis.confirmed > 0} tone="red" zh="已确认漏洞" alert={kpis.confirmed > 0} />
-        <KpiCard en="PLUGINS" value={pluginCount !== null ? String(pluginCount) : "—"} delta={pluginCount !== null ? "4 PACKAGES" : online ? "LOADING…" : "OFFLINE"} up={null} tone="purple" zh="内置 POC" />
-      </div>
-
-      {/* 图表行 */}
-      <div className="flex gap-3.5 px-6 pt-4" style={{ height: 268 }}>
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5 rounded border bg-card p-3.5" style={{ borderColor: "var(--c-border)" }}>
-          <div className="flex items-center justify-between">
-            <h2 className="text-[12px] font-semibold text-ink">任务分布 / TASK MIX</h2>
-            <div className="flex items-center gap-3.5">
-              <span className="flex items-center gap-1.5 text-[10px] text-ink-2">
-                <i className="h-1.5 w-1.5 rounded-full bg-accent" />运行/待运行
-              </span>
-              <span className="flex items-center gap-1.5 text-[10px] text-ink-2">
-                <i className="h-1.5 w-1.5 rounded-full bg-accent2" />已完成
-              </span>
-            </div>
-          </div>
-          <div className="min-h-0 flex-1">
-            <TrendChart
-              theme={theme}
-              dates={trendDates(chartNow)}
-              found={taskTrend(tasks, "running", chartNow)}
-              total={taskTrend(tasks, "done", chartNow)}
-              foundLabel="RUN"
-              totalLabel="DONE"
-            />
-          </div>
-        </div>
-
-        <div className="flex w-[360px] shrink-0 flex-col gap-2.5 rounded border bg-card p-3.5" style={{ borderColor: "var(--c-border)" }}>
-          <h2 className="text-[12px] font-semibold text-ink">三态判定 / VERDICT MIX</h2>
-          <div className="flex min-h-0 flex-1 items-center gap-4">
-            <div className="h-full w-[170px] shrink-0">
-              <MixDonut theme={theme} data={verdictMixToChart(kpis.verdictMix)} centerValue={String(kpis.findings)} centerLabel="FINDINGS" />
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              {kpis.verdictMix.map((v) => (
-                <div key={v.label} className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10.5px] text-ink-2">{v.label}</span>
-                    <span className="font-mono text-[11px] text-ink">{v.value}</span>
-                  </div>
-                  <div className="h-[6px] overflow-hidden rounded-full bg-cardsoft" style={{ background: "var(--c-zebra)" }}>
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: kpis.findings ? `${Math.max(4, (v.value / Math.max(1, kpis.findings)) * 100)}%` : "0%",
-                        background:
-                          v.label.startsWith("CONFIRMED") ? "var(--c-sem-red)"
-                            : v.label.startsWith("SAFE") ? "var(--c-sem-green)"
-                              : "var(--c-sem-amber)",
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <RecentFindings tasks={tasks} online={online} query={query} />
-    </div>
-  );
-}
-
-function RecentFindings({ tasks, online, query }: { tasks: ScanTask[]; online: boolean; query: string }) {
-  const { setView, selectTask } = useApp();
-  const [rows, setRows] = useState<
-    { sev: Severity; name: string; tag: string; verdict: MockVerdict; time: string; url: string; taskId: string; seq: number; taskFinishedAt: number }[]
-  >([]);
-
   useEffect(() => {
     if (!online) {
-      setRows([]);
+      setJobs([]);
       return;
     }
     let alive = true;
-    // 最多聚合最近 3 个有结果的终态任务（按结束时间倒序，避免列表顺序变化时取到旧任务）
-    const candidates = tasks
-      .filter((t) => t.status === "done" && (t.result_count || 0) > 0)
-      .sort((a, b) => (b.finished_at || 0) - (a.finished_at || 0))
-      .slice(0, 3);
-    Promise.all(
-      candidates.map(async (t) => {
-        let items: ScanResultItem[] = [];
-        try {
-          items = await api.taskResults(t.task_id);
-        } catch {
-          items = [];
-        }
-        return { t, items };
-      }),
-    ).then((groups) => {
-      if (!alive) return;
-      // 显式按「任务结束时间 + 结果序号」倒序：旧实现 flatMap 后 slice(-12).reverse()
-      // 取到的是最旧任务的结果，首行时间反而早于末行（测评 P2-17）。
-      const all = groups
-        .flatMap(({ t, items }) =>
-          items.map((r, seq) => ({
-            sev: sevToUi(r.severity) as Severity,
-            name: r.name || "(unnamed)",
-            tag: r.url ? hostOf(r.url) : t.mode + ":" + t.task_id.slice(0, 4),
-            verdict: (["CONFIRMED", "SAFE", "UNKNOWN"].includes(r.status) ? r.status : "UNKNOWN") as MockVerdict,
-            time: t.finished_at ? fmtClock(t.finished_at) : "",
-            url: r.url,
-            taskId: t.task_id,
-            seq,
-            taskFinishedAt: t.finished_at || t.started_at,
-          })),
-        )
-        .sort((a, b) => b.taskFinishedAt - a.taskFinishedAt || b.seq - a.seq)
-        .slice(0, 12);
-      setRows(all);
-    });
+    api.listSchedules().then((list) => { if (alive) setJobs(list); }).catch(() => { if (alive) setJobs([]); });
     return () => { alive = false; };
-  }, [tasks, online]);
+  }, [online]);
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) =>
-      [r.name, r.url, r.tag, r.taskId].some((v) => (v || "").toLowerCase().includes(q)),
-    );
-  }, [rows, query]);
+  const totals = useMemo(() => {
+    let c = 0;
+    let s = 0;
+    let u = 0;
+    for (const t of tasks) {
+      c += t.confirmed_count || 0;
+      s += t.safe_count || 0;
+      u += t.unknown_count || 0;
+    }
+    return { c, s, u, all: c + s + u };
+  }, [tasks]);
+
+  const assets = useMemo(() => {
+    const hosts = new Set<string>();
+    const identified = new Map<string, boolean>();
+    for (const t of tasks) {
+      const key = t.target.replace(/\/+$/, "");
+      hosts.add(hostOf(t.target));
+      identified.set(key, (identified.get(key) || false) || !!fingerprintText(t));
+    }
+    return {
+      targets: identified.size,
+      hosts: hosts.size,
+      identified: [...identified.values()].filter(Boolean).length,
+    };
+  }, [tasks]);
+
+  // 近 7 天：按任务结束时间（没有就用开始时间）归到本地自然日
+  const week = useMemo(() => {
+    const base = new Date();
+    base.setHours(0, 0, 0, 0);
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const ts = Math.floor((base.getTime() - (6 - i) * 86400000) / 1000);
+      return { key: dayKey(ts), label: fmtDay(ts), c: 0, s: 0, u: 0 };
+    });
+    const idx = new Map(days.map((d, i) => [d.key, i]));
+    for (const t of tasks) {
+      const ts = t.finished_at || t.started_at;
+      if (!ts) continue;
+      const i = idx.get(dayKey(ts));
+      if (i === undefined) continue;
+      days[i].c += t.confirmed_count || 0;
+      days[i].s += t.safe_count || 0;
+      days[i].u += t.unknown_count || 0;
+    }
+    return days;
+  }, [tasks]);
+  const weekMax = Math.max(1, ...week.map((d) => d.c + d.s + d.u));
+
+  // 优先处理：命中项按漏洞名聚合，严重度高的排前面，同级看影响面
+  const triage = useMemo(() => {
+    const map = new Map<string, TriageGroup>();
+    for (const r of rows) {
+      if (r.item.status !== "CONFIRMED") continue;
+      const name = r.item.name || "（未命名）";
+      const host = hostOf(r.item.url || r.taskTarget);
+      const cur = map.get(name);
+      if (!cur) {
+        map.set(name, { name, sev: r.item.severity, targets: new Set([host]), item: r.item });
+        continue;
+      }
+      cur.targets.add(host);
+      if (sevRank(r.item.severity) < sevRank(cur.sev)) {
+        cur.sev = r.item.severity;
+        cur.item = r.item;
+      }
+    }
+    return [...map.values()]
+      .sort((a, b) => sevRank(a.sev) - sevRank(b.sev) || b.targets.size - a.targets.size)
+      .slice(0, 5);
+  }, [rows]);
+
+  const latest = tasks.find((t) => t.status === "done" || t.status === "running") ?? tasks[0] ?? null;
+  const running = tasks.filter((t) => t.status === "running").length;
+  const segs = [
+    { cls: "c", n: totals.c, label: "CONFIRMED" },
+    { cls: "s", n: totals.s, label: "SAFE" },
+    { cls: "u", n: totals.u, label: "UNKNOWN" },
+  ].filter((x) => x.n > 0);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col px-6 pb-5 pt-4">
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded border bg-card" style={{ borderColor: "var(--c-border)" }}>
-        <div className="flex items-center justify-between px-3.5 py-3">
-          <h2 className="text-[12px] font-semibold text-ink">最新发现 / RECENT FINDINGS</h2>
-          <span className="font-mono text-[10px] text-ink-3">
-            {query.trim() ? `${visible.length} / ${rows.length} MATCH` : rows.length > 0 ? `${rows.length} ROWS` : online ? "无结果" : "后端离线"}
-          </span>
-        </div>
-        <div className="flex items-center gap-2 bg-cardsoft px-3.5 py-1.5">
-          {["严重度", "漏洞名称", "触发 URL / 任务", "三态判定", "时间"].map((h, i) => (
-            <span key={h} className={i === 1 ? "flex-1 text-[10px] text-ink-3" : `${colW[i]} text-[10px] text-ink-3`}>
-              {h}
-            </span>
-          ))}
-        </div>
-        <div className="thin-scroll min-h-0 flex-1 overflow-auto">
-          {visible.length === 0 ? (
-            <div className="flex h-full items-center justify-center">
-              <span className="font-mono text-[11px] text-ink-3">
-                {!online
-                  ? "引擎离线 —— 无法加载结果"
-                  : query.trim()
-                    ? `没有匹配“${query.trim()}”的发现`
-                    : "暂无扫描结果 —— 发起一次扫描后这里会实时出现发现项"}
+    <>
+      <PageHead
+        eyebrow="OVERVIEW · 总览"
+        title={<>今天扫得<mark>怎么样</mark></>}
+        sub={
+          online ? (
+            <>
+              {tasks.length} 个任务 · {assets.targets} 个目标 ·{" "}
+              {pluginCount === null ? "插件加载中…" : pluginCount + " 个 POC 插件在线"}
+              {running > 0 ? <> · <b>{running} 个正在跑</b></> : null}
+            </>
+          ) : (
+            "引擎离线 —— 任务与插件都读不到，先到设置页检查后端"
+          )
+        }
+      >
+        <CmdButton onClick={() => setCmdOpen(true)} />
+        <button type="button" className="btn btn-primary" onClick={() => openDialog()}>
+          <Icon n="plus" s={16} />
+          新建扫描
+          <kbd>Ctrl N</kbd>
+        </button>
+      </PageHead>
+
+      <div className="g g-hero">
+        <section className="pn hero">
+          <div className="eyebrow">判定结果 · 累计</div>
+          {totals.all > 0 ? (
+            <>
+              <p className="thesis">
+                {totals.all} 条发现里，<em>{totals.c}</em> 条要修
+              </p>
+              <p className="lede">
+                另有 <b>{totals.u}</b> 条待定（证据不足，需人工复核），<b>{totals.s}</b> 条已判安全。
+                <b>先看可利用性，再看数量。</b>
+              </p>
+              <div
+                className="vbar"
+                role="img"
+                aria-label={"命中 " + totals.c + " 条，安全 " + totals.s + " 条，待定 " + totals.u + " 条"}
+              >
+                {segs.map((x) => (
+                  <div
+                    key={x.cls}
+                    className={"seg " + x.cls}
+                    style={{ flexGrow: x.n }}
+                    title={x.label + " " + x.n + " 条"}
+                  >
+                    <b>{x.n}</b>
+                    {(x.n / totals.all) * 100 > 13 ? <span>{x.label}</span> : null}
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="thesis">还没有判定结果</p>
+              <p className="lede">
+                发起一次扫描后，这里会给出命中 / 待定 / 安全的分布。<b>先看可利用性，再看数量。</b>
+              </p>
+            </>
+          )}
+          <div className="vlegend">
+            <div className="item">
+              <b>{totals.c}</b>
+              <span>
+                <strong>命中 CONFIRMED</strong>有响应证据，可直接复现
               </span>
             </div>
-          ) : (
-            visible.map((f, i) => (
-              <button
-                key={`${f.taskId}-${f.name}-${i}`}
-                onClick={() => {
-                  selectTask(f.taskId);
-                  setView("livescan");
-                }}
-                className={`flex w-full items-center gap-2 px-3.5 py-2 text-left hover:bg-cardsoft ${i % 2 === 1 ? "bg-zebra" : ""}`}
-                title="查看该任务的结果详情"
-              >
-                <span className="w-[84px]"><SeverityText s={f.sev} /></span>
-                <span className="flex-1 truncate text-[11.5px] text-ink" title={f.url || f.name}>{f.name}</span>
-                <span className="w-[200px] truncate font-mono text-[10.5px] text-ink-2">{f.tag}</span>
-                <span className="w-[108px]"><VerdictChip v={f.verdict} /></span>
-                <span className="w-[96px] font-mono text-[10.5px] text-ink-3">{f.time}</span>
+            <div className="item">
+              <b>{totals.u}</b>
+              <span>
+                <strong>待定 UNKNOWN</strong>证据不足，需人工复核
+              </span>
+            </div>
+            <div className="item">
+              <b>{totals.s}</b>
+              <span>
+                <strong>安全 SAFE</strong>未受影响，不必处理
+              </span>
+            </div>
+          </div>
+          <div className="hero-foot">
+            {latest ? (
+              <>
+                <span className="mono">
+                  最近一次 · {fmtDateTime(latest.started_at)} · {shortTarget(latest.target)} · 命中{" "}
+                  {latest.confirmed_count || 0} / 待定 {latest.unknown_count || 0}
+                </span>
+                <span className="grow" />
+                <button
+                  type="button"
+                  className="tbtn"
+                  onClick={() => {
+                    selectTask(latest.task_id);
+                    setView("livescan");
+                  }}
+                >
+                  查看现场
+                  <Icon n="chev" s={14} />
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="mono">还没有任务</span>
+                <span className="grow" />
+                <button type="button" className="tbtn" onClick={() => openDialog()}>
+                  新建扫描
+                  <Icon n="chev" s={14} />
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+        <MeiBoard />
+      </div>
+
+      <div className="g g-2 mt">
+        <Panel
+          className="fill"
+          title="近 7 天判定"
+          en="WEEK"
+          right={
+            <span className="legend">
+              <span><i className="c" />命中</span>
+              <span><i className="u" />待定</span>
+              <span><i className="s" />安全</span>
+            </span>
+          }
+        >
+          <div className="week">
+            {week.map((d, i) => {
+              const sum = d.c + d.s + d.u;
+              const h = (n: number) => (sum ? (n / sum) * 100 : 0);
+              return (
+                <div
+                  key={d.key}
+                  className={i === week.length - 1 ? "d today" : "d"}
+                  title={d.label + " · 命中 " + d.c + " / 安全 " + d.s + " / 待定 " + d.u}
+                >
+                  <div className="bar" style={{ height: Math.max(5, (sum / weekMax) * 84) + "%" }}>
+                    <i className="c" style={{ height: h(d.c) + "%" }} />
+                    <i className="s" style={{ height: h(d.s) + "%" }} />
+                    <i className="u" style={{ height: h(d.u) + "%" }} />
+                  </div>
+                  <span>{d.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+        <Panel
+          title="优先处理"
+          en="TRIAGE"
+          right={
+            <button type="button" className="tbtn" onClick={() => setView("livescan")}>
+              全部结果
+              <Icon n="chev" s={14} />
+            </button>
+          }
+        >
+          <div className="rows">
+            {triage.length === 0 ? (
+              <EmptyState
+                icon="check"
+                title={online ? "没有需要修的" : "读不到结果"}
+                text={online ? "最近的任务里没有命中项" : "引擎离线，无法加载发现明细"}
+              />
+            ) : (
+              triage.map((g, i) => (
+                <button key={g.name} type="button" className="triage" onClick={() => setDetail(g.item)}>
+                  <span className="rk">{i + 1}</span>
+                  <span className="tx">
+                    <b>{g.name}</b>
+                    <small>{shortTarget(g.item.url)}</small>
+                  </span>
+                  <Sev s={sevToUi(g.sev)} />
+                  <span className="ct">{g.targets.size} 个目标</span>
+                </button>
+              ))
+            )}
+          </div>
+        </Panel>
+      </div>
+
+      <div className="g g-side mt">
+        <Panel title="最近任务" en="TASKS" flush>
+          <TasksTable tasks={tasks.slice(0, 8)} />
+        </Panel>
+        <div className="stack">
+          <Panel title="资产速览" en="ASSETS">
+            <div className="stats">
+              <div className="stat">
+                <em>TARGETS</em>
+                <b>{assets.targets}</b>
+                <span>个目标</span>
+              </div>
+              <div className="stat">
+                <em>HOSTS</em>
+                <b>{assets.hosts}</b>
+                <span>去重主机</span>
+              </div>
+              <div className="stat">
+                <em>FINGERPRINT</em>
+                <b>{assets.identified}</b>
+                <span>已识别指纹</span>
+              </div>
+              <div className="stat">
+                <em>CONFIRMED</em>
+                <b>{totals.c}</b>
+                <span>累计命中</span>
+              </div>
+            </div>
+          </Panel>
+          <Panel
+            title="定时任务"
+            en="CRON"
+            right={
+              <button type="button" className="tbtn" onClick={() => setView("schedules")}>
+                管理
+                <Icon n="chev" s={14} />
               </button>
-            ))
-          )}
+            }
+          >
+            {jobs.length === 0 ? (
+              <EmptyState
+                icon="schedules"
+                title="还没有定时计划"
+                text={online ? "到定时任务页新建一个" : "引擎离线"}
+              />
+            ) : (
+              jobs.slice(0, 4).map((j) => (
+                <div className="mini" key={j.job_id}>
+                  <div>
+                    <b>{shortTarget(j.target)}</b>
+                    <small>
+                      {modeName(j.mode)} · {j.cron}
+                    </small>
+                  </div>
+                  <span className="r">
+                    <SchPill state={j.paused ? "paused" : j.degraded ? "degraded" : "active"} />
+                    <small>上次 {fmtDateTime(j.last_run_at)}</small>
+                  </span>
+                </div>
+              ))
+            )}
+          </Panel>
         </div>
-      </section>
-    </div>
+      </div>
+
+      {detail ? <ResultDetail item={detail} onClose={() => setDetail(null)} /> : null}
+    </>
   );
 }
 
-/* ---------- 图表辅助（空数据时输出静态演示波形，避免 ECharts 空白突兀） ---------- */
-function trendDates(now: number) {
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(now - (6 - i) * 86400000);
-    return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  });
+function taskLabel(t: ScanTask): string {
+  const fp = fingerprintText(t);
+  if (fp) return fp;
+  return isRunning(t) ? "识别中…" : "未识别指纹";
 }
 
-function taskTrend(tasks: ScanTask[], wanted: "running" | "done", now: number) {
-  const out: number[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const from = now - (i + 1) * 86400000;
-    const to = now - i * 86400000;
-    out.push(tasks.filter((t) => {
-      const s = t.started_at * 1000;
-      const match = wanted === "running" ? (t.status === "running" || t.status === "pending") : t.status === "done";
-      return match && s >= from && s < to;
-    }).length);
+/** 最近任务表：整行可点（鼠标 / Enter / 空格），进入扫描现场 */
+function TasksTable({ tasks }: { tasks: ScanTask[] }) {
+  const { setView, selectTask } = useApp();
+  if (tasks.length === 0) {
+    return <EmptyState icon="scan" title="还没有任务" text="点右上角「新建扫描」开始第一轮" />;
   }
-  // 数据不足时叠加演示基线，保证图表可读
-  return out.map((n, i) => n + (tasks.length > 0 ? 0 : [2, 3, 2, 5, 4, 6, 3][i] || 0));
+  const open = (t: ScanTask) => {
+    selectTask(t.task_id);
+    setView("livescan");
+  };
+  return (
+    <div className="tbl-wrap">
+      <table className="tbl">
+        <thead>
+          <tr>
+            <th>目标</th>
+            <th>模式</th>
+            <th>判定 命中 / 安全 / 待定</th>
+            <th>耗时</th>
+            <th>时间</th>
+            <th>状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tasks.map((t) => (
+            <tr
+              key={t.task_id}
+              data-act="open-task"
+              tabIndex={0}
+              onClick={() => open(t)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  open(t);
+                }
+              }}
+            >
+              <td>
+                <div className="name">{shortTarget(t.target)}</div>
+                <div className="url">
+                  #{t.task_id.slice(0, 8)} · {taskLabel(t)}
+                </div>
+              </td>
+              <td className="nw">{modeName(t.mode)}</td>
+              <td>
+                <Tri c={t.confirmed_count || 0} s={t.safe_count || 0} u={t.unknown_count || 0} />
+              </td>
+              <td className="num">{fmtDur(t.duration)}</td>
+              <td className="num muted">{fmtDateTime(t.started_at)}</td>
+              <td>
+                <StatusPill status={t.status} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
-
-function verdictMixToChart(mix: { label: string; value: number; pct: string }[]) {
-  return mix.map((m) => ({ label: m.label, value: m.value, pct: m.value ? `${Math.round((m.value / Math.max(1, mix.reduce((s, x) => s + x.value, 0))) * 100)}%` : "0%" }));
-}
-
-function hostOf(url: string) {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url.length > 40 ? url.slice(0, 40) + "…" : url;
-  }
-}
-
-const colW: Record<number, string> = { 0: "w-[84px]", 2: "w-[200px]", 3: "w-[108px]", 4: "w-[96px]" };

@@ -12,6 +12,8 @@ const POLL_MS = 2500;
 export interface ScanDialogPreset {
   plugins?: string[];
   mode?: ScanMode;
+  /** 预填目标（资产页 / 定时任务页「用同样参数扫一次」） */
+  target?: string;
 }
 
 interface AppCtx {
@@ -38,6 +40,10 @@ interface AppCtx {
   dismissed: Set<string>;
   /** 关闭任务栏标签：无法删除后端记录，做隐藏处理 */
   dismissTask: (id: string) => void;
+
+  /* 命令面板 */
+  cmdOpen: boolean;
+  setCmdOpen: (v: boolean | ((open: boolean) => boolean)) => void;
 
   /* 新建扫描 */
   dialogOpen: boolean;
@@ -71,6 +77,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [lastError, setLastError] = useState("");
   const [tasks, setTasks] = useState<ScanTask[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogPreset, setDialogPreset] = useState<ScanDialogPreset | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -213,6 +220,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     theme, setTheme, customRev, view, setView,
     online, apiBase, engine, lastError, refreshHealth,
     tasks, refreshing, refreshTasks, dismissed, dismissTask,
+    cmdOpen, setCmdOpen,
     dialogOpen,
     dialogPreset,
     openDialog: (preset?: ScanDialogPreset) => {

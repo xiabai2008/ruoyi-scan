@@ -1,25 +1,15 @@
+/**
+ * 新建扫描弹窗（描边波普 Modal）：目标 → 模式 → 引擎参数 → 报告格式 → 插件子集。
+ * 提交逻辑与校验口径不变；格式按钮的无障碍名仍是后端格式名（json / html …），大写只靠 CSS。
+ */
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../state/AppCtx";
-import { api, MODE_LABEL, type PluginMeta, type ScanMode, type ScanSubmitPayload } from "../services/backend";
+import { api, type PluginMeta, type ScanMode, type ScanSubmitPayload } from "../services/backend";
 import { validateTarget } from "../services/target";
-import { Toggle } from "./ui";
+import { Icon } from "./icons";
+import { Modal, OptRow } from "./pop";
+import { MODE_INFO, MODE_KEYS } from "../views/util";
 
-const inputCls =
-  "h-[30px] w-full rounded-sm border border-edge bg-cardsoft px-2.5 font-mono text-[11px] text-ink outline-none placeholder:text-ink-3 focus:border-[var(--c-accent-primary)]";
-
-function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-[10px] text-ink-2">
-        {label}
-        {hint ? <span className="ml-1 text-ink-3">· {hint}</span> : null}
-      </span>
-      {children}
-    </label>
-  );
-}
-
-const MODES: ScanMode[] = ["u", "p", "m", "l"];
 const REPORT_FORMATS = ["html", "json", "csv", "pdf", "docx", "xlsx"] as const;
 
 export function NewScanDialog() {
@@ -46,11 +36,11 @@ export function NewScanDialog() {
   const [probeMsg, setProbeMsg] = useState("");
   const [probeOk, setProbeOk] = useState<boolean | null>(null);
 
-  // 每次打开：清空目标/错误，恢复默认模式；VulnDb 可预置插件子集。
+  // 每次打开：清空目标/错误，恢复默认模式；漏洞库 / 资产页 / 定时任务页可预置插件、模式与目标。
   // 旧实现会记住上次的爆破模式但清空目标，重开后很容易误用旧模式（测评 P2-23）。
   useEffect(() => {
     if (!dialogOpen) return;
-    setTarget("");
+    setTarget(dialogPreset?.target ?? "");
     setErr("");
     setNote("");
     setProbeMsg("");
@@ -69,8 +59,19 @@ export function NewScanDialog() {
   // 提交重入保护：disabled 只挡点击，Ctrl+Enter 会直接调 doSubmit（且 state 更新是异步的）。
   // 必须位于提前 return 之前：Hooks 数量不得随 dialogOpen 变化，否则触发 React #310。
   const busyRef = useRef(false);
-
-  if (!dialogOpen) return null;
+  // Ctrl + Enter 提交（Esc 由 Modal 的焦点陷阱处理）
+  const submitRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!dialogOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        submitRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dialogOpen]);
 
   const toggleFormat = (f: string) => {
     const next = new Set(formats);
@@ -89,7 +90,6 @@ export function NewScanDialog() {
     setPicked(next);
   };
 
-  // 提交重入保护：disabled 只挡点击，Ctrl+Enter 会直接调 doSubmit（且 state 更新是异步的）
   const doSubmit = async () => {
     if (busyRef.current || submitting) return;
     if (!online) {
@@ -107,7 +107,7 @@ export function NewScanDialog() {
     const portTokens = ports.split(",").map((p) => p.trim()).filter(Boolean);
     const badPorts = portTokens.filter((p) => !/^\d+$/.test(p) || Number(p) < 1 || Number(p) > 65535);
     if (badPorts.length > 0) {
-      setErr(`端口格式无效（1-65535，逗号分隔）：${badPorts.join(", ")}`);
+      setErr("端口格式无效（1-65535，逗号分隔）：" + badPorts.join(", "));
       return;
     }
     const proxyUrl = proxy.trim();
@@ -148,6 +148,9 @@ export function NewScanDialog() {
       busyRef.current = false;
     }
   };
+  submitRef.current = () => {
+    void doSubmit();
+  };
 
   const doProbe = async () => {
     const check = validateTarget(target);
@@ -167,11 +170,7 @@ export function NewScanDialog() {
     try {
       const r = await api.probe(check.url);
       setProbeOk(r.ok);
-      setProbeMsg(
-        r.ok
-          ? `目标可达（${r.elapsed_ms}ms）`
-          : `不可达（${r.stage.toUpperCase()}）：${r.reason}`,
-      );
+      setProbeMsg(r.ok ? "目标可达（" + r.elapsed_ms + "ms）" : "不可达（" + r.stage.toUpperCase() + "）：" + r.reason);
     } catch (e) {
       setProbeOk(false);
       setProbeMsg(e instanceof Error ? e.message : String(e));
@@ -180,236 +179,218 @@ export function NewScanDialog() {
     }
   };
 
-  const field = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") closeDialog();
-    if (e.key === "Enter" && e.ctrlKey) doSubmit();
-  };
+  if (!dialogOpen) return null;
 
   return (
-    <div className="absolute inset-0 z-40 flex items-center justify-center" onKeyDown={field}>
-      {/* 遮罩 */}
-      <div className="absolute inset-0 bg-black/60" onClick={closeDialog} />
-      <div
-        className="relative flex max-h-[92%] w-[640px] flex-col gap-3.5 overflow-auto rounded-lg border bg-card p-5 shadow-2xl thin-scroll"
-        style={{ borderColor: "var(--c-border)", background: "var(--c-bg-page)" }}
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="text-[13px] font-semibold text-ink">
-            新建扫描 · <span className="font-mono text-accent">NEW SCAN</span>
-          </h2>
-          <button onClick={closeDialog} className="font-mono text-[12px] text-ink-3 hover:text-ink">
-            ✕
+    <Modal
+      title="新建扫描"
+      sub="先选目标，再选模式；证据会随任务一起存档。"
+      onClose={closeDialog}
+      width={720}
+      footer={
+        <>
+          <span className="hint">
+            <Icon n="cmd" s={14} />
+            Ctrl + Enter 提交
+          </span>
+          <span className="grow" />
+          <button type="button" className="btn" onClick={closeDialog}>
+            取消
           </button>
-        </div>
-
-        {/* 目标 */}
-        <Field label="扫描目标" hint="http(s)://host:port/">
-          <div className="flex gap-2">
-            <input
-              autoFocus
-              className={inputCls}
-              placeholder="https://demo.example.com/"
-              value={target}
-              onChange={(e) => {
-                setTarget(e.target.value);
-                setErr("");
-                setProbeMsg("");
-                setProbeOk(null);
-              }}
-              spellCheck={false}
-            />
-            <button
-              onClick={doProbe}
-              disabled={probing || !online}
-              className="h-[30px] shrink-0 rounded-sm border border-edge px-2.5 font-mono text-[10px] text-ink-2 hover:bg-cardsoft disabled:opacity-50"
-              title="扫描前检查目标 TCP/HTTP 是否可达"
-            >
-              {probing ? "检查中…" : "连通性"}
-            </button>
-          </div>
-        </Field>
-        {note ? <div className="font-mono text-[9.5px] text-ink-3">{note}</div> : null}
-        {probeMsg ? (
-          <div
-            className="font-mono text-[9.5px]"
-            style={{ color: probeOk === true ? "var(--c-sem-green)" : probeOk === false ? "var(--c-sem-red)" : "var(--c-text-muted)" }}
-          >
-            {probeMsg}
-          </div>
-        ) : null}
-
-        {/* 模式 + CMS */}
-        <div className="flex flex-col gap-1">
-          <span className="text-[10px] text-ink-2">扫描模式</span>
-          <div className="grid grid-cols-4 gap-2">
-            {MODES.map((m) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                className="h-[30px] rounded-sm border font-mono text-[10.5px] transition-colors"
-                style={{
-                  borderColor: mode === m ? "var(--c-accent-primary)" : "var(--c-border)",
-                  background: mode === m ? "var(--c-bubble-bg)" : "var(--c-card-soft)",
-                  color: mode === m ? "var(--c-accent-primary)" : "var(--c-text-secondary)",
-                }}
-              >
-                {MODE_LABEL[m]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="CMS 指定" hint="留空自动识别">
-            <select className={inputCls} value={cms} onChange={(e) => setCms(e.target.value as never)}>
-              <option value="">自动识别</option>
-              <option value="ruoyi">ruoyi</option>
-              <option value="spring">spring</option>
-            </select>
-          </Field>
-          <Field label="口令字典">
-            <select className={inputCls} value={passLevel} onChange={(e) => setPassLevel(e.target.value as never)}>
-              <option value="top100">top100</option>
-              <option value="top1000">top1000</option>
-              <option value="full">full</option>
-            </select>
-          </Field>
-        </div>
-
-        {/* 引擎参数 */}
-        <div className="grid grid-cols-3 gap-2.5">
-          <Field label="线程" hint="1-50">
-            <input type="number" min={1} max={50} className={inputCls} value={threads} onChange={(e) => setThreads(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
-          </Field>
-          <Field label="限速 RPS" hint="0=不限">
-            <input type="number" min={0} className={inputCls} value={rate} onChange={(e) => setRate(Math.max(0, Number(e.target.value) || 0))} />
-          </Field>
-          <Field label="超时 s">
-            <input type="number" min={1} max={120} className={inputCls} value={timeout} onChange={(e) => setTimeoutV(Math.max(1, Math.min(120, Number(e.target.value) || 10)))} />
-          </Field>
-        </div>
-
-        {/* 高级选项 */}
-        <div className="flex items-center gap-5">
-          <label className="flex items-center gap-2 text-[11px] text-ink">
-            <Toggle on={portscan} onChange={setPortscan} /> 端口预扫描
-          </label>
-          <label className="flex items-center gap-2 text-[11px] text-ink">
-            <Toggle on={!noDedup} onChange={(v) => setNoDedup(!v)} /> 结果去重
-          </label>
-          <label className="flex flex-1 items-center gap-2">
-            <span className="text-[11px] text-ink">WAF 绕过</span>
-            <select className="h-[26px] flex-1 rounded-sm border border-edge bg-cardsoft px-2 font-mono text-[10.5px] text-ink outline-none" value={bypassWaf} onChange={(e) => setBypassWaf(e.target.value as never)}>
-              <option value="auto">auto 自动</option>
-              <option value="on">on 强制</option>
-              <option value="off">off 禁用</option>
-            </select>
-          </label>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="自定义端口" hint="逗号分隔，留空用默认">
-            <input className={inputCls} placeholder="80,443,8080" value={ports} onChange={(e) => setPorts(e.target.value)} spellCheck={false} />
-          </Field>
-          <Field label="代理（可选）" hint="http://127.0.0.1:7890">
-            <input className={inputCls} placeholder="留空=直连" value={proxy} onChange={(e) => setProxy(e.target.value)} spellCheck={false} />
-          </Field>
-        </div>
-
-        {/* 报告格式 */}
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[10px] text-ink-2">报告格式 · 至少选一个（PDF/DOCX/XLSX 需后端依赖）</span>
-          <div className="flex gap-1.5">
-            {REPORT_FORMATS.map((f) => {
-              const on = formats.has(f);
-              return (
-                <button
-                  key={f}
-                  onClick={() => toggleFormat(f)}
-                  className="h-[26px] rounded-sm border px-2.5 font-mono text-[10px] uppercase transition-colors"
-                  style={{
-                    borderColor: on ? "var(--c-accent-primary)" : "var(--c-border)",
-                    background: on ? "var(--c-bubble-bg)" : "var(--c-card-soft)",
-                    color: on ? "var(--c-accent-primary)" : "var(--c-text-muted)",
-                  }}
-                >
-                  {f}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 插件选择 */}
-        <div className="flex flex-col gap-1.5">
+          <button type="button" className="btn btn-primary" onClick={doSubmit} disabled={submitting || !online}>
+            <Icon n="play" s={16} />
+            {!online ? "引擎离线" : submitting ? "提交中…" : "开始扫描"}
+          </button>
+        </>
+      }
+    >
+      <div className="field">
+        <label htmlFor="ns-target">目标地址</label>
+        <div className="inline">
+          <input
+            id="ns-target"
+            className="input"
+            placeholder="https://demo.example.com/"
+            value={target}
+            onChange={(e) => {
+              setTarget(e.target.value);
+              setErr("");
+              setProbeMsg("");
+              setProbeOk(null);
+            }}
+            autoComplete="off"
+            spellCheck={false}
+            autoFocus
+          />
           <button
-            onClick={() => setShowPlugins(!showPlugins)}
-            className="flex items-center justify-between text-[10px] text-ink-2"
+            type="button"
+            className="btn btn-sm"
+            onClick={doProbe}
+            disabled={probing || !online}
+            title="扫描前检查目标 TCP/HTTP 是否可达"
           >
-            <span>
-              插件选择 · {picked.size === 0 ? "全部插件" : `已选 ${picked.size} / ${plugins.length}`}
-            </span>
-            <span className="font-mono text-accent">{showPlugins ? "收起 ▲" : "展开 ▼"}</span>
+            {probing ? "检查中…" : "连通性"}
           </button>
-          {showPlugins ? (
-            <div className="thin-scroll flex max-h-[150px] flex-wrap gap-1.5 overflow-auto rounded border border-edge bg-cardsoft p-2.5">
-              {plugins.length === 0 ? (
-                <span className="font-mono text-[10px] text-ink-3">{online ? "插件加载中…" : "引擎离线，无法加载插件列表"}</span>
-              ) : (
-                <>
-                  {picked.size > 0 ? (
-                    <button
-                      onClick={() => setPicked(new Set())}
-                      className="h-[22px] rounded-sm border border-edge-ghost px-2 font-mono text-[9.5px] text-ink-3 hover:text-ink"
-                    >
-                      ✕ 清空（用全部）
-                    </button>
-                  ) : null}
-                  {plugins.map((p) => {
-                    const on = picked.has(p.name);
-                    return (
-                      <button
-                        key={p.name}
-                        onClick={() => togglePlugin(p.name)}
-                        className="h-[22px] max-w-[240px] truncate rounded-sm border px-2 font-mono text-[9.5px] transition-colors"
-                        style={{
-                          borderColor: on ? "var(--c-accent-primary)" : "var(--c-border)",
-                          background: on ? "var(--c-bubble-bg)" : "var(--c-card)",
-                          color: on ? "var(--c-accent-primary)" : "var(--c-text-secondary)",
-                        }}
-                        title={`${p.name} · ${p.severity}${p.cve ? " · " + p.cve : ""}`}
-                      >
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                </>
-              )}
-            </div>
-          ) : null}
         </div>
+        <p className="hint">支持 http / https；没写协议会自动补 http://</p>
+        {note ? <p className="hint">{note}</p> : null}
+        {probeMsg ? <p className={probeOk === false ? "err" : "hint"}>{probeMsg}</p> : null}
+        {err ? (
+          <p className="err" role="alert">
+            <Icon n="alert" s={14} />
+            {err}
+          </p>
+        ) : null}
+      </div>
 
-        {err ? <div className="font-mono text-[10.5px] text-red">{err}</div> : null}
-
-        <div className="flex items-center justify-between border-t pt-3.5" style={{ borderColor: "var(--c-border)" }}>
-          <span className="font-mono text-[9.5px] text-ink-3">Ctrl+Enter 提交 · Esc 关闭</span>
-          <div className="flex gap-2.5">
-            <button
-              onClick={closeDialog}
-              className="h-[34px] rounded-sm border border-edge px-4 text-[12px] text-ink-2 hover:bg-cardsoft"
-            >
-              取消
+      <div className="field">
+        <span className="lb">扫描模式</span>
+        <div className="modes" role="group" aria-label="扫描模式">
+          {MODE_KEYS.map((m) => (
+            <button key={m} type="button" className="mode" aria-pressed={mode === m} onClick={() => setMode(m)}>
+              <b>{MODE_INFO[m].name}</b>
+              <span>{MODE_INFO[m].desc}</span>
             </button>
-            <button
-              onClick={doSubmit}
-              disabled={submitting || !online}
-              className="flex h-[34px] items-center gap-2 rounded-sm bg-accent px-4 text-[12px] font-semibold text-btntext disabled:opacity-50"
-            >
-              {!online ? "引擎离线" : submitting ? <span className="font-mono text-[11px]">提交中…</span> : "开始扫描"}
-            </button>
-          </div>
+          ))}
         </div>
       </div>
-    </div>
+
+      <div className="row3">
+        <div className="field">
+          <label htmlFor="ns-cms">CMS 指定</label>
+          <select id="ns-cms" className="select" value={cms} onChange={(e) => setCms(e.target.value as "" | "ruoyi" | "spring")}>
+            <option value="">自动识别</option>
+            <option value="ruoyi">ruoyi</option>
+            <option value="spring">spring</option>
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="ns-pass">口令字典</label>
+          <select id="ns-pass" className="select" value={passLevel} onChange={(e) => setPassLevel(e.target.value as "top100" | "top1000" | "full")}>
+            <option value="top100">top100</option>
+            <option value="top1000">top1000</option>
+            <option value="full">full</option>
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="ns-waf">WAF 绕过</label>
+          <select id="ns-waf" className="select" value={bypassWaf} onChange={(e) => setBypassWaf(e.target.value as "auto" | "on" | "off")}>
+            <option value="auto">auto 自动</option>
+            <option value="on">on 强制</option>
+            <option value="off">off 禁用</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="row3">
+        <div className="field">
+          <label htmlFor="ns-threads">线程（1-50）</label>
+          <input
+            id="ns-threads"
+            type="number"
+            min={1}
+            max={50}
+            className="input"
+            value={threads}
+            onChange={(e) => setThreads(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="ns-rate">限速 RPS（0 = 不限）</label>
+          <input
+            id="ns-rate"
+            type="number"
+            min={0}
+            className="input"
+            value={rate}
+            onChange={(e) => setRate(Math.max(0, Number(e.target.value) || 0))}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="ns-timeout">超时（秒）</label>
+          <input
+            id="ns-timeout"
+            type="number"
+            min={1}
+            max={120}
+            className="input"
+            value={timeout}
+            onChange={(e) => setTimeoutV(Math.max(1, Math.min(120, Number(e.target.value) || 10)))}
+          />
+        </div>
+      </div>
+
+      <div className="row2">
+        <div className="field">
+          <label htmlFor="ns-ports">自定义端口</label>
+          <input
+            id="ns-ports"
+            className="input"
+            placeholder="80,443,8080（留空用默认）"
+            value={ports}
+            onChange={(e) => setPorts(e.target.value)}
+            spellCheck={false}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="ns-proxy">代理（可选）</label>
+          <input
+            id="ns-proxy"
+            className="input"
+            placeholder="http://127.0.0.1:7890（留空直连）"
+            value={proxy}
+            onChange={(e) => setProxy(e.target.value)}
+            spellCheck={false}
+          />
+        </div>
+      </div>
+
+      <OptRow label="端口预扫描" desc="扫描前先探测开放端口" on={portscan} onChange={setPortscan} />
+      <OptRow label="结果去重" desc="相同插件与路径只保留一条" on={!noDedup} onChange={(v) => setNoDedup(!v)} />
+
+      <div className="field">
+        <span className="lb">报告格式 · 至少选一个（PDF / DOCX / XLSX 需后端依赖）</span>
+        <div className="fmt">
+          {REPORT_FORMATS.map((f) => (
+            <button key={f} type="button" aria-pressed={formats.has(f)} onClick={() => toggleFormat(f)}>
+              {f}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="field">
+        <div className="inline wrap">
+          <button type="button" className="chip" aria-expanded={showPlugins} onClick={() => setShowPlugins(!showPlugins)}>
+            插件选择 · {picked.size === 0 ? "全部插件" : "已选 " + picked.size + " / " + plugins.length}
+          </button>
+          {picked.size > 0 ? (
+            <button type="button" className="chip" onClick={() => setPicked(new Set())}>
+              清空（用全部）
+            </button>
+          ) : null}
+        </div>
+        {showPlugins ? (
+          <div className="chips" style={{ maxHeight: 168, overflow: "auto" }}>
+            {plugins.length === 0 ? (
+              <span className="hint">{online ? "插件加载中…" : "引擎离线，无法加载插件列表"}</span>
+            ) : (
+              plugins.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  className="chip"
+                  aria-pressed={picked.has(p.name)}
+                  onClick={() => togglePlugin(p.name)}
+                  title={p.name + " · " + p.severity + (p.cve ? " · " + p.cve : "")}
+                >
+                  {p.name}
+                </button>
+              ))
+            )}
+          </div>
+        ) : null}
+      </div>
+    </Modal>
   );
 }

@@ -102,6 +102,10 @@ site/
 # 桌面端 puppeteer 验证脚本的截图产物（每次运行像素微抖，不入库）
 desktop/scripts/*.png
 
+# 桌面重设计原型：单文件构建产物与素材缓存可由 tools/ 重新生成，不入库
+design/desktop-redesign/index.html
+design/desktop-redesign/.cache/
+
 # 测试运行产物（验收报告等）
 data/acceptance_report*.json
 

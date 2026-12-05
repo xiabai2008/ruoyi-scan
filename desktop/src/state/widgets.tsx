@@ -1,7 +1,7 @@
 /**
  * 桌面 Widgets —— 可拖拽迷你浮窗层（全局 fixed 覆盖）。
- * 三张卡：CONFIRMED 发现数 / 引擎状态 / 当前任务进度环。
- * 位置持久化 rs.widgets（像素坐标）；拖拽用 pointer 事件，窗口边缘内 clamp。
+ * 三张卡：CONFIRMED 发现数 / 引擎状态 / 当前任务进度。样式走 pop.css 的 .widget。
+ * 位置持久化 rs.widgets.pos（像素坐标）；拖拽用 pointer 事件，窗口边缘内 clamp。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppCtx";
@@ -72,8 +72,8 @@ function savePos(p: PosMap) {
   }
 }
 
-const CARD_W = 148;
-const CARD_H = 84;
+const CARD_W = 156;
+const CARD_H = 88;
 const MARGIN = 16;
 
 function clampPos(x: number, y: number): { x: number; y: number } {
@@ -91,83 +91,51 @@ function defaultPos(id: WidgetId): { x: number; y: number } {
   return clampPos(window.innerWidth - CARD_W - 24, MARGIN + 56 + idx * (CARD_H + 12));
 }
 
+const hostOf = (u: string) => u.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+
 /* ---------- 三张卡的内容 ---------- */
 
 function FindingsCard() {
   const { tasks } = useApp();
-  const confirmed = useMemo(
-    () => tasks.reduce((s, t) => s + (t.confirmed_count || 0), 0),
-    [tasks],
-  );
-  const total = tasks.length;
+  const confirmed = useMemo(() => tasks.reduce((s, t) => s + (t.confirmed_count || 0), 0), [tasks]);
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="font-mono text-[8px] tracking-wider text-ink-3">CONFIRMED</span>
-      <span className="font-mono text-[26px] font-semibold leading-[30px]" style={{ color: confirmed > 0 ? "var(--c-sem-red)" : "var(--c-sem-green)" }}>
-        {confirmed}
-      </span>
-      <span className="font-mono text-[9px] text-ink-3">{total} TASKS TOTAL</span>
-    </div>
+    <>
+      <em>CONFIRMED</em>
+      <b>{confirmed}</b>
+      <small>
+        <i className={confirmed > 0 ? "sq c" : "sq s"} />
+        {tasks.length} 个任务累计
+      </small>
+    </>
   );
 }
 
 function EngineCard() {
   const { online, engine, tasks } = useApp();
   const running = tasks.filter((t) => t.status === "running" || t.status === "pending").length;
-  const dot = online ? "var(--c-sem-green)" : "var(--c-sem-red)";
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="flex items-center gap-1.5">
-        <i className="h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: dot }} />
-        <span className="font-mono text-[8px] tracking-wider" style={{ color: dot }}>
-          {online ? "ENGINE ONLINE" : "ENGINE OFFLINE"}
-        </span>
-      </span>
-      <span className="font-mono text-[18px] font-semibold leading-[24px] text-ink">
-        {running > 0 ? `${running} RUN` : "IDLE"}
-      </span>
-      <span className="font-mono text-[9px] text-ink-3">{engine ? `v${engine.version}` : "—"}</span>
-    </div>
+    <>
+      <em>ENGINE</em>
+      <b>{!online ? "离线" : running > 0 ? running + " 运行" : "空闲"}</b>
+      <small>
+        <i className={online ? "sq s" : "sq c"} />
+        {engine ? "v" + engine.version : "未连接"}
+      </small>
+    </>
   );
 }
 
 function ProgressCard() {
   const { tasks } = useApp();
   const active = tasks.find((t) => t.status === "running") ?? null;
-  // 进度真值在 WS 事件流里，Widgets 层拿不到逐插件进度。
-  // 旧实现写死 `const pct = 62`，从任务 0% 到结束一直显示 62 —— 这是给用户
-  // 看进度的浮窗，展示伪值比不显示更糟。改为不画百分比弧、只反映
-  // 「有没有任务在跑」，并明确标注为活动指示而非进度。
-  const pct = active ? 100 : 0;
-  const ring = pct;
-  const dash = 2 * Math.PI * 16;
+  // 进度真值在 WS 事件流里，Widgets 层拿不到逐插件进度，所以只反映「有没有任务在跑」，
+  // 不画百分比：给用户看进度的浮窗，展示伪值比不显示更糟。
   return (
-    <div className="flex items-center gap-2.5">
-      <svg width="40" height="40" viewBox="0 0 40 40">
-        <circle cx="20" cy="20" r="16" fill="none" stroke="var(--c-grid-line)" strokeWidth="4" />
-        <circle
-          cx="20"
-          cy="20"
-          r="16"
-          fill="none"
-          stroke={active ? "var(--c-accent-primary)" : "var(--c-text-muted)"}
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeDasharray={`${(dash * ring) / 100} ${dash}`}
-          transform="rotate(-90 20 20)"
-        />
-        {/* 不显示百分比：拿不到真实进度，伪造一个数字比留空更误导 */}
-        <text x="20" y="24" textAnchor="middle" fontFamily="JetBrains Mono" fontSize="9" fill="var(--c-text-primary)">
-          {active ? "●" : "—"}
-        </text>
-      </svg>
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="font-mono text-[8px] tracking-wider text-ink-3">RUNNING</span>
-        <span className="truncate font-mono text-[10px] text-ink" title={active?.target}>
-          {active ? active.target.replace(/^https?:\/\//, "").slice(0, 14) : "NO RUNNING"}
-        </span>
-      </div>
-    </div>
+    <>
+      <em>RUNNING</em>
+      <b>{active ? "扫描中" : "—"}</b>
+      <small title={active?.target}>{active ? hostOf(active.target) : "没有任务在跑"}</small>
+    </>
   );
 }
 
@@ -203,30 +171,21 @@ function DraggableCard({ id, pos, onMove }: { id: WidgetId; pos: { x: number; y:
   const Node = CARD_META[id].node;
   return (
     <div
+      className="widget"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       onLostPointerCapture={endDrag}
-      className="fixed z-30 select-none rounded-lg border bg-card p-2.5"
       style={{
         left: pos.x,
         top: pos.y,
         width: CARD_W,
         height: CARD_H,
-        borderColor: "var(--c-border)",
-        boxShadow: "var(--c-divider)",
         opacity: dragging ? 0.85 : 1,
         cursor: dragging ? "grabbing" : "grab",
-        borderStyle: "solid",
-        borderWidth: 1,
-        outline: "1px solid var(--c-border)",
       }}
     >
-      <div className="flex items-center justify-between pb-1">
-        <span className="font-mono text-[7.5px] tracking-widest text-ink-3">{CARD_META[id].label.toUpperCase()} · WIDGET</span>
-        <i className="h-1 w-1 rounded-full" style={{ background: "var(--c-accent-primary)" }} />
-      </div>
       <Node />
     </div>
   );
@@ -245,7 +204,7 @@ export function WidgetsLayer({ prefs }: { prefs: WidgetPrefs }) {
       const same = prev.length === next.length && next.every((id) => prev.includes(id));
       return same ? prev : next;
     });
-  }, [prefs.findings, prefs.engine, prefs.progress]);
+  }, [prefs]);
 
   // 窗口尺寸变化后重新 clamp 已保存坐标，避免卡片残留在可视区外
   useEffect(() => {

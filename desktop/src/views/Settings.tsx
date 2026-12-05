@@ -1,32 +1,61 @@
+/**
+ * 设置：外观 / 主题与强调色 / 操作员 / 引擎与更新 / 快捷键 / 关于。
+ * 保留原有全部能力：四套主题 + 自定义主题（导入导出）、强调色、视觉签名、桌面挂件、
+ * 操作员人格、在线更新、Prometheus 指标、后端地址、指纹探测。
+ */
 import { useEffect, useState, type ReactNode } from "react";
-import { Topbar } from "../components/Topbar";
-import { Toggle } from "../components/ui";
+import { Icon, type IconName } from "../components/icons";
+import { CmdButton, OptRow, PageHead, Panel } from "../components/pop";
 import {
-  THEME_META, THEME_ORDER, THEMES,
-  CUSTOM_DRAFT_FIELDS, deriveCustomTheme, hasCustomTheme, loadCustomTheme, saveCustomTheme,
-  normalizeHex, type CustomThemeDraft, type Theme, type ThemeName, type TokenKey,
+  ACCENTS, CUSTOM_DRAFT_FIELDS, THEME_META, THEME_ORDER, THEMES,
+  deriveCustomTheme, hasCustomTheme, isDarkTheme, loadCustomTheme, normalizeHex, saveCustomTheme,
+  type AccentKey, type CustomThemeDraft, type Theme, type ThemeName, type TokenKey,
 } from "../tokens";
-import { OPERATORS } from "../persona";
+import { OPERATORS, hasSticker } from "../persona";
 import { assetFor } from "../assets/avatars";
-import { usePersona, presetConfig, operatorAvatarSrc } from "../state/PersonaCtx";
+import { usePersona, presetConfig } from "../state/PersonaCtx";
 import { useApp } from "../state/AppCtx";
 import { playThemeTick } from "../state/personalize";
-import { getVisual, setVisual, type FontMode } from "../state/visual";
-import { loadWidgetPrefs, saveWidgetPrefs, DEFAULT_WIDGETS, type WidgetPrefs } from "../state/widgets";
+import { getVisual, setVisual, subscribeVisual, type FontMode, type VisualPrefs } from "../state/visual";
+import { loadWidgetPrefs, saveWidgetPrefs, type WidgetPrefs } from "../state/widgets";
 import { api, fetchMetrics, setApiBase, type MetricsSnapshot } from "../services/backend";
 import { checkForUpdate, installPendingUpdate, isTauriRuntime, type UpdateInfo } from "../services/updater";
+import { toast } from "../state/toast";
+import oflText from "../assets/fonts/OFL.txt?raw";
 
-const SHORTCUTS: { keys: string; desc: string }[] = [
-  { keys: "Ctrl + Enter", desc: "提交扫描" },
-  { keys: "Ctrl + K", desc: "聚焦总览搜索" },
-  { keys: "Esc", desc: "关闭弹窗 / 详情抽屉" },
-  { keys: "Enter", desc: "指纹探测输入框内执行探测" },
+type TabId = "look" | "theme" | "mei" | "engine" | "keys" | "about";
+
+const TABS: { id: TabId; label: string; icon: IconName }[] = [
+  { id: "look", label: "外观", icon: "sun" },
+  { id: "theme", label: "主题与强调色", icon: "bolt" },
+  { id: "mei", label: "操作员 · 枚依", icon: "eye" },
+  { id: "engine", label: "引擎与更新", icon: "scan" },
+  { id: "keys", label: "快捷键", icon: "cmd" },
+  { id: "about", label: "关于", icon: "info" },
+];
+
+/** 四套预设主题（THEME_ORDER 的类型含 custom，索引 THEMES / THEME_META 前先收窄） */
+const PRESET_IDS = THEME_ORDER as Exclude<ThemeName, "custom">[];
+
+const SHORTCUTS: [string, string][] = [
+  ["Ctrl K", "命令面板：跳转页面、搜索插件与任务"],
+  ["Ctrl N", "新建扫描"],
+  ["Ctrl Enter", "在新建扫描弹窗里提交"],
+  ["Esc", "关闭弹窗、抽屉或命令面板"],
+  ["Alt 1 – 7", "直接切换到对应页面"],
+  ["Enter", "激活聚焦的表格行"],
 ];
 
 const FONT_MODES: { id: FontMode; label: string; hint: string }[] = [
   { id: "mono", label: "等宽", hint: "JetBrains Mono · 默认" },
   { id: "retro", label: "复古终端", hint: "VT323 · CRT 味" },
   { id: "pixel", label: "像素街机", hint: "Silkscreen · Y2K" },
+];
+
+const WIDGET_META: { k: keyof WidgetPrefs; label: string; hint: string }[] = [
+  { k: "findings", label: "发现数", hint: "CONFIRMED 总数 + 任务量" },
+  { k: "engine", label: "引擎状态", hint: "在线 / 离线 + 运行数" },
+  { k: "progress", label: "任务进度", hint: "当前 running 任务" },
 ];
 
 /** 从任意完整主题回填 6 个可控色：主题编辑器初值必须与当前主题一致 */
@@ -44,18 +73,29 @@ function themeTokens(theme: ThemeName): Theme {
   return THEMES[theme];
 }
 
-export function Settings({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeName) => void }) {
-  const { engine, online, apiBase, refreshHealth, lastError } = useApp();
+const fmtUptime = (sec: number) => {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return h > 0 ? h + "h " + m + "m" : m + "m " + Math.floor(sec % 60) + "s";
+};
+
+export function Settings() {
+  const { theme, setTheme, engine, online, apiBase, refreshHealth, lastError, setCmdOpen } = useApp();
   const { operator, setOperator, resetOperator, chooseCustomAvatar } = usePersona();
+  const [tab, setTab] = useState<TabId>("look");
+  const [visual, setVisualState] = useState<VisualPrefs>(() => getVisual());
+  const [widgets, setWidgetsState] = useState<WidgetPrefs>(() => loadWidgetPrefs());
+  const [draft, setDraft] = useState<CustomThemeDraft>(() => draftFromTheme(themeTokens(theme)));
+  const [customHint, setCustomHint] = useState("");
+  const [callsignDraft, setCallsignDraft] = useState(operator.callsign);
+  const [greetDraft, setGreetDraft] = useState(operator.greet);
   const [baseInput, setBaseInput] = useState(apiBase);
   const [metrics, setMetrics] = useState<MetricsSnapshot | null>(null);
   const [fpTarget, setFpTarget] = useState("");
-  const [fpResult, setFpResult] = useState<string>("");
+  const [fpResult, setFpResult] = useState("");
   const [fpBusy, setFpBusy] = useState(false);
   const [fpErr, setFpErr] = useState("");
-  const [callsignDraft, setCallsignDraft] = useState(operator.callsign);
-  const [greetDraft, setGreetDraft] = useState(operator.greet);
-  const [customHint, setCustomHint] = useState("");
+  const [pluginCount, setPluginCount] = useState<number | null>(null);
 
   /* 在线更新（Tauri updater） */
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
@@ -64,6 +104,40 @@ export function Settings({ theme, onTheme }: { theme: ThemeName; onTheme: (t: Th
   const [updateErr, setUpdateErr] = useState("");
   const [updateProgress, setUpdateProgress] = useState<number | null>(null);
   const tauriRuntime = isTauriRuntime();
+  const dark = isDarkTheme(theme);
+  const customReady = hasCustomTheme();
+  const derived = deriveCustomTheme(draft);
+
+  useEffect(() => subscribeVisual(setVisualState), []);
+
+  // 当前主题变化时回填编辑器：旧实现始终显示浅色默认值，切到暗夜霓虹后仍显示 #F2F7FD，
+  // 点“应用自定义主题”会把界面切回浅色（测评 P2-14）。
+  useEffect(() => {
+    setDraft(draftFromTheme(themeTokens(theme)));
+  }, [theme]);
+
+  useEffect(() => {
+    setCallsignDraft(operator.callsign);
+    setGreetDraft(operator.greet);
+  }, [operator.id, operator.callsign, operator.greet]);
+
+  // Prometheus 指标（在线时拉取）
+  useEffect(() => {
+    if (!online) {
+      setMetrics(null);
+      setPluginCount(null);
+      return;
+    }
+    let alive = true;
+    const load = () => fetchMetrics().then((m) => { if (alive) setMetrics(m); }).catch(() => { /* ignore */ });
+    void load();
+    const t = setInterval(load, 5000);
+    api.listPlugins().then((p) => { if (alive) setPluginCount(p.length); }).catch(() => { /* ignore */ });
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [online]);
 
   const runUpdateCheck = async (auto = false) => {
     if (!tauriRuntime || updateBusy) return;
@@ -93,8 +167,7 @@ export function Settings({ theme, onTheme }: { theme: ThemeName; onTheme: (t: Th
     try {
       await installPendingUpdate((percent) => {
         setUpdateProgress(percent);
-        if (percent === null) setUpdateMsg("正在下载更新…");
-        else setUpdateMsg("正在下载更新… " + percent + "%");
+        setUpdateMsg(percent === null ? "正在下载更新…" : "正在下载更新… " + percent + "%");
       });
       setUpdateMsg("更新已安装，正在重启…");
     } catch (err) {
@@ -113,53 +186,18 @@ export function Settings({ theme, onTheme }: { theme: ThemeName; onTheme: (t: Th
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tauriRuntime]);
 
-  /* 主题编辑器 */
-  const [draft, setDraft] = useState<CustomThemeDraft>(() => draftFromTheme(themeTokens(theme)));
-  const customReady = hasCustomTheme();
-
-  // 当前主题变化时回填编辑器：旧实现始终显示浅色默认值，
-  // 切到暗夜霓虹后仍显示 #F2F7FD，点“应用自定义主题”会把界面切回浅色（测评 P2-14）。
-  useEffect(() => {
-    setDraft(draftFromTheme(themeTokens(theme)));
-  }, [theme]);
-
-  /* 视觉签名 */
-  const [visual, setVisualState] = useState(getVisual());
-
-  /* Widgets */
-  const [widgets, setWidgetsState] = useState<WidgetPrefs>(() => loadWidgetPrefs());
-
-  useEffect(() => {
-    setCallsignDraft(operator.callsign);
-    setGreetDraft(operator.greet);
-  }, [operator.id, operator.callsign, operator.greet]);
-
-  // Prometheus 指标（在线时拉取）
-  useEffect(() => {
-    if (!online) {
-      setMetrics(null);
-      return;
-    }
-    let alive = true;
-    const load = () => fetchMetrics().then((m) => { if (alive) setMetrics(m); }).catch(() => { /* ignore */ });
-    load();
-    const t = setInterval(load, 5000);
-    return () => { alive = false; clearInterval(t); };
-  }, [online]);
-
   const applyBase = async () => {
     const v = baseInput.trim().replace(/\/+$/, "");
     if (!v) return;
     setApiBase(v);
     await refreshHealth();
+    toast("后端地址已保存", v);
   };
 
   const probeFingerprint = async () => {
     const t = fpTarget.trim();
     if (!t) return;
     // 入口守卫：按钮的 disabled 只挡鼠标点击，回车走的是 onKeyDown 这条路。
-    // 缺了这两行，离线时回车仍会发请求、连按回车会并发多个 25s 探测、
-    // 结果由最后返回的那个决定。
     if (fpBusy || !online) return;
     setFpBusy(true);
     setFpErr("");
@@ -167,9 +205,9 @@ export function Settings({ theme, onTheme }: { theme: ThemeName; onTheme: (t: Th
     try {
       const r = await api.fingerprint(t);
       const parts = [
-        r.cms ? `CMS ${r.cms}${r.version ? " " + r.version : ""} (置信度 ${r.confidence})` : "CMS 未识别",
-        r.waf_display || r.waf ? `WAF ${r.waf_display || r.waf}` : "WAF 未检出",
-        r.matched?.length ? `特征: ${r.matched.join(", ")}` : "",
+        r.cms ? "CMS " + r.cms + (r.version ? " " + r.version : "") + " (置信度 " + r.confidence + ")" : "CMS 未识别",
+        r.waf_display || r.waf ? "WAF " + (r.waf_display || r.waf) : "WAF 未检出",
+        r.matched?.length ? "特征: " + r.matched.join(", ") : "",
       ].filter(Boolean);
       setFpResult(parts.join(" · "));
     } catch (e) {
@@ -179,19 +217,12 @@ export function Settings({ theme, onTheme }: { theme: ThemeName; onTheme: (t: Th
     }
   };
 
-  const fmtUptime = (sec: number) => {
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    return h > 0 ? `${h}h ${m}m` : `${m}m ${Math.floor(sec % 60)}s`;
-  };
-
-  const derived = deriveCustomTheme(draft);
-
   const applyCustom = () => {
     if (!derived) return;
     saveCustomTheme(derived);
-    onTheme("custom");
+    setTheme("custom");
     playThemeTick();
+    toast("主题已应用", "自定义配色");
   };
 
   const exportTheme = () => {
@@ -207,7 +238,7 @@ export function Settings({ theme, onTheme }: { theme: ThemeName; onTheme: (t: Th
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const importTheme = async () => {
+  const importTheme = () => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = ".json,application/json";
@@ -226,11 +257,11 @@ export function Settings({ theme, onTheme }: { theme: ThemeName; onTheme: (t: Th
             else out[k] = hex;
           }
           if (missing.length > 0) {
-            setCustomHint(`主题文件不完整（缺 ${missing.length} 项，需全部 30 个 token），导入失败`);
+            setCustomHint("主题文件不完整（缺 " + missing.length + " 项，需全部 30 个 token），导入失败");
             return;
           }
           saveCustomTheme(out);
-          onTheme("custom");
+          setTheme("custom");
           playThemeTick();
           setCustomHint("主题已导入并启用");
         } catch {
@@ -247,579 +278,577 @@ export function Settings({ theme, onTheme }: { theme: ThemeName; onTheme: (t: Th
     saveWidgetPrefs(next);
   };
 
+  const pickTheme = (id: ThemeName) => {
+    setTheme(id);
+    playThemeTick();
+    toast("主题", id === "custom" ? "自定义" : THEME_META[id].label);
+  };
+
   return (
-    <div className="flex h-full flex-col">
-      <Topbar
-        title="设置 · SETTINGS"
-        sub={`ENGINE ${engine ? "v" + engine.version : "—"} · ${online ? "ONLINE" : "OFFLINE"} · ${apiBase}`}
-        right={
-          <button
-            onClick={refreshHealth}
-            className="h-[34px] rounded-sm border border-edge-ghost px-3.5 text-[12px] text-ink-2 transition-colors hover:bg-cardsoft"
-          >
-            重新探测
-          </button>
-        }
-      />
+    <>
+      <PageHead
+        eyebrow="SETTINGS · 设置"
+        title={<>设置<mark>中心</mark></>}
+        sub={"外观、主题、操作员、引擎连接与快捷键 · 引擎 " + (engine ? "v" + engine.version : "—") + " · " + (online ? "在线" : "离线") + " · " + apiBase}
+      >
+        <CmdButton onClick={() => setCmdOpen(true)} />
+      </PageHead>
 
-      {/* 中部可滚动区 */}
-      <div className="thin-scroll flex-1 overflow-auto px-6 py-4">
-        {/* 操作员人格 */}
-        <Section title="操作员人格 / OPERATOR PERSONA">
-          {/* 头像墙：11 预设 + 1 自定义 */}
-          <div className="flex flex-wrap items-start gap-2.5">
-            {OPERATORS.map((m) => {
-              const active = operator.id === m.id;
-              const meta = THEME_META[m.theme as Exclude<ThemeName, "custom">];
-              return (
-                <button
-                  key={m.id}
-                  onClick={() => setOperator(presetConfig(m.id, operator))}
-                  title={`${m.name} · 适配主题「${meta ? meta.label : m.theme}」 · ${m.greet}`}
-                  className="group relative flex w-[72px] flex-col items-center gap-1 rounded-lg border p-1.5 transition-all"
-                  style={{
-                    borderColor: active ? "var(--c-accent-primary)" : "var(--c-border)",
-                    background: active ? "var(--c-bubble-bg)" : "var(--c-card-soft)",
-                  }}
-                >
-                  <img
-                    src={assetFor(m.file)}
-                    alt={m.name}
-                    className={`h-12 w-12 rounded-full object-cover transition-transform group-hover:scale-105 ${active ? "ring-2" : ""}`}
-                    style={active ? { boxShadow: "0 0 0 2px var(--c-accent-primary)" } : undefined}
-                  />
-                  <span className="w-full truncate text-center text-[9px] text-ink-2">{m.name.split("·")[1] ?? m.name}</span>
-                </button>
-              );
-            })}
-            {/* 自定义头像格 */}
-            <button
-              onClick={async () => {
-                const url = await chooseCustomAvatar();
-                setCustomHint(url ? "自定义头像已生效（仅本机保存，不上传）" : "");
-              }}
-              className="group relative flex w-[72px] flex-col items-center gap-1 rounded-lg border border-dashed p-1.5 transition-all"
-              style={{
-                borderColor: operator.id === "custom" ? "var(--c-accent-primary)" : "var(--c-border)",
-                background: operator.id === "custom" ? "var(--c-bubble-bg)" : "transparent",
-              }}
-              title="从本机选择一张图片作为头像"
-            >
-              {operator.id === "custom" && operator.avatar ? (
-                <img src={operator.avatar} alt="自定义" className="h-12 w-12 rounded-full object-cover" />
-              ) : (
-                <span
-                  className="flex h-12 w-12 items-center justify-center rounded-full border border-dashed text-[16px] text-ink-3 transition-colors group-hover:text-accent"
-                  style={{ borderColor: "var(--c-border)" }}
-                >
-                  +
-                </span>
-              )}
-              <span className="w-full truncate text-center text-[9px] text-ink-2">自定义</span>
+      <div className="set">
+        <nav className="set-nav" aria-label="设置分组">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" aria-current={tab === t.id} onClick={() => setTab(t.id)}>
+              <Icon n={t.icon} s={16} />
+              <span>{t.label}</span>
             </button>
-          </div>
-          {customHint ? <p className="mt-1 text-[9.5px] text-ink-3">{customHint}</p> : null}
+          ))}
+        </nav>
 
-          {/* 代号 / 称呼 */}
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1">
-              <span className="text-[10.5px] text-ink-2">代号（侧边栏 / 通知称呼）</span>
-              <div className="flex gap-2">
-                <input
-                  className="h-[32px] flex-1 rounded border border-edge bg-cardsoft px-3 text-[11px] text-ink outline-none focus:border-[var(--c-accent-primary)]"
-                  maxLength={12}
-                  value={callsignDraft}
-                  onChange={(e) => setCallsignDraft(e.target.value)}
-                  placeholder="枚依"
-                  spellCheck={false}
+        <div className="stack">
+          {tab === "look" ? (
+            <>
+              <Panel title="外观" en="LOOK">
+                <div className="opt">
+                  <div>
+                    <b>界面主题</b>
+                    <span>描边波普（日间）或墨色霓虹（夜间）</span>
+                  </div>
+                  <div className="seg" role="group" aria-label="界面主题">
+                    <button type="button" aria-pressed={!dark} onClick={() => pickTheme("bluewhite")}>
+                      日间
+                    </button>
+                    <button type="button" aria-pressed={dark} onClick={() => pickTheme("darkneon")}>
+                      夜间
+                    </button>
+                  </div>
+                </div>
+                <OptRow
+                  label="界面动效"
+                  desc="关闭后所有过渡与弹跳立即完成"
+                  on={visual.motion}
+                  onChange={(v) => setVisual({ motion: v })}
                 />
-                <button
-                  onClick={() => setOperator({ ...operator, callsign: callsignDraft.trim() || "枚依" })}
-                  className="h-[32px] rounded-sm bg-accent px-3 text-[11px] font-semibold text-btntext"
-                >
-                  保存
-                </button>
-              </div>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-[10.5px] text-ink-2">口头禅（侧边栏问候语）</span>
-              <div className="flex gap-2">
-                <input
-                  className="h-[32px] flex-1 rounded border border-edge bg-cardsoft px-3 text-[11px] text-ink outline-none focus:border-[var(--c-accent-primary)]"
-                  maxLength={24}
-                  value={greetDraft}
-                  onChange={(e) => setGreetDraft(e.target.value)}
-                  placeholder="随时可以开工！"
-                  spellCheck={false}
+                <OptRow
+                  label="CRT 扫描线"
+                  desc="叠加一层复古扫描线，怀念旧版仪表盘"
+                  on={visual.crt}
+                  onChange={(v) => setVisual({ crt: v })}
                 />
-                <button
-                  onClick={() => setOperator({ ...operator, greet: greetDraft.trim() })}
-                  className="h-[32px] rounded-sm bg-accent px-3 text-[11px] font-semibold text-btntext"
-                >
-                  保存
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* 播报 / 音效 开关 */}
-          <div className="mt-3 grid grid-cols-3 items-center gap-3 border-t pt-3" style={{ borderColor: "var(--c-border)" }}>
-            <label className="flex items-center justify-between gap-2">
-              <span className="flex flex-col">
-                <span className="text-[11px] text-ink">完成播报 &amp; 系统通知</span>
-                <span className="text-[9px] text-ink-3">扫描结束后 Windows 右下角通知</span>
-              </span>
-              <Toggle
-                on={operator.speak}
-                onChange={(v) => setOperator({ ...operator, speak: v })}
-              />
-            </label>
-            <label className="flex items-center justify-between gap-2">
-              <span className="flex flex-col">
-                <span className="text-[11px] text-ink">提示音效</span>
-                <span className="text-[9px] text-ink-3">完成双音 / 确认告警低音</span>
-              </span>
-              <Toggle
-                on={operator.sound}
-                onChange={(v) => setOperator({ ...operator, sound: v })}
-              />
-            </label>
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex flex-col">
-                <span className="text-[11px] text-ink">试听音效</span>
-                <span className="text-[9px] text-ink-3">不落库，点了就响</span>
-              </span>
-              <button
-                onClick={() => playThemeTick()}
-                className="h-[28px] shrink-0 rounded-sm border border-edge px-2.5 text-[10px] text-ink-2 hover:bg-cardsoft"
-              >
-                叮一声
-              </button>
-            </div>
-          </div>
-        </Section>
-
-        {/* 主题包 + 自定义 */}
-        <Section title="主题包 / THEME PACKS" contentClass="gap-3">
-          <div className="grid grid-cols-5 gap-3">
-            {THEME_ORDER.map((id) => {
-              const meta = THEME_META[id as Exclude<ThemeName, "custom">];
-              const active = id === theme;
-              const swatch: string[] = meta.swatch;
-              return (
-                <button
-                  key={id}
-                  onClick={() => { onTheme(id); playThemeTick(); }}
-                  className="flex flex-col items-start gap-2 rounded border p-3 text-left transition-colors"
-                  style={{
-                    borderColor: active ? "var(--c-accent-primary)" : "var(--c-border)",
-                    borderWidth: active ? 1.5 : 1,
-                    background: "var(--c-card)",
-                  }}
-                >
-                  <span className="flex gap-1">
-                    {swatch.map((c: string, i: number) => (
-                      <i key={i} className="h-3 w-3 rounded-[3px]" style={{ background: c }} />
+                <OptRow
+                  label="操作员音效"
+                  desc="命中、待定、完成时播放提示音"
+                  on={operator.sound}
+                  onChange={(v) => setOperator({ ...operator, sound: v })}
+                />
+                <div className="opt">
+                  <div>
+                    <b>数据字体</b>
+                    <span>等宽 JetBrains Mono / 复古终端 VT323 / 像素街机 Silkscreen</span>
+                  </div>
+                  <div className="seg" role="group" aria-label="数据字体">
+                    {FONT_MODES.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        aria-pressed={visual.fontMode === m.id}
+                        title={m.hint}
+                        onClick={() => setVisual({ fontMode: m.id })}
+                      >
+                        {m.label}
+                      </button>
                     ))}
-                  </span>
-                  <span className="text-[11px] font-semibold text-ink">{meta.label}</span>
-                  <span
-                    className="font-mono text-[9px]"
-                    style={{ color: active ? "var(--c-sem-green)" : "var(--c-text-muted)" }}
-                  >
-                    {active ? "使用中" : "一键切换"}
-                  </span>
-                </button>
-              );
-            })}
-            {/* 自定义主题卡 */}
-            <button
-              onClick={() => { if (customReady) { onTheme("custom"); playThemeTick(); } }}
-              disabled={!customReady}
-              title={customReady ? "切换到自定义主题" : "先用下方编辑器生成一套配色"}
-              className="flex flex-col items-start gap-2 rounded border p-3 text-left transition-colors disabled:opacity-55"
-              style={{
-                borderColor: theme === "custom" ? "var(--c-accent-primary)" : "var(--c-border)",
-                borderWidth: theme === "custom" ? 1.5 : 1,
-                background: theme === "custom" ? "var(--c-bubble-bg)" : "var(--c-card)",
-              }}
-            >
-              <span className="flex gap-1">
-                {(() => {
-                  const ct = loadCustomTheme();
-                  return (ct ? [ct.bgPage, ct.accentPrimary, ct.accentPink] : ["var(--c-zebra)", "var(--c-zebra)", "var(--c-zebra)"]) as string[];
-                })().map((c, i) => (
-                  <i key={i} className="h-3 w-3 rounded-[3px]" style={{ background: c }} />
+                  </div>
+                </div>
+              </Panel>
+              <Panel title="桌面挂件" en="WIDGETS">
+                {WIDGET_META.map((w) => (
+                  <OptRow
+                    key={w.k}
+                    label={w.label}
+                    desc={w.hint}
+                    on={widgets[w.k]}
+                    onChange={(v) => patchWidget(w.k, v)}
+                  />
                 ))}
-              </span>
-              <span className="text-[11px] font-semibold text-ink">D 自定义</span>
-              <span
-                className="font-mono text-[9px]"
-                style={{ color: theme === "custom" ? "var(--c-sem-green)" : "var(--c-text-muted)" }}
-              >
-                {theme === "custom" ? "使用中" : customReady ? "一键切换" : "未生成"}
-              </span>
-            </button>
-          </div>
+                <p className="hint mt">
+                  开启后浮窗显示在窗口右上角，按住拖到任意位置；位置自动记忆，随窗口边缘自动回弹。
+                </p>
+              </Panel>
+            </>
+          ) : null}
 
-          {/* 主题编辑器 */}
-          <div className="rounded border bg-cardsoft p-3" style={{ borderColor: "var(--c-border)" }}>
-            <div className="flex items-center justify-between pb-2">
-              <span className="text-[11.5px] font-semibold text-ink">主题编辑器 / THEME EDITOR</span>
-              <span className="font-mono text-[9px] text-ink-3">
-                当前：{theme === "custom" ? "D 自定义" : THEME_META[theme].label} · 6 色派生 30 token
-              </span>
-            </div>
-            <div className="grid grid-cols-6 gap-2.5">
-              {CUSTOM_DRAFT_FIELDS.map((f) => (
-                <label key={f.key} className="flex flex-col gap-1">
-                  <span className="text-[10px] text-ink-2">{f.label}</span>
-                  <span className="flex items-center gap-1.5 rounded border border-edge bg-card px-1.5 py-1">
-                    <input
-                      type="color"
-                      value={normalizeHex(draft[f.key]) ?? "#000000"}
-                      onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
-                      className="h-6 w-6 shrink-0 cursor-pointer rounded-sm border-0 bg-transparent p-0"
-                      title={f.hint}
-                    />
-                    <input
-                      value={draft[f.key]}
-                      onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
-                      className="w-full min-w-0 bg-transparent font-mono text-[10px] text-ink outline-none"
-                      spellCheck={false}
-                    />
+          {tab === "theme" ? (
+            <>
+              <Panel title="主题包" en="THEME">
+                <div className="themes" role="radiogroup" aria-label="主题">
+                  {PRESET_IDS.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="theme-card"
+                      role="radio"
+                      aria-checked={theme === id}
+                      data-theme={isDarkTheme(id) ? "night" : "day"}
+                      onClick={() => pickTheme(id)}
+                    >
+                      <div className="sw">
+                        {THEME_META[id].swatch.map((c, i) => (
+                          <i key={i} style={{ background: c }} />
+                        ))}
+                      </div>
+                      <b>{THEME_META[id].label}</b>
+                      <span>{THEME_META[id].en}</span>
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="theme-card"
+                    role="radio"
+                    aria-checked={theme === "custom"}
+                    data-theme={dark ? "night" : "day"}
+                    disabled={!customReady}
+                    title={customReady ? "切换到自定义主题" : "先用下方编辑器生成一套配色"}
+                    onClick={() => customReady && pickTheme("custom")}
+                  >
+                    <div className="sw">
+                      {(() => {
+                        const ct = loadCustomTheme();
+                        const list = ct ? [ct.bgPage, ct.accentPrimary, ct.accentPink] : ["var(--surface-3)", "var(--surface-3)", "var(--surface-3)"];
+                        return list.map((c, i) => <i key={i} style={{ background: c }} />);
+                      })()}
+                    </div>
+                    <b>自定义</b>
+                    <span>{theme === "custom" ? "使用中" : customReady ? "一键切换" : "未生成"}</span>
+                  </button>
+                </div>
+                <h3 className="sub-h">强调色</h3>
+                <div className="accents" role="radiogroup" aria-label="强调色">
+                  <button
+                    type="button"
+                    className="accent"
+                    role="radio"
+                    aria-checked={visual.accent === "auto"}
+                    onClick={() => setVisual({ accent: "auto" })}
+                  >
+                    <i style={{ background: "var(--blue)" }} />
+                    <span>跟随主题</span>
+                  </button>
+                  {ACCENTS.map((a) => (
+                    <button
+                      key={a.key}
+                      type="button"
+                      className="accent"
+                      role="radio"
+                      aria-checked={visual.accent === a.key}
+                      onClick={() => setVisual({ accent: a.key as AccentKey })}
+                    >
+                      <i style={{ background: dark ? a.night[0] : a.day[0] }} />
+                      <span>{a.name}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="hint mt">
+                  强调色会替换主按钮、选中态与进度条；日间与夜间各有一套取值，保证按钮文字对比度达标。
+                </p>
+              </Panel>
+
+              <Panel
+                title="主题编辑器"
+                en="EDITOR"
+                right={
+                  <span className="mono">
+                    当前：{theme === "custom" ? "自定义" : THEME_META[theme].label} · 6 色派生 30 token
                   </span>
-                  <span className="font-mono text-[8.5px] text-ink-3">{f.hint}</span>
-                </label>
-              ))}
-            </div>
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                onClick={applyCustom}
-                disabled={!derived}
-                className="h-[30px] rounded-sm bg-accent px-3.5 text-[11px] font-semibold text-btntext disabled:opacity-50"
+                }
               >
-                应用自定义主题
-              </button>
-              <button
-                onClick={exportTheme}
-                disabled={!derived && !customReady}
-                className="h-[30px] rounded-sm border border-edge px-3 text-[11px] text-ink-2 hover:bg-card"
-              >
-                导出 JSON
-              </button>
-              <button
-                onClick={importTheme}
-                className="h-[30px] rounded-sm border border-edge px-3 text-[11px] text-ink-2 hover:bg-card"
-              >
-                导入 JSON
-              </button>
-              <button
-                onClick={() => setDraft(draftFromTheme(themeTokens(theme)))}
-                className="h-[30px] rounded-sm border border-edge px-3 text-[11px] text-ink-2 hover:bg-card"
-              >
-                重置为当前主题
-              </button>
-              <span className="ml-auto font-mono text-[9px]" style={{ color: derived ? "var(--c-sem-green)" : "var(--c-sem-red)" }}>
-                {derived ? "配色合法 · 可应用" : "存在非法色值（需 #RRGGBB）"}
-              </span>
-            </div>
-          </div>
-        </Section>
+                <div className="row3">
+                  {CUSTOM_DRAFT_FIELDS.map((f) => (
+                    <label className="field" key={f.key}>
+                      <span className="lb">{f.label}</span>
+                      <span className="color">
+                        <input
+                          type="color"
+                          value={normalizeHex(draft[f.key]) ?? "#000000"}
+                          onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
+                          title={f.hint}
+                        />
+                        <input
+                          type="text"
+                          value={draft[f.key]}
+                          onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
+                          aria-label={f.label + " 色值"}
+                          spellCheck={false}
+                        />
+                      </span>
+                      <span className="hint">{f.hint}</span>
+                    </label>
+                  ))}
+                </div>
+                <div className="inline wrap mt">
+                  <button type="button" className="btn btn-primary" onClick={applyCustom} disabled={!derived}>
+                    应用自定义主题
+                  </button>
+                  <button type="button" className="btn" onClick={exportTheme} disabled={!derived && !customReady}>
+                    导出 JSON
+                  </button>
+                  <button type="button" className="btn" onClick={importTheme}>
+                    导入 JSON
+                  </button>
+                  <button type="button" className="btn" onClick={() => setDraft(draftFromTheme(themeTokens(theme)))}>
+                    重置为当前主题
+                  </button>
+                  <span className="hint">{derived ? "配色合法 · 可应用" : "存在非法色值（需 #RRGGBB）"}</span>
+                </div>
+                {customHint ? <p className="hint mt">{customHint}</p> : null}
+              </Panel>
+            </>
+          ) : null}
 
-        {/* 视觉签名 */}
-        <Section title="视觉签名 / VISUAL SIGNATURE" contentClass="gap-3">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex flex-col">
-                <span className="text-[11px] text-ink">CRT 扫描线</span>
-                <span className="text-[9px] text-ink-3">终端面板叠加复古扫描纹理</span>
-              </span>
-              <Toggle
-                on={visual.crt}
-                onChange={(v) => { const next = { ...visual, crt: v }; setVisual({ crt: v }); setVisualState(next); }}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[11px] text-ink">字体模式</span>
-              <div className="flex gap-1.5">
-                {FONT_MODES.map((m) => (
+          {tab === "mei" ? (
+            <Panel title="操作员 · 枚依" en="OPERATOR">
+              <div className="avatars" role="radiogroup" aria-label="选择头像">
+                {OPERATORS.map((m) => (
                   <button
                     key={m.id}
-                    onClick={() => { setVisual({ fontMode: m.id }); setVisualState({ ...visual, fontMode: m.id }); }}
-                    title={m.hint}
-                    className="flex h-[30px] flex-1 items-center justify-center rounded-sm border text-[10.5px] transition-colors"
-                    style={{
-                      borderColor: visual.fontMode === m.id ? "var(--c-accent-primary)" : "var(--c-border)",
-                      background: visual.fontMode === m.id ? "var(--c-bubble-bg)" : "var(--c-card)",
-                      color: visual.fontMode === m.id ? "var(--c-accent-primary)" : "var(--c-text-secondary)",
-                      fontWeight: visual.fontMode === m.id ? 600 : 400,
+                    type="button"
+                    role="radio"
+                    aria-checked={operator.id === m.id}
+                    title={m.name + " · " + m.greet}
+                    onClick={() => {
+                      setOperator(presetConfig(m.id, operator));
+                      playThemeTick();
                     }}
                   >
-                    {m.label}
+                    <img src={assetFor(m.file)} alt="" />
+                    <span>{m.name.split("·")[1] ?? m.name}</span>
+                    {hasSticker(m.id) ? <em>立绘</em> : null}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={operator.id === "custom"}
+                  title="从本机选择一张图片作为头像"
+                  onClick={async () => {
+                    const url = await chooseCustomAvatar();
+                    setCustomHint(url ? "自定义头像已生效（仅本机保存，不上传）" : "");
+                  }}
+                >
+                  {operator.id === "custom" && operator.avatar ? (
+                    <img src={operator.avatar} alt="" />
+                  ) : (
+                    <span
+                      style={{
+                        width: 58,
+                        height: 58,
+                        borderRadius: "50%",
+                        border: "2px dashed var(--line)",
+                        display: "grid",
+                        placeItems: "center",
+                        fontSize: 22,
+                      }}
+                    >
+                      +
+                    </span>
+                  )}
+                  <span>自定义</span>
+                </button>
               </div>
-            </div>
-          </div>
-        </Section>
+              <p className="hint mt">
+                带「立绘」的头像有六种心情的贴纸立绘（待命 / 扫描中 / 命中 / 待定 / 完成 / 离线）；其余头像在看板里用圆形头像。
+              </p>
+              {customHint ? <p className="hint">{customHint}</p> : null}
 
-        {/* 桌面 Widgets */}
-        <Section title="桌面 Widgets / FLOATING CARDS" contentClass="gap-2">
-          <div className="grid grid-cols-3 gap-3">
-            {(
-              [
-                { k: "findings", label: "发现数", hint: "CONFIRMED 总数 + 任务量" },
-                { k: "engine", label: "引擎状态", hint: "在线/离线 + 运行数" },
-                { k: "progress", label: "任务进度", hint: "当前 running 任务环" },
-              ] as { k: keyof WidgetPrefs; label: string; hint: string }[]
-            ).map((w) => (
-              <div
-                key={w.k}
-                className="flex items-center justify-between gap-2 rounded border p-2.5"
-                style={{ borderColor: "var(--c-border)", background: "var(--c-cardsoft)" }}
-              >
-                <span className="flex flex-col">
-                  <span className="text-[11px] text-ink">{w.label}</span>
-                  <span className="text-[9px] text-ink-3">{w.hint}</span>
-                </span>
-                <Toggle on={widgets[w.k]} onChange={(v) => patchWidget(w.k, v)} />
-              </div>
-            ))}
-          </div>
-          <p className="text-[9.5px] text-ink-3">
-            开启后浮窗显示在窗口右上角，按住拖到任意位置；位置自动记忆，随窗口边缘自动回弹。
-          </p>
-        </Section>
-
-        {/* 在线更新 */}
-        <Section title="在线更新 / UPDATE" contentClass="gap-2">
-          <Row label="当前版本" value={engine ? "v" + engine.version : "—"} />
-          <Row label="运行环境" value={tauriRuntime ? "DESKTOP" : "BROWSER / CLI"} />
-          <div className="flex flex-wrap items-center gap-2 border-t pt-2" style={{ borderColor: "var(--c-border)" }}>
-            <button
-              onClick={() => { void runUpdateCheck(false); }}
-              disabled={!tauriRuntime || updateBusy}
-              className="h-[30px] rounded-sm border border-edge px-3 text-[10.5px] text-ink-2 hover:bg-cardsoft disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {updateBusy ? "检查中…" : "检查更新"}
-            </button>
-            {updateInfo ? (
-              <button
-                onClick={() => { void runUpdateInstall(); }}
-                disabled={updateBusy}
-                className="h-[30px] rounded-sm bg-accent px-3 text-[10.5px] font-semibold text-btntext disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                下载并安装 v{updateInfo.version}
-              </button>
-            ) : null}
-            {updateMsg ? <span className="font-mono text-[9.5px] text-ink-3">{updateMsg}</span> : null}
-          </div>
-          {updateProgress !== null ? (
-            <div className="h-1.5 w-full overflow-hidden rounded bg-cardsoft">
-              <div
-                className="h-full bg-accent transition-all"
-                style={{ width: updateProgress === null ? "0%" : String(updateProgress) + "%" }}
-              />
-            </div>
-          ) : null}
-          {updateErr ? <p className="text-[9.5px] text-[var(--c-sem-red)]">{updateErr}</p> : null}
-          {updateInfo?.body ? (
-            <p className="max-h-[84px] overflow-auto whitespace-pre-wrap text-[9.5px] leading-[15px] text-ink-3">{updateInfo.body}</p>
-          ) : null}
-          <p className="text-[9.5px] leading-[14px] text-ink-3">
-            {tauriRuntime
-              ? "更新包由 Tauri 使用内置 Ed25519 公钥验签后安装；下载完成后应用自动重启。"
-              : "在线更新仅在桌面端 Tauri 运行时可用；CLI 请使用 ruoyi-scan --check-update / --self-update。"}
-          </p>
-        </Section>
-
-        {/* 引擎信息 + 实时指标 双列 */}
-        <div className="mt-4 grid grid-cols-2 gap-4">
-          <Section title="扫描引擎 / ENGINE" contentClass="gap-1">
-            <Row label="版本" value={engine ? `v${engine.version}` : "—"} />
-            <Row label="作者" value={engine?.author || "—"} />
-            <Row label="Python" value={engine ? `PY ${engine.python_version}` : "—"} />
-            <Row label="服务地址" value={apiBase} mono />
-            <Row
-              label="运行状态"
-              value={metrics ? `UP ${fmtUptime(metrics.uptime)}` : online ? "ONLINE" : "OFFLINE"}
-            />
-            <Row
-              label="活跃任务"
-              value={metrics ? `${metrics.active} RUNNING` : "—"}
-              highlight={!!metrics && metrics.active > 0}
-            />
-            <div className="mt-1 flex items-center justify-between border-t pt-2" style={{ borderColor: "var(--c-border)" }}>
-              <span className="font-mono text-[9.5px] text-ink-3">
-                {metrics
-                  ? `tasks: ${Object.entries(metrics.tasks).map(([k, v]) => `${k} ${v}`).join(" · ") || "0"}`
-                  : lastError || "等待后端连接"}
-              </span>
-              <button
-                onClick={() => { if (engine?.github) window.open(engine.github, "_blank"); }}
-                className="shrink-0 rounded-sm border border-edge px-2 py-0.5 text-[10px] text-ink-2 hover:bg-cardsoft"
-              >
-                项目主页
-              </button>
-            </div>
-          </Section>
-
-          <Section title="实时指标 / METRICS (PROMETHEUS)" contentClass="gap-1">
-            {metrics ? (
-              <>
-                <Row label="任务统计" value={Object.entries(metrics.tasks).map(([k, v]) => `${k}:${v}`).join("  ") || "0"} mono />
-                <Row label="结果统计" value={Object.entries(metrics.results).map(([k, v]) => `${k}:${v}`).join("  ") || "0"} mono />
-                <Row label="持久化任务" value={metrics.storageTasks !== null ? String(metrics.storageTasks) : "不可用"} />
-                <Row label="指标端点" value={`${apiBase}/api/system/metrics`} mono />
-              </>
-            ) : (
-              <div className="flex h-[120px] items-center justify-center">
-                <span className="font-mono text-[10.5px] text-ink-3">{online ? "指标加载中…" : "引擎离线 —— 指标不可用"}</span>
-              </div>
-            )}
-          </Section>
-        </div>
-
-        {/* 后端连接 + 指纹探测 双列 */}
-        <div className="mt-4 grid grid-cols-2 gap-4">
-          <Section title="后端连接 / BACKEND" contentClass="gap-2">
-            <div className="flex gap-2">
-              <input
-                className="h-[32px] flex-1 rounded border border-edge bg-cardsoft px-3 font-mono text-[11px] text-ink outline-none focus:border-[var(--c-accent-primary)]"
-                placeholder="http://127.0.0.1:8123"
-                value={baseInput}
-                onChange={(e) => setBaseInput(e.target.value)}
-                spellCheck={false}
-              />
-              <button
-                onClick={applyBase}
-                className="h-[32px] rounded-sm bg-accent px-3.5 text-[11px] font-semibold text-btntext"
-              >
-                保存并连接
-              </button>
-            </div>
-            <p className="text-[9.5px] leading-[14px] text-ink-3">
-              Tauri 模式下后端由应用自动拉起（127.0.0.1:8123）。仅当 sidecar 部署在远程主机时才需要修改此地址，配置持久化到本地。
-            </p>
-          </Section>
-
-          <Section title="指纹探测 / FINGERPRINT PROBE" contentClass="gap-2">
-            <div className="flex gap-2">
-              <input
-                className="h-[32px] flex-1 rounded border border-edge bg-cardsoft px-3 font-mono text-[11px] text-ink outline-none placeholder:text-ink-3 focus:border-[var(--c-accent-primary)]"
-                placeholder="http://target:8080/"
-                value={fpTarget}
-                onChange={(e) => setFpTarget(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") probeFingerprint(); }}
-                spellCheck={false}
-              />
-              <button
-                onClick={probeFingerprint}
-                disabled={fpBusy || !online}
-                className="h-[32px] rounded-sm bg-accent px-3.5 text-[11px] font-semibold text-btntext disabled:opacity-50"
-              >
-                {fpBusy ? "探测中…" : "探测"}
-              </button>
-            </div>
-            {fpResult ? (
-              <div className="rounded border bg-cardsoft px-3 py-2" style={{ borderColor: "var(--c-sem-green-tint)" }}>
-                <span className="font-mono text-[10.5px] leading-[16px]" style={{ color: "var(--c-sem-green)" }}>{fpResult}</span>
-              </div>
-            ) : null}
-            {fpErr ? <div className="font-mono text-[10.5px] text-red">{fpErr}</div> : null}
-            <p className="text-[9.5px] text-ink-3">调用 GET /api/system/fingerprint，轻量探测不入任务表。</p>
-          </Section>
-        </div>
-
-        {/* 快捷键 */}
-        <div className="mt-4">
-          <Section title="操作快捷键 / SHORTCUTS">
-            <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
-              {SHORTCUTS.map((s) => (
-                <div key={s.keys} className="flex items-center justify-between py-1">
-                  <span className="text-[11px] text-ink-2">{s.desc}</span>
-                  <span className="rounded border border-edge bg-cardsoft px-2 py-0.5 font-mono text-[10px] text-ink">
-                    {s.keys}
-                  </span>
+              <div className="row2 mt">
+                <div className="field">
+                  <label htmlFor="op-callsign">代号（侧栏 / 通知称呼）</label>
+                  <div className="inline">
+                    <input
+                      id="op-callsign"
+                      className="input"
+                      maxLength={12}
+                      value={callsignDraft}
+                      onChange={(e) => setCallsignDraft(e.target.value)}
+                      placeholder="枚依"
+                      spellCheck={false}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setOperator({ ...operator, callsign: callsignDraft.trim() || "枚依" })}
+                    >
+                      保存
+                    </button>
+                  </div>
                 </div>
-              ))}
-            </div>
-          </Section>
-        </div>
-      </div>
+                <div className="field">
+                  <label htmlFor="op-greet">口头禅（侧栏问候语）</label>
+                  <div className="inline">
+                    <input
+                      id="op-greet"
+                      className="input"
+                      maxLength={24}
+                      value={greetDraft}
+                      onChange={(e) => setGreetDraft(e.target.value)}
+                      placeholder="随时可以开工！"
+                      spellCheck={false}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setOperator({ ...operator, greet: greetDraft.trim() })}
+                    >
+                      保存
+                    </button>
+                  </div>
+                </div>
+              </div>
 
-      {/* 底部操作栏 */}
-      <div
-        className="flex items-center justify-between border-t px-6 py-3"
-        style={{ borderColor: "var(--c-border)", background: "var(--c-card-soft)" }}
-      >
-        <div className="flex items-center gap-2">
-          <i className="h-1.5 w-1.5 rounded-full" style={{ background: online ? "var(--c-sem-green)" : "var(--c-sem-red)" }} />
-          <span className="font-mono text-[10px] text-ink-2">
-            {online ? `已连接 ${apiBase} · 配置自动保存到本地` : "未连接 —— 检查后端或修改服务地址"}
-          </span>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => { setBaseInput("http://127.0.0.1:8123"); }}
-            className="h-[32px] rounded-sm border border-edge px-3 text-[11px] text-ink-2 hover:bg-card"
-          >
-            恢复默认地址
-          </button>
-          <button
-            onClick={resetOperator}
-            className="h-[32px] rounded-sm border border-edge px-3 text-[11px] text-ink-2 hover:bg-card"
-          >
-            重置操作员人格
-          </button>
+              <div className="mt">
+                <OptRow
+                  label="扫描播报"
+                  desc="状态变化时更新台词气泡；扫描结束后发系统通知"
+                  on={operator.speak}
+                  onChange={(v) => setOperator({ ...operator, speak: v })}
+                />
+                <OptRow
+                  label="操作员音效"
+                  desc="命中、待定、完成时播放提示音"
+                  on={operator.sound}
+                  onChange={(v) => setOperator({ ...operator, sound: v })}
+                />
+                <div className="opt">
+                  <div>
+                    <b>试听音效</b>
+                    <span>不落库，点了就响</span>
+                  </div>
+                  <button type="button" className="btn btn-sm" onClick={() => playThemeTick()}>
+                    叮一声
+                  </button>
+                </div>
+                <div className="opt">
+                  <div>
+                    <b>重置操作员</b>
+                    <span>回到默认头像、代号与口头禅</span>
+                  </div>
+                  <button type="button" className="btn btn-sm" onClick={resetOperator}>
+                    重置
+                  </button>
+                </div>
+              </div>
+            </Panel>
+          ) : null}
+
+          {tab === "engine" ? (
+            <>
+              <Panel
+                title="后端连接"
+                en="BACKEND"
+                right={
+                  <button type="button" className="btn btn-sm" onClick={() => void refreshHealth()}>
+                    <Icon n="refresh" s={14} />
+                    重新探测
+                  </button>
+                }
+              >
+                <div className="field">
+                  <label htmlFor="set-base">服务地址</label>
+                  <div className="inline">
+                    <input
+                      id="set-base"
+                      className="input"
+                      placeholder="http://127.0.0.1:8123"
+                      value={baseInput}
+                      onChange={(e) => setBaseInput(e.target.value)}
+                      spellCheck={false}
+                    />
+                    <button type="button" className="btn btn-sm" onClick={() => void applyBase()}>
+                      保存并连接
+                    </button>
+                    <button type="button" className="btn btn-sm" onClick={() => setBaseInput("http://127.0.0.1:8123")}>
+                      恢复默认
+                    </button>
+                  </div>
+                  <p className="hint">
+                    Tauri 模式下后端由应用自动拉起（127.0.0.1:8123）。仅当 sidecar 部署在远程主机时才需要修改，配置持久化到本地。
+                  </p>
+                </div>
+                <Kv
+                  rows={[
+                    ["运行状态", online ? "在线" : "离线"],
+                    ["最近错误", lastError || "—"],
+                  ]}
+                />
+              </Panel>
+
+              <Panel title="指纹探测" en="FINGERPRINT">
+                <div className="field">
+                  <label htmlFor="set-fp">目标</label>
+                  <div className="inline">
+                    <input
+                      id="set-fp"
+                      className="input"
+                      placeholder="http://target:8080/"
+                      value={fpTarget}
+                      onChange={(e) => setFpTarget(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void probeFingerprint();
+                      }}
+                      spellCheck={false}
+                    />
+                    <button type="button" className="btn btn-sm" onClick={() => void probeFingerprint()} disabled={fpBusy || !online}>
+                      {fpBusy ? "探测中…" : "探测"}
+                    </button>
+                  </div>
+                  <p className="hint">调用 GET /api/system/fingerprint，轻量探测不入任务表。</p>
+                </div>
+                {fpResult ? <div className="note">{fpResult}</div> : null}
+                {fpErr ? (
+                  <p className="err" role="alert">
+                    <Icon n="alert" s={14} />
+                    {fpErr}
+                  </p>
+                ) : null}
+              </Panel>
+
+              <Panel title="引擎信息" en="ENGINE">
+                <Kv
+                  rows={[
+                    ["版本", engine ? "v" + engine.version : "—"],
+                    ["作者", engine?.author || "—"],
+                    ["Python", engine ? "PY " + engine.python_version : "—"],
+                    ["服务地址", apiBase],
+                    ["运行时长", metrics ? "UP " + fmtUptime(metrics.uptime) : "—"],
+                    ["活跃任务", metrics ? metrics.active + " RUNNING" : "—"],
+                    ["插件", pluginCount === null ? "—" : pluginCount + " 个 POC"],
+                  ]}
+                />
+                <div className="inline wrap mt">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      if (engine?.github) window.open(engine.github, "_blank");
+                    }}
+                  >
+                    项目主页
+                    <Icon n="arrow" s={14} />
+                  </button>
+                </div>
+              </Panel>
+
+              <Panel title="实时指标" en="METRICS">
+                {metrics ? (
+                  <Kv
+                    rows={[
+                      ["任务统计", Object.entries(metrics.tasks).map(([k, v]) => k + ":" + v).join("  ") || "0"],
+                      ["结果统计", Object.entries(metrics.results).map(([k, v]) => k + ":" + v).join("  ") || "0"],
+                      ["持久化任务", metrics.storageTasks !== null ? String(metrics.storageTasks) : "不可用"],
+                      ["指标端点", apiBase + "/api/system/metrics"],
+                    ]}
+                  />
+                ) : (
+                  <p className="muted">{online ? "指标加载中…" : "引擎离线 —— 指标不可用"}</p>
+                )}
+              </Panel>
+
+              <Panel title="在线更新" en="UPDATE">
+                <Kv
+                  rows={[
+                    ["当前版本", engine ? "v" + engine.version : "—"],
+                    ["运行环境", tauriRuntime ? "DESKTOP" : "BROWSER / CLI"],
+                  ]}
+                />
+                <div className="inline wrap mt">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => void runUpdateCheck(false)}
+                    disabled={!tauriRuntime || updateBusy}
+                  >
+                    <Icon n="refresh" s={14} />
+                    {updateBusy ? "检查中…" : "检查更新"}
+                  </button>
+                  {updateInfo ? (
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => void runUpdateInstall()} disabled={updateBusy}>
+                      <Icon n="download" s={14} />
+                      下载并安装 v{updateInfo.version}
+                    </button>
+                  ) : null}
+                  {updateMsg ? <span className="hint">{updateMsg}</span> : null}
+                </div>
+                {updateProgress !== null ? (
+                  <div className="prog mt" role="progressbar" aria-label="更新下载进度" aria-valuenow={updateProgress} aria-valuemin={0} aria-valuemax={100}>
+                    <i style={{ width: updateProgress + "%" }} />
+                  </div>
+                ) : null}
+                {updateErr ? (
+                  <p className="err" role="alert">
+                    <Icon n="alert" s={14} />
+                    {updateErr}
+                  </p>
+                ) : null}
+                {updateInfo?.body ? <pre className="code mt">{updateInfo.body}</pre> : null}
+                <p className="hint mt">
+                  {tauriRuntime
+                    ? "更新包由 Tauri 使用内置 Ed25519 公钥验签后安装；下载完成后应用自动重启。"
+                    : "在线更新仅在桌面端 Tauri 运行时可用；CLI 请使用 ruoyi-scan --check-update / --self-update。"}
+                </p>
+              </Panel>
+            </>
+          ) : null}
+
+          {tab === "keys" ? (
+            <Panel title="快捷键" en="KEYS">
+              <div className="keys">
+                {SHORTCUTS.map(([k, d]) => (
+                  <div key={k} style={{ display: "contents" }}>
+                    <kbd>{k}</kbd>
+                    <span>{d}</span>
+                  </div>
+                ))}
+              </div>
+            </Panel>
+          ) : null}
+
+          {tab === "about" ? (
+            <Panel title="关于" en="ABOUT">
+              <Kv
+                rows={[
+                  ["版本", engine ? "v" + engine.version : "—"],
+                  ["引擎", apiBase + " · " + (online ? "在线" : "离线")],
+                  ["插件", pluginCount === null ? "—" : pluginCount + " 个 POC"],
+                  ["技术栈", "Tauri 2 · React 19 · Tailwind 4"],
+                  ["报告格式", "6 种（html / json / csv / pdf / docx / xlsx）"],
+                  ["设计系统", "描边波普 · INK & POP"],
+                  ["素材说明", "枚依头像与贴纸为 AI 生成，仅作界面装饰"],
+                ]}
+              />
+              <p className="hint mt">
+                主题、强调色、动效、挂件与操作员配置都保存在本机 localStorage，不上传。主题可在「主题与强调色」里导出成 JSON 分享。
+              </p>
+              <details className="lic mt">
+                <summary>第三方许可 · 得意黑 Smiley Sans（SIL OFL 1.1）</summary>
+                <pre>{oflText}</pre>
+              </details>
+            </Panel>
+          ) : null}
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
-function Section({
-  title,
-  children,
-  contentClass = "",
-}: {
-  title: string;
-  children: ReactNode;
-  contentClass?: string;
-}) {
+/** 键值列表：与抽屉里的 kv 同一套样式 */
+function Kv({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <section
-      className="mt-4 flex flex-col rounded border bg-card p-4"
-      style={{ borderColor: "var(--c-border)" }}
-    >
-      <h2 className="pb-2 text-[12px] font-semibold text-ink">{title}</h2>
-      <div className={`flex flex-col ${contentClass}`}>{children}</div>
-    </section>
-  );
-}
-
-function Row({
-  label,
-  value,
-  mono = false,
-  highlight = false,
-}: {
-  label: string;
-  value?: string;
-  mono?: boolean;
-  highlight?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between py-1">
-      <span className="text-[11.5px] text-ink">{label}</span>
-      <span
-        className={`max-w-[65%] truncate rounded-sm border border-edge bg-cardsoft px-2 py-0.5 font-mono text-[10px] ${mono ? "font-mono" : ""}`}
-        style={{ color: highlight ? "var(--c-accent-primary)" : "var(--c-text-secondary)" }}
-        title={value}
-      >
-        {value}
-      </span>
-    </div>
+    <dl className="kv">
+      {rows.map(([k, v]) => (
+        <div key={k} style={{ display: "contents" }}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
