@@ -1,5 +1,6 @@
 # D9 扫描任务路由：提交/查询/取消/结果
 import os
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -13,6 +14,25 @@ router = APIRouter(tags=["扫描任务"])
 
 # E9：定时扫描任务路由（管理端）
 schedule_router = APIRouter(tags=["定时扫描"])
+
+
+def _parse_cookie_header(raw: str) -> Optional[Dict[str, Any]]:
+    """把 `k=v; k2=v2` 的 Cookie 串解析成 auth 配置；空/无效返回 None。
+
+    只做解析不做校验：Cookie 名称与值都可能带 `=`（base64 常见），因此按第一个
+    `=` 切分。返回结构与 ScanRequest.auth 一致，交给 apply_auth_to_session 注入。
+    """
+    cookies = {}
+    for part in (raw or "").split(";"):
+        item = part.strip()
+        if not item or "=" not in item:
+            continue
+        name, _, value = item.partition("=")
+        if name.strip():
+            cookies[name.strip()] = value.strip()
+    if not cookies:
+        return None
+    return {"cookies": cookies, "headers": {}, "type": None}
 
 
 @schedule_router.get("/schedule", summary="列出定时扫描任务")
@@ -128,6 +148,12 @@ async def create_scan(
         oast_port=req.oast_port,
         oast_tcp_port=req.oast_tcp_port,
         oast_timeout=req.oast_timeout,
+        # v2.1 A4（#123）：UNKNOWN「带条件重扫」的三组条件。Cookie 与口令二选一，
+        # 同时给时 Cookie 优先（_apply_auth_login 会跳过口令登录）。
+        auth=_parse_cookie_header(req.auth_cookie),
+        auth_login=req.auth_login,
+        surface_account=req.surface_account,
+        time_budget=req.time_budget,
     )
     task_id = orch.submit(scan_req)
     return ScanCreateResponse(task_id=task_id, status="pending")

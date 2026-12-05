@@ -3,6 +3,18 @@ import { hasCve, sevToUi, type ScanResultItem } from "../services/backend";
 import { Icon } from "./icons";
 import { Drawer, FmtTag, Sec, Sev, Stamp, copyText } from "./pop";
 import { hostOf } from "../views/util";
+import { useApp } from "../state/AppCtx";
+import { presetFromNextActionFlag } from "../services/nextAction";
+
+/** 结果的触发 URL → 站点根（重扫目标是站点，不是某一条路径）。 */
+export function siteRootOf(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.origin + "/";
+  } catch {
+    return "";
+  }
+}
 
 /**
  * 结果详情抽屉：安全工具的证据比名称重要。
@@ -10,6 +22,7 @@ import { hostOf } from "../views/util";
  */
 export function ResultDetail({ item, onClose }: { item: ScanResultItem; onClose: () => void }) {
   const [copied, setCopied] = useState("");
+  const { openDialog } = useApp();
 
   const copy = async (label: string, text: string) => {
     if (!(await copyText(text))) return;
@@ -49,6 +62,26 @@ export function ResultDetail({ item, onClose }: { item: ScanResultItem; onClose:
             <span className="muted" style={{ marginLeft: 8 }}>
               （原因码 {item.unknown_reason}）
             </span>
+          ) : null}
+          {siteRootOf(item.url) ? (
+            <div style={{ marginTop: 8 }}>
+              <button
+                type="button"
+                className="tbtn"
+                data-testid="retry-with-conditions"
+                onClick={() => {
+                  // 关掉抽屉再开弹窗：抽屉是覆盖层，两者同时开会互相遮罩
+                  onClose();
+                  openDialog(presetFromNextActionFlag(item.next_action_flag, siteRootOf(item.url)));
+                }}
+              >
+                <Icon n="play" s={13} />
+                带条件重扫
+              </button>
+              <span className="muted" style={{ marginLeft: 8 }}>
+                用建议参数预填新建扫描，凭据需你补填
+              </span>
+            </div>
           ) : null}
         </div>
       ) : null}

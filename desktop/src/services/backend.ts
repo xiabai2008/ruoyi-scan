@@ -97,6 +97,11 @@ export interface ScanSubmitPayload {
   ports?: string;
   bypass_waf?: "auto" | "on" | "off";
   plugins?: string[] | null;
+  /* v2.1 A4（#123）：UNKNOWN「带条件重扫」——凭据只随请求体发送，不进 localStorage */
+  auth_login?: string;
+  auth_cookie?: string;
+  surface_account?: string[];
+  time_budget?: number;
 }
 
 export interface WsEvent {

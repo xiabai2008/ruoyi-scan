@@ -135,4 +135,74 @@ describe("NewScanDialog", () => {
     await waitFor(() => expect(submitScan).toHaveBeenCalled());
     expect(submitScan.mock.calls[0][0].plugins).toEqual(["p1"]);
   });
+
+  it("「带条件重扫」：高权/低权账号与预算进入请求体", async () => {
+    const submitScan = vi.fn().mockResolvedValue(undefined);
+    mocks.app.current = state({ submitScan });
+    render(<NewScanDialog />);
+    fireEvent.click(screen.getByRole("button", { name: /认证与预算/ }));
+    fireEvent.change(screen.getByTestId("ns-auth"), { target: { value: "admin:admin123" } });
+    fireEvent.change(screen.getByTestId("ns-surface"), { target: { value: "user:user123" } });
+    fireEvent.change(screen.getByTestId("ns-budget"), { target: { value: "600" } });
+    fireEvent.change(screen.getByPlaceholderText("https://demo.example.com/"), {
+      target: { value: "http://127.0.0.1:8080" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "开始扫描" }));
+    await waitFor(() => expect(submitScan).toHaveBeenCalled());
+    const payload = submitScan.mock.calls[0][0];
+    expect(payload.auth_login).toBe("admin:admin123");
+    expect(payload.surface_account).toEqual(["user:user123"]);
+    expect(payload.time_budget).toBe(600);
+  });
+
+  it("账号不是 user:pass 时本地拦截，不提交", async () => {
+    const submitScan = vi.fn();
+    mocks.app.current = state({ submitScan });
+    render(<NewScanDialog />);
+    fireEvent.click(screen.getByRole("button", { name: /认证与预算/ }));
+    fireEvent.change(screen.getByTestId("ns-auth"), { target: { value: "adminonly" } });
+    fireEvent.change(screen.getByPlaceholderText("https://demo.example.com/"), {
+      target: { value: "http://127.0.0.1:8080" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "开始扫描" }));
+    // 用完整文案定位：标签「（用户名:口令）」也含同样的子串
+    await screen.findByText("高权账号需为「用户名:口令」");
+    expect(submitScan).not.toHaveBeenCalled();
+  });
+
+  it("凭据不写 localStorage（只随请求体发送）", async () => {
+    const submitScan = vi.fn().mockResolvedValue(undefined);
+    mocks.app.current = state({ submitScan });
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    render(<NewScanDialog />);
+    fireEvent.click(screen.getByRole("button", { name: /认证与预算/ }));
+    fireEvent.change(screen.getByTestId("ns-auth"), { target: { value: "admin:admin123" } });
+    fireEvent.change(screen.getByPlaceholderText("https://demo.example.com/"), {
+      target: { value: "http://127.0.0.1:8080" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "开始扫描" }));
+    await waitFor(() => expect(submitScan).toHaveBeenCalled());
+    const written = setItem.mock.calls.map((c) => String(c[1])).join("|");
+    expect(written).not.toContain("admin123");
+    setItem.mockRestore();
+  });
+
+  it("预填：预算/超时按建议填写，口令留空并提示", () => {
+    mocks.app.current = state({
+      dialogPreset: {
+        target: "http://127.0.0.1:19105/",
+        needAuthLogin: true,
+        timeBudget: 600,
+        timeout: 30,
+        reason: "来自待定项的建议参数：--auth-login user:pass",
+      },
+    });
+    render(<NewScanDialog />);
+    expect(screen.getByDisplayValue("http://127.0.0.1:19105/")).toBeInTheDocument();
+    expect(screen.getByTestId("ns-budget")).toHaveValue(600);
+    expect(screen.getByDisplayValue("30")).toBeInTheDocument();
+    // 占位口令绝不能被预填
+    expect(screen.getByTestId("ns-auth")).toHaveValue("");
+    expect(screen.getByTestId("preset-reason")).toHaveTextContent("--auth-login");
+  });
 });

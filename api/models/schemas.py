@@ -34,6 +34,31 @@ class ScanCreateRequest(BaseModel):
     oast_port: int = Field(0, ge=0, le=65535, description="回调 HTTP 端口（0=自动分配）")
     oast_tcp_port: int = Field(0, ge=0, le=65535, description="Log4j JNDI TCP 回调端口（0=自动）")
     oast_timeout: float = Field(8.0, ge=1, le=120, description="单次带外回调等待秒数")
+    # v2.1 A4（#123）：UNKNOWN 条目「带条件重扫」需要的三组条件。
+    # 凭据只在内存与请求体里流转——不写 localStorage、不进报告、不进任务快照
+    # （ScanTask.to_dict() 只暴露 target/mode/结果统计）。
+    auth_login: str = Field("", description="高权账号 user:pass；服务端在扫描线程内登录，凭据不落盘")
+    auth_cookie: str = Field("", description="Cookie 串 k=v; k2=v2（与 auth_login 二选一，Cookie 优先）")
+    surface_account: Optional[List[str]] = Field(None, description="低权账号 user:pass（可多次），供越权类插件做对照")
+    time_budget: float = Field(0.0, ge=0, le=7200, description="单目标时间预算秒（0=不限）")
+
+    @field_validator("auth_login")
+    @classmethod
+    def _validate_auth_login(cls, v: str) -> str:
+        """auth_login 必须是 user:pass；半截输入会让服务端登录必然失败，提前 422。"""
+        value = (v or "").strip()
+        if value and ":" not in value:
+            raise ValueError("auth_login 需为 user:pass 形式")
+        return value
+
+    @field_validator("surface_account")
+    @classmethod
+    def _validate_surface_account(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        """低权账号同样要求 user:pass，空串直接丢弃（避免把 "" 传到编排器）。"""
+        if not v:
+            return None
+        cleaned = [item.strip() for item in v if item and ":" in item]
+        return cleaned or None
 
     @field_validator("target")
     @classmethod
