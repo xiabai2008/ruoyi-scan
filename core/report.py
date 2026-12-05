@@ -24,6 +24,7 @@ from common.models import (
     STATUS_SAFE,
     STATUS_UNKNOWN,
     ScanResult,
+    unknown_reason_action,
     unknown_reason_label,
 )
 from common.paths import safe_filename, safe_join
@@ -263,8 +264,32 @@ class ReportBuilder:
             # 另一个端口，资产无法证明属于该站点。CI/看板据此把「站点漏洞数」
             # 与「主机暴露数」分开统计，避免批量扫描时同一宿主发现重复计入 N 次。
             "host_level_count": dist.get("host_level", 0),
+            # v2.1 A4：UNKNOWN 归因分布 + 下一步动作分布。让「多少条测不了、分别缺什么」
+            # 直接出现在报告摘要里，而不是让人去翻 567 条明细。
+            "unknown_reasons": self.unknown_reason_distribution(),
+            "unknown_next_actions": self.unknown_action_distribution(),
             "results": [r.to_dict() for r in self._effective_results()],
         }
+
+    def unknown_reason_distribution(self) -> Dict[str, int]:
+        """UNKNOWN 结果按原因码计数（无 UNKNOWN 时为空 dict）。"""
+        counts: Dict[str, int] = {}
+        for r in self._effective_results():
+            if r.status != STATUS_UNKNOWN:
+                continue
+            code = str(getattr(r, "unknown_reason", "") or "unclassified")
+            counts[code] = counts.get(code, 0) + 1
+        return dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+
+    def unknown_action_distribution(self) -> Dict[str, int]:
+        """UNKNOWN 结果按「下一步动作」计数——报告读者据此决定补什么条件。"""
+        counts: Dict[str, int] = {}
+        for r in self._effective_results():
+            if r.status != STATUS_UNKNOWN:
+                continue
+            action = unknown_reason_action(str(getattr(r, "unknown_reason", "") or "")).get("action", "")
+            counts[action] = counts.get(action, 0) + 1
+        return dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
 
     def to_json(self) -> str:
         """JSON 格式（供 CI 解析，UTF-8，缩进 2）"""

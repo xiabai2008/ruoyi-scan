@@ -65,6 +65,10 @@ export interface ScanResultItem {
   cvss_score?: number;
   cvss_vector?: string;
   compliance?: Record<string, string>;
+  /** v2.1 A4：UNKNOWN 的结构化原因与「补什么条件可判定」（旧任务无此字段） */
+  unknown_reason?: string;
+  next_action?: string;
+  next_action_flag?: string;
 }
 
 export interface PluginMeta {

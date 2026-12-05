@@ -81,6 +81,75 @@ def unknown_reason_label(code: str) -> str:
     return UNKNOWN_REASON_LABELS.get(code, code)
 
 
+# v2.1 A4：原因码 → 结构化「下一步动作」，供报告字段与桌面端一键重扫使用。
+# 与 UNKNOWN_REASON_HINTS 的区别：hints 是给人看的整句，这里是可执行的参数建议。
+# 五类主因（登录墙 / 缺低权账号 / 缺高权会话 / 提高预算 / 端点确实不存在）覆盖
+# v1.7 实测 567 条 UNKNOWN 的 100%（见 docs/unknown_audit_v1.7.md）。
+UNKNOWN_REASON_ACTIONS: Dict[str, Dict[str, str]] = {
+    UnknownReason.AUTH_WALL.value: {
+        "action": "提供高权会话后重扫（登录墙拦住了判定）",
+        "flag": "--auth-login user:pass",
+    },
+    UnknownReason.NO_SESSION.value: {
+        "action": "提供高权账号后重扫",
+        "flag": "--auth-login user:pass",
+    },
+    UnknownReason.NO_LOWPRIV.value: {
+        "action": "提供低权账号做垂直越权对比",
+        "flag": "--surface-account user:pass",
+    },
+    UnknownReason.DENIED.value: {
+        "action": "端点存在但拒绝访问（401/403/429），提高预算或换会话后重扫",
+        "flag": "--auth-login user:pass 或 --time-budget 600",
+    },
+    UnknownReason.UNREACHABLE.value: {
+        "action": "目标不可达，检查连通性/代理后重扫",
+        "flag": "--proxy 或 --timeout 30",
+    },
+    UnknownReason.OAST_NO_CALLBACK.value: {
+        "action": "带外 payload 已发出但无回调，确认回调地址可达后重扫",
+        "flag": "--oast --oast-host <可达地址>",
+    },
+    UnknownReason.BLOCKED.value: {
+        "action": "全站拦截，启用 WAF 绕过或降速后重扫",
+        "flag": "--bypass-waf",
+    },
+    UnknownReason.BUDGET_EXCEEDED.value: {
+        "action": "时间预算耗尽，调大预算后重扫",
+        "flag": "--time-budget 900",
+    },
+    UnknownReason.BRUTE_BLOCKED.value: {
+        "action": "目标出现锁定/限流，已主动停止；不要继续爆破，改用合规口令清单人工复核",
+        "flag": "",
+    },
+    UnknownReason.ENDPOINT_ABSENT.value: {
+        "action": "端点确实不存在，属正确行为，无需补条件",
+        "flag": "",
+    },
+    UnknownReason.NO_LOGIN_PAGE.value: {
+        "action": "目标没有登录页，口令类插件不适用",
+        "flag": "",
+    },
+    UnknownReason.NO_EVIDENCE.value: {
+        "action": "证据不足，需人工复核该端点",
+        "flag": "",
+    },
+    UnknownReason.INSUFFICIENT_EVIDENCE.value: {
+        "action": "证据不足，需人工复核该端点",
+        "flag": "",
+    },
+    UnknownReason.UNCLASSIFIED.value: {
+        "action": "未归类，需补充产生点的原因码",
+        "flag": "",
+    },
+}
+
+
+def unknown_reason_action(code: str) -> Dict[str, str]:
+    """原因码 → {action, flag}；未知码返回「需人工复核」。"""
+    return UNKNOWN_REASON_ACTIONS.get(code, {"action": "需人工复核", "flag": ""})
+
+
 # 危害等级
 SEVERITY_HIGH = "high"
 SEVERITY_MEDIUM = "medium"
@@ -143,6 +212,14 @@ class ScanResult:
             "cvss_vector": self.cvss_vector,
             "compliance": self.compliance,
             "unknown_reason": self.unknown_reason,
+            # v2.1 A4：UNKNOWN 逐条给出「补什么条件可判定」。非 UNKNOWN 时为空，
+            # 序列化形状固定（消费方不必判空键是否存在）。
+            "next_action": unknown_reason_action(self.unknown_reason).get("action", "")
+            if self.status == STATUS_UNKNOWN
+            else "",
+            "next_action_flag": unknown_reason_action(self.unknown_reason).get("flag", "")
+            if self.status == STATUS_UNKNOWN
+            else "",
         }
 
 
