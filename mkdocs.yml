@@ -132,6 +132,7 @@ nav:
   - 用户指南:
       - 用户手册: usage.md
       - 1.x→2.0 迁移: MIGRATION_2.0.md
+      - 2.0→2.1 迁移: MIGRATION_2.1.md
       - 版本矩阵: version-matrix.md
       - 检出能力矩阵: verification-matrix.md
       - 非插件能力分级: capability-levels.md

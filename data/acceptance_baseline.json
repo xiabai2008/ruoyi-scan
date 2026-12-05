@@ -1,7 +1,7 @@
 {
   "schema": "ruoyi-scan-acceptance-baseline",
-  "version": "1.0.8",
-  "description": "lab/ 签名靶场（Tier A）真实环境验收基线：vuln 模式核心命中门禁 / safe 模式零误报门禁（无害探测项豁免）。jeecgboot 与 yudao 的结论（v2.1 / #112）：不建签名靶场、不进 nightly 门禁；两者的检出证据只来自一次性人工盲测（JeecgBoot 站 R10、yudao 站 Y1），不是 nightly 可复跑的证据。原因：JeecgBoot 真实站需 Maven 构建 + MySQL + Redis，yudao 需 152MB fat jar + 独立 MySQL 库，均不适合 15 分钟内的 nightly 预算。该限制以本字段与 issue #112 为唯一记录，不再引用已删除的计划文档。",
+  "version": "1.0.9",
+  "description": "lab/ 签名靶场（Tier A）真实环境验收基线：vuln 模式核心命中门禁 / safe 模式零误报门禁（无害探测项豁免）。jeecgboot 与 yudao 的结论（v2.1 / #112）：不建签名靶场、不进 nightly 门禁；两者的检出证据只来自一次性人工盲测（JeecgBoot 站 R10、yudao 站 Y1），不是 nightly 可复跑的证据。原因：JeecgBoot 真实站需 Maven 构建 + MySQL + Redis，yudao 需 152MB fat jar + 独立 MySQL 库，均不适合 15 分钟内的 nightly 预算。该限制以本字段与 issue #112 为唯一记录，不再引用已删除的计划文档。v2.1.0 发布工程在 v2.1 代码上重跑三座签名靶场（ruoyi vuln / ruoyi safe / spring vuln）：vuln 靶 CONFIRMED 集合与 expected/allowed 完全一致（无新增、无缺失），safe 靶零误报，故本次只递增基线版本、不增删 CONFIRMED 集合。",
   "targets": [
     {
       "name": "lab-ruoyi-vuln",
