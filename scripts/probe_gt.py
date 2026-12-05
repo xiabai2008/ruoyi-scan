@@ -108,7 +108,7 @@ def _probe_path(session, base: str, prefix: str, path: str, pattern: str) -> Dic
     url = base + prefix + path
     item: Dict[str, Any] = {"id": "", "path": path, "status": 0, "len": 0, "exists": False}
     try:
-        resp = session.get(url, timeout=10, allow_redirects=False, verify=False)
+        resp = session.get(url, timeout=10, allow_redirects=False)
     except Exception as exc:  # noqa: BLE001 - 探测失败本身就是要记录的观测
         item["error"] = str(exc)[:120]
         item["exists"] = False
@@ -160,7 +160,7 @@ def _try_default_login(session, base: str, prefix: str, password: str, attempts:
                 "rememberMe": "false",
                 "validateCode": code or "",
             }
-            resp = session.post(base + prefix + "/login", data=payload, timeout=15, allow_redirects=False, verify=False)
+            resp = session.post(base + prefix + "/login", data=payload, timeout=15, allow_redirects=False)
             body = resp.text or ""
             result["status"] = resp.status_code
             if "验证码" in body:
@@ -190,13 +190,12 @@ def _try_default_login(session, base: str, prefix: str, password: str, attempts:
 def probe_site(site: str, cfg: Dict[str, Any], timeout: int = 10) -> Dict[str, Any]:
     import requests
 
-    requests.packages.urllib3.disable_warnings()  # type: ignore[attr-defined]
     base = "http://127.0.0.1:%d" % cfg["port"]
+    # 靶场是明文 http，不需要关 TLS 校验（CodeQL 会正确地把 verify=False 判成安全隐患）
     session = requests.Session()
-    session.verify = False
     items: List[Dict[str, Any]] = []
 
-    root = session.get(base + cfg["api"] + "/", timeout=timeout, verify=False)
+    root = session.get(base + cfg["api"] + "/", timeout=timeout)
     if root.status_code >= 500:
         raise SystemExit("[ERROR] %s 返回 %d：靶场后端没起来，先跑 03_start.bat" % (site, root.status_code))
 
