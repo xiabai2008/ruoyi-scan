@@ -1,4 +1,9 @@
 /**
+ * ⚠️ 尚未随「描边波普」改版整体重写（2026-12 移植）。
+ * 本脚本的流程与选择器按旧版 DOM 编写：只做了导航文案 / 变量名 / 类名的机械修正，
+ * 没有回归运行，结果不可信。需要重新作为验收脚本时，请按新版结构重写后再用。
+ */
+/**
  * 三批次（主题自由化 / 视觉签名 / 桌面 Widgets）端到端验证。
  * puppeteer + 本机 Chrome headless → vite 5173。
  */
@@ -143,7 +148,7 @@ const ok = (name, cond, extra = "") => {
   });
   await new Promise((r) => setTimeout(r, 900));
   const fontState = await page.evaluate(() => ({
-    mono: getComputedStyle(document.documentElement).getPropertyValue("--font-mono").slice(0, 30),
+    mono: getComputedStyle(document.documentElement).getPropertyValue("--f-mono").slice(0, 30),
   }));
   ok("B5. 像素字体栈切换", fontState.mono.includes("Silkscreen"), JSON.stringify(fontState));
 
@@ -178,7 +183,7 @@ const ok = (name, cond, extra = "") => {
   }
   await new Promise((r) => setTimeout(r, 400));
   const wdState = await page.evaluate(() => {
-    const cards = [...document.querySelectorAll("div.fixed.z-50")];
+    const cards = [...document.querySelectorAll(".widget")];
     return {
       count: cards.length,
       labels: cards.map((c) => c.textContent.slice(0, 40)),
@@ -190,7 +195,7 @@ const ok = (name, cond, extra = "") => {
 
   // 拖拽 findings 卡 → 位置变化 + 持久化
   const beforePos = await page.evaluate(() => {
-    const card = document.querySelector("div.fixed.z-50");
+    const card = document.querySelector(".widget");
     const r = card.getBoundingClientRect();
     return { x: r.left, y: r.top };
   });
@@ -200,7 +205,7 @@ const ok = (name, cond, extra = "") => {
   await page.mouse.up();
   await new Promise((r) => setTimeout(r, 500));
   const afterPos = await page.evaluate(() => {
-    const card = document.querySelector("div.fixed.z-50");
+    const card = document.querySelector(".widget");
     const r = card.getBoundingClientRect();
     return { x: r.left, y: r.top, saved: localStorage.getItem("rs.widgets.pos") };
   });
@@ -241,7 +246,7 @@ const ok = (name, cond, extra = "") => {
     await new Promise((r) => setTimeout(r, 450));
   }
   await new Promise((r) => setTimeout(r, 400));
-  const wdGone = await page.evaluate(() => document.querySelectorAll("div.fixed.z-50").length);
+  const wdGone = await page.evaluate(() => document.querySelectorAll(".widget").length);
   ok("C5. 全关 → 浮窗消失", wdGone === 0, `left=${wdGone}`);
 
   // ===== 控制台错误过滤 =====

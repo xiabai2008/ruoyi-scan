@@ -131,10 +131,18 @@ async function main() {
     const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()===${JSON.stringify(label)});
     if(!b) return false; b.click(); return true;
   })()`);
+  // 设置页左侧分组
+  const goTab = (label) => evl(`(() => {
+    const b=[...document.querySelectorAll('.set-nav button')].find(x=>x.textContent.trim()===${JSON.stringify(label)});
+    if(!b) return false; b.click(); return true;
+  })()`);
 
   // ── 1. 主题切换 ──
   if (!(await goSettings())) note("高", "导航", "找不到「设置」入口");
   await sleep(600);
+  // 主题包在「主题与强调色」分组里
+  if (!(await goTab("主题与强调色"))) note("高", "导航", "找不到「主题与强调色」分组");
+  await sleep(400);
 
   const readThemeVar = () => evl(`(() => {
     const cs=getComputedStyle(document.documentElement);
@@ -144,7 +152,7 @@ async function main() {
 
   const themeBefore = await readThemeVar();
   const themeResults = [];
-  for (const pack of ["V0 暗夜霓虹", "B 蜜桃CityPop", "C 白瓷薄荷", "A 天选蓝白"]) {
+  for (const pack of ["墨色霓虹", "蜜桃 CityPop", "白瓷薄荷", "描边波普"]) {
     // 必须用完整 label 匹配：用 "C" 开头匹配会误中 "CREAM POP" 等其它文本
     const ok = await evl(`(() => {
       const t=[...document.querySelectorAll('*')]
@@ -164,8 +172,10 @@ async function main() {
   }
 
   // ── 2. CRT 开关 ──
+  await goTab("外观");
+  await sleep(300);
   const crtOn = await evl(`(() => {
-    const sw=document.querySelector('input[type=checkbox],button[role=switch]');
+    const sw=document.querySelector('button[role=switch][aria-label="CRT 扫描线"]');
     if(!sw) return null;
     sw.click(); return document.documentElement.dataset.crt;
   })()`);
@@ -191,7 +201,7 @@ async function main() {
     const v=localStorage.getItem('rs.visual');
     if(!v) return null;
     const m=JSON.parse(v).fontMode;
-    const el=document.querySelector('.font-mono');
+    const el=document.querySelector('.mono');
     return { saved:m, live: el?getComputedStyle(el).fontFamily:null };
   })()`);
   if (fontAfterReload && fontAfterReload.saved !== "mono") {
@@ -202,7 +212,7 @@ async function main() {
   }
 
   // ── 4. 全部导航页遍历 ──
-  const NAV = ["总览", "扫描任务", "漏洞库", "资产管理", "报告中心", "定时任务", "设置"];
+  const NAV = ["总览", "扫描现场", "漏洞库", "资产管理", "报告中心", "定时任务", "设置"];
   for (const label of NAV) {
     const ok = await evl(`(() => {
       const e=[...document.querySelectorAll('a,button,div,span,li')]
@@ -219,13 +229,15 @@ async function main() {
   // ── 4b. 自定义主题重复应用（原 bug：theme 已是 custom 时完全无效）──
   await goSettings();
   await sleep(500);
+  await goTab("主题与强调色");
+  await sleep(400);
   const applyCustomTwice = await evl(`(async () => {
     const pick = (t) => {
       const n = [...document.querySelectorAll('*')]
         .filter(e=>e.children.length===0 && e.textContent.trim()===t)[0];
       if(!n) return false; (n.closest('button')||n.parentElement.parentElement||n).click(); return true;
     };
-    if (!pick('C 白瓷薄荷')) return { err: '未找到主题包' };
+    if (!pick('白瓷薄荷')) return { err: '未找到主题包' };
     await new Promise(r=>setTimeout(r,400));
     const before = getComputedStyle(document.documentElement).getPropertyValue('--c-bg-page').trim();
     const btn = [...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='应用自定义主题');
@@ -251,41 +263,45 @@ async function main() {
     note("中", "自定义主题", applyCustomTwice.err);
   }
 
-  // ── 4c. accent-tint 变量必须随主题变化（原来从未定义，恒为蓝）──
+  // ── 4c. 强调色浅底变量必须随主题变化（原来从未定义，恒为蓝）──
+  await goTab("主题与强调色");
+  await sleep(300);
   const tintCheck = await evl(`(async () => {
     const pick = (t) => {
       const n = [...document.querySelectorAll('*')]
         .filter(e=>e.children.length===0 && e.textContent.trim()===t)[0];
       if(!n) return false; (n.closest('button')||n.parentElement.parentElement||n).click(); return true;
     };
-    const read = () => getComputedStyle(document.documentElement).getPropertyValue('--c-accent-tint').trim();
-    if (!pick('V0 暗夜霓虹')) return null;
+    const read = () => getComputedStyle(document.documentElement).getPropertyValue('--c-bubble-bg').trim();
+    if (!pick('墨色霓虹')) return null;
     await new Promise(r=>setTimeout(r,500));
     const dark = read();
-    if (!pick('C 白瓷薄荷')) return null;
+    if (!pick('白瓷薄荷')) return null;
     await new Promise(r=>setTimeout(r,500));
     const mint = read();
     return { dark, mint };
   })()`);
   if (tintCheck && tintCheck.dark && tintCheck.mint && tintCheck.dark === tintCheck.mint) {
-    note("低", "主题强调色", `--c-accent-tint 未随主题变化，两主题都是 ${tintCheck.dark}`);
+    note("低", "主题强调色", `--c-bubble-bg 未随主题变化，两主题都是 ${tintCheck.dark}`);
   }
 
-  // ── 4d. 新建扫描弹窗打开时 Ctrl+K 不该抢焦点 ──
+  // ── 4d. 新建扫描弹窗打开时 Ctrl+K 不该叠一层命令面板、也不该抢焦点 ──
   const ctrlK = await evl(`(async () => {
     const btn = [...document.querySelectorAll('button')].find(b=>/新建扫描/.test(b.textContent));
     if (!btn) return { err: '未找到新建扫描按钮' };
     btn.click();
     await new Promise(r=>setTimeout(r,400));
-    const dlgOpen = !!document.querySelector('.z-40');
+    const dlgOpen = !!document.querySelector('.backdrop .modal');
     window.dispatchEvent(new KeyboardEvent('keydown', {key:'k', ctrlKey:true, bubbles:true}));
     await new Promise(r=>setTimeout(r,300));
     const focusedId = document.activeElement ? document.activeElement.id : '';
-    const stillOpen = !!document.querySelector('.z-40');
-    return { dlgOpen, focusedId, stillOpen };
+    const palette = !!document.querySelector('.cmd');
+    const stillOpen = !!document.querySelector('.backdrop .modal');
+    document.querySelector('.modal-h button')?.click();
+    return { dlgOpen, focusedId, palette, stillOpen };
   })()`);
-  if (ctrlK && !ctrlK.err && ctrlK.dlgOpen && ctrlK.focusedId === "rs-global-search") {
-    note("中", "快捷键冲突", "弹窗打开时 Ctrl+K 仍把焦点抢到搜索框（弹窗内 Esc 会失效）");
+  if (ctrlK && !ctrlK.err && ctrlK.dlgOpen && (ctrlK.palette || !ctrlK.stillOpen || ctrlK.focusedId !== "ns-target")) {
+    note("中", "快捷键冲突", `弹窗打开时 Ctrl+K 行为异常：palette=${ctrlK.palette} stillOpen=${ctrlK.stillOpen} focus=${ctrlK.focusedId}`);
   }
 
   // ── 5. 控制台错误 ──

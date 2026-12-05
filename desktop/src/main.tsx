@@ -8,6 +8,7 @@ import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/700.css";
 import "@fontsource-variable/noto-sans-sc";
 import "./styles/theme.css";
+import "./styles/pop.css";
 
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("挂载点 #root 不存在：index.html 是否被修改？");

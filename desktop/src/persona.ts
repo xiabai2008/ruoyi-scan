@@ -47,6 +47,16 @@ export const OPERATORS: OperatorMeta[] = [
   { id: "c2_02_wind", file: "avatar_c2_02_wind_hair_sunset.jpg", name: "枚依·风吹", theme: "mintfresh", greet: "风起时，扫描正好开始" },
 ];
 
+/**
+ * 有贴纸立绘的头像：六个心情各一张（见 assets/stickers.ts）。
+ * 其余头像与自定义头像在看板里退回圆形头像。
+ */
+export const STICKER_OWNERS: OperatorId[] = ["c04_cel", "v04_gaze", "v2_03_lollipop", "v2_01_chin", "v01_smile", "v2_02_tousle"];
+
+export function hasSticker(id: OperatorId): boolean {
+  return STICKER_OWNERS.includes(id);
+}
+
 const CUSTOM_AVATAR_KEY = "rs.customAvatarPath";
 
 export function customAvatarPath(): string | null {

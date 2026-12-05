@@ -52,6 +52,14 @@ export function playConfirmAlertSound() {
   beep(ctx, 233.08, 150, 260, 0.08);
 }
 
+/** 发现 UNKNOWN：上行两音，介于命中与完成之间 */
+export function playUnknownSound() {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  beep(ctx, 440, 0, 100, 0.05);
+  beep(ctx, 493.88, 110, 150, 0.05);
+}
+
 /** 主题切换轻提示音 */
 export function playThemeTick() {
   const ctx = getAudioCtx();

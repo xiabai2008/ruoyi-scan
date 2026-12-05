@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   api, fmtClock, openTaskSocket,
-  type ScanTask, type TaskStatus, type Verdict, type WsEvent, type WsState,
+  type BackendSev, type ScanResultItem, type ScanTask, type TaskStatus, type Verdict, type WsEvent, type WsState,
 } from "../services/backend";
 
 export type LogLevel = "info" | "route" | "confirmed" | "safe" | "unknown" | "error" | "meiyi";
@@ -22,6 +22,8 @@ interface ConsoleState {
   progress: { done: number; total: number; percent: number };
   tally: Record<Verdict, number>;
   resultCount: number;
+  /** 结果明细（判定结果列表直接渲染它；REST 兜底时整体替换） */
+  results: ScanResultItem[];
   wsState: WsState;
   taskDone: boolean;
   error: string;
@@ -30,16 +32,68 @@ interface ConsoleState {
 
 /** 终端行缓冲上限：slice 保留 MAX-1 行 + 新增 1 行 = 恰好 MAX_LOG_LINES 行 */
 const MAX_LOG_LINES = 200;
+/** 结果明细上限：单任务插件再多也只保留最近 500 条，列表渲染与内存都封顶 */
+const MAX_RESULTS = 500;
 
 const empty: ConsoleState = {
   lines: [], status: "pending", fingerprint: "", waf: "",
   progress: { done: 0, total: 0, percent: 0 },
   tally: { CONFIRMED: 0, SAFE: 0, UNKNOWN: 0 },
-  resultCount: 0, wsState: "connecting", taskDone: false, error: "", connectedAt: 0,
+  resultCount: 0, results: [], wsState: "connecting", taskDone: false, error: "", connectedAt: 0,
 };
+
+/** WS result 事件的 data 就是 ScanResult.to_dict()：只挑 UI 需要的字段，类型不明的值不硬塞 */
+function resultOf(d: Record<string, unknown>, v: Verdict): ScanResultItem {
+  const str = (k: string) => (typeof d[k] === "string" ? (d[k] as string) : undefined);
+  const item: ScanResultItem = {
+    name: str("name") ?? "",
+    status: v,
+    severity: String(d.severity || "low").toLowerCase() as BackendSev,
+    url: str("url") ?? "",
+    evidence: str("evidence") ?? "",
+    extra: d.extra && typeof d.extra === "object" ? (d.extra as Record<string, unknown>) : {},
+  };
+  const sevCn = str("severity_cn");
+  if (sevCn) item.severity_cn = sevCn;
+  const fix = str("fix");
+  if (fix) item.fix = fix;
+  const fixDetail = str("fix_detail");
+  if (fixDetail) item.fix_detail = fixDetail;
+  const reproduce = str("reproduce");
+  if (reproduce) item.reproduce = reproduce;
+  const cve = str("cve");
+  if (cve) item.cve = cve;
+  const vector = str("cvss_vector");
+  if (vector) item.cvss_vector = vector;
+  const kind = str("kind");
+  if (kind) item.kind = kind;
+  if (typeof d.cvss_score === "number") item.cvss_score = d.cvss_score;
+  if (d.compliance && typeof d.compliance === "object") item.compliance = d.compliance as Record<string, string>;
+  return item;
+}
 
 function verdictOf(s: string): Verdict {
   return s === "CONFIRMED" || s === "SAFE" || s === "UNKNOWN" ? s : "UNKNOWN";
+}
+
+/** 终态判定：与后端 TaskStatus 一致（done / failed / cancelled / interrupted） */
+function isTerminalStatus(s: string): boolean {
+  return s === "done" || s === "failed" || s === "cancelled" || s === "interrupted";
+}
+
+/**
+ * 结果身份键：历史任务的 WS 补播与 REST 兜底会把同一批发现送两遍，
+ * 不去重则判定统计与结果列表都会翻倍。
+ * 只取两侧共有的字段，并做与 resultOf 一致的归一化（verdict 归三态、严重度小写）。
+ */
+function resultKey(it: Pick<ScanResultItem, "name" | "url" | "status" | "severity" | "evidence">): string {
+  return JSON.stringify([
+    it.name ?? "",
+    it.url ?? "",
+    verdictOf(String(it.status)),
+    String(it.severity ?? "").toLowerCase(),
+    it.evidence ?? "",
+  ]);
 }
 
 /** 从 task 补一条离线快照行（WS 断开/任务已终态时仍可显示概况） */
@@ -48,6 +102,10 @@ export function useScanConsole(task: ScanTask | null, key: string) {
   const [st, setSt] = useState<ConsoleState>(empty);
   const lastPctRef = useRef(-1);
   const tick = useRef(0);
+  /** 已计入统计的结果身份键：WS 补播与 REST 兜底重叠时靠它去重 */
+  const seenRef = useRef<Set<string>>(new Set());
+  /** 选中时任务是否仍在跑：历史回放不触发告警音效与完成提示 */
+  const liveRef = useRef(false);
   // 列表轮询会替换 task 引用，而 WS 回调在异步消息里执行；
   // 用 ref 让 handler 始终读到最新快照，避免闭包捕获过期 task（见 complete 分支的 target）
   const taskRef = useRef<ScanTask | null>(task);
@@ -70,12 +128,16 @@ export function useScanConsole(task: ScanTask | null, key: string) {
     // 初始化：任务快照（非空 task 一定在线，先重置）
     tick.current = 0;
     lastPctRef.current = -1;
+    seenRef.current = new Set();
+    liveRef.current = !isTerminalStatus(snapshot.status);
     setSt((prev) => ({
       ...empty,
       status: snapshot.status,
       fingerprint: snapshot.fingerprint?.cms ? `${snapshot.fingerprint.cms} ${snapshot.fingerprint.variant || snapshot.fingerprint.version || ""}`.trim() : "",
       progress: { done: 0, total: 0, percent: 0 },
       wsState: "connecting",
+      // 选中时已是终态：直接走 REST 兜底，WS 不可用也能拿到结果明细
+      taskDone: isTerminalStatus(snapshot.status),
     }));
     push("info", `task ${snapshot.task_id} · ${snapshot.mode} mode · target ${snapshot.target}`);
 
@@ -123,7 +185,7 @@ export function useScanConsole(task: ScanTask | null, key: string) {
           break;
         }
         case "waf":
-          setSt((prev) => ({ ...prev, waf: String(d.waf || "") }));
+          setSt((prev) => ({ ...prev, waf: String(d.display || d.waf || "") }));
           push("info", `waf: ${d.display || d.waf || "none"}${d.bypass_hint ? " · " + d.bypass_hint : ""}`, e.timestamp);
           break;
         case "waf_bypass":
@@ -171,13 +233,25 @@ export function useScanConsole(task: ScanTask | null, key: string) {
           const sev = String(d.severity || "low").toUpperCase();
           push(v === "CONFIRMED" ? "confirmed" : v === "SAFE" ? "safe" : "unknown",
             `${v.padEnd(9)}  [${sev}] ${d.name}  ${d.url ? "· " + d.url : ""}`, e.timestamp);
-          setSt((prev) => ({
-            ...prev,
-            tally: { ...prev.tally, [v]: prev.tally[v] + 1 },
-            resultCount: prev.resultCount + 1,
-          }));
-          if (v === "CONFIRMED") {
-            void import("./personaHooks").then((m) => m.fireConfirmAlert(String(d.name || ""))).catch(() => { /* chunk 加载失败静默降级 */ });
+          const item = resultOf(d, v);
+          const key = resultKey(item);
+          // 终端行照常落（补播的日志流要完整），统计与列表按身份去重
+          const dup = seenRef.current.has(key);
+          if (!dup) {
+            seenRef.current.add(key);
+            setSt((prev) => ({
+              ...prev,
+              tally: { ...prev.tally, [v]: prev.tally[v] + 1 },
+              resultCount: prev.resultCount + 1,
+              results: [...prev.results.slice(-(MAX_RESULTS - 1)), item],
+            }));
+          }
+          // 人格钩子按需加载：命中 / 待定各触发一次告警（音效 + 看板心情）
+          // 重复送达与历史回放都不算新发现，不再弹
+          if (!dup && liveRef.current && v !== "SAFE") {
+            void import("./personaHooks")
+              .then((m) => (v === "CONFIRMED" ? m.fireConfirmAlert(String(d.name || "")) : m.fireUnknownAlert(String(d.name || ""))))
+              .catch(() => { /* chunk 加载失败静默降级 */ });
           }
           break;
         }
@@ -201,14 +275,17 @@ export function useScanConsole(task: ScanTask | null, key: string) {
         case "complete":
           push("meiyi", `complete: ${d.result_count} findings · ${d.confirmed_count} confirmed · duration ${(Number(d.duration) || 0).toFixed(1)}s`, e.timestamp);
           setSt((prev) => ({ ...prev, taskDone: true }));
-          void import("./personaHooks").then((m) =>
-            m.fireScanDone({
-              target: taskRef.current?.target ?? "",
-              total: Number(d.result_count) || 0,
-              confirmed: Number(d.confirmed_count) || 0,
-              duration: Number(d.duration) || 0,
-            }),
-          ).catch(() => { /* chunk 加载失败静默降级 */ });
+          // 历史回放的 complete 不是「刚跑完」，不弹完成提示
+          if (liveRef.current) {
+            void import("./personaHooks").then((m) =>
+              m.fireScanDone({
+                target: taskRef.current?.target ?? "",
+                total: Number(d.result_count) || 0,
+                confirmed: Number(d.confirmed_count) || 0,
+                duration: Number(d.duration) || 0,
+              }),
+            ).catch(() => { /* chunk 加载失败静默降级 */ });
+          }
           break;
         case "error": {
           const msg = String(d.error || "");
@@ -241,8 +318,14 @@ export function useScanConsole(task: ScanTask | null, key: string) {
     api.taskResults(taskId).then((r) => {
       if (!alive) return;
       const tally = { CONFIRMED: 0, SAFE: 0, UNKNOWN: 0 };
-      for (const it of r) tally[verdictOf(it.status)] += 1;
-      setSt((prev) => ({ ...prev, tally, resultCount: r.length }));
+      const seen = new Set<string>();
+      for (const it of r) {
+        tally[verdictOf(it.status)] += 1;
+        seen.add(resultKey(it));
+      }
+      // 以落库为准：此后补播/重复送达的 result 事件按身份去重，不再叠加
+      seenRef.current = seen;
+      setSt((prev) => ({ ...prev, tally, resultCount: r.length, results: r.slice(-MAX_RESULTS) }));
     }).catch(() => { /* 后端离线忽略 */ });
     return () => { alive = false; };
   }, [taskId, st.taskDone]);

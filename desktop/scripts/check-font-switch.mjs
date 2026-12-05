@@ -172,9 +172,9 @@ async function main() {
   }
   await sleep(700);
 
-  // 读出某个 .font-mono 元素的实际字体
+  // 读出某个 .mono 元素的实际字体（设计系统里等宽数据的类名）
   const readMono = () => evaluate(`(() => {
-    const el = document.querySelector('.font-mono');
+    const el = document.querySelector('.mono');
     if (!el) return null;
     const cs = getComputedStyle(el);
     return { family: cs.fontFamily, fMono: getComputedStyle(document.documentElement).getPropertyValue('--f-mono').trim() };
@@ -205,7 +205,7 @@ async function main() {
 
   console.log("\n=== 字体切换实测（computed font-family）===");
   for (const [label, v] of results) {
-    console.log(`  ${String(label).padEnd(14)} ${v ? v.family : "(无 .font-mono 元素)"}`);
+    console.log(`  ${String(label).padEnd(14)} ${v ? v.family : "(无 .mono 元素)"}`);
   }
 
   // 判定：三次点击必须产生三种不同字体栈

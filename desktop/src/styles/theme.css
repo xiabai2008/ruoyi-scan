@@ -1,52 +1,43 @@
 @import "tailwindcss";
 
-/* ---- 基础主题兜底（bluewhite，与 tokens.ts THEMES.bluewhite 同步）----
+/* ---- 基础主题兜底（bluewhite = 描边波普日间，与 tokens.ts THEMES.bluewhite 同步）----
    applyTheme() 在 React useEffect（首帧之后）才写 --c-*，且 data-theme 缺失/拼错时
-   不会有任何取值：这里先声明一套合法默认值，保证首屏与异常路径永远有颜色。 */
+   不会有任何取值：这里先声明一套合法默认值，保证首屏与异常路径永远有颜色。
+   设计系统的颜色角色（墨 / 纸 / 底 / 强调 / 三态）在 styles/pop.css 里由这些变量派生。 */
 :root {
-  /* ---- 字体栈默认值（等宽模式）----
-     @theme inline 里的 --font-* 只是转发到这些 --f-*。
-     为什么要这层间接：inline 会把值内联成字面量，运行时改不动；
-     经 var() 转发后，state/visual.ts 的 applyVisual() 才能真正切换字体。 */
-  --f-sans: "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
-  --f-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
-  --f-pixel: "JetBrains Mono", monospace;
-  --f-crt: "JetBrains Mono", monospace;
-  --f-chip: "JetBrains Mono", monospace;
-
-  --c-bg-page: #F2F7FD;
-  --c-bg-sidebar: #FFFFFF;
+  --c-bg-page: #EEF0F7;
+  --c-bg-sidebar: #15151C;
   --c-card: #FFFFFF;
-  --c-card-soft: #EDF4FC;
-  --c-zebra: #F6FAFE;
-  --c-deep: #DCE9F8;
-  --c-bubble-bg: #E4EEFC;
-  --c-active-nav: #DCE9F8;
-  --c-divider: #E2ECF6;
-  --c-border: #D5E3F2;
-  --c-border-soft: #C4D7EC;
-  --c-ghost-border: #AFC7E2;
-  --c-grid-line: #E4EEF8;
-  --c-text-primary: #17264E;
-  --c-text-secondary: #5B6C8F;
-  --c-text-muted: #93A3BD;
-  --c-bubble-text: #44619E;
-  --c-legend-text: #4A5C80;
-  --c-nav-num: #6E96F0;
-  --c-accent-primary: #2F6FED;
-  --c-accent-purple: #6C5CE0;
-  --c-accent-pink: #F25CA2;
+  --c-card-soft: #F4F5FA;
+  --c-zebra: #F4F5FA;
+  --c-deep: #E4EAFF;
+  --c-bubble-bg: #E4EAFF;
+  --c-active-nav: #E4EAFF;
+  --c-divider: #E6E8F1;
+  --c-border: #D5D8E3;
+  --c-border-soft: #C2C6D6;
+  --c-ghost-border: #A9AEC2;
+  --c-grid-line: #E6E8F1;
+  --c-text-primary: #15151C;
+  --c-text-secondary: #4B4B5C;
+  --c-text-muted: #76768C;
+  --c-bubble-text: #2B5CFF;
+  --c-legend-text: #4B4B5C;
+  --c-nav-num: #2B5CFF;
+  --c-accent-primary: #2B5CFF;
+  --c-accent-purple: #6D3BE8;
+  --c-accent-pink: #FF3D8B;
   --c-btn-text: #FFFFFF;
-  --c-sem-red: #E5484D;
-  --c-sem-red-tint: #FCE5E7;
-  --c-sem-green: #1FA971;
-  --c-sem-green-tint: #E0F5EB;
-  --c-sem-amber: #C77414;
-  --c-sem-amber-tint: #FBF0DC;
-  --c-alert-stroke: #F2B8BD;
+  --c-sem-red: #FF3B4E;
+  --c-sem-red-tint: #FFE1E5;
+  --c-sem-green: #0FB884;
+  --c-sem-green-tint: #D9F6EA;
+  --c-sem-amber: #FF9A1F;
+  --c-sem-amber-tint: #FFF0D2;
+  --c-alert-stroke: #FFB3BC;
 }
 
-/* ---- 设计 token → Tailwind 工具类映射（值随 data-theme 实时变化） ---- */
+/* ---- 设计 token → Tailwind 工具类映射（留给仍用工具类的边角代码；界面主体走 pop.css 的组件类） ---- */
 @theme inline {
   --color-page: var(--c-bg-page);
   --color-sidebar: var(--c-bg-sidebar);
@@ -55,8 +46,6 @@
   --color-zebra: var(--c-zebra);
   --color-deep: var(--c-deep);
   --color-bubble: var(--c-bubble-bg);
-  /* 气泡文字色：旧实现只映射了 --color-bubble（背景），text-bubble 于是生成
-     与背景同色的文字色，SUPPORT 气泡永远一片空白（测评 P1-5）。 */
   --color-bubbletext: var(--c-bubble-text);
   --color-activetab: var(--c-active-nav);
   --color-line: var(--c-divider);
@@ -80,19 +69,6 @@
   --color-amber: var(--c-sem-amber);
   --color-ambertint: var(--c-sem-amber-tint);
   --color-alertstroke: var(--c-alert-stroke);
-
-  /* 注意：字体必须经 --f-* 这层间接引用，不能写字面值。
-     @theme inline 会把字面值**直接烧进工具类**（构建产物是
-     `.font-mono{font-family:JetBrains Mono,...}`，没有 var()），
-     于是 state/visual.ts 的 applyVisual() 在运行时改 --font-mono 毫无效果 ——
-     「切换字体没反应」就是这么来的（2026-11-04 定位）。
-     多一层 var() 后，工具类输出 `.font-mono{font-family:var(--font-mono)}`，
-     开关才能真正生效。--f-* 的默认值定义在 :root。 */
-  --font-sans: var(--f-sans);
-  --font-mono: var(--f-mono);
-  --font-pixel: var(--f-pixel);
-  --font-crt: var(--f-crt);
-  --font-chip: var(--f-chip);
 }
 
 html,
@@ -100,80 +76,4 @@ body,
 #root {
   height: 100%;
   margin: 0;
-}
-
-body {
-  font-family: var(--font-sans);
-  background: var(--c-bg-page, #F2F7FD);
-  overflow: hidden;
-}
-
-/* ---- 终端区固定暗色（产品签名，主题无关） ---- */
-.crt {
-  --t-bg: #08080f;
-  --t-head: #12122a;
-  background: var(--t-bg);
-}
-
-/* ---- CRT 扫描线（视觉签名开关，data-crt="on" 生效） ---- */
-html[data-crt="on"] .crt {
-  position: relative;
-}
-html[data-crt="on"] .crt::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(18, 230, 230, 0.05) 0px,
-    rgba(18, 230, 230, 0.05) 1px,
-    transparent 1px,
-    transparent 3px
-  );
-  z-index: 1;
-}
-html[data-crt="on"] .crt > * {
-  position: relative;
-  z-index: 2;
-}
-
-/* ---- 滚动条 ---- */
-.thin-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-.thin-scroll::-webkit-scrollbar-thumb {
-  background: var(--c-border);
-  border-radius: 3px;
-}
-.thin-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-/* ---- 主题切换过渡 ----
-   只挂到实际绘制背景/边框/文字的常见节点，避免 `.theme-fade *` 在密集表格/列表上
-   给上千节点维持 transition 状态；用户偏好减弱动效时整体禁用。 */
-@media (prefers-reduced-motion: no-preference) {
-  .theme-fade,
-  .theme-fade aside,
-  .theme-fade main,
-  .theme-fade nav,
-  .theme-fade section,
-  .theme-fade header,
-  .theme-fade button,
-  .theme-fade input,
-  .theme-fade a,
-  .theme-fade span,
-  .theme-fade p,
-  .theme-fade h1,
-  .theme-fade h2,
-  .theme-fade h3,
-  .theme-fade [class*="bg-"],
-  .theme-fade [class*="border-"] {
-    transition:
-      background-color 0.25s ease,
-      border-color 0.25s ease,
-      color 0.25s ease;
-  }
 }

@@ -1,12 +1,15 @@
 /**
- * 人格事件桥 —— useScanConsole（React hook 外不可用 context）与人格通知层的单向桥。
- * 通过 window 事件解耦：hook 触发 → PersonaProvider 内监听分发（say/音效/系统通知）。
+ * 人格事件桥 —— useScanConsole（React hook 外不可用 context）与人格层的单向桥。
+ * 通过 window 事件解耦：hook 触发 → PersonaProvider 内监听分发
+ * （播报 say / 心情 flashMood / 音效 / 系统通知）。
  */
 import { defaultOperator, type OperatorConfig } from "../persona";
+import { flashMood } from "./mei";
 import type { MeiSay } from "./PersonaCtx";
 
 const EVT_DONE = "rs:scan-done";
 const EVT_CONFIRM = "rs:confirm-alert";
+const EVT_UNKNOWN = "rs:unknown-alert";
 
 export interface ScanDoneInfo {
   target: string;
@@ -23,7 +26,11 @@ export function fireConfirmAlert(name: string) {
   window.dispatchEvent(new CustomEvent(EVT_CONFIRM, { detail: { name } }));
 }
 
-/** PersonaProvider 挂载时调用：把桥事件转成播报 + 音效 + 系统通知 */
+export function fireUnknownAlert(name: string) {
+  window.dispatchEvent(new CustomEvent(EVT_UNKNOWN, { detail: { name } }));
+}
+
+/** PersonaProvider 挂载时调用：把桥事件转成播报 + 心情 + 音效 + 系统通知 */
 export function bindPersonaEvents(
   say: (text: string, tone?: MeiSay["tone"]) => void,
   getCurrent: () => { speak: boolean; sound: boolean; callsign: string },
@@ -45,6 +52,8 @@ export function bindPersonaEvents(
         : `本轮扫描完成，共 ${total} 条结果，暂无确认项，安全！`,
       hot ? "confirm" : "safe",
     );
+    // 看板心情与播报共用同一次事件：完成态停 9s 后回落到基线（待命 / 扫描中）
+    flashMood("done", hot ? `收工！${confirmed} 条命中，报告已经备好。` : "收工！没有命中，放心。", 9000);
     void (async () => {
       // personalize chunk 只动态加载一次：音效与系统通知共用（失败静默降级）
       const m = await import("./personalize").catch(() => null);
@@ -73,14 +82,26 @@ export function bindPersonaEvents(
     const name = typeof detail?.name === "string" ? detail.name : "";
     if (!name) return; // detail 缺失时直接忽略，避免监听器内抛 TypeError
     say(`发现已确认问题：${name}`, "confirm");
+    flashMood("confirmed", `抓到了！${name}，有实锤。`, 6000);
     if (getCurrent().sound) {
       void import("./personalize").then((m) => m.playConfirmAlertSound()).catch(() => { /* chunk 加载失败静默降级 */ });
     }
   };
+  const onUnknown = (e: Event) => {
+    const detail = (e as CustomEvent<{ name?: unknown } | undefined>).detail;
+    const name = typeof detail?.name === "string" ? detail.name : "";
+    if (!name) return;
+    flashMood("unknown", `「${name}」证据不够，先记为待定。`, 5000);
+    if (getCurrent().sound) {
+      void import("./personalize").then((m) => m.playUnknownSound()).catch(() => { /* chunk 加载失败静默降级 */ });
+    }
+  };
   window.addEventListener(EVT_DONE, onDone);
   window.addEventListener(EVT_CONFIRM, onConfirm);
+  window.addEventListener(EVT_UNKNOWN, onUnknown);
   return () => {
     window.removeEventListener(EVT_DONE, onDone);
     window.removeEventListener(EVT_CONFIRM, onConfirm);
+    window.removeEventListener(EVT_UNKNOWN, onUnknown);
   };
 }

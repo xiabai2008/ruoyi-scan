@@ -44,4 +44,20 @@ describe("Sidebar", () => {
     fireEvent.click(screen.getByText("漏洞库"));
     expect(setView).toHaveBeenCalledWith("vulndb");
   });
+
+  it("侧栏徽标跟随操作员序号", () => {
+    mocks.persona.current = {
+      operator: { id: "c04_cel", callsign: "TEST", greet: "开工", avatar: "" },
+    };
+    render(<Sidebar />);
+    expect(screen.getByText("OP-07")).toBeInTheDocument();
+  });
+
+  it("自定义头像的徽标是 CUSTOM", () => {
+    mocks.persona.current = {
+      operator: { id: "custom", callsign: "TEST", greet: "开工", avatar: "" },
+    };
+    render(<Sidebar />);
+    expect(screen.getByText("CUSTOM")).toBeInTheDocument();
+  });
 });
