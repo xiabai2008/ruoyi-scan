@@ -36,6 +36,28 @@ STATUS_SAFE = "SAFE"
 STATUS_UNKNOWN = "UNKNOWN"
 
 
+def package_plugin_names(packages):
+    """把插件包名（如 plugins.spring）展开成插件显示名，用于「整包豁免」。
+
+    为什么需要整包豁免：签名靶场只建模自己那套框架的签名。v2.1 起若依站也会
+    顺带跑 plugins.spring（若依本身就是 Spring Boot），这些 Spring CVE 签名在
+    若依靶场上当然是 SAFE——用 14 个名字的名单去豁免既难维护，也会掩盖将来新增
+    插件时的遗漏；换成「这个包在本靶场不建模」才说清了原因。
+    """
+    if not packages:
+        return []
+    sys.path.insert(0, REPO_ROOT)
+    from core.loader import load_plugins
+
+    names = []
+    for pkg in packages:
+        try:
+            names.extend(getattr(cls, "name", cls.__name__) for cls in load_plugins(pkg))
+        except Exception as e:  # 包名写错时不要静默通过
+            print(f"[warn] 无法加载插件包 {pkg}，整包豁免未生效：{e}")
+    return names
+
+
 def wait_port(host, port, timeout=30):
     """轮询 TCP 端口可达，超时返回 False"""
     deadline = time.time() + timeout
@@ -148,6 +170,14 @@ def main(argv=None):
         metavar="NAME1,NAME2",
         help="SAFE/UNKNOWN 豁免插件名（逗号分隔；如签名靶场未部署的中间件插件）",
     )
+    p.add_argument(
+        "--allow-safe-package",
+        action="append",
+        default=None,
+        metavar="PKG",
+        help="整包豁免（可多次；如 plugins.spring）。靶场不建模该框架的签名时用，"
+        "比逐个列插件名更能说明原因",
+    )
     p.add_argument("--timeout", type=int, default=30, help="等待端口可达的超时秒数")
     p.add_argument("--scan-timeout", type=int, default=1800, help="单次 main.py 扫描的超时秒数（默认 1800）")
     a = p.parse_args(argv)
@@ -177,6 +207,7 @@ def main(argv=None):
             return 1
 
         allow_safe = [n.strip() for n in (a.allow_safe or "").split(",") if n.strip()]
+        allow_safe.extend(package_plugin_names(a.allow_safe_package))
         ok = check_report(json_path, a.name, min_confirmed, a.require_all_confirmed, allow_safe_names=allow_safe)
         return 0 if ok else 1
     except subprocess.TimeoutExpired:
