@@ -1,0 +1,146 @@
+{
+  "tag": "C4-5",
+  "url": "http://127.0.0.1:19082",
+  "kind": "ssti",
+  "elapsed": 0.1,
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "status": 404,
+      "len": 98,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.624+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "status": 404,
+      "len": 93,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.627+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "status": 404,
+      "len": 99,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.633+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_lsvn",
+      "path": "/.svn/entries",
+      "status": 404,
+      "len": 101,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.637+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "status": 404,
+      "len": 101,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.640+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "status": 404,
+      "len": 110,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.645+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "status": 404,
+      "len": 105,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.649+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_favicon",
+      "path": "/favicon.ico",
+      "status": 404,
+      "len": 100,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.652+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_docs_sql",
+      "path": "/docs/ry_20210415.sql",
+      "status": 404,
+      "len": 109,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.656+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_idea",
+      "path": "/.idea/workspace.xml",
+      "status": 404,
+      "len": 108,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.661+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_fingerprint",
+      "root_status": 404,
+      "root_len": 89,
+      "root_title": "",
+      "login_status": 404,
+      "login_title": "",
+      "copyright": ""
+    },
+    {
+      "id": "ssti_gen_diff",
+      "base_has_49": false,
+      "inj_has_49": true,
+      "inj_has_raw": false,
+      "base_status": 200,
+      "inj_status": 200,
+      "head": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mapper namespace=\"com.ruoyi.system.mapper.sys_user_49Mapper\">\n    <resultMap typ"
+    }
+  ]
+}

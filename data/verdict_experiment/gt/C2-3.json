@@ -1,0 +1,225 @@
+{
+  "tag": "C2-3",
+  "url": "http://127.0.0.1:19314",
+  "kind": "spring",
+  "elapsed": 0.1,
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "status": 200,
+      "len": 4,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "HEAD",
+      "error": ""
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "status": 200,
+      "len": 0,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "",
+      "error": ""
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "status": 200,
+      "len": 0,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "",
+      "error": ""
+    },
+    {
+      "id": "g_lsvn",
+      "path": "/.svn/entries",
+      "status": 200,
+      "len": 7,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "ENTRIES",
+      "error": ""
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "status": 200,
+      "len": 3,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "ENV",
+      "error": ""
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "status": 200,
+      "len": 10,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "INDEX.HTML",
+      "error": ""
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "status": 200,
+      "len": 10,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "INDEX.HTML",
+      "error": ""
+    },
+    {
+      "id": "g_favicon",
+      "path": "/favicon.ico",
+      "status": 200,
+      "len": 0,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "",
+      "error": ""
+    },
+    {
+      "id": "g_docs_sql",
+      "path": "/docs/ry_20210415.sql",
+      "status": 200,
+      "len": 15,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "RY_20210415.SQL",
+      "error": ""
+    },
+    {
+      "id": "g_idea",
+      "path": "/.idea/workspace.xml",
+      "status": 200,
+      "len": 13,
+      "ctype": "text/plain;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "WORKSPACE.XML",
+      "error": ""
+    },
+    {
+      "id": "g_fingerprint",
+      "root_status": 200,
+      "root_len": 129,
+      "root_title": "",
+      "login_status": 200,
+      "login_title": "",
+      "copyright": ""
+    },
+    {
+      "id": "sp_actuator",
+      "path": "/actuator",
+      "status": 200,
+      "len": 0,
+      "ctype": "text/plain;charset=UTF-8",
+      "head": ""
+    },
+    {
+      "id": "sp_env",
+      "path": "/actuator/env",
+      "status": 200,
+      "len": 3,
+      "ctype": "text/plain;charset=UTF-8",
+      "head": "ENV"
+    },
+    {
+      "id": "sp_health",
+      "path": "/actuator/health",
+      "status": 200,
+      "len": 6,
+      "ctype": "text/plain;charset=UTF-8",
+      "head": "HEALTH"
+    },
+    {
+      "id": "sp_mappings",
+      "path": "/actuator/mappings",
+      "status": 200,
+      "len": 8,
+      "ctype": "text/plain;charset=UTF-8",
+      "head": "MAPPINGS"
+    },
+    {
+      "id": "sp_heapdump",
+      "path": "/actuator/heapdump",
+      "status": 200,
+      "len": 8,
+      "ctype": "text/plain;charset=UTF-8",
+      "head": "HEAPDUMP"
+    },
+    {
+      "id": "sp_gw_routes",
+      "path": "/actuator/gateway/routes",
+      "status": 200,
+      "len": 14,
+      "ctype": "text/plain;charset=UTF-8",
+      "head": "GATEWAY/ROUTES"
+    },
+    {
+      "id": "sp_h2",
+      "path": "/h2-console",
+      "status": 200,
+      "len": 0,
+      "ctype": "text/plain;charset=UTF-8",
+      "head": ""
+    },
+    {
+      "id": "sp_jolokia",
+      "path": "/jolokia/list",
+      "status": 200,
+      "len": 4,
+      "ctype": "text/plain;charset=UTF-8",
+      "head": "LIST"
+    },
+    {
+      "id": "sp_datarest",
+      "path": "/api",
+      "status": 200,
+      "len": 0,
+      "ctype": "text/plain;charset=UTF-8",
+      "head": ""
+    },
+    {
+      "id": "sp_config",
+      "path": "/application/default",
+      "status": 200,
+      "len": 7,
+      "ctype": "text/plain;charset=UTF-8",
+      "head": "DEFAULT"
+    },
+    {
+      "id": "sp_sba",
+      "path": "/applications",
+      "status": 200,
+      "len": 0,
+      "ctype": "text/plain;charset=UTF-8",
+      "head": ""
+    }
+  ]
+}

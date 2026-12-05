@@ -1,0 +1,225 @@
+{
+  "tag": "C1-4",
+  "url": "http://127.0.0.1:19304",
+  "kind": "spring",
+  "elapsed": 0.3,
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "status": 200,
+      "len": 1167,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"name\":\".git\",\"profiles\":[\"HEAD\"],\"label\":null,\"version\":null,\"state\":null,\"pro",
+      "error": ""
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "status": 404,
+      "len": 93,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-02T00:53:15.915+08:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "status": 404,
+      "len": 99,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-02T00:53:15.918+08:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_lsvn",
+      "path": "/.svn/entries",
+      "status": 200,
+      "len": 1170,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"name\":\".svn\",\"profiles\":[\"entries\"],\"label\":null,\"version\":null,\"state\":null,\"",
+      "error": ""
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "status": 200,
+      "len": 1170,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"name\":\"actuator\",\"profiles\":[\"env\"],\"label\":null,\"version\":null,\"state\":null,\"",
+      "error": ""
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "status": 200,
+      "len": 1179,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"name\":\"swagger-ui\",\"profiles\":[\"index.html\"],\"label\":null,\"version\":null,\"stat",
+      "error": ""
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "status": 200,
+      "len": 1174,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"name\":\"druid\",\"profiles\":[\"index.html\"],\"label\":null,\"version\":null,\"state\":nu",
+      "error": ""
+    },
+    {
+      "id": "g_favicon",
+      "path": "/favicon.ico",
+      "status": 404,
+      "len": 100,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-02T00:53:15.969+08:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_docs_sql",
+      "path": "/docs/ry_20210415.sql",
+      "status": 200,
+      "len": 1178,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"name\":\"docs\",\"profiles\":[\"ry_20210415.sql\"],\"label\":null,\"version\":null,\"state",
+      "error": ""
+    },
+    {
+      "id": "g_idea",
+      "path": "/.idea/workspace.xml",
+      "status": 200,
+      "len": 1177,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"name\":\".idea\",\"profiles\":[\"workspace.xml\"],\"label\":null,\"version\":null,\"state\"",
+      "error": ""
+    },
+    {
+      "id": "g_fingerprint",
+      "root_status": 404,
+      "root_len": 89,
+      "root_title": "",
+      "login_status": 404,
+      "login_title": "",
+      "copyright": ""
+    },
+    {
+      "id": "sp_actuator",
+      "path": "/actuator",
+      "status": 404,
+      "len": 97,
+      "ctype": "application/json",
+      "head": "{\"timestamp\":\"2026-11-02T00:53:16.032+08:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/actuator\"}"
+    },
+    {
+      "id": "sp_env",
+      "path": "/actuator/env",
+      "status": 200,
+      "len": 1170,
+      "ctype": "application/json",
+      "head": "{\"name\":\"actuator\",\"profiles\":[\"env\"],\"label\":null,\"version\":null,\"state\":null,\"propertySources\":[{\""
+    },
+    {
+      "id": "sp_health",
+      "path": "/actuator/health",
+      "status": 200,
+      "len": 1173,
+      "ctype": "application/json",
+      "head": "{\"name\":\"actuator\",\"profiles\":[\"health\"],\"label\":null,\"version\":null,\"state\":null,\"propertySources\":"
+    },
+    {
+      "id": "sp_mappings",
+      "path": "/actuator/mappings",
+      "status": 200,
+      "len": 1175,
+      "ctype": "application/json",
+      "head": "{\"name\":\"actuator\",\"profiles\":[\"mappings\"],\"label\":null,\"version\":null,\"state\":null,\"propertySources"
+    },
+    {
+      "id": "sp_heapdump",
+      "path": "/actuator/heapdump",
+      "status": 200,
+      "len": 1175,
+      "ctype": "application/json",
+      "head": "{\"name\":\"actuator\",\"profiles\":[\"heapdump\"],\"label\":null,\"version\":null,\"state\":null,\"propertySources"
+    },
+    {
+      "id": "sp_gw_routes",
+      "path": "/actuator/gateway/routes",
+      "status": 200,
+      "len": 1178,
+      "ctype": "application/json",
+      "head": "{\"name\":\"actuator\",\"profiles\":[\"gateway\"],\"label\":\"routes\",\"version\":null,\"state\":null,\"propertySour"
+    },
+    {
+      "id": "sp_h2",
+      "path": "/h2-console",
+      "status": 404,
+      "len": 99,
+      "ctype": "application/json",
+      "head": "{\"timestamp\":\"2026-11-02T00:53:16.107+08:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/h2-console\"}"
+    },
+    {
+      "id": "sp_jolokia",
+      "path": "/jolokia/list",
+      "status": 200,
+      "len": 1170,
+      "ctype": "application/json",
+      "head": "{\"name\":\"jolokia\",\"profiles\":[\"list\"],\"label\":null,\"version\":null,\"state\":null,\"propertySources\":[{\""
+    },
+    {
+      "id": "sp_datarest",
+      "path": "/api",
+      "status": 404,
+      "len": 92,
+      "ctype": "application/json",
+      "head": "{\"timestamp\":\"2026-11-02T00:53:16.125+08:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/api\"}"
+    },
+    {
+      "id": "sp_config",
+      "path": "/application/default",
+      "status": 200,
+      "len": 1177,
+      "ctype": "application/json",
+      "head": "{\"name\":\"application\",\"profiles\":[\"default\"],\"label\":null,\"version\":null,\"state\":null,\"propertySourc"
+    },
+    {
+      "id": "sp_sba",
+      "path": "/applications",
+      "status": 404,
+      "len": 101,
+      "ctype": "application/json",
+      "head": "{\"timestamp\":\"2026-11-02T00:53:16.142+08:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/applications\""
+    }
+  ]
+}

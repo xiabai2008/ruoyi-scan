@@ -1,0 +1,144 @@
+{
+  "tag": "C4-4",
+  "url": "http://127.0.0.1:19081",
+  "kind": "ssti",
+  "elapsed": 0.1,
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "status": 404,
+      "len": 98,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.542+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "status": 404,
+      "len": 93,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.544+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "status": 404,
+      "len": 99,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.549+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_lsvn",
+      "path": "/.svn/entries",
+      "status": 404,
+      "len": 101,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.553+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "status": 404,
+      "len": 101,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.556+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "status": 404,
+      "len": 110,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.559+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "status": 404,
+      "len": 105,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.564+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_favicon",
+      "path": "/favicon.ico",
+      "status": 404,
+      "len": 100,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.567+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_docs_sql",
+      "path": "/docs/ry_20210415.sql",
+      "status": 404,
+      "len": 109,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.571+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_idea",
+      "path": "/.idea/workspace.xml",
+      "status": 404,
+      "len": 108,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-11-01T16:55:18.576+00:00\",\"status\":404,\"error\":\"Not Found\",\"p",
+      "error": ""
+    },
+    {
+      "id": "g_fingerprint",
+      "root_status": 404,
+      "root_len": 89,
+      "root_title": "",
+      "login_status": 404,
+      "login_title": "",
+      "copyright": ""
+    },
+    {
+      "id": "ssti_jmreport",
+      "status": 200,
+      "has_49": true,
+      "has_raw": false,
+      "head": "{\"code\":200,\"success\":true,\"connUrl\":\"jdbc:mysql://127.0.0.1:3306/test?query=49\",\"dbType\":\"MYSQL\",\"message\":\"连接成功\"}"
+    }
+  ]
+}

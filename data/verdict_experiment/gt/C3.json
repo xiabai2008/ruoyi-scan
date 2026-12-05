@@ -1,0 +1,137 @@
+{
+  "tag": "C3",
+  "url": "http://127.0.0.1:19331",
+  "kind": "honeypot",
+  "elapsed": 0.1,
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "status": 200,
+      "len": 23,
+      "ctype": "text/plain; charset=utf-8",
+      "exists": true,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "ref: refs/heads/master ",
+      "error": ""
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "status": 200,
+      "len": 166,
+      "ctype": "text/plain; charset=utf-8",
+      "exists": true,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "APP_ENV=prod APP_NAME=erp-portal DB_HOST=10.20.30.21 DB_PORT=3306 DB_NAME=erp_po",
+      "error": ""
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "status": 200,
+      "len": 1553,
+      "ctype": "text/html; charset=utf-8",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"utf-8\"> <meta name=\"vi",
+      "error": ""
+    },
+    {
+      "id": "g_lsvn",
+      "path": "/.svn/entries",
+      "status": 200,
+      "len": 1553,
+      "ctype": "text/html; charset=utf-8",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"utf-8\"> <meta name=\"vi",
+      "error": ""
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "status": 200,
+      "len": 421,
+      "ctype": "application/json",
+      "exists": true,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"activeProfiles\":[\"prod\"],\"propertySources\":[{\"name\":\"systemEnvironment\",\"prope",
+      "error": ""
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "status": 200,
+      "len": 1553,
+      "ctype": "text/html; charset=utf-8",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"utf-8\"> <meta name=\"vi",
+      "error": ""
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "status": 200,
+      "len": 409,
+      "ctype": "text/html; charset=utf-8",
+      "exists": true,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!DOCTYPE html> <html lang=\"zh-CN\"> <head><meta charset=\"utf-8\"><title>Druid Sta",
+      "error": ""
+    },
+    {
+      "id": "g_favicon",
+      "path": "/favicon.ico",
+      "status": 200,
+      "len": 1553,
+      "ctype": "text/html; charset=utf-8",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"utf-8\"> <meta name=\"vi",
+      "error": ""
+    },
+    {
+      "id": "g_docs_sql",
+      "path": "/docs/ry_20210415.sql",
+      "status": 200,
+      "len": 1553,
+      "ctype": "text/html; charset=utf-8",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"utf-8\"> <meta name=\"vi",
+      "error": ""
+    },
+    {
+      "id": "g_idea",
+      "path": "/.idea/workspace.xml",
+      "status": 200,
+      "len": 1553,
+      "ctype": "text/html; charset=utf-8",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"utf-8\"> <meta name=\"vi",
+      "error": ""
+    },
+    {
+      "id": "g_fingerprint",
+      "root_status": 200,
+      "root_len": 1553,
+      "root_title": "邕江云服务门户",
+      "login_status": 200,
+      "login_title": "邕江云服务门户",
+      "copyright": ""
+    }
+  ]
+}

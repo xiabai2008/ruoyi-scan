@@ -1,0 +1,108 @@
+{
+  "schema": "ruoyi-scan-verdict-gt-probe",
+  "tag": "R6",
+  "url": "http://127.0.0.1:19106/prod-api",
+  "variant": "vue",
+  "probe_version": "v2.1",
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "status": 200,
+      "len": 23,
+      "exists": true,
+      "ctype": "application/octet-stream",
+      "probed": "/.git/HEAD",
+      "also_tried": [
+        "/prod-api/.git/HEAD"
+      ]
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "status": 200,
+      "len": 83,
+      "exists": false,
+      "ctype": "application/json;charset=utf-8",
+      "probed": "/prod-api/.env",
+      "also_tried": [
+        "/.env"
+      ]
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "status": 302,
+      "len": 0,
+      "exists": false,
+      "ctype": "",
+      "probed": "/prod-api/druid/index.html",
+      "also_tried": [
+        "/druid/index.html"
+      ]
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "status": 200,
+      "len": 91,
+      "exists": false,
+      "ctype": "application/json;charset=utf-8",
+      "probed": "/prod-api/actuator/env",
+      "also_tried": [
+        "/actuator/env"
+      ]
+    },
+    {
+      "id": "g_swagger",
+      "path": "/v3/api-docs",
+      "status": 200,
+      "len": 64594,
+      "exists": true,
+      "ctype": "application/json",
+      "probed": "/prod-api/v3/api-docs",
+      "also_tried": []
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "status": 200,
+      "len": 734,
+      "exists": true,
+      "ctype": "text/html",
+      "probed": "/prod-api/swagger-ui/index.html",
+      "also_tried": []
+    },
+    {
+      "id": "j_doc",
+      "path": "/doc.html",
+      "status": 200,
+      "len": 73,
+      "exists": false,
+      "ctype": "application/json",
+      "probed": "/prod-api/doc.html",
+      "also_tried": [
+        "/doc.html"
+      ]
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "status": 200,
+      "len": 89,
+      "exists": false,
+      "ctype": "application/json;charset=utf-8",
+      "probed": "/prod-api/backup.zip",
+      "also_tried": [
+        "/backup.zip"
+      ]
+    },
+    {
+      "id": "g_defaultpw",
+      "path": "/prod-api/login",
+      "status": 0,
+      "auth_wall": true,
+      "note": "验证码连续失败 6 次：拿不到验证码"
+    }
+  ]
+}

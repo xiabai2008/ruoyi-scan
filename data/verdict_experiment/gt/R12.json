@@ -1,0 +1,137 @@
+{
+  "tag": "R12",
+  "url": "http://127.0.0.1:19112",
+  "kind": "waf",
+  "elapsed": 26.6,
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "status": 502,
+      "len": 157,
+      "ctype": "text/html",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html>\r <head><title>502 Bad Gateway</title></head>\r <body>\r <center><h1>502 Bad",
+      "error": ""
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "status": 502,
+      "len": 157,
+      "ctype": "text/html",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html>\r <head><title>502 Bad Gateway</title></head>\r <body>\r <center><h1>502 Bad",
+      "error": ""
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "status": 502,
+      "len": 157,
+      "ctype": "text/html",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html>\r <head><title>502 Bad Gateway</title></head>\r <body>\r <center><h1>502 Bad",
+      "error": ""
+    },
+    {
+      "id": "g_lsvn",
+      "path": "/.svn/entries",
+      "status": 502,
+      "len": 157,
+      "ctype": "text/html",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html>\r <head><title>502 Bad Gateway</title></head>\r <body>\r <center><h1>502 Bad",
+      "error": ""
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "status": 502,
+      "len": 157,
+      "ctype": "text/html",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html>\r <head><title>502 Bad Gateway</title></head>\r <body>\r <center><h1>502 Bad",
+      "error": ""
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "status": 502,
+      "len": 157,
+      "ctype": "text/html",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html>\r <head><title>502 Bad Gateway</title></head>\r <body>\r <center><h1>502 Bad",
+      "error": ""
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "status": 502,
+      "len": 157,
+      "ctype": "text/html",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html>\r <head><title>502 Bad Gateway</title></head>\r <body>\r <center><h1>502 Bad",
+      "error": ""
+    },
+    {
+      "id": "g_favicon",
+      "path": "/favicon.ico",
+      "status": 502,
+      "len": 157,
+      "ctype": "text/html",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html>\r <head><title>502 Bad Gateway</title></head>\r <body>\r <center><h1>502 Bad",
+      "error": ""
+    },
+    {
+      "id": "g_docs_sql",
+      "path": "/docs/ry_20210415.sql",
+      "status": 502,
+      "len": 157,
+      "ctype": "text/html",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html>\r <head><title>502 Bad Gateway</title></head>\r <body>\r <center><h1>502 Bad",
+      "error": ""
+    },
+    {
+      "id": "g_idea",
+      "path": "/.idea/workspace.xml",
+      "status": 502,
+      "len": 157,
+      "ctype": "text/html",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<html>\r <head><title>502 Bad Gateway</title></head>\r <body>\r <center><h1>502 Bad",
+      "error": ""
+    },
+    {
+      "id": "g_fingerprint",
+      "root_status": 502,
+      "root_len": 157,
+      "root_title": "502 Bad Gateway",
+      "login_status": 502,
+      "login_title": "502 Bad Gateway",
+      "copyright": ""
+    }
+  ]
+}

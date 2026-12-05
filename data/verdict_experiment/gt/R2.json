@@ -1,0 +1,96 @@
+{
+  "schema": "ruoyi-scan-verdict-gt-probe",
+  "tag": "R2",
+  "url": "http://127.0.0.1:19102",
+  "variant": "single",
+  "probe_version": "v2.1",
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "status": 302,
+      "len": 0,
+      "exists": false,
+      "ctype": "",
+      "probed": "/.git/HEAD",
+      "also_tried": []
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "status": 302,
+      "len": 0,
+      "exists": false,
+      "ctype": "",
+      "probed": "/.env",
+      "also_tried": []
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "status": 302,
+      "len": 0,
+      "exists": false,
+      "ctype": "",
+      "probed": "/druid/index.html",
+      "also_tried": []
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "status": 302,
+      "len": 0,
+      "exists": false,
+      "ctype": "",
+      "probed": "/actuator/env",
+      "also_tried": []
+    },
+    {
+      "id": "g_swagger",
+      "path": "/v3/api-docs",
+      "status": 302,
+      "len": 0,
+      "exists": false,
+      "ctype": "",
+      "probed": "/v3/api-docs",
+      "also_tried": []
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "status": 302,
+      "len": 0,
+      "exists": false,
+      "ctype": "",
+      "probed": "/swagger-ui/index.html",
+      "also_tried": []
+    },
+    {
+      "id": "j_doc",
+      "path": "/doc.html",
+      "status": 302,
+      "len": 0,
+      "exists": false,
+      "ctype": "",
+      "probed": "/doc.html",
+      "also_tried": []
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "status": 302,
+      "len": 0,
+      "exists": false,
+      "ctype": "",
+      "probed": "/backup.zip",
+      "also_tried": []
+    },
+    {
+      "id": "g_defaultpw",
+      "path": "/login",
+      "status": 200,
+      "exists": true,
+      "attempts": 6
+    }
+  ]
+}
