@@ -802,6 +802,21 @@ python tests/regression_spring.py
 
 ---
 
+## v3.0 预告（破坏性变更，不在 2.x 范围）
+
+2.1 是**纯增量**版本，运行时行为与 2.0 一致，不含任何破坏性变更。以下两项已确定在 v3.0 执行，提前说明以免升级被动：
+
+| 变更 | 现在（2.1） | v3.0 |
+|---|---|---|
+| Python 下限 | `requires-python >= 3.8`；CI 只实测 3.11 / 3.12，3.8–3.10 从未被验证；mypy 分析目标已是 3.10 | 提到 **3.10**（先在 CI 矩阵加 3.10 实测全绿再定下限），并清理 3.8 / 3.9 兼容分支 |
+| 实验性 + 已弃用能力 | `--siem-export` 系列、`--distributed` 系列保留，行为不变 | **删除**（依据见 docs/capability-levels.md） |
+
+- Python 3.8 / 3.9 用户请停留在 **v2.0.x / v2.1.x**。
+- 迁移说明将在 v3.0 发布时给出 `docs/MIGRATION_3.0.md`。
+- 同一份预告在 `--help` 末尾与 `release-notes/v2.1.0.md` 里也有，三处一致由测试锁定（`tests/test_capability_levels.py::test_v3_notice_consistent`）。
+
+---
+
 ## 贡献
 
 欢迎贡献 POC 与改进：

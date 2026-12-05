@@ -72,6 +72,35 @@ def _known_categories():
         return ["ruoyi", "spring"]
 
 
+def _add_guard_flags(group) -> None:
+    """通用防护类开关：预检 / TLS 校验 / 能力分级确认。
+
+    单独成函数是为了不再把 build_parser 撑大——它是登记在
+    tests/test_architecture.py 的超长函数棘轮里的存量项（只许缩小不许增长）。
+    """
+    group.add_argument(
+        "--skip-preflight",
+        action="store_true",
+        default=False,
+        help="跳过扫描前的目标可达性预检（不可达目标默认直接中止）",
+    )
+    group.add_argument(
+        "--verify-tls",
+        action="store_true",
+        default=False,
+        help="校验目标 TLS 证书（默认不校验，内网自签名证书目标可用）",
+    )
+    # v2.1 A6：实验性/弃用能力的确认开关。刻意只关提示、不关功能——
+    # v2.1 不含破坏性变更，加硬门禁会让升级者突然跑不动（方案 §B2「运行时行为不变」）。
+    group.add_argument(
+        "--experimental",
+        dest="experimental_ack",
+        action="store_true",
+        default=False,
+        help="确认使用实验性/已弃用能力：关闭启动时的能力分级提示（不改变行为，见 docs/capability-levels.md）",
+    )
+
+
 def build_parser():
     """构建参数解析（-h/-u/-m/-p/-l 向后兼容，新增能力用长参数）"""
     # 禁用 argparse 内置 -h：自建 dest="help" 参数，帮助输出对齐原脚本（print_help）。
@@ -154,27 +183,7 @@ def build_parser():
         default=False,
         help="扫描结束不等待回车（非交互终端与 CI 环境已自动跳过）",
     )
-    group.add_argument(
-        "--skip-preflight",
-        action="store_true",
-        default=False,
-        help="跳过扫描前的目标可达性预检（不可达目标默认直接中止）",
-    )
-    group.add_argument(
-        "--verify-tls",
-        action="store_true",
-        default=False,
-        help="校验目标 TLS 证书（默认不校验，内网自签名证书目标可用）",
-    )
-    # v2.1 A6：实验性/弃用能力的确认开关。刻意只关提示、不关功能——
-    # v2.1 不含破坏性变更，加硬门禁会让升级者突然跑不动（方案 §B2「运行时行为不变」）。
-    group.add_argument(
-        "--experimental",
-        dest="experimental_ack",
-        action="store_true",
-        default=False,
-        help="确认使用实验性/已弃用能力：关闭启动时的能力分级提示（不改变行为，见 docs/capability-levels.md）",
-    )
+    _add_guard_flags(group)
 
     group = parser.add_argument_group("扫描模式")
     group.add_argument(
@@ -535,6 +544,10 @@ def print_help():
     print("-V/--version : 显示版本号并退出")
     print(SEPARATOR)
     _print_grouped_options()
+    print(SEPARATOR)
+    # v3.0 预告（v2.1 B1）：三处一致由 tests/test_capability_levels.py 锁定。
+    print("[v3.0 预告] Python 下限将提到 3.10（3.8 / 3.9 用户停留在 2.x）")
+    print("            --siem-export / --distributed 将删除，见 docs/capability-levels.md")
     print(SEPARATOR)
 
 

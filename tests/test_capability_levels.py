@@ -132,3 +132,29 @@ def test_deprecated_capabilities_are_experimental(cap_id):
     cap = next(c for c in CAPABILITIES if c["id"] == cap_id)
     assert cap["level"] != LEVEL_VERIFIED
     assert cap["deprecated"] == "3.0"
+
+
+def test_v3_notice_consistent():
+    """v2.1 B1：v3.0 破坏项预告三处一致（README / --help / 发布说明）。
+
+    三处手写最容易只改一处——发布说明说「3.8 仍支持」而 README 说「提到 3.10」
+    这种自相矛盾，用户只会信最不利的那条。
+    """
+    repo = Path(__file__).resolve().parent.parent
+    places = {
+        "README.md": (repo / "README.md").read_text(encoding="utf-8"),
+        "release-notes/v2.1.0.md": (repo / "release-notes" / "v2.1.0.md").read_text(encoding="utf-8"),
+    }
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        from main import print_help
+
+        print_help()
+    places["--help"] = buf.getvalue()
+
+    for name, text in places.items():
+        assert "3.10" in text, "%s 缺 Python 3.10 下限预告" % name
+        assert "--siem-export" in text, "%s 缺 SIEM 删除预告" % name
+        assert "--distributed" in text, "%s 缺分布式删除预告" % name
+    # 预告必须写清「现在不变」，否则会被读成立即破坏
+    assert "行为不变" in places["README.md"] or "运行时行为与 2.0 一致" in places["README.md"]
