@@ -175,8 +175,7 @@ def main(argv=None):
         action="append",
         default=None,
         metavar="PKG",
-        help="整包豁免（可多次；如 plugins.spring）。靶场不建模该框架的签名时用，"
-        "比逐个列插件名更能说明原因",
+        help="整包豁免（可多次；如 plugins.spring）。靶场不建模该框架的签名时用，比逐个列插件名更能说明原因",
     )
     p.add_argument("--timeout", type=int, default=30, help="等待端口可达的超时秒数")
     p.add_argument("--scan-timeout", type=int, default=1800, help="单次 main.py 扫描的超时秒数（默认 1800）")
