@@ -4,7 +4,8 @@
 唯一事实源
 ==========
 `scripts/export_plugin_list.py::collect()` 的 `len()`（与运行时 `--plugin-list`
-完全一致）。当前为 62：ruoyi 23 / spring 14 / common 15 / jeecgboot 8 / yudao 2。
+完全一致）。当前为 63：ruoyi 23 / spring 14 / common 16 / jeecgboot 8 / yudao 2。
+新增或删除插件后请同步本行与上面的分项，否则 docstring 会再次先于运行时漂移。
 
 检查范围
 ========
@@ -58,11 +59,13 @@ DOC_FILES += [
 ]
 
 # 「总数」口径的正则：匹配数字必须等于运行时插件数
+# `(?!文件)` 是必要的：plugins/ 下 66 个**源码文件**（含 3 个链步骤类）与被登记的
+# 63 个**插件**是两个口径，wiki 里「共 66 个插件文件」被误判过一次（v2.1 C5）。
 TOTAL_PATTERNS = [
     re.compile(r"(\d+)\s*个\s*(?:检测\s*)?POC\s*插件"),
-    re.compile(r"(\d+)\s*个\s*(?:检测\s*)?插件"),
+    re.compile(r"(\d+)\s*个\s*(?:检测\s*)?插件(?!文件)"),
     re.compile(r"(\d+)\s*检测插件"),
-    re.compile(r"共\s*(\d+)\s*个插件"),
+    re.compile(r"共\s*(\d+)\s*个插件(?!文件)"),
     re.compile(r"(\d+)\s*POCs?\b", re.IGNORECASE),
     re.compile(r"(\d+)\s*(?:POC\s*)?plugins?\b", re.IGNORECASE),
     re.compile(r"检测插件数\s*\|\s*(\d+)"),
