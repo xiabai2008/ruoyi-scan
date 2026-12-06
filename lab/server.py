@@ -444,6 +444,14 @@ def dispatch(path, method):
 
     # D3：safe 模式 /login 改为返回密码错误（模拟真实若依验证码校验）
     # vuln 模式 /login 仍返回 code=200（无验证码，供登录链测试）
+    # v2.4.0：注册功能前置条件 POC 的签名响应
+    # vuln 模式返回“注册已开启”的字段校验错误（插件判 CONFIRMED，不创建账号）；
+    # safe 模式返回 404（模拟注册功能关闭/端点不存在）。
+    if path == "/register":
+        if method == "POST" and vuln:
+            return json_body({"code": 500, "msg": "注册失败：验证码不能为空"})
+        return whitelabel_404()
+
     if path == "/login":
         if method == "POST":
             if vuln:
