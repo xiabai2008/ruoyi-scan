@@ -31,6 +31,9 @@
 - 导出 POC 再补 `/sys/comment/exportXls`、`/sys/sysDepartRole/exportXls`（CVE-2026-108887/108888），离线 CVE 71 条。
 - 同族只读继续扩展：`/sys/api/getRolesByUserId`（用户角色码）与
   `/system/sysUgroupUser/list、queryById`（用户组成员关系）；只报条数/字段名，不输出角色码或 ID 值。
+- 新增只读 POC：JeecgBoot AI 应用定义越权（CVE-2026-108878，影响 <=3.9.5）——
+  `/airag/app/listDict` + `queryById` 低权读取 prompt/shareToken 等字段，证据不输出值；
+  插件总数 72（jeecgboot 16），离线 CVE 72 条。
 - 新增本地真实 HTTP 集成测试 `tests/test_jeecg_http_integration.py`：回环 ThreadingHTTPServer +
   真实 SessionManager，覆盖登录→token→password/导出/部门负责人 6 条链路；不使用 requests_mock。
 - 新增只读 POC：JeecgBoot 部门负责人信息越权（CVE-2026-108635，影响 <=3.9.5）——

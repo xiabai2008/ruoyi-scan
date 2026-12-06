@@ -1087,6 +1087,15 @@
       "published": "2026-10-11",
       "source": "NVD",
       "note": "JeecgBoot <=3.9.5 /sys/sysDepartRole/exportXls 缺少授权，低权可导出部门角色"
+    },
+    {
+      "range": "<=3.9.5",
+      "cve": "CVE-2026-108878",
+      "fix": "升级 3.9.6+（补权限注解）",
+      "cvss": 4.3,
+      "published": "2026-10-11",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.9.5 /airag/app/listDict、queryById 缺少授权，低权可读 AI 应用 prompt/shareToken"
     }
   ],
   "thymeleaf": [

@@ -3,7 +3,7 @@
 > 由 `scripts/verification_matrix.py` 自动生成（证据来自 lab 文档与测试源码，非人工填写）。
 > 级别定义：L3 真实软件双向验证 / L2 真实响应靶场（无 marker）/ L1 签名靶场 / none 无自动化验证。
 
-**总计 74 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 10 个，L2 34 个，L1 30 个，none 0 个
+**总计 75 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 10 个，L2 34 个，L1 31 个，none 0 个
 
 | 级别 | 插件 | CVE | 严重度 | 测试引用 | 已知误报 | 文件 |
 |------|------|-----|--------|---------|---------|------|
@@ -18,6 +18,7 @@
 | L1 | 爬取攻击面盘点 | N/A | low | 是 | — | `plugins/common/surface_sweep.py` |
 | L1 | Swagger API 文档泄露 | N/A | medium | 是 | — | `plugins/common/swagger_leak.py` |
 | L1 | HTTP 方法探测 | N/A | low | 是 | — | `plugins/common/trace_method.py` |
+| L1 | JeecgAiragAppReadPlugin | CVE-2026-108878 | JeecgAiragAppReadPlugin | 是 | — | `plugins/jeecgboot/airag_app_read.py` |
 | L1 | JeecgBoot 默认口令 | N/A | medium | 是 | — | `plugins/jeecgboot/default_password.py` |
 | L1 | JeecgBoot 部门负责人信息越权 | CVE-2026-108635 | medium | 是 | — | `plugins/jeecgboot/depart_head_authz.py` |
 | L1 | JeecgBoot 部门角色列表越权 | CVE-2025-15120 | low | 是 | — | `plugins/jeecgboot/depart_role_authz.py` |

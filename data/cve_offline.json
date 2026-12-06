@@ -744,6 +744,17 @@
       "severity": "MEDIUM"
     },
     {
+      "id": "CVE-2026-108878",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 4.3,
+      "fix": "升级 3.9.6+（补权限注解）",
+      "description": "JeecgBoot <=3.9.5 /airag/app/listDict、queryById 缺少授权，低权可读 AI 应用 prompt/shareToken",
+      "published": "2026-10-11",
+      "source": "NVD",
+      "severity": "MEDIUM"
+    },
+    {
       "id": "CVE-2026-108887",
       "aliases": [],
       "component": "jeecgboot",
