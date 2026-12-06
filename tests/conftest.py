@@ -201,7 +201,13 @@ def _block_real_network(monkeypatch, request):
         host = _addr_host(addr)
         if _is_local(host):
             return False
-        if counted:
+        # 只统计当前测试主线程的违规：API/编排用例会在后台线程里跑扫描，
+        # 后台线程的 DNS 会在后续用例执行期间被本 guard 拦到，记到错误的 nodeid 上
+        # （2026-12-06 ubuntu/py3.11 连续红：11-13 个无关用例被记名）。
+        # 后台连接仍然被拦截（不漏网），但不作为“该用例自身有外网依赖”的证据。
+        from threading import current_thread, main_thread
+
+        if counted and current_thread() is main_thread():
             with _ATTEMPT_LOCK:
                 _BLOCKED_ATTEMPTS.setdefault(request.node.nodeid, []).append((what, str(addr)))
         msg = (
