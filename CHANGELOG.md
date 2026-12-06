@@ -9,6 +9,10 @@
 ### Added
 - Spring Boot 4 Actuator 版本提取：支持 `/actuator/info` 的 `build.version` 与嵌套
   `{"spring-boot":{"version":...}}`，`--components` 可识别 Spring Boot 4.1.2 / 4.0.3 并判 SAFE。
+- Spring Boot 仅暴露 `/actuator/health`（不暴露 `/actuator` 根）时的识别兜底：
+  识别 health JSON 后按若依版本推断组件版本，避免漏报。
+- Nacos 3.x 组件版本识别：新增只读 `/nacos/v3/admin/core/state` 候选，3.2.3 可命中
+  QVD-2026-59388；接口可达但无版本时判 UNKNOWN。
 - 修复版回归用例：Nacos 3.2.4（403 → SAFE）、JimuReport 2.3.5（401 → SAFE）、
   JeecgBoot 3.9.6（参数绑定 → SAFE），防止“修复版误报”。
 

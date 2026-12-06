@@ -173,6 +173,55 @@ def test_detect_spring_boot_4_nested_info():
     assert res.status == STATUS_SAFE, res.status
 
 
+def test_detect_spring_health_only():
+    """只暴露 /actuator/health 的 Spring Boot 4 也应由若依版本推断出 4.1.2"""
+    sess = FakeSession(
+        {
+            "http://target/actuator": FakeResp("404", 404),
+            "http://target/actuator/health": FakeResp(
+                '{"status":"UP","components":{"db":{"status":"UP"}}}',
+                200,
+                {"Content-Type": "application/json"},
+            ),
+        }
+    )
+    res = detect_spring_boot("http://target/", sess, ruoyi_version="4.8.3")
+    assert res.detected_version == "4.1.2", res.detected_version
+    assert res.status == STATUS_SAFE, res.status
+
+
+def test_detect_nacos_v3_admin_state():
+    """Nacos 3.x /nacos/v3/admin/core/state 返回版本 3.2.3 → 命中 QVD-2026-59388"""
+    sess = FakeSession(
+        {
+            "http://target/nacos/v3/admin/core/state": FakeResp(
+                '{"code":0,"message":"success","data":{"version":"3.2.3"}}',
+                200,
+                {"Content-Type": "application/json"},
+            ),
+        }
+    )
+    res = detect_nacos("http://target/", sess)
+    assert res.status == STATUS_CONFIRMED, res.status
+    assert res.detected_version == "3.2.3", res.detected_version
+    assert res.cve == "QVD-2026-59388", res.cve
+
+
+def test_detect_nacos_v3_state_without_version_is_unknown():
+    """v3 state 可达但不泄露版本 → UNKNOWN（不判 SAFE）"""
+    sess = FakeSession(
+        {
+            "http://target/nacos/v3/admin/core/state": FakeResp(
+                '{"code":0,"message":"success","data":{}}',
+                200,
+                {"Content-Type": "application/json"},
+            ),
+        }
+    )
+    res = detect_nacos("http://target/", sess)
+    assert res.status == STATUS_UNKNOWN, res.status
+
+
 def test_detect_spring_none():
     """无 Spring 特征 → UNKNOWN（不判 SAFE，避免漏报）"""
     sess = FakeSession({})

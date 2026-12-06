@@ -218,30 +218,50 @@ def detect_spring_boot(target: str, session, ruoyi_version: str = "") -> Compone
             if version:
                 evidence += "，版本 %s" % version
         else:
-            # 2. 根路径 Whitelabel / 错误 JSON 特征
-            resp = session.get(target)
-            text = resp.text or ""
-            if "Whitelabel Error Page" in text:
-                url = target
-                evidence = "Whitelabel Error Page"
-            elif '"timestamp"' in text and '"status"' in text and '"error"' in text:
-                url = target
-                evidence = "Spring Boot 默认错误 JSON"
+            # 2. /actuator/health：很多生产环境只暴露 health，不暴露 /actuator 根
+            health_url = join_url(target, "/actuator/health")
+            health = None
+            try:
+                health = session.get(health_url)
+            except Exception:
+                health = None
+            health_body = None
+            if health is not None and getattr(health, "status_code", 0) == 200:
+                try:
+                    parsed = json.loads(health.text or "")
+                except (ValueError, TypeError):
+                    parsed = None
+                if isinstance(parsed, dict) and ("status" in parsed or "components" in parsed):
+                    health_body = parsed
+            if health_body is not None:
+                url = health_url
+                evidence = "/actuator/health 返回 200"
+                version = _extract_spring_version(health.text or "")
             else:
-                # 3. 触发 404 错误页（非破坏性）
-                # 请求不存在的路径触发框架错误页，让 Spring 特征暴露出来（非破坏性）
-                resp404 = session.get(join_url(target, "/nonexistent-e2e-probe-404"))
-                text404 = resp404.text or ""
-                if "Whitelabel Error Page" in text404:
-                    url = join_url(target, "/nonexistent-e2e-probe-404")
-                    evidence = "404 触发 Whitelabel Error Page"
-                    # 版本提取必须基于实际命中的 404 响应体，而非根路径响应
-                    text = text404
+                # 3. 根路径 Whitelabel / 错误 JSON 特征
+                resp = session.get(target)
+                text = resp.text or ""
+                if "Whitelabel Error Page" in text:
+                    url = target
+                    evidence = "Whitelabel Error Page"
+                elif '"timestamp"' in text and '"status"' in text and '"error"' in text:
+                    url = target
+                    evidence = "Spring Boot 默认错误 JSON"
                 else:
-                    return ComponentVersionResult(
-                        component="spring-boot", status=STATUS_UNKNOWN, evidence="未探测到 Spring Boot 特征"
-                    )
-            version = _extract_spring_version(text)
+                    # 4. 触发 404 错误页（非破坏性）
+                    # 请求不存在的路径触发框架错误页，让 Spring 特征暴露出来（非破坏性）
+                    resp404 = session.get(join_url(target, "/nonexistent-e2e-probe-404"))
+                    text404 = resp404.text or ""
+                    if "Whitelabel Error Page" in text404:
+                        url = join_url(target, "/nonexistent-e2e-probe-404")
+                        evidence = "404 触发 Whitelabel Error Page"
+                        # 版本提取必须基于实际命中的 404 响应体，而非根路径响应
+                        text = text404
+                    else:
+                        return ComponentVersionResult(
+                            component="spring-boot", status=STATUS_UNKNOWN, evidence="未探测到 Spring Boot 特征"
+                        )
+                version = _extract_spring_version(text)
     except Exception:
         return ComponentVersionResult(component="spring-boot", status=STATUS_UNKNOWN, evidence="网络异常")
 
@@ -308,85 +328,108 @@ _NACOS_VERSION_PATTERNS = [
 ]
 
 
-def detect_nacos(target: str, session, ruoyi_version: str = "") -> ComponentVersionResult:
-    """Nacos 探测：/nacos/ 控制台 + /nacos/v1/console/server/state 版本接口"""
+def _extract_nacos_version(text: str) -> str:
+    """从 Nacos v1 state / v3 Result / 控制台页面提取版本号。"""
+    if not text:
+        return ""
     try:
-        # 1. /nacos/v1/console/server/state（新版有版本 JSON）
-        state_url = join_url(target, "/nacos/v1/console/server/state")
-        resp = session.get(state_url)
-        text = resp.text or ""
-        if resp.status_code == 200 and "Nacos" in text:
-            version = ""
-            for pat in _NACOS_VERSION_PATTERNS:
-                m = pat.search(text)
-                if m:
-                    version = m.group(1)
-                    break
+        body = json.loads(text)
+    except (ValueError, TypeError):
+        body = None
+    if isinstance(body, dict):
+        data = body.get("data")
+        candidates = []
+        if isinstance(data, dict):
+            candidates.append(data.get("version"))
+        candidates.append(body.get("version"))
+        for value in candidates:
+            if isinstance(value, str) and re.match(r"^\d+\.\d+", value):
+                return value
+    for pat in _NACOS_VERSION_PATTERNS:
+        m = pat.search(text)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def detect_nacos(target: str, session, ruoyi_version: str = "") -> ComponentVersionResult:
+    """Nacos 探测：v1 state / v3 admin state / 控制台页面，只读识别版本。"""
+    try:
+        # 候选顺序：v1 状态接口 → v3 admin state（Nacos 3.x 主接口）→ 控制台页面
+        candidates = [
+            (join_url(target, "/nacos/v1/console/server/state"), "Nacos v1 state"),
+            (join_url(target, "/nacos/v3/admin/core/state"), "Nacos v3 admin state"),
+            (join_url(target, "/v3/admin/core/state"), "Nacos v3 admin state"),
+        ]
+        saw_nacos = False
+        saw_url = ""
+        version = ""
+        evidence = ""
+
+        for state_url, label in candidates:
+            try:
+                resp = session.get(state_url)
+            except Exception:
+                continue
+            if resp.status_code != 200:
+                continue
+            text = resp.text or ""
+            body = None
+            try:
+                body = json.loads(text)
+            except (ValueError, TypeError):
+                body = None
+            is_nacos = ("Nacos" in text) or (isinstance(body, dict) and "code" in body and "data" in body)
+            if not is_nacos:
+                continue
+            saw_nacos = True
+            saw_url = state_url
+            evidence = label
+            version = _extract_nacos_version(text)
             if version:
-                m = match_cve("nacos", version)
-                if m:
-                    return ComponentVersionResult(
-                        component="nacos",
-                        detected_version=version,
-                        status=STATUS_CONFIRMED,
-                        cve=m.get("cve", ""),
-                        fix_version=m.get("fix", ""),
-                        url=state_url,
-                        evidence="Nacos %s" % version,
-                        cvss_score=float(m.get("cvss", 0)),
-                    )
+                break
+
+        if not version:
+            # 控制台页面兜底（新旧版本都可能泄露版本号）
+            console_url = join_url(target, "/nacos/")
+            try:
+                resp2 = session.get(console_url)
+            except Exception:
+                resp2 = None
+            if resp2 is not None and resp2.status_code == 200 and "Nacos" in (resp2.text or ""):
+                saw_nacos = True
+                saw_url = console_url
+                evidence = "Nacos 控制台"
+                version = _extract_nacos_version(resp2.text or "")
+
+        if version:
+            m = match_cve("nacos", version)
+            if m:
                 return ComponentVersionResult(
                     component="nacos",
                     detected_version=version,
-                    status=STATUS_SAFE,
-                    url=state_url,
-                    evidence="Nacos %s 不在已知 CVE 区间" % version,
+                    status=STATUS_CONFIRMED,
+                    cve=m.get("cve", ""),
+                    fix_version=m.get("fix", ""),
+                    url=saw_url,
+                    evidence="%s，版本 %s" % (evidence, version),
+                    cvss_score=float(m.get("cvss", 0)),
                 )
-            note = fallback_note("nacos")
             return ComponentVersionResult(
                 component="nacos",
-                status=STATUS_UNKNOWN,
-                url=state_url,
-                evidence="Nacos 存在但版本无法识别%s" % ("（%s）" % note if note else ""),
+                detected_version=version,
+                status=STATUS_SAFE,
+                url=saw_url,
+                evidence="%s，版本 %s 不在已知 CVE 区间" % (evidence, version),
             )
-        # 2. /nacos/ 控制台页面
-        console_url = join_url(target, "/nacos/")
-        resp2 = session.get(console_url)
-        text2 = resp2.text or ""
-        if resp2.status_code == 200 and "Nacos" in text2:
-            version = ""
-            for pat in _NACOS_VERSION_PATTERNS:
-                m = pat.search(text2)
-                if m:
-                    version = m.group(1)
-                    break
-            if version:
-                # 控制台页面泄漏版本同样必须走 CVE 比对，不能直接判 SAFE
-                m = match_cve("nacos", version)
-                if m:
-                    return ComponentVersionResult(
-                        component="nacos",
-                        detected_version=version,
-                        status=STATUS_CONFIRMED,
-                        cve=m.get("cve", ""),
-                        fix_version=m.get("fix", ""),
-                        url=console_url,
-                        evidence="Nacos 控制台存在，版本 %s" % version,
-                        cvss_score=float(m.get("cvss", 0)),
-                    )
-                return ComponentVersionResult(
-                    component="nacos",
-                    detected_version=version,
-                    status=STATUS_SAFE,
-                    url=console_url,
-                    evidence="Nacos 控制台存在，版本 %s 不在已知 CVE 区间" % version,
-                )
+
+        if saw_nacos:
             note = fallback_note("nacos")
             return ComponentVersionResult(
                 component="nacos",
                 status=STATUS_UNKNOWN,
-                url=console_url,
-                evidence="Nacos 控制台存在，版本无法识别%s" % ("（%s）" % note if note else ""),
+                url=saw_url,
+                evidence="%s 可达，但版本无法识别%s" % (evidence, "（%s）" % note if note else ""),
             )
         return ComponentVersionResult(component="nacos", status=STATUS_SAFE, evidence="未检测到 Nacos")
     except Exception as e:
