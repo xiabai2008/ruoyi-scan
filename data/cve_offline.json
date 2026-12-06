@@ -711,6 +711,28 @@
       "severity": "MEDIUM"
     },
     {
+      "id": "CVE-2025-10980",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 4.3,
+      "fix": "升级 3.8.3+（补导出权限）",
+      "description": "JeecgBoot <=3.8.2 /sys/position/exportXls 导出接口权限缺失",
+      "published": "2025-09-26",
+      "source": "NVD",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CVE-2025-10981",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 4.3,
+      "fix": "升级 3.8.3+（补导出权限）",
+      "description": "JeecgBoot <=3.8.2 /sys/tenant/exportXls 导出接口权限缺失",
+      "published": "2025-09-26",
+      "source": "NVD",
+      "severity": "MEDIUM"
+    },
+    {
       "id": "CVE-2026-108635",
       "aliases": [],
       "component": "jeecgboot",

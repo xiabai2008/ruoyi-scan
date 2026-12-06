@@ -85,6 +85,19 @@ class TestJeecgExportAuthz:
         result = JeecgExportAuthzPlugin().verify(TARGET, session)
         assert result.status == STATUS_SAFE
 
+    def test_position_export_confirms(self):
+        """仅岗位导出接口返回文件，也应命中（CVE-2025-10980）。"""
+
+        def get(url, headers):
+            if "/sys/position/exportXls" in url:
+                return _export_resp()
+            return Resp(403, '{"code":403,"message":"没有权限"}')
+
+        session = Session(get)
+        result = JeecgExportAuthzPlugin().verify(TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert "/sys/position/exportXls" in result.url
+
     def test_no_lowpriv_is_unknown(self):
         session = Session(lambda url, headers: Resp(401, '{"code":401,"message":"请登录"}'))
         result = JeecgExportAuthzPlugin().verify(TARGET, session)

@@ -1033,6 +1033,24 @@
       "published": "2026-10-10",
       "source": "NVD",
       "note": "JeecgBoot <=3.9.5 GET /sys/sysDepart/getDepartmentHead 低权枚举部门员工联系方式"
+    },
+    {
+      "range": "<=3.8.2",
+      "cve": "CVE-2025-10980",
+      "fix": "升级 3.8.3+（补导出权限）",
+      "cvss": 4.3,
+      "published": "2025-09-26",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.8.2 /sys/position/exportXls 导出接口权限缺失"
+    },
+    {
+      "range": "<=3.8.2",
+      "cve": "CVE-2025-10981",
+      "fix": "升级 3.8.3+（补导出权限）",
+      "cvss": 4.3,
+      "published": "2025-09-26",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.8.2 /sys/tenant/exportXls 导出接口权限缺失"
     }
   ],
   "thymeleaf": [

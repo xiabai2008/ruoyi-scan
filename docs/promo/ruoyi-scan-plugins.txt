@@ -373,7 +373,7 @@
  066  中危  漏洞  CVE-2025-10978
       名称：JeecgBoot 导出接口权限缺失
       影响版本：<=3.8.2
-      说明：JeecgBoot <=3.8.2 的 /sys/user/exportXls、/sys/role/exportXls、/sys/tenant/exportLog 缺少导出权限校验，低权账号可越权导出用户/角色/租户日志数据（CVE-2025-10978/10979）
+      说明：JeecgBoot <=3.8.2 的用户/角色/岗位/租户导出接口（exportXls/exportLog）缺少导出权限校验，低权账号可越权导出用户、角色、岗位、租户数据（CVE-2025-10978/10979/10980/10981）
       修复：升级 JeecgBoot；为导出接口补 @RequiresPermissions；限制导出仅授权角色可用
 
  067  中危  漏洞
