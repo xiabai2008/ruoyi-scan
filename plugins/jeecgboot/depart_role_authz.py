@@ -27,9 +27,11 @@ from plugins.base import PluginBase
 TREE_PATHS = ("/sys/sysDepart/queryTreeList",)
 USER_PATH = "/sys/user/list"
 ROLE_PATH = "/sys/sysDepartRole/getDeptRoleList"
+BINDING_PATH = "/sys/sysDepartRole/getDeptRoleByUserId"
 PREFIXES = ("/jeecg-boot", "")
 DENIED_HINTS = ("没有权限", "未登录", "请登录", "unauthorized", "forbidden")
 ROLE_KEYS = ("roleName", "roleCode", "droleId", "departId", "roleId")
+BINDING_KEYS = ("userId", "droleId", "roleId", "departId")
 
 
 def _parse_json(text):
@@ -99,6 +101,20 @@ def _role_rows(body):
     return [x for x in data if isinstance(x, dict) and any(k in x for k in ROLE_KEYS)]
 
 
+def _binding_rows(body):
+    data = _result(body)
+    if isinstance(data, dict):
+        for key in ("records", "list", "rows", "items"):
+            if isinstance(data.get(key), list):
+                data = data[key]
+                break
+        else:
+            data = [data] if data else []
+    if not isinstance(data, list):
+        return []
+    return [x for x in data if isinstance(x, dict) and any(k in x for k in BINDING_KEYS)]
+
+
 class JeecgDepartRoleAuthzPlugin(PluginBase):
     name = "JeecgBoot 部门角色列表越权"
     cve = "CVE-2025-15120"
@@ -111,8 +127,8 @@ class JeecgDepartRoleAuthzPlugin(PluginBase):
     compliance = "等保2.0:8.1.3;OWASP:A01:2021"
     vuln_type = "auth"
     description = (
-        "JeecgBoot <=3.9.0 的 /sys/sysDepartRole/getDeptRoleList 缺少权限校验，"
-        "低权账号可读取任意部门的角色目录与用户角色绑定（CVE-2025-15120）"
+        "JeecgBoot <=3.9.0 的 /sys/sysDepartRole/getDeptRoleList、getDeptRoleByUserId 缺少权限校验，"
+        "低权账号可读取任意部门的角色目录与用户角色绑定（CVE-2025-15120/15121）"
     )
     fix = "升级 JeecgBoot 至 3.9.1+；为 sysDepartRole 只读接口补权限与部门归属校验"
     fix_detail = (
@@ -226,6 +242,27 @@ class JeecgDepartRoleAuthzPlugin(PluginBase):
             if hit:
                 emit(ok("存在 JeecgBoot 部门角色列表越权（低权账号）"))
                 return hit
+        # 同族：用户-部门角色绑定（CVE-2025-15121）
+        for prefix in PREFIXES:
+            url = join_url(target, f"{prefix}{BINDING_PATH}")
+            resp = self._raw_get(
+                session, target, f"{prefix}{BINDING_PATH}", {"userId": user_id, "departId": depart_id}, headers
+            )
+            if resp is None:
+                continue
+            last_url = url
+            if _is_denied(resp):
+                denied += 1
+                continue
+            body = _body(resp)
+            if body is None:
+                continue
+            saw_business = True
+            hit = self._binding_hit(url, body)
+            if hit:
+                emit(ok("存在 JeecgBoot 用户部门角色绑定越权（低权账号）"))
+                return hit
+
         if denied:
             emit(no("不存在 JeecgBoot 部门角色列表越权"))
             return ScanResult(
@@ -266,6 +303,28 @@ class JeecgDepartRoleAuthzPlugin(PluginBase):
         if resp is None or _is_denied(resp):
             return None
         return _body(resp)
+
+    def _binding_hit(self, url: str, body) -> ScanResult | None:
+        rows = _binding_rows(body)
+        if not rows:
+            return None
+        fields = sorted({key for row in rows for key in BINDING_KEYS if row.get(key) not in (None, "", [], {})})
+        return ScanResult(
+            kind="vuln",
+            name=self.name,
+            severity=self.severity,
+            status=STATUS_CONFIRMED,
+            url=url,
+            evidence=f"低权账号读取用户部门角色绑定 {len(rows)} 条（ID 未输出），字段：{'、'.join(fields)}",
+            fix=self.fix,
+            extra={
+                "vuln_type": "auth",
+                "plugin_name": "jeecg_depart_role_authz",
+                "cve": "CVE-2025-15121",
+                "count": len(rows),
+                "fields": fields,
+            },
+        )
 
     def _hit(self, url: str, body) -> ScanResult | None:
         rows = _role_rows(body)

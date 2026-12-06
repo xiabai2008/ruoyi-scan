@@ -90,6 +90,35 @@ class TestJeecgDepartRoleAuthz:
         assert any("/queryTreeList" in c[1] for c in session.calls)
         assert any("/sys/user/list" in c[1] for c in session.calls)
 
+    def test_role_binding_hit(self):
+        """角色目录为空但用户-部门角色绑定可读 → CONFIRMED（CVE-2025-15121）。"""
+
+        def get(url, params, headers):
+            if headers.get("X-Access-Token") != "jwt-token":
+                return Resp(401, '{"code":401,"message":"请登录"}')
+            if "/queryTreeList" in url:
+                return _tree()
+            if "/sys/user/list" in url:
+                return _user_list()
+            if "/getDeptRoleByUserId" in url:
+                return Resp(
+                    200,
+                    json.dumps(
+                        {
+                            "success": True,
+                            "code": 200,
+                            "result": [{"userId": "9001", "droleId": "8801", "departId": "7001"}],
+                        }
+                    ),
+                )
+            return Resp(200, json.dumps({"success": True, "code": 200, "result": []}))
+
+        session = Session(get, lambda url, data, headers: _login_ok(), surface_account=("low", "lowpass"))
+        result = JeecgDepartRoleAuthzPlugin().verify(TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert result.extra["cve"] == "CVE-2025-15121"
+        assert "9001" not in result.evidence and "8801" not in result.evidence
+
     def test_fixed_code_510_is_safe(self):
         def get(url, params, headers):
             if headers.get("X-Access-Token") == "jwt-token":

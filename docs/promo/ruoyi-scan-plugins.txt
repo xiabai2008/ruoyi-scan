@@ -384,7 +384,7 @@
  068  低危  漏洞  CVE-2025-15120
       名称：JeecgBoot 部门角色列表越权
       影响版本：<=3.9.0
-      说明：JeecgBoot <=3.9.0 的 /sys/sysDepartRole/getDeptRoleList 缺少权限校验，低权账号可读取任意部门的角色目录与用户角色绑定（CVE-2025-15120）
+      说明：JeecgBoot <=3.9.0 的 /sys/sysDepartRole/getDeptRoleList、getDeptRoleByUserId 缺少权限校验，低权账号可读取任意部门的角色目录与用户角色绑定（CVE-2025-15120/15121）
       修复：升级 JeecgBoot 至 3.9.1+；为 sysDepartRole 只读接口补权限与部门归属校验
 
  069  低危  漏洞  CVE-2025-10976

@@ -775,6 +775,17 @@
       "published": "2025-12-28",
       "source": "NVD",
       "severity": "LOW"
+    },
+    {
+      "id": "CVE-2025-15121",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 2.4,
+      "fix": "升级 3.9.1+（补权限注解）",
+      "description": "JeecgBoot <=3.9.0 /sys/sysDepartRole/getDeptRoleByUserId 缺少权限校验，低权可读用户部门角色绑定",
+      "published": "2025-12-28",
+      "source": "NVD",
+      "severity": "LOW"
     }
   ]
 }
