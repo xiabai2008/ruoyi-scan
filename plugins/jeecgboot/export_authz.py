@@ -34,6 +34,8 @@ EXPORT_PATHS = (
     "/sys/position/exportXls",
     "/sys/tenant/exportXls",
     "/sys/tenant/exportLog",
+    "/sys/comment/exportXls",
+    "/sys/sysDepartRole/exportXls",
 )
 PREFIXES = ("/jeecg-boot", "")
 EXPORT_MIME = (
@@ -95,7 +97,7 @@ class JeecgExportAuthzPlugin(PluginBase):
     vuln_type = "auth"
     description = (
         "JeecgBoot <=3.8.2 的用户/角色/岗位/租户导出接口（exportXls/exportLog）缺少导出权限校验，"
-        "低权账号可越权导出用户、角色、岗位、租户数据（CVE-2025-10978/10979/10980/10981）"
+        "低权账号可越权导出用户、角色、岗位、租户、评论、部门角色数据（CVE-2025-10978/10979/10980/10981、CVE-2026-108887/108888）"
     )
     fix = "升级 JeecgBoot；为导出接口补 @RequiresPermissions；限制导出仅授权角色可用"
     fix_detail = (

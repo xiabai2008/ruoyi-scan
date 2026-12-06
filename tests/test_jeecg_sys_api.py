@@ -197,6 +197,43 @@ class TestJeecgSysApiAuthz:
         assert result.status == STATUS_CONFIRMED
         assert "test" not in result.evidence
 
+    def test_dept_head_by_depid_confirms(self):
+        def get(url, params, headers):
+            if headers.get("X-Access-Token") != "jwt-token":
+                return Resp(401, '{"code":401,"message":"请登录"}')
+            if "/sys/api/getDeptHeadByDepId" in url:
+                return Resp(200, json.dumps({"success": True, "code": 200, "result": [{"username": "admin"}]}))
+            return Resp(200, json.dumps({"success": True, "code": 200, "result": {}}))
+
+        session = Session(get, lambda url, data, headers: _login_ok(), surface_account=("low", "lowpass"))
+        result = JeecgSysApiAuthzPlugin().verify(TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert "admin" not in result.evidence
+        assert result.extra["count"] == 1
+
+    def test_select_all_by_id_confirms(self):
+        def get(url, params, headers):
+            if headers.get("X-Access-Token") != "jwt-token":
+                return Resp(401, '{"code":401,"message":"请登录"}')
+            if "/sys/api/selectAllById" in url:
+                return Resp(
+                    200,
+                    json.dumps(
+                        {
+                            "success": True,
+                            "code": 200,
+                            "result": {"departName": "研发部", "leader": "admin", "phone": "13800000000"},
+                        }
+                    ),
+                )
+            return Resp(200, json.dumps({"success": True, "code": 200, "result": {}}))
+
+        session = Session(get, lambda url, data, headers: _login_ok(), surface_account=("low", "lowpass"))
+        result = JeecgSysApiAuthzPlugin().verify(TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert "研发部" not in result.evidence
+        assert "13800000000" not in result.evidence
+
     def test_business_but_no_sensitive_fields_is_unknown(self):
         def get(url, params, headers):
             if headers.get("X-Access-Token") != "jwt-token":

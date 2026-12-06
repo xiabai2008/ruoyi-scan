@@ -744,6 +744,28 @@
       "severity": "MEDIUM"
     },
     {
+      "id": "CVE-2026-108887",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 4.3,
+      "fix": "升级 3.9.6+（补权限注解）",
+      "description": "JeecgBoot <=3.9.5 /sys/comment/exportXls 缺少授权，低权可导出评论数据",
+      "published": "2026-10-11",
+      "source": "NVD",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CVE-2026-108888",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 4.3,
+      "fix": "升级 3.9.6+（补权限注解）",
+      "description": "JeecgBoot <=3.9.5 /sys/sysDepartRole/exportXls 缺少授权，低权可导出部门角色",
+      "published": "2026-10-11",
+      "source": "NVD",
+      "severity": "MEDIUM"
+    },
+    {
       "id": "CVE-2026-134925",
       "aliases": [],
       "component": "ruoyi",

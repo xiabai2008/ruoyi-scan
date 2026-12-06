@@ -98,6 +98,17 @@ class TestJeecgExportAuthz:
         assert result.status == STATUS_CONFIRMED
         assert "/sys/position/exportXls" in result.url
 
+    def test_comment_export_confirms(self):
+        def get(url, headers):
+            if "/sys/comment/exportXls" in url:
+                return _export_resp()
+            return Resp(403, '{"code":403,"message":"没有权限"}')
+
+        session = Session(get)
+        result = JeecgExportAuthzPlugin().verify(TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert "/sys/comment/exportXls" in result.url
+
     def test_no_lowpriv_is_unknown(self):
         session = Session(lambda url, headers: Resp(401, '{"code":401,"message":"请登录"}'))
         result = JeecgExportAuthzPlugin().verify(TARGET, session)

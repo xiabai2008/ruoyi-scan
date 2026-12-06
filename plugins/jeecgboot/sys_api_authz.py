@@ -38,6 +38,8 @@ ENDPOINTS = (
     ("/sys/api/getUserById", {"id": "1"}, "任意用户对象"),
     ("/sys/api/queryAllUser", {"pageNo": "1", "pageSize": "5"}, "用户列表"),
     ("/sys/api/queryUserRoles", {"username": "admin"}, "用户角色"),
+    ("/sys/api/getDeptHeadByDepId", {"deptId": "1"}, "部门负责人"),
+    ("/sys/api/selectAllById", {"id": "1"}, "部门详情"),
 )
 # 数据源 code 无法枚举，只尝试常见默认值；不保证命中，但不产生写操作
 DB_SOURCE_CODES = ("master", "default", "mysql", "business")
@@ -120,7 +122,7 @@ class JeecgSysApiAuthzPlugin(PluginBase):
     vuln_type = "auth"
     description = (
         "JeecgBoot <=3.9.5 的 /sys/getEncryptedString 免登录返回 AES key/iv；"
-        "/sys/api/getUserByName、getUserById、queryAllUser、queryUserRoles、getDynamicDbSourceByCode 缺少权限注解，低权账号可读取任意用户对象"
+        "/sys/api/getUserByName、getUserById、queryAllUser、queryUserRoles、getDeptHeadByDepId、selectAllById、getDynamicDbSourceByCode 缺少权限注解，低权账号可读取任意用户对象"
         "（含 password 字段）、用户列表、admin 角色与数据源凭据（含明文密码），可组合解密敏感字段"
     )
     fix = "升级 JeecgBoot 至 3.9.6+；为 SystemApiController 所有只读接口补权限注解；轮换泄露凭据"
@@ -359,6 +361,54 @@ class JeecgSysApiAuthzPlugin(PluginBase):
         return None, denied
 
     def _hit(self, url: str, body) -> ScanResult | None:
+        # getDeptHeadByDepId：部门负责人用户名列表（只统计条数，不输出用户名）
+        if "getDeptHeadByDepId" in url:
+            data = body.get("result") if "result" in body else body.get("data")
+            if isinstance(data, dict):
+                data = data.get("records") or data.get("list")
+            if isinstance(data, list) and data:
+                return ScanResult(
+                    kind="vuln",
+                    name=self.name,
+                    severity=self.severity,
+                    status=STATUS_CONFIRMED,
+                    url=url,
+                    evidence=f"低权账号读取部门负责人列表 {len(data)} 条（用户名未输出）",
+                    fix=self.fix,
+                    extra={
+                        "vuln_type": "auth",
+                        "plugin_name": "jeecg_sys_api_authz",
+                        "cve": self.cve,
+                        "count": len(data),
+                    },
+                )
+            return None
+        # selectAllById：部门详情（只报字段名，不输出值）
+        if "selectAllById" in url:
+            data = body.get("result") if "result" in body else body.get("data")
+            if isinstance(data, dict) and data:
+                fields = sorted(
+                    key
+                    for key in ("departName", "leader", "phone", "email", "orgCode", "parentId")
+                    if data.get(key) not in (None, "", [], {})
+                )
+                if fields:
+                    return ScanResult(
+                        kind="vuln",
+                        name=self.name,
+                        severity=self.severity,
+                        status=STATUS_CONFIRMED,
+                        url=url,
+                        evidence=f"低权账号读取部门详情，返回字段：{'、'.join(fields)}（值未输出）",
+                        fix=self.fix,
+                        extra={
+                            "vuln_type": "auth",
+                            "plugin_name": "jeecg_sys_api_authz",
+                            "cve": self.cve,
+                            "fields": fields,
+                        },
+                    )
+            return None
         # queryUserRoles：低权账号能读到 admin 的角色列表（只统计条数，不展开角色名）
         if "queryUserRoles" in url:
             data = body.get("result") if "result" in body else body.get("data")

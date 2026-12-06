@@ -1069,6 +1069,24 @@
       "published": "2025-12-28",
       "source": "NVD",
       "note": "JeecgBoot <=3.9.0 /sys/sysDepartRole/getDeptRoleByUserId 缺少权限校验，低权可读用户部门角色绑定"
+    },
+    {
+      "range": "<=3.9.5",
+      "cve": "CVE-2026-108887",
+      "fix": "升级 3.9.6+（补权限注解）",
+      "cvss": 4.3,
+      "published": "2026-10-11",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.9.5 /sys/comment/exportXls 缺少授权，低权可导出评论数据"
+    },
+    {
+      "range": "<=3.9.5",
+      "cve": "CVE-2026-108888",
+      "fix": "升级 3.9.6+（补权限注解）",
+      "cvss": 4.3,
+      "published": "2026-10-11",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.9.5 /sys/sysDepartRole/exportXls 缺少授权，低权可导出部门角色"
     }
   ],
   "thymeleaf": [
