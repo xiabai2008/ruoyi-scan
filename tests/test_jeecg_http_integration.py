@@ -21,9 +21,13 @@ import pytest
 
 from common.models import STATUS_CONFIRMED, STATUS_SAFE
 from core.session import SessionManager
+from plugins.jeecgboot.airag_app_read import JeecgAiragAppReadPlugin
+from plugins.jeecgboot.airag_history_read import JeecgAiragHistoryReadPlugin
+from plugins.jeecgboot.airag_prompt_read import JeecgAiragPromptReadPlugin
 from plugins.jeecgboot.depart_head_authz import JeecgDepartHeadAuthzPlugin
 from plugins.jeecgboot.export_authz import JeecgExportAuthzPlugin
 from plugins.jeecgboot.sys_api_authz import JeecgSysApiAuthzPlugin
+from plugins.jeecgboot.ugroup_read import JeecgUgroupReadPlugin
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -131,6 +135,75 @@ class _Handler(BaseHTTPRequestHandler):
                 self._json({"success": True, "code": 200, "result": ["admin", "dev"]})
                 return
             self._json({"success": True, "code": 200, "result": {}})
+            return
+
+        # AI RAG 只读家族（app/prompt/history）
+        if path.startswith("/airag/"):
+            if mode == "fixed":
+                self._json({"success": False, "code": 510, "message": "没有权限"})
+                return
+            if token != "real-http-token":
+                self._json({"code": 401, "message": "请登录"}, 401)
+                return
+            if path == "/airag/app/listDict":
+                self._json({"success": True, "code": 200, "result": [{"id": "55", "name": "客服助手"}]})
+                return
+            if path == "/airag/app/queryById":
+                self._json(
+                    {
+                        "success": True,
+                        "code": 200,
+                        "result": {
+                            "id": "55",
+                            "name": "客服助手",
+                            "prompt": "system prompt secret",
+                            "modelId": "gpt-4o",
+                            "shareToken": "share-token-secret",
+                        },
+                    }
+                )
+                return
+            if path == "/airag/prompts/list":
+                self._json({"success": True, "code": 200, "result": {"records": [{"id": "7"}]}})
+                return
+            if path == "/airag/prompts/queryById":
+                self._json(
+                    {
+                        "success": True,
+                        "code": 200,
+                        "result": {"id": "7", "content": "prompt text secret", "modelParam": {"temperature": 0.2}},
+                    }
+                )
+                return
+            if path in ("/airag/video/listByUser", "/airag/voice/listByUser"):
+                self._json(
+                    {
+                        "success": True,
+                        "code": 200,
+                        "result": [
+                            {"id": "1", "prompt": "generation prompt secret", "audioUrl": "https://cdn/secret.mp3"}
+                        ],
+                    }
+                )
+                return
+            self._json({"success": True, "code": 200, "result": {}})
+            return
+
+        # 用户组定义
+        if path.startswith("/sys/ugroup/"):
+            if token != "real-http-token":
+                self._json({"code": 401, "message": "请登录"}, 401)
+                return
+            if path == "/sys/ugroup/list":
+                self._json({"success": True, "code": 200, "result": {"records": [{"id": "5"}]}})
+                return
+            self._json(
+                {
+                    "success": True,
+                    "code": 200,
+                    "result": {"id": "5", "groupName": "用户组秘密", "description": "group secret"},
+                }
+            )
             return
 
         # 部门树 / 用户列表 / 部门负责人
@@ -249,6 +322,49 @@ class TestJeecgHTTPIntegration:
         assert result.status == STATUS_CONFIRMED
         assert "13800000000" not in result.evidence
         assert "张*" in result.evidence
+
+
+class TestJeecgAiragHTTP:
+    def test_airag_app_confirmed(self):
+        server = JeecgHTTPServer("airag_vuln").start()
+        try:
+            result = _run(JeecgAiragAppReadPlugin(), server.base_url, ("low", "lowpass"))
+        finally:
+            server.stop()
+        assert result.status == STATUS_CONFIRMED
+        assert "system prompt secret" not in result.evidence
+        assert "share-token-secret" not in result.evidence
+
+    def test_airag_prompt_confirmed(self):
+        server = JeecgHTTPServer("airag_vuln").start()
+        try:
+            result = _run(JeecgAiragPromptReadPlugin(), server.base_url, ("low", "lowpass"))
+        finally:
+            server.stop()
+        assert result.status == STATUS_CONFIRMED
+        assert "prompt text secret" not in result.evidence
+
+    def test_airag_history_confirmed(self):
+        server = JeecgHTTPServer("airag_vuln").start()
+        try:
+            result = _run(JeecgAiragHistoryReadPlugin(), server.base_url, ("low", "lowpass"))
+        finally:
+            server.stop()
+        assert result.status == STATUS_CONFIRMED
+        assert "generation prompt secret" not in result.evidence
+        assert "secret.mp3" not in result.evidence
+
+
+class TestJeecgUgroupHTTP:
+    def test_ugroup_confirmed(self):
+        server = JeecgHTTPServer("airag_vuln").start()
+        try:
+            result = _run(JeecgUgroupReadPlugin(), server.base_url, ("low", "lowpass"))
+        finally:
+            server.stop()
+        assert result.status == STATUS_CONFIRMED
+        assert "用户组秘密" not in result.evidence
+        assert "group secret" not in result.evidence
 
 
 @pytest.fixture

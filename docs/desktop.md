@@ -95,6 +95,7 @@ CLI 终端版使用 `--check-update` / `--self-update`，详见[在线更新](up
 
 ```python
 import requests
+
 r = requests.get("http://127.0.0.1:8123/api/plugins")
 print(len(r.json()))  # 77
 ```
