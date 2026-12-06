@@ -15,6 +15,7 @@ from plugins.jeecgboot.jmreport_folder_unauth import JimuReportFolderUnauthPlugi
 from plugins.jeecgboot.jmreport_list_unauth import JeecgJmreportListUnauthPlugin
 from plugins.jeecgboot.sql_inject_jmreport import JeecgSqlInjectJmreportPlugin
 from plugins.jeecgboot.sql_inject_query_user import JeecgSqlInjectQueryUserPlugin
+from plugins.jeecgboot.sys_api_authz import JeecgSysApiAuthzPlugin
 
 plugin_list = [
     # 高危优先
@@ -30,5 +31,6 @@ plugin_list = [
     JeecgDictUnauthPlugin,  # 字典越权（medium）
     JeecgExportAuthzPlugin,  # 导出接口权限缺失（medium，CVE-2025-10978/10979）
     JeecgDepartUserListAuthzPlugin,  # 部门用户列表越权（low，CVE-2025-10976）
+    JeecgSysApiAuthzPlugin,  # /sys/api 凭据读取越权（high，CVE-2026-108677 家族）
     JeecgDefaultPasswordPlugin,  # 默认口令（medium）
 ]

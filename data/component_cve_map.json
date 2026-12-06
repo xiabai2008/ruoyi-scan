@@ -1006,6 +1006,33 @@
       "published": "2025-09-25",
       "source": "NVD",
       "note": "JeecgBoot <=3.8.2 /api/getDepartUserList departId 越权"
+    },
+    {
+      "range": "<=3.9.5",
+      "cve": "CVE-2026-108677",
+      "fix": "升级 3.9.6+（补权限注解）",
+      "cvss": 6.5,
+      "published": "2026-10-10",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.9.5 GET /sys/api/getUserByName 低权读任意用户对象（含 password 字段）"
+    },
+    {
+      "range": "<=3.9.5",
+      "cve": "CVE-2026-108648",
+      "fix": "升级 3.9.6+（补权限注解）",
+      "cvss": 6.5,
+      "published": "2026-10-10",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.9.5 GET /sys/api/getDynamicDbSourceByCode 泄露数据源 JDBC URL/账号/明文密码"
+    },
+    {
+      "range": "<=3.9.5",
+      "cve": "CVE-2026-108635",
+      "fix": "升级 3.9.6+（补权限注解）",
+      "cvss": 4.3,
+      "published": "2026-10-10",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.9.5 GET /sys/sysDepart/getDepartmentHead 低权枚举部门员工联系方式"
     }
   ],
   "thymeleaf": [

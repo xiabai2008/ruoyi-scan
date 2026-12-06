@@ -4,7 +4,7 @@
 唯一事实源
 ==========
 `scripts/export_plugin_list.py::collect()` 的 `len()`（与运行时 `--plugin-list`
-完全一致）。当前为 68：ruoyi 24 / spring 14 / common 16 / jeecgboot 12 / yudao 2。
+完全一致）。当前为 69：ruoyi 24 / spring 14 / common 16 / jeecgboot 13 / yudao 2。
 新增或删除插件后请同步本行与上面的分项，否则 docstring 会再次先于运行时漂移。
 
 检查范围

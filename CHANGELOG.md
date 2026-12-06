@@ -20,6 +20,9 @@
 - 离线 CVE 库扩容到 **62 条**（新增 CVE-2025-10978/10979/10976），插件总数 67（jeecgboot 11）。
 - 新增只读 POC：JeecgBoot 部门用户列表越权（CVE-2025-10976，影响 <=3.8.2）——
   未登录/低权账号 GET `departId` 差分，证据只输出脱敏用户名；插件总数 68（jeecgboot 12）。
+- 新增只读 POC：JeecgBoot `/sys/api` 凭据读取越权（CVE-2026-108677 家族，影响 <=3.9.5）——
+  低权账号读 `getUserByName`/`getUserById`/`queryAllUser`，只报 password/email 等字段存在，
+  不解密、不输出字段值；插件总数 69（jeecgboot 13），离线 CVE 库 65 条。
 
 ## [2.3.0] - 2026-12-06
 
