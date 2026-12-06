@@ -20,8 +20,10 @@
 - JeecgBoot：CVE-2022-22880、CVE-2023-1454、CVE-2026-9580、CVE-2026-9581、CVE-2026-144887
 - Nacos 3.x：`QVD-2026-59388`（奇安信通告，**暂无 CVE 编号**；影响 3.0.0–3.2.3，修复 3.2.4+）
 - Thymeleaf：CVE-2023-38286
-- 2026 新增 POC 对应：CVE-2026-75479（JimuReport 报表目录未授权）、CVE-2026-9580（JeecgBoot 登录部门越权）、
+- 2026 新增 POC 对应：CVE-2026-75479（JimuReport 报表目录未授权）、CVE-2026-144887（JeecgBoot 字典关联查询 SQL 注入）、
   `QVD-2026-59388`（Nacos 3.x 管理 API 鉴权绕过）
+- 已撤回：CVE-2026-9580（JeecgBoot 登录部门越权）——真实端点 `PUT /sys/selectDepart` 有副作用，
+  且 3.9.1/3.9.2 源码相同，无法做安全的只读差分；CVE 数据保留供人工复核
 
 > 数据可信口径：只登记能在 NVD / GHSA / CVE.org / 厂商公告核验的编号、CVSS 与公布日期；
 > 核验不了的条目 `source` 如实写 `CNVD` / `厂商通告`，并允许 `cvss=null`（严重度记 UNKNOWN）。

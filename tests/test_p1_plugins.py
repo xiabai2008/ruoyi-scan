@@ -1,19 +1,21 @@
-"""P1 首批 POC 的签名靶场回归（requests_mock，不发真实请求）。
+"""P1 首批/二批 POC 的签名靶场回归（不发真实请求）。
 
 覆盖：
   - Nacos 3.x 管理 API 鉴权绕过（QVD-2026-59388）：只读用户/角色列表
   - JimuReport 报表目录未授权枚举（CVE-2026-75479）
-  - JeecgBoot 登录部门越权（CVE-2026-9580）
+  - JeecgBoot 字典关联查询 SQL 注入（CVE-2026-144887）：只读报错差分，可选低权登录
 每个插件都验证 CONFIRMED / SAFE / UNKNOWN 三态，确保不把「未测到」判成安全。
 """
 
 from __future__ import annotations
 
+import json
+
 from common.models import STATUS_CONFIRMED, STATUS_SAFE, STATUS_UNKNOWN
 from core.http import join_url
 from core.session import SessionManager
+from plugins.jeecgboot.dict_linkrecord_sqli import JeecgDictLinkRecordSqliPlugin
 from plugins.jeecgboot.jmreport_folder_unauth import JimuReportFolderUnauthPlugin
-from plugins.jeecgboot.select_depart_unauth import JeecgSelectDepartUnauthPlugin
 from plugins.ruoyi.nacos_v3_auth_bypass import NacosV3AuthBypassPlugin
 
 MOCK_TARGET = "http://ruoyi-mock.test/"
@@ -21,9 +23,6 @@ NACOS_USER_HIT = "/v3/auth/user/list?pageNo=1&pageSize=1"
 NACOS_ROLE_HIT = "/v3/auth/role/list?pageNo=1&pageSize=1"
 JIMU_HIT = "/jmreport/query/report/folder/template?name=&pageNo=1&pageSize=100"
 JIMU_ALT = "/jeecg-boot/jmreport/query/report/folder/template?name=&pageNo=1&pageSize=100"
-JIMU_ALT_NOQ = None
-DEPART_HIT = "/sys/selectDepart"
-DEPART_ALT = "/jeecg-boot/sys/selectDepart"
 
 
 def mock_url(path: str) -> str:
@@ -90,7 +89,6 @@ class TestJimuReportFolderUnauth:
         result = JimuReportFolderUnauthPlugin().verify(MOCK_TARGET, SessionManager())
         assert result.status == STATUS_CONFIRMED
         assert "销售报表" in result.evidence
-        # 令牌不落进证据（只计数）
         assert "masked-token" not in result.evidence
         assert result.extra["share_token_count"] == 2
 
@@ -107,32 +105,112 @@ class TestJimuReportFolderUnauth:
         assert result.status == STATUS_UNKNOWN
 
 
-class TestJeecgSelectDepart:
-    def test_hit(self, requests_mock):
-        requests_mock.get(
-            mock_url(DEPART_HIT),
-            json={
-                "success": True,
-                "code": 200,
-                "result": [
-                    {"id": "1", "departName": "工程部", "orgCode": "A01", "parentId": "0"},
-                    {"id": "2", "departName": "财务部", "orgCode": "A02", "parentId": "0"},
-                ],
-            },
-        )
-        result = JeecgSelectDepartUnauthPlugin().verify(MOCK_TARGET, SessionManager())
-        assert result.status == STATUS_CONFIRMED
-        assert "工程部" in result.evidence
-        assert result.extra["count"] == 2
+# ------------------------- Jeecg SQL 注入（FakeSession） -------------------------
 
-    def test_safe_when_denied(self, requests_mock):
-        requests_mock.get(mock_url(DEPART_HIT), status_code=403, text='{"code":403,"msg":"没有权限"}')
-        requests_mock.get(mock_url(DEPART_ALT), status_code=403, text='{"code":403,"msg":"没有权限"}')
-        result = JeecgSelectDepartUnauthPlugin().verify(MOCK_TARGET, SessionManager())
+
+class FakeResp:
+    def __init__(self, status_code: int = 200, text: str = "", headers=None):
+        self.status_code = status_code
+        self.text = text
+        self.headers = headers or {}
+
+    def json(self):
+        return json.loads(self.text)
+
+
+class FakeSession:
+    """可控 GET/POST 会话；记录请求以便断言没有写请求。"""
+
+    def __init__(self, get_fn, post_fn=None, surface_account=None):
+        self._get = get_fn
+        self._post = post_fn
+        self.calls = []
+        if surface_account is not None:
+            self.surface_account = surface_account
+
+    def get(self, url, params=None, headers=None, **kw):
+        self.calls.append(("GET", url, dict(params or {}), dict(headers or {})))
+        return self._get(url, params or {}, headers or {})
+
+    def post(self, url, data=None, headers=None, **kw):
+        self.calls.append(("POST", url, data, dict(headers or {})))
+        if self._post is None:
+            raise AssertionError("unexpected POST")
+        return self._post(url, data, headers or {})
+
+
+def _base_ok_resp():
+    return FakeResp(200, json.dumps({"success": True, "code": 200, "result": {"records": [], "total": 0}}))
+
+
+def _enable_account(session, username="low", password="lowpass") -> None:
+    # SessionManager 的属性是普通对象属性；FakeSession 直接挂上即可
+    session.surface_account = (username, password)
+
+
+class TestJeecgDictLinkRecordSqli:
+    def test_confirm_with_readonly_error_differential(self):
+        def get(url, params, headers):
+            if params.get("keyValues") == "1":
+                return _base_ok_resp()
+            return FakeResp(
+                200,
+                json.dumps(
+                    {
+                        "success": False,
+                        "code": 500,
+                        "message": "### Error querying database. Cause: java.sql.SQLSyntaxErrorException: "
+                        "You have an error in your SQL syntax; check the manual ...",
+                    }
+                ),
+            )
+
+        session = FakeSession(get)
+        result = JeecgDictLinkRecordSqliPlugin().verify(MOCK_TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert "SQLSyntaxErrorException" in result.evidence
+        # 只读：只有 GET，没有 POST/写操作
+        assert {c[0] for c in session.calls} == {"GET"}
+
+    def test_safe_when_parameter_binding(self):
+        session = FakeSession(lambda url, params, headers: _base_ok_resp())
+        result = JeecgDictLinkRecordSqliPlugin().verify(MOCK_TARGET, session)
         assert result.status == STATUS_SAFE
 
-    def test_unknown_when_endpoint_absent(self, requests_mock):
-        requests_mock.get(mock_url(DEPART_HIT), status_code=404, text="404")
-        requests_mock.get(mock_url(DEPART_ALT), status_code=404, text="404")
-        result = JeecgSelectDepartUnauthPlugin().verify(MOCK_TARGET, SessionManager())
+    def test_unknown_without_lowpriv_when_auth_required(self):
+        session = FakeSession(lambda url, params, headers: FakeResp(401, '{"code":401,"message":"请登录"}'))
+        result = JeecgDictLinkRecordSqliPlugin().verify(MOCK_TARGET, session)
         assert result.status == STATUS_UNKNOWN
+        assert result.unknown_reason == "no_lowpriv"
+
+    def test_unknown_when_login_fails(self):
+        session = FakeSession(
+            lambda url, params, headers: FakeResp(401, '{"code":401,"message":"请登录"}'),
+            post_fn=lambda url, data, headers: FakeResp(
+                200, json.dumps({"success": False, "code": 500, "message": "用户名或密码错误"})
+            ),
+            surface_account=("low", "badpass"),
+        )
+        result = JeecgDictLinkRecordSqliPlugin().verify(MOCK_TARGET, session)
+        assert result.status == STATUS_UNKNOWN
+        assert result.unknown_reason == "auth_wall"
+
+    def test_confirm_with_lowpriv_login(self):
+        state = {"token_sent": False}
+
+        def get(url, params, headers):
+            if not headers.get("X-Access-Token"):
+                return FakeResp(401, '{"code":401,"message":"请登录"}')
+            state["token_sent"] = True
+            if params.get("keyValues") == "1":
+                return _base_ok_resp()
+            return FakeResp(500, "java.sql.SQLException: SQL syntax error near '\\'")
+
+        def post(url, data, headers):
+            return FakeResp(200, json.dumps({"success": True, "code": 200, "result": {"token": "jwt-token"}}))
+
+        session = FakeSession(get, post, surface_account=("low", "lowpass"))
+        result = JeecgDictLinkRecordSqliPlugin().verify(MOCK_TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert state["token_sent"] is True
+        assert any(c[0] == "POST" and "/sys/login" in c[1] for c in session.calls)

@@ -6,6 +6,23 @@
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-06
+
+### Added
+- **JeecgBoot 字典关联查询 SQL 注入 POC**（CVE-2026-144887，影响 ≤3.9.5）：
+  只读 `GET /sys/dict/queryTableDataForLinkRecord`，用 `keyValues=1\'` 制造一次 SQL 语法错误做
+  报错差分（不 UNION、不 SLEEP、不写库）；接口要求登录时支持 `--surface-account` 低权账号登录后检测，
+  无账号判 UNKNOWN 而非 SAFE。
+
+### Fixed
+- **撤回 JeecgBoot 登录部门越权 POC（CVE-2026-9580）**：核对源码后发现真实端点是
+  `PUT /sys/selectDepart`，会修改当前用户部门（有副作用）；且 v3.9.1/v3.9.2 的
+  `LoginController.selectDepart` 实现完全相同，没有可靠的只读差分点。继续保留会产出
+  「永远 UNKNOWN」或误导性结论，故从插件注册表移除；CVE 数据仍保留在离线库/组件映射中供人工复核。
+
+### Changed
+- 插件清单、能力矩阵、插件计数 SSOT 重新生成；插件总数仍为 66（jeecgboot 10，替换 1 个 POC）。
+
 ## [2.2.0] - 2026-12-06
 
 ### Added

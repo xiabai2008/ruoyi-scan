@@ -271,7 +271,7 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 ## 项目定位
 
 - **作者**：XIABAI
-- **版本**：2.2.0
+- **版本**：2.2.1
 - **仓库**：https://github.com/xiabai2008/Ruoyi-Scan
 - **技术栈**：Python 3.8+ / requests / FastAPI / Docker
 - **许可**：MIT License
@@ -369,7 +369,7 @@ ruoyi-scan -p http://target:8080/
 - **已有 Python、想离线装包**：下载最新 `.whl`，然后：
 
   ```bash
-  pip install ruoyi_scan-2.2.0-py3-none-any.whl
+  pip install ruoyi_scan-2.2.1-py3-none-any.whl
   ```
 
 ### 方式三：源码安装

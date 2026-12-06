@@ -4,13 +4,13 @@
 #       任意文件读取（/common/download）、任意文件上传（/jmreport/upload）、
 #       Freemarker SSTI（/jmreport/testConnection）、默认口令
 from plugins.jeecgboot.default_password import JeecgDefaultPasswordPlugin
+from plugins.jeecgboot.dict_linkrecord_sqli import JeecgDictLinkRecordSqliPlugin
 from plugins.jeecgboot.dict_unauth import JeecgDictUnauthPlugin
 from plugins.jeecgboot.file_read_download import JeecgFileReadDownloadPlugin
 from plugins.jeecgboot.file_upload_jmreport import JeecgFileUploadJmreportPlugin
 from plugins.jeecgboot.freemarker_ssti import JeecgFreemarkerSstiPlugin
 from plugins.jeecgboot.jmreport_folder_unauth import JimuReportFolderUnauthPlugin
 from plugins.jeecgboot.jmreport_list_unauth import JeecgJmreportListUnauthPlugin
-from plugins.jeecgboot.select_depart_unauth import JeecgSelectDepartUnauthPlugin
 from plugins.jeecgboot.sql_inject_jmreport import JeecgSqlInjectJmreportPlugin
 from plugins.jeecgboot.sql_inject_query_user import JeecgSqlInjectQueryUserPlugin
 
@@ -23,7 +23,7 @@ plugin_list = [
     JeecgFileReadDownloadPlugin,  # 任意文件读取（high）
     # P1：2026 CVE（只读探测优先）
     JimuReportFolderUnauthPlugin,  # CVE-2026-75479 报表目录未授权枚举（high）
-    JeecgSelectDepartUnauthPlugin,  # CVE-2026-9580 登录部门越权（high）
+    JeecgDictLinkRecordSqliPlugin,  # CVE-2026-144887 字典关联查询 SQL 注入（high）
     JeecgJmreportListUnauthPlugin,  # 报表未授权（medium）
     JeecgDictUnauthPlugin,  # 字典越权（medium）
     JeecgDefaultPasswordPlugin,  # 默认口令（medium）

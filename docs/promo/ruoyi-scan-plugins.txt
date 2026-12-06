@@ -1,6 +1,6 @@
 ﻿===============================================================================
  Ruoyi-Scan 插件清单（POC 覆盖范围）
- 版本：v2.2.0　共 66 个插件
+ 版本：v2.2.1　共 66 个插件
  高危 38　中危 21　低危 7　含 CVE 编号 16 个
  说明：本清单由 scripts/export_plugin_list.py 从插件源码导出，与运行时一致；
        装好后可用 ruoyi-scan --plugin-list 实时查看同一份数据。
@@ -311,32 +311,32 @@
  JeecgBoot（jeecgboot）· 10 个
 ===============================================================================
 
- 055  高危  漏洞  CNVD-2022-39817
+ 055  高危  漏洞  CVE-2026-144887
+      名称：JeecgBoot 字典关联查询 SQL 注入
+      影响版本：<=3.9.5
+      说明：JeecgBoot <=3.9.5 的 /sys/dict/queryTableDataForLinkRecord 将 keyValues 拼接进 SQL IN 条件（仅转义单引号），可用反斜杠闭合字符串注入只读查询
+      修复：升级 JeecgBoot 至 3.9.6+；keyValues/keyword 使用参数绑定，禁止拼接 SQL
+
+ 056  高危  漏洞  CNVD-2022-39817
       名称：JeecgBoot 任意文件读取
       说明：JeecgBoot /common/download 接口 fileName 参数目录穿越读取任意文件
       修复：升级 JeecgBoot 至 3.5.1+；download 接口增加路径白名单校验
 
- 056  高危  漏洞  CNVD-2021-27656
+ 057  高危  漏洞  CNVD-2021-27656
       名称：JeecgBoot jmreport 文件上传
       说明：JeecgBoot 报表模块 /jmreport/upload 存在未授权任意文件上传
       修复：升级 JeecgBoot 至 3.4.2+；报表接口强制鉴权
 
- 057  高危  漏洞
+ 058  高危  漏洞
       名称：JeecgBoot 报表 SSTI
       说明：JeecgBoot 报表模块 /jmreport/testConnection 存在 Freemarker 模板注入，可 RCE
       修复：升级 JeecgBoot 至 3.5.3+；限制报表模块访问权限
 
- 058  高危  漏洞  CVE-2026-75479
+ 059  高危  漏洞  CVE-2026-75479
       名称：JimuReport 报表目录未授权枚举
       影响版本：<=2.3.4
       说明：JimuReport <=2.3.4 的 /jmreport/query/report/folder/template 标注 @JimuNoLoginRequired，匿名可枚举报表目录并获取 share token，进而读取报表定义、内嵌 SQL 与查询数据
       修复：升级 JimuReport 至 2.3.5+；/jmreport/** 强制 token 校验；轮换已泄露的分享令牌
-
- 059  高危  漏洞  CVE-2026-9580
-      名称：JeecgBoot 登录部门越权
-      影响版本：<=3.9.1
-      说明：JeecgBoot <=3.9.1 的 /sys/selectDepart 缺少权限注解，匿名/普通用户可读取全部部门（部门名、编码、父级、租户），为越权与数据篡改提供组织架构
-      修复：升级 JeecgBoot 至 3.9.2+；/sys/selectDepart 增加鉴权并校验 orgCode/loginTenantId
 
  060  高危  漏洞  CNVD-2022-30348
       名称：JeecgBoot jmreport SQL注入
@@ -394,8 +394,8 @@
    CVE-2023-38286    Thymeleaf/SpEL 模板注入
    CVE-2025-46174    重置密码页数据权限绕过
    CVE-2025-70986    部门树越权访问
+   CVE-2026-144887   JeecgBoot 字典关联查询 SQL 注入
    CVE-2026-75479    JimuReport 报表目录未授权枚举
-   CVE-2026-9580     JeecgBoot 登录部门越权
    QVD-2026-59388    Nacos 3.x 管理 API 鉴权绕过
 
 -------------------------------------------------------------------------------
