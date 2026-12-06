@@ -6,6 +6,7 @@
 from plugins.jeecgboot.airag_app_read import JeecgAiragAppReadPlugin
 from plugins.jeecgboot.airag_history_read import JeecgAiragHistoryReadPlugin
 from plugins.jeecgboot.airag_prompt_read import JeecgAiragPromptReadPlugin
+from plugins.jeecgboot.announcement_file_read import JeecgAnnouncementFileReadPlugin
 from plugins.jeecgboot.default_password import JeecgDefaultPasswordPlugin
 from plugins.jeecgboot.depart_head_authz import JeecgDepartHeadAuthzPlugin
 from plugins.jeecgboot.depart_role_authz import JeecgDepartRoleAuthzPlugin
@@ -21,6 +22,7 @@ from plugins.jeecgboot.jmreport_list_unauth import JeecgJmreportListUnauthPlugin
 from plugins.jeecgboot.sql_inject_jmreport import JeecgSqlInjectJmreportPlugin
 from plugins.jeecgboot.sql_inject_query_user import JeecgSqlInjectQueryUserPlugin
 from plugins.jeecgboot.sys_api_authz import JeecgSysApiAuthzPlugin
+from plugins.jeecgboot.ugroup_read import JeecgUgroupReadPlugin
 
 plugin_list = [
     # 高危优先
@@ -40,6 +42,8 @@ plugin_list = [
     JeecgAiragAppReadPlugin,  # AI 应用定义越权（medium，CVE-2026-108878）
     JeecgAiragPromptReadPlugin,  # AI 提示词模板越权（medium，CVE-2026-108664）
     JeecgAiragHistoryReadPlugin,  # AI 生成历史越权（medium，CVE-2026-108672）
+    JeecgUgroupReadPlugin,  # 用户组定义越权（low）
+    JeecgAnnouncementFileReadPlugin,  # 公告附件 ZIP 越权（low，CVE-2026-108676）
     JeecgDepartHeadAuthzPlugin,  # 部门负责人信息越权（medium，CVE-2026-108635）
     JeecgDepartRoleAuthzPlugin,  # 部门角色列表越权（low，CVE-2025-15120）
     JeecgDefaultPasswordPlugin,  # 默认口令（medium）

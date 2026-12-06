@@ -3,7 +3,7 @@
 > 由 `scripts/verification_matrix.py` 自动生成（证据来自 lab 文档与测试源码，非人工填写）。
 > 级别定义：L3 真实软件双向验证 / L2 真实响应靶场（无 marker）/ L1 签名靶场 / none 无自动化验证。
 
-**总计 77 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 10 个，L2 34 个，L1 33 个，none 0 个
+**总计 80 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 10 个，L2 34 个，L1 36 个，none 0 个
 
 | 级别 | 插件 | CVE | 严重度 | 测试引用 | 已知误报 | 文件 |
 |------|------|-----|--------|---------|---------|------|
@@ -21,6 +21,7 @@
 | L1 | JeecgAiragAppReadPlugin | CVE-2026-108878 | JeecgAiragAppReadPlugin | 是 | — | `plugins/jeecgboot/airag_app_read.py` |
 | L1 | JeecgAiragHistoryReadPlugin | CVE-2026-108672 | JeecgAiragHistoryReadPlugin | 是 | — | `plugins/jeecgboot/airag_history_read.py` |
 | L1 | JeecgAiragPromptReadPlugin | CVE-2026-108664 | JeecgAiragPromptReadPlugin | 是 | — | `plugins/jeecgboot/airag_prompt_read.py` |
+| L1 | JeecgBoot 公告附件 ZIP 越权 | CVE-2026-108676 | low | 是 | — | `plugins/jeecgboot/announcement_file_read.py` |
 | L1 | JeecgBoot 默认口令 | N/A | medium | 是 | — | `plugins/jeecgboot/default_password.py` |
 | L1 | JeecgBoot 部门负责人信息越权 | CVE-2026-108635 | medium | 是 | — | `plugins/jeecgboot/depart_head_authz.py` |
 | L1 | JeecgBoot 部门角色列表越权 | CVE-2025-15120 | low | 是 | — | `plugins/jeecgboot/depart_role_authz.py` |
@@ -31,11 +32,13 @@
 | L1 | JimuReport 报表目录未授权枚举 | CVE-2026-75479 | high | 是 | — | `plugins/jeecgboot/jmreport_folder_unauth.py` |
 | L1 | JeecgBoot 报表未授权 | N/A | medium | 是 | — | `plugins/jeecgboot/jmreport_list_unauth.py` |
 | L1 | JeecgBoot /sys/api 凭据读取越权 | CVE-2026-108677 | high | 是 | — | `plugins/jeecgboot/sys_api_authz.py` |
+| L1 | JeecgBoot 用户组定义越权 | N/A | low | 是 | — | `plugins/jeecgboot/ugroup_read.py` |
 | L1 | Gateway 路由表泄露（RuoYi-Cloud） | N/A | medium | 是 | — | `plugins/ruoyi/cloud_gateway_routes.py` |
 | L1 | 部门树越权访问 | CVE-2025-70986 | medium | 是 | — | `plugins/ruoyi/cve_2025_70986_select_dept_tree.py` |
 | L1 | 目录扫描 | N/A | low | 是 | — | `plugins/ruoyi/directory_scan.py` |
 | L1 | Nacos 3.x 管理 API 鉴权绕过 | QVD-2026-59388 | high | 是 | — | `plugins/ruoyi/nacos_v3_auth_bypass.py` |
 | L1 | RuoYi-Plus 认证接口探测 | N/A | low | 是 | — | `plugins/ruoyi/plus_auth_login.py` |
+| L1 | RuoYi 注册功能开放（批量赋值前置条件） | CVE-2026-132286 | low | 是 | — | `plugins/ruoyi/register_precondition.py` |
 | L1 | RuoYi Swagger 未授权访问 | N/A | medium | 是 | — | `plugins/ruoyi/ruoyi_swagger_unauth.py` |
 | L1 | Spring Boot Admin 未授权访问 | N/A | medium | 是 | — | `plugins/spring/spring_boot_admin.py` |
 | L1 | Spring Data REST 信息泄露 | N/A | low | 是 | — | `plugins/spring/spring_data_rest.py` |

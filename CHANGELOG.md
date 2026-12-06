@@ -36,6 +36,9 @@
   插件总数 72（jeecgboot 16），离线 CVE 72 条。
 - 新增只读 POC：JeecgBoot AI 提示词模板越权（CVE-2026-108664）与 AI 视频/语音生成历史越权
   （CVE-2026-108672）；只报字段名/条数，不输出 prompt/audioUrl；插件总数 74（jeecgboot 18），离线 CVE 74 条。
+- 新增只读 POC：JeecgBoot 用户组定义越权（/sys/ugroup/*）、公告附件 ZIP 越权
+  （CVE-2026-108676），以及 RuoYi 注册功能开放前置条件（CVE-2026-132286，不创建账号）；
+  插件总数 77（ruoyi 25 / jeecgboot 20），离线 CVE 76 条。
 - 新增本地真实 HTTP 集成测试 `tests/test_jeecg_http_integration.py`：回环 ThreadingHTTPServer +
   真实 SessionManager，覆盖登录→token→password/导出/部门负责人 6 条链路；不使用 requests_mock。
 - 新增只读 POC：JeecgBoot 部门负责人信息越权（CVE-2026-108635，影响 <=3.9.5）——

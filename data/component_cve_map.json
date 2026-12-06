@@ -1114,6 +1114,24 @@
       "published": "2026-10-10",
       "source": "NVD",
       "note": "JeecgBoot <=3.9.5 /airag/video/listByUser 未绑定 userId 归属，低权可读他人生成历史"
+    },
+    {
+      "range": "<=3.9.5",
+      "cve": "CVE-2026-108676",
+      "fix": "升级 3.9.6+（补权限/收件人校验）",
+      "cvss": 4.3,
+      "published": "2026-10-11",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.9.5 /sys/annountCement/downLoadFiles 缺少权限/收件人校验，低权可下载公告附件"
+    },
+    {
+      "range": "<=3.9.5",
+      "cve": "CVE-2026-108609",
+      "fix": "升级 3.9.6+（绑定当前用户）",
+      "cvss": 4.3,
+      "published": "2026-10-10",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.9.5 /airag/voice/listByUser 未绑定 userId 归属，低权可读他人语音历史"
     }
   ],
   "thymeleaf": [
