@@ -119,6 +119,58 @@ class TestJeecgDepartRoleAuthz:
         assert result.extra["cve"] == "CVE-2025-15121"
         assert "9001" not in result.evidence and "8801" not in result.evidence
 
+    def test_ugroup_list_hit(self):
+        def get(url, params, headers):
+            if headers.get("X-Access-Token") != "jwt-token":
+                return Resp(401, '{"code":401,"message":"请登录"}')
+            if "/queryTreeList" in url:
+                return _tree()
+            if "/sys/user/list" in url:
+                return _user_list()
+            if "/system/sysUgroupUser/list" in url:
+                return Resp(
+                    200,
+                    json.dumps(
+                        {
+                            "success": True,
+                            "code": 200,
+                            "result": [{"id": "7001", "userId": "9001", "groupId": "8001", "tenantId": "1"}],
+                        }
+                    ),
+                )
+            return Resp(200, json.dumps({"success": True, "code": 200, "result": []}))
+
+        session = Session(get, lambda url, data, headers: _login_ok(), surface_account=("low", "lowpass"))
+        result = JeecgDepartRoleAuthzPlugin().verify(TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert "9001" not in result.evidence and "8001" not in result.evidence
+
+    def test_ugroup_by_id_hit(self):
+        def get(url, params, headers):
+            if headers.get("X-Access-Token") != "jwt-token":
+                return Resp(401, '{"code":401,"message":"请登录"}')
+            if "/queryTreeList" in url:
+                return _tree()
+            if "/sys/user/list" in url:
+                return _user_list()
+            if "/system/sysUgroupUser/queryById" in url:
+                return Resp(
+                    200,
+                    json.dumps(
+                        {
+                            "success": True,
+                            "code": 200,
+                            "result": {"id": "7001", "userId": "9001", "groupId": "8001", "tenantId": "1"},
+                        }
+                    ),
+                )
+            return Resp(200, json.dumps({"success": True, "code": 200, "result": []}))
+
+        session = Session(get, lambda url, data, headers: _login_ok(), surface_account=("low", "lowpass"))
+        result = JeecgDepartRoleAuthzPlugin().verify(TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert "9001" not in result.evidence
+
     def test_fixed_code_510_is_safe(self):
         def get(url, params, headers):
             if headers.get("X-Access-Token") == "jwt-token":

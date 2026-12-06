@@ -29,6 +29,8 @@
   分别报角色/负责人条数、部门字段名、数据源字段名（dbUrl/dbUsername/dbPassword），不输出值；
   数据源仅尝试 master/default/mysql/business 常见 code。
 - 导出 POC 再补 `/sys/comment/exportXls`、`/sys/sysDepartRole/exportXls`（CVE-2026-108887/108888），离线 CVE 71 条。
+- 同族只读继续扩展：`/sys/api/getRolesByUserId`（用户角色码）与
+  `/system/sysUgroupUser/list、queryById`（用户组成员关系）；只报条数/字段名，不输出角色码或 ID 值。
 - 新增只读 POC：JeecgBoot 部门负责人信息越权（CVE-2026-108635，影响 <=3.9.5）——
   先读部门树取 id，再读部门员工；只输出条数/脱敏姓名/字段名，不输出手机号；插件总数 70（jeecgboot 14）。
 - 新增只读 POC：JeecgBoot 部门角色列表越权（CVE-2025-15120，影响 <=3.9.0）——

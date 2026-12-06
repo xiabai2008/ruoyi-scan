@@ -234,6 +234,21 @@ class TestJeecgSysApiAuthz:
         assert "研发部" not in result.evidence
         assert "13800000000" not in result.evidence
 
+    def test_roles_by_user_id_confirms(self):
+        def get(url, params, headers):
+            if headers.get("X-Access-Token") != "jwt-token":
+                return Resp(401, '{"code":401,"message":"请登录"}')
+            if "/sys/api/getRolesByUserId" in url:
+                return Resp(200, json.dumps({"success": True, "code": 200, "result": ["admin", "dev"]}))
+            return Resp(200, json.dumps({"success": True, "code": 200, "result": {}}))
+
+        session = Session(get, lambda url, data, headers: _login_ok(), surface_account=("low", "lowpass"))
+        result = JeecgSysApiAuthzPlugin().verify(TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert result.extra["count"] == 2
+        assert "admin" not in result.evidence
+        assert "dev" not in result.evidence
+
     def test_business_but_no_sensitive_fields_is_unknown(self):
         def get(url, params, headers):
             if headers.get("X-Access-Token") != "jwt-token":

@@ -39,6 +39,7 @@ ENDPOINTS = (
     ("/sys/api/queryAllUser", {"pageNo": "1", "pageSize": "5"}, "用户列表"),
     ("/sys/api/queryUserRoles", {"username": "admin"}, "用户角色"),
     ("/sys/api/getDeptHeadByDepId", {"deptId": "1"}, "部门负责人"),
+    ("/sys/api/getRolesByUserId", {"userId": "1"}, "用户角色码"),
     ("/sys/api/selectAllById", {"id": "1"}, "部门详情"),
 )
 # 数据源 code 无法枚举，只尝试常见默认值；不保证命中，但不产生写操作
@@ -408,6 +409,28 @@ class JeecgSysApiAuthzPlugin(PluginBase):
                             "fields": fields,
                         },
                     )
+            return None
+        # getRolesByUserId：低权账号读取任意用户的角色码（只统计条数，不输出角色码）
+        if "getRolesByUserId" in url:
+            data = body.get("result") if "result" in body else body.get("data")
+            if isinstance(data, dict):
+                data = data.get("roles") or data.get("list")
+            if isinstance(data, list) and data:
+                return ScanResult(
+                    kind="vuln",
+                    name=self.name,
+                    severity=self.severity,
+                    status=STATUS_CONFIRMED,
+                    url=url,
+                    evidence=f"低权账号读取用户角色码 {len(data)} 条（角色码未输出）",
+                    fix=self.fix,
+                    extra={
+                        "vuln_type": "auth",
+                        "plugin_name": "jeecg_sys_api_authz",
+                        "cve": self.cve,
+                        "count": len(data),
+                    },
+                )
             return None
         # queryUserRoles：低权账号能读到 admin 的角色列表（只统计条数，不展开角色名）
         if "queryUserRoles" in url:
