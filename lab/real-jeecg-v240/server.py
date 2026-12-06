@@ -73,6 +73,62 @@ def route(p):
             return json_body({"success": False, "code": 500, "message": "用户名或密码错误"})
         return json_body({"success": True, "code": 200, "result": {"token": TOKEN}})
 
+    # JimuReport 报表目录未授权（CVE-2026-75479）
+    if prefix_free == "/jmreport/query/report/folder/template":
+        if MODE == "safe":
+            return json_body({"success": False, "code": 401, "message": "请登录"}, 401)
+        return json_body(
+            {
+                "success": True,
+                "code": 200,
+                "result": [{"templateId": "t1", "templateName": "LAB-REPORT", "shareToken": "LAB-JIMU-TOKEN"}],
+            }
+        )
+
+    # Nacos 3.x 管理 API 鉴权绕过（QVD-2026-59388）：只读用户/角色列表
+    if prefix_free in (
+        "/v3/auth/user/list",
+        "/nacos/v3/auth/user/list",
+        "/v3/auth/role/list",
+        "/nacos/v3/auth/role/list",
+    ):
+        if MODE == "safe":
+            return json_body({"code": 403, "message": "no permission"}, 403)
+        if "/user/" in prefix_free:
+            return json_body({"code": 0, "data": {"pageItems": [{"username": "nacos"}], "totalCount": 1}})
+        return json_body({"code": 0, "data": {"pageItems": [{"role": "ROLE_ADMIN"}], "totalCount": 1}})
+
+    # Jeecg 字典关联查询 SQL 注入（CVE-2026-144887）：只读报错差分
+    if prefix_free == "/sys/dict/queryTableDataForLinkRecord":
+        key_values = str(request.args.get("keyValues") or "")
+        if MODE == "safe":
+            return json_body({"success": True, "code": 200, "result": {"records": []}})
+        if "\\" in key_values and "'" in key_values:
+            return json_body(
+                {
+                    "success": False,
+                    "code": 500,
+                    "message": "### Error querying database. Cause: java.sql.SQLSyntaxErrorException: You have an error in your SQL syntax; check the manual",
+                },
+                500,
+            )
+        return json_body({"success": True, "code": 200, "result": {"records": []}})
+
+    # Jeecg 部门用户列表越权（CVE-2025-10976）
+    if prefix_free == "/api/getDepartUserList":
+        if MODE == "safe":
+            return json_body({"success": False, "code": 510, "message": "没有权限"})
+        return json_body(
+            {
+                "success": True,
+                "code": 200,
+                "result": [
+                    {"id": "1", "username": "admin", "realname": "LAB-DEPART-USER"},
+                    {"id": "2", "username": "lab", "realname": "LAB-USER2"},
+                ],
+            }
+        )
+
     # RuoYi 注册功能前置条件（v2.4.0 验收：只返回校验错误，不创建账号）
     if prefix_free == "/register" and method == "POST":
         if MODE == "safe":

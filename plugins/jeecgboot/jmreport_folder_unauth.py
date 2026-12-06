@@ -132,12 +132,8 @@ class JimuReportFolderUnauthPlugin(PluginBase):
             got_response = True
             items = _report_items(resp)
             if items:
-                names = []
                 token_count = 0
                 for item in items:
-                    value = item.get("templateName") or item.get("reportName") or item.get("name")
-                    if value and str(value) not in names:
-                        names.append(str(value))
                     if item.get("shareToken") or item.get("shareId"):
                         token_count += 1
                 emit(ok("存在 JimuReport 报表目录未授权枚举"))
@@ -149,9 +145,8 @@ class JimuReportFolderUnauthPlugin(PluginBase):
                     url=url,
                     evidence=(
                         f"匿名 GET {path.split('?')[0]} 返回 HTTP 200 + 报表/模板列表（{len(items)} 条"
-                        + (f"，样例：{'、'.join(names[:3])}" if names else "")
                         + (f"；{token_count} 条含分享令牌字段" if token_count else "")
-                        + "）"
+                        + "）；报表名/令牌值未输出"
                     ),
                     fix=self.fix,
                     extra={

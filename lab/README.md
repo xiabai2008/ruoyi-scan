@@ -172,5 +172,5 @@ python main.py -u http://127.0.0.1:19400/ --cms jeecgboot -p `
   --no-pause --no-cta --skip-preflight
 ```
 
-实测结果见 `lab/real-jeecg-v240/VERIFY-v2.4.0.md`：vuln 9 个 CONFIRMED、safe 0 误报、
-RuoYi 注册前置条件 vuln CONFIRMED / safe SAFE，evidence 无敏感值泄漏。
+实测结果见 `lab/real-jeecg-v240/VERIFY-v2.4.0.md`：vuln 12 个 CONFIRMED（含 JimuReport / Nacos 3.x / 字典 SQLi / 部门用户列表）、
+Jeecg 与 RuoYi 两种 CMS 的 safe 模式均 0 误报，evidence 无敏感值泄漏。

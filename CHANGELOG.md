@@ -41,6 +41,10 @@
   插件总数 77（ruoyi 25 / jeecgboot 20），离线 CVE 76 条。
 - 真实 HTTP 集成测试扩展到 5 个能力族：sys_api、export、depart_head、AI RAG、用户组；
   新增 `tests/test_jeecg_http_integration.py` 的回环服务器用例。
+- 本地验收靶场 `lab/real-jeecg-v240/` 扩展 JimuReport 报表目录、Nacos 3.x 鉴权绕过、
+  字典 SQLi、部门用户列表；完整扫描器实测 Jeecg vuln 12 个 CONFIRMED、safe 0 误报，
+  RuoYi/Nacos 另测 CONFIRMED；报告见 `lab/real-jeecg-v240/VERIFY-v2.4.0.md`。
+- JimuReport 报表目录 POC 证据不再输出报表名，只保留条数与分享令牌字段计数。
 - 发布候选清单与材料：`RELEASE-READINESS-v2.4.0.md`、`release-notes/v2.4.0.md`（草稿）、
   `docs/release-checklist-v2.4.0.md`；尚未打 tag/发布。
 - 新增本地真实 HTTP 集成测试 `tests/test_jeecg_http_integration.py`：回环 ThreadingHTTPServer +

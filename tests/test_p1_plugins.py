@@ -96,8 +96,9 @@ class TestJimuReportFolderUnauth:
         )
         result = JimuReportFolderUnauthPlugin().verify(MOCK_TARGET, SessionManager())
         assert result.status == STATUS_CONFIRMED
-        assert "销售报表" in result.evidence
+        assert "报表/模板列表（2 条" in result.evidence
         assert "masked-token" not in result.evidence
+        assert "销售报表" not in result.evidence
         assert result.extra["share_token_count"] == 2
 
     def test_safe_when_denied(self, requests_mock):

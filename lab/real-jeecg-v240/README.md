@@ -43,14 +43,14 @@ python main.py -u http://127.0.0.1:19400/ --cms ruoyi -p `
 
 ## 已验证结果（2026-12-06）
 
-- **vuln / Jeecg**：9 个 CONFIRMED（AI 应用、AI 提示词、AI 历史、用户组、公告附件、导出、部门负责人、部门角色、`/sys/api` 凭据）；
+- **vuln / Jeecg**：12 个 CONFIRMED（AI 应用、AI 提示词、AI 历史、用户组、公告附件、导出、部门负责人、部门角色、`/sys/api` 凭据、JimuReport 报表目录、字典 SQLi、部门用户列表）；
 - **safe / Jeecg**：**0 CONFIRMED**；
-- **vuln / RuoYi**：RuoYi 注册前置条件 CONFIRMED（未提交合法密码，未创建账号）；
-- **safe / RuoYi**：注册前置条件 SAFE，整体 **0 CONFIRMED**；
+- **vuln / RuoYi**：RuoYi 注册前置条件 + Nacos 3.x 鉴权绕过 CONFIRMED；
+- **safe / RuoYi**：整体 **0 CONFIRMED**；
 - 报告 evidence 中未出现 AES key、密码、prompt、shareToken、手机号、用户组/角色名称等敏感值（自动断言）。
 
 ## 边界
 
 - 本靶场只复现“响应形态”，不代表真实 JeecgBoot 3.9.5 的全部行为；
 - 需要低权账号的 POC 在未提供 `--surface-account` 时会 UNKNOWN，这是产品预期；
-- JimuReport 报表目录、Nacos 3.x、字典 SQLi 等未在本靶场复现，仍由仓库 L1/L2 签名靶场覆盖。
+- 本靶场已覆盖 JimuReport 报表目录、Nacos 3.x 鉴权绕过、字典 SQLi、部门用户列表；更复杂的认证后链路仍由仓库 L1/L2 签名靶场覆盖。
