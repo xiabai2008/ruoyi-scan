@@ -34,6 +34,8 @@
 - 新增只读 POC：JeecgBoot AI 应用定义越权（CVE-2026-108878，影响 <=3.9.5）——
   `/airag/app/listDict` + `queryById` 低权读取 prompt/shareToken 等字段，证据不输出值；
   插件总数 72（jeecgboot 16），离线 CVE 72 条。
+- 新增只读 POC：JeecgBoot AI 提示词模板越权（CVE-2026-108664）与 AI 视频/语音生成历史越权
+  （CVE-2026-108672）；只报字段名/条数，不输出 prompt/audioUrl；插件总数 74（jeecgboot 18），离线 CVE 74 条。
 - 新增本地真实 HTTP 集成测试 `tests/test_jeecg_http_integration.py`：回环 ThreadingHTTPServer +
   真实 SessionManager，覆盖登录→token→password/导出/部门负责人 6 条链路；不使用 requests_mock。
 - 新增只读 POC：JeecgBoot 部门负责人信息越权（CVE-2026-108635，影响 <=3.9.5）——
