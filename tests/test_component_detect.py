@@ -115,6 +115,28 @@ def test_detect_spring_whitelabel_with_version():
     print("PASS test_detect_spring_whitelabel_with_version: %s %s" % (res.detected_version, res.cve))
 
 
+def test_detect_spring_ruoyi_48_infers_4_1_2():
+    """RuoYi 4.8.3 无版本泄漏时，由官方 pom 基线推断 Spring Boot 4.1.2（无已知 CVE → SAFE）"""
+    sess = FakeSession(
+        {
+            "http://target/": FakeResp(
+                "<html><body><h1>Whitelabel Error Page</h1></body></html>",
+                200,
+                {"Content-Type": "text/html"},
+            ),
+        }
+    )
+    res = detect_spring_boot("http://target/", sess, ruoyi_version="4.8.3")
+    assert res.detected_version == "4.1.2", res.detected_version
+    assert res.status == STATUS_SAFE, res.status
+
+
+def test_cve_map_spring_boot_4_safe():
+    """Spring Boot 4.x 基线不在已知 CVE 区间（避免把新版本误报成旧 CVE）"""
+    assert match_cve("spring-boot", "4.1.2") == {}
+    assert match_cve("spring-boot", "4.0.3") == {}
+
+
 def test_detect_spring_none():
     """无 Spring 特征 → UNKNOWN（不判 SAFE，避免漏报）"""
     sess = FakeSession({})

@@ -42,7 +42,7 @@
       "cve": "",
       "fix": "最新稳定版",
       "cvss": 0.0,
-      "note": "建议保持 Spring Boot 2.7.x LTS 或 3.x 最新补丁"
+      "note": "建议保持 Spring Boot 4.1.x 最新补丁（RuoYi 4.8.3 起为 4.1.2）；2.7.x/3.x 旧分支按各自支持周期维护"
     }
   ],
   "shiro": [

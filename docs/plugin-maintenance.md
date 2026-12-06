@@ -118,3 +118,7 @@ python scripts/check_plugin_freshness.py --max-age-days 400
 | CNVD 编号跨漏洞复用 | `CNVD-2021-01931` 实为 RuoYi 任意文件下载，曾同时挂在 dataScope SQL 注入插件上 | 只保留在真正的文件下载插件，SQLi 插件留空 |
 | 离线库只有组件映射 | 插件 CNVD 编号在报告里出现、`--cve-offline` 查不到 | 构建脚本会从插件元数据补齐并去重 |
 | 只改 `updated` 不改数据 | 日期很新、最新 CVE 还停在两年前 | 门禁校验最新 `published` 年份 |
+
+## 无法自动化的 CVE
+
+需要写操作才能验证的漏洞请走人工复核清单：[manual-review-cves.md](manual-review-cves.md)。

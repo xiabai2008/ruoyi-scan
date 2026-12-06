@@ -147,6 +147,8 @@ class _NacosSession:
         self.requested.append(url)
         if self.mode == "hit" and ":8080/v3/auth/user/login" in url:
             return _Resp(payload={"accessToken": "x" * 40, "globalAdmin": True, "username": "nacos"})
+        if self.mode == "hit8848" and ":8848/nacos/v3/auth/user/login" in url:
+            return _Resp(payload={"accessToken": "y" * 40, "globalAdmin": True, "username": "nacos"})
         if self.mode == "wrong":
             return _Resp(status_code=403, text="User not found! Please check user exist or password is right!")
         return _Resp(status_code=404, text="Not Found")
@@ -160,6 +162,16 @@ def test_nacos_default_password_hit():
     assert result.status == STATUS_CONFIRMED, result.evidence
     assert result.extra["global_admin"] is True
     assert ":8080/v3/auth/user/login" in result.url
+
+
+def test_nacos_default_password_hit_8848_v3_api():
+    """Nacos 3.x API（8848 + /nacos/v3/auth/user/login）同样应命中默认口令"""
+    from plugins.ruoyi.cloud_nacos_default_password import CloudNacosDefaultPasswordPlugin
+
+    session = _NacosSession("hit8848")
+    result = CloudNacosDefaultPasswordPlugin().verify("http://10.0.0.5:8848/nacos", session)
+    assert result.status == STATUS_CONFIRMED, result.evidence
+    assert ":8848/nacos/v3/auth/user/login" in result.url
 
 
 def test_nacos_default_password_wrong_is_safe():

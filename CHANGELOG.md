@@ -6,6 +6,16 @@
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-06
+
+### Added
+- **RuoYi 4.8.3 组件版本基线**：按官方 pom 补充 `spring-boot 4.1.2 / fastjson 2.0.66` 推断，
+  `--components` 在版本未泄漏时也能给出 Spring Boot 4.x 基线（4.x 不在已知 CVE 区间，判 SAFE）。
+- **人工复核清单** `docs/manual-review-cves.md`：CVE-2026-108825（authDataScope 提权）、
+  CVE-2026-132286（注册批量赋值）、CVE-2026-9580（已撤回自动 POC）的隔离环境验证步骤、
+  回滚与静态复核方法。
+- Nacos 3.x 默认口令新增 8848 控制台 `POST /nacos/v3/auth/user/login` 回归用例。
+
 ## [2.2.2] - 2026-12-06
 
 ### Fixed

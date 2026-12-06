@@ -79,6 +79,8 @@ RUOYI_COMPONENT_MAP = {
     "4.2": {"fastjson": "1.2.60", "spring-boot": "2.1.1"},
     "4.6": {"fastjson": "1.2.78", "spring-boot": "2.5.9"},
     "4.7": {"fastjson": "1.2.80", "spring-boot": "2.5.15"},
+    # RuoYi 4.8.3 官方 pom：spring-boot 4.1.2 / fastjson 2.0.66（2026-12 核对）
+    "4.8": {"fastjson": "2.0.66", "spring-boot": "4.1.2"},
     "5": {"fastjson": "2.0.25", "spring-boot": "2.5.15"},
 }
 
