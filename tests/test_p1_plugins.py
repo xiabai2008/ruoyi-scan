@@ -172,6 +172,21 @@ class TestJeecgDictLinkRecordSqli:
         # 只读：只有 GET，没有 POST/写操作
         assert {c[0] for c in session.calls} == {"GET"}
 
+    def test_context_prefix_fallback(self):
+        """target 是根路径时，/sys/... 404 应继续试 /jeecg-boot/sys/...（标准部署）。"""
+
+        def get(url, params, headers):
+            if "/jeecg-boot/sys/dict/queryTableDataForLinkRecord" in url:
+                if params.get("keyValues") == "1":
+                    return _base_ok_resp()
+                return FakeResp(500, "java.sql.SQLSyntaxErrorException: SQL syntax error")
+            return FakeResp(404, "404 Not Found")
+
+        session = FakeSession(get)
+        result = JeecgDictLinkRecordSqliPlugin().verify(MOCK_TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert "/jeecg-boot/" in result.url
+
     def test_safe_when_parameter_binding(self):
         session = FakeSession(lambda url, params, headers: _base_ok_resp())
         result = JeecgDictLinkRecordSqliPlugin().verify(MOCK_TARGET, session)

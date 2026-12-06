@@ -275,7 +275,13 @@ class JeecgDictLinkRecordSqliPlugin(PluginBase):
 
     @staticmethod
     def _probe(session, target: str, params: dict, headers: dict):
-        """依次尝试候选前缀，返回 (response, url)；全部网络异常返回 None。"""
+        """依次尝试候选前缀，返回 (response, url)；全部网络异常返回 None。
+
+        JeecgBoot 常见部署在 /jeecg-boot 上下文；target 也可能已带该前缀。
+        不能“第一个候选 404 就放弃”，否则标准部署下永远 UNKNOWN：
+        优先返回 200，其次返回第一个非 404（如 401 鉴权墙），最后才退回 404。
+        """
+        best = None
         last_error = ""
         for prefix in PREFIXES:
             url = join_url(target, f"{prefix}{ENDPOINT}")
@@ -284,7 +290,12 @@ class JeecgDictLinkRecordSqliPlugin(PluginBase):
             except Exception as e:  # noqa: BLE001 - 网络异常按候选继续
                 last_error = str(e)
                 continue
-            return resp, url
+            if resp.status_code == 200:
+                return resp, url
+            if resp.status_code != 404 and best is None:
+                best = (resp, url)
+        if best is not None:
+            return best
         if last_error:
             return None
         return None
