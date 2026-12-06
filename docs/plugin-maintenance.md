@@ -7,12 +7,12 @@
 
 | 项 | 数值 | 说明 |
 |---|---|---|
-| 插件 | 67 个（ruoyi 24 / spring 14 / common 16 / jeecgboot 11 / yudao 2） | `--plugin-list` 同源 |
+| 插件 | 68 个（ruoyi 24 / spring 14 / common 16 / jeecgboot 12 / yudao 2） | `--plugin-list` 同源 |
 | 离线 CVE 库 | **62 条 / 36 个组件条目** | `data/cve_offline.json` |
 | 组件映射表 | 41 个组件键 | `data/component_cve_map.json` |
 | CVE 年份覆盖 | 2016–2026（其中 2025 年 2 条、2026 年 7 条） | 2026 条目含 RuoYi 4.8.3 / JeecgBoot 3.9.x / Nacos 3.x |
-| 插件引用的 CVE/CNVD | 19 个编号，离线库覆盖率 100% | 由门禁强制 |
-| 验证级别 | L3 10 / L2 34 / L1 26 / none 0 | `docs/verification-matrix.md` |
+| 插件引用的 CVE/CNVD | 20 个编号，离线库覆盖率 100% | 由门禁强制 |
+| 验证级别 | L3 10 / L2 34 / L1 27 / none 0 | `docs/verification-matrix.md` |
 
 近期补齐的高价值条目（NVD/GHSA 核验）：
 

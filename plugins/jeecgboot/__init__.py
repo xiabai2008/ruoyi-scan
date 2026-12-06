@@ -4,6 +4,7 @@
 #       任意文件读取（/common/download）、任意文件上传（/jmreport/upload）、
 #       Freemarker SSTI（/jmreport/testConnection）、默认口令
 from plugins.jeecgboot.default_password import JeecgDefaultPasswordPlugin
+from plugins.jeecgboot.depart_userlist_authz import JeecgDepartUserListAuthzPlugin
 from plugins.jeecgboot.dict_linkrecord_sqli import JeecgDictLinkRecordSqliPlugin
 from plugins.jeecgboot.dict_unauth import JeecgDictUnauthPlugin
 from plugins.jeecgboot.export_authz import JeecgExportAuthzPlugin
@@ -28,5 +29,6 @@ plugin_list = [
     JeecgJmreportListUnauthPlugin,  # 报表未授权（medium）
     JeecgDictUnauthPlugin,  # 字典越权（medium）
     JeecgExportAuthzPlugin,  # 导出接口权限缺失（medium，CVE-2025-10978/10979）
+    JeecgDepartUserListAuthzPlugin,  # 部门用户列表越权（low，CVE-2025-10976）
     JeecgDefaultPasswordPlugin,  # 默认口令（medium）
 ]
