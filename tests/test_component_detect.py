@@ -137,6 +137,42 @@ def test_cve_map_spring_boot_4_safe():
     assert match_cve("spring-boot", "4.0.3") == {}
 
 
+def test_detect_spring_boot_4_actuator_info():
+    """Spring Boot 4 /actuator/info 的 build.version → 识别 4.1.2（无已知 CVE → SAFE）"""
+    sess = FakeSession(
+        {
+            "http://target/actuator": FakeResp(
+                '{"_links":{"self":{"href":"/actuator"},"health":{"href":"/actuator/health"}}}',
+                200,
+                {"Content-Type": "application/json"},
+            ),
+            "http://target/actuator/info": FakeResp(
+                '{"build":{"artifact":"ruoyi","name":"ruoyi","version":"4.1.2","time":"2026-01-01"}}',
+                200,
+                {"Content-Type": "application/json"},
+            ),
+        }
+    )
+    res = detect_spring_boot("http://target/", sess)
+    assert res.detected_version == "4.1.2", res.detected_version
+    assert res.status == STATUS_SAFE, res.status
+
+
+def test_detect_spring_boot_4_nested_info():
+    """自定义 info {"spring-boot":{"version":"4.0.3"}} 也应被识别"""
+    sess = FakeSession(
+        {
+            "http://target/actuator": FakeResp('{"_links":{}}', 200, {"Content-Type": "application/json"}),
+            "http://target/actuator/info": FakeResp(
+                '{"spring-boot":{"version":"4.0.3"}}', 200, {"Content-Type": "application/json"}
+            ),
+        }
+    )
+    res = detect_spring_boot("http://target/", sess)
+    assert res.detected_version == "4.0.3", res.detected_version
+    assert res.status == STATUS_SAFE, res.status
+
+
 def test_detect_spring_none():
     """无 Spring 特征 → UNKNOWN（不判 SAFE，避免漏报）"""
     sess = FakeSession({})

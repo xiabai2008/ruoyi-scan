@@ -175,8 +175,13 @@ def detect_fastjson(target: str, session, ruoyi_version: str = "") -> ComponentV
 
 
 _SPRING_VERSION_PATTERNS = [
+    # Spring Boot 4 Actuator /info：{"build":{"version":"4.1.2",...}}（键顺序可能变化）
+    re.compile(r'"build"\s*:\s*\{[^{}]*?"version"\s*:\s*"([\d.]+)"', re.DOTALL),
+    # 自定义 info：{"spring-boot":{"version":"4.1.2"}}
+    re.compile(r'"spring-boot"\s*:\s*\{[^{}]*?"version"\s*:\s*"([\d.]+)"', re.DOTALL),
     re.compile(r'"spring-boot"\s*:\s*"([\d.]+)"'),
     re.compile(r"Spring Boot[^\d]{0,10}([\d.]+)"),
+    # 兜底：老版本自定义响应里的 version 字段（保留原行为）
     re.compile(r'"version"\s*:\s*"([\d.]+)"'),
 ]
 

@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+### Added
+- Spring Boot 4 Actuator 版本提取：支持 `/actuator/info` 的 `build.version` 与嵌套
+  `{"spring-boot":{"version":...}}`，`--components` 可识别 Spring Boot 4.1.2 / 4.0.3 并判 SAFE。
+- 修复版回归用例：Nacos 3.2.4（403 → SAFE）、JimuReport 2.3.5（401 → SAFE）、
+  JeecgBoot 3.9.6（参数绑定 → SAFE），防止“修复版误报”。
+
 ## [2.3.0] - 2026-12-06
 
 ### Added

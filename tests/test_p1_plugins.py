@@ -72,6 +72,14 @@ class TestNacosV3AuthBypass:
         result = NacosV3AuthBypassPlugin().verify(MOCK_TARGET, SessionManager())
         assert result.status == STATUS_UNKNOWN
 
+    def test_fixed_3_2_4_returns_safe(self, requests_mock):
+        """修复版 3.2.4：v3 auth 管理接口恢复 ADMIN_API 鉴权（401/403）。"""
+        for path in _nacos_candidates():
+            requests_mock.get(mock_url(path), status_code=403, text='{"code":403,"message":"no permission"}')
+        result = NacosV3AuthBypassPlugin().verify(MOCK_TARGET, SessionManager())
+        assert result.status == STATUS_SAFE
+        assert "401/403" in result.evidence
+
 
 class TestJimuReportFolderUnauth:
     def test_hit(self, requests_mock):
@@ -103,6 +111,13 @@ class TestJimuReportFolderUnauth:
         requests_mock.get(mock_url(JIMU_ALT), status_code=404, text="404")
         result = JimuReportFolderUnauthPlugin().verify(MOCK_TARGET, SessionManager())
         assert result.status == STATUS_UNKNOWN
+
+    def test_fixed_2_3_5_returns_safe(self, requests_mock):
+        """修复版 2.3.5：报表目录接口恢复登录校验（401）。"""
+        requests_mock.get(mock_url(JIMU_HIT), status_code=401, text="please login")
+        requests_mock.get(mock_url(JIMU_ALT), status_code=401, text="please login")
+        result = JimuReportFolderUnauthPlugin().verify(MOCK_TARGET, SessionManager())
+        assert result.status == STATUS_SAFE
 
 
 # ------------------------- Jeecg SQL 注入（FakeSession） -------------------------
@@ -209,6 +224,17 @@ class TestJeecgDictLinkRecordSqli:
         result = JeecgDictLinkRecordSqliPlugin().verify(MOCK_TARGET, session)
         assert result.status == STATUS_UNKNOWN
         assert result.unknown_reason == "auth_wall"
+
+    def test_fixed_3_9_6_returns_safe(self):
+        """修复版 3.9.6：keyValues 参数绑定，注入探针被当作普通字符串。"""
+
+        def get(url, params, headers):
+            # 修复版：无论 keyValues 是否含反斜杠/引号，都返回正常业务 JSON
+            return _base_ok_resp()
+
+        session = FakeSession(get)
+        result = JeecgDictLinkRecordSqliPlugin().verify(MOCK_TARGET, session)
+        assert result.status == STATUS_SAFE
 
     def test_confirm_with_lowpriv_login(self):
         state = {"token_sent": False}
