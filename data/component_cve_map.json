@@ -1051,6 +1051,15 @@
       "published": "2025-09-26",
       "source": "NVD",
       "note": "JeecgBoot <=3.8.2 /sys/tenant/exportXls 导出接口权限缺失"
+    },
+    {
+      "range": "<=3.9.0",
+      "cve": "CVE-2025-15120",
+      "fix": "升级 3.9.1+（补权限注解）",
+      "cvss": 3.1,
+      "published": "2025-12-28",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.9.0 /sys/sysDepartRole/getDeptRoleList 缺少权限校验，低权可读部门角色"
     }
   ],
   "thymeleaf": [

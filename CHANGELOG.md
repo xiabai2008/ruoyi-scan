@@ -29,6 +29,8 @@
   （dbUrl/dbUsername/dbPassword），不输出凭据值；数据源仅尝试 master/default/mysql/business 常见 code。
 - 新增只读 POC：JeecgBoot 部门负责人信息越权（CVE-2026-108635，影响 <=3.9.5）——
   先读部门树取 id，再读部门员工；只输出条数/脱敏姓名/字段名，不输出手机号；插件总数 70（jeecgboot 14）。
+- 新增只读 POC：JeecgBoot 部门角色列表越权（CVE-2025-15120，影响 <=3.9.0）——
+  低权账号读 getDeptRoleList，只报角色条数/字段名，不展开角色名；插件总数 71（jeecgboot 15），离线 CVE 68 条。
 
 ## [2.3.0] - 2026-12-06
 
