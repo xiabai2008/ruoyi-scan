@@ -55,6 +55,37 @@ def _login_ok():
 
 
 class TestJeecgSysApiAuthz:
+    def test_key_material_unauth_confirms_without_leaking(self):
+        """未登录返回 AES key/iv → CONFIRMED；证据不输出 key/iv 值。"""
+
+        def get(url, params, headers):
+            if "/sys/getEncryptedString" in url:
+                return Resp(
+                    200,
+                    json.dumps(
+                        {"success": True, "code": 200, "result": {"key": "1234567890adbcde", "iv": "1234567890hjlkew"}}
+                    ),
+                )
+            return Resp(401, '{"code":401,"message":"请登录"}')
+
+        session = Session(get)
+        result = JeecgSysApiAuthzPlugin().verify(TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert result.extra["key_exposed"] is True
+        assert "1234567890adbcde" not in result.evidence
+        assert "1234567890hjlkew" not in result.evidence
+
+    def test_key_endpoint_without_material_is_not_hit(self):
+        def get(url, params, headers):
+            if "/sys/getEncryptedString" in url:
+                return Resp(200, json.dumps({"success": True, "code": 200, "result": {}}))
+            return Resp(401, '{"code":401,"message":"请登录"}')
+
+        session = Session(get)
+        result = JeecgSysApiAuthzPlugin().verify(TARGET, session)
+        assert result.status == STATUS_UNKNOWN
+        assert result.unknown_reason == "no_lowpriv"
+
     def test_lowpriv_password_field_confirms_without_leaking(self):
         def get(url, params, headers):
             if headers.get("X-Access-Token") == "jwt-token":

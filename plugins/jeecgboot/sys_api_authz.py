@@ -32,6 +32,7 @@ from lib.jeecg_auth import login_token
 from lib.output import emit
 from plugins.base import PluginBase
 
+KEY_PATHS = ("/sys/getEncryptedString",)
 ENDPOINTS = (
     ("/sys/api/getUserByName", {"username": "admin"}, "任意用户对象"),
     ("/sys/api/getUserById", {"id": "1"}, "任意用户对象"),
@@ -115,8 +116,9 @@ class JeecgSysApiAuthzPlugin(PluginBase):
     compliance = "等保2.0:8.1.3;OWASP:A01:2021"
     vuln_type = "auth"
     description = (
-        "JeecgBoot <=3.9.5 的 /sys/api/getUserByName、getUserById、queryAllUser 等 GET 接口"
-        "缺少权限注解，低权账号可读取任意用户对象（含 password 字段）与用户列表"
+        "JeecgBoot <=3.9.5 的 /sys/getEncryptedString 免登录返回 AES key/iv；"
+        "/sys/api/getUserByName、getUserById、queryAllUser 缺少权限注解，低权账号可读取任意用户对象"
+        "（含 password 字段）与用户列表，可组合解密敏感字段"
     )
     fix = "升级 JeecgBoot 至 3.9.6+；为 SystemApiController 所有只读接口补权限注解；轮换泄露凭据"
     fix_detail = (
@@ -124,9 +126,14 @@ class JeecgSysApiAuthzPlugin(PluginBase):
         "【代码修复】/sys/api/** 逐个 handler 增加 @RequiresPermissions/@RequiresRoles；\n"
         "  不要只依赖 /** = jwt 全局过滤器\n"
         "【凭据处置】若曾暴露，重置相关账号与数据源密码；不要依赖前端 AES 混淆\n"
+        "【密钥处置】修改 EncryptedString.key/iv 并重新编译；禁止通过 HTTP 下发密钥材料\n"
         "【合规】OWASP A01:2021 失效的访问控制；等保 2.0 8.1.3"
     )
     reproduce = (
+        "# 未登录读取 AES key/iv（只读，不用于解密）：\n"
+        'curl -i "http://target/jeecg-boot/sys/getEncryptedString"\n'
+        "# 预期（漏洞版）：200 + result.key/result.iv\n"
+        "\n"
         "# 低权账号读取任意用户（只读，不解密）：\n"
         'curl -i "http://target/jeecg-boot/sys/api/getUserByName?username=admin" \\\n'
         '  -H "X-Access-Token: <低权 token>"\n'
@@ -136,6 +143,19 @@ class JeecgSysApiAuthzPlugin(PluginBase):
 
     def verify(self, target, session):
         last_url = join_url(target, ENDPOINTS[0][0])
+
+        # 0) 无需登录：/sys/getEncryptedString 返回 AES key/iv 即高价值证据
+        for prefix in PREFIXES:
+            key_url = join_url(target, f"{prefix}{KEY_PATHS[0]}")
+            try:
+                key_resp = session.get(key_url)
+            except Exception:
+                continue
+            key_hit = self._key_material_hit(key_url, key_resp)
+            if key_hit:
+                emit(ok("存在 JeecgBoot AES key/iv 未授权泄露"))
+                return key_hit
+
         account = resolve_surface_account(session)
         saw_wall = False
         saw_business = False
@@ -240,6 +260,39 @@ class JeecgSysApiAuthzPlugin(PluginBase):
             url=last_url,
             evidence="低权账号访问未得到业务响应（网络/网关差异），无法判定",
             unknown_reason=UnknownReason.INSUFFICIENT_EVIDENCE.value,
+        )
+
+    def _key_material_hit(self, url: str, resp) -> ScanResult | None:
+        """检测 /sys/getEncryptedString 是否免登录返回 key/iv；不输出值。"""
+        if getattr(resp, "status_code", 0) != 200:
+            return None
+        body = _parse_json(getattr(resp, "text", ""))
+        if not isinstance(body, dict):
+            return None
+        data = body.get("result") if "result" in body else body.get("data")
+        if not isinstance(data, dict):
+            return None
+        key = data.get("key")
+        iv = data.get("iv")
+        if not (isinstance(key, str) and key.strip() and isinstance(iv, str) and iv.strip()):
+            return None
+        return ScanResult(
+            kind="vuln",
+            name=self.name,
+            severity=self.severity,
+            status=STATUS_CONFIRMED,
+            url=url,
+            evidence=(
+                "未登录 GET /sys/getEncryptedString 返回 result.key/result.iv（AES 密钥材料，"
+                "未输出值、未用于解密）；可结合 /sys/api 返回的 password 字段解密敏感信息"
+            ),
+            fix=self.fix,
+            extra={
+                "vuln_type": "auth",
+                "plugin_name": "jeecg_sys_api_authz",
+                "cve": self.cve,
+                "key_exposed": True,
+            },
         )
 
     def _hit(self, url: str, body) -> ScanResult | None:
