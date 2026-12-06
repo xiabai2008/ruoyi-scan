@@ -3,7 +3,7 @@
 > 由 `scripts/verification_matrix.py` 自动生成（证据来自 lab 文档与测试源码，非人工填写）。
 > 级别定义：L3 真实软件双向验证 / L2 真实响应靶场（无 marker）/ L1 签名靶场 / none 无自动化验证。
 
-**总计 69 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 10 个，L2 34 个，L1 25 个，none 0 个
+**总计 70 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 10 个，L2 34 个，L1 26 个，none 0 个
 
 | 级别 | 插件 | CVE | 严重度 | 测试引用 | 已知误报 | 文件 |
 |------|------|-----|--------|---------|---------|------|
@@ -21,6 +21,7 @@
 | L1 | JeecgBoot 默认口令 | N/A | medium | 是 | — | `plugins/jeecgboot/default_password.py` |
 | L1 | JeecgBoot 字典关联查询 SQL 注入 | CVE-2026-144887 | high | 是 | — | `plugins/jeecgboot/dict_linkrecord_sqli.py` |
 | L1 | JeecgBoot 字典越权 | N/A | medium | 是 | — | `plugins/jeecgboot/dict_unauth.py` |
+| L1 | JeecgBoot 导出接口权限缺失 | CVE-2025-10978 | medium | 是 | — | `plugins/jeecgboot/export_authz.py` |
 | L1 | JimuReport 报表目录未授权枚举 | CVE-2026-75479 | high | 是 | — | `plugins/jeecgboot/jmreport_folder_unauth.py` |
 | L1 | JeecgBoot 报表未授权 | N/A | medium | 是 | — | `plugins/jeecgboot/jmreport_list_unauth.py` |
 | L1 | Gateway 路由表泄露（RuoYi-Cloud） | N/A | medium | 是 | — | `plugins/ruoyi/cloud_gateway_routes.py` |

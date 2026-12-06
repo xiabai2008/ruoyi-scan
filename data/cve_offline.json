@@ -667,6 +667,28 @@
       "severity": "MEDIUM"
     },
     {
+      "id": "CVE-2025-10978",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 4.3,
+      "fix": "升级 3.8.3+（厂商未回复；补导出权限注解）",
+      "description": "JeecgBoot <=3.8.2 /sys/user/exportXls 导出接口权限缺失",
+      "published": "2025-09-25",
+      "source": "NVD",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CVE-2025-10979",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 4.3,
+      "fix": "升级 3.8.3+（补导出权限）",
+      "description": "JeecgBoot <=3.8.2 /sys/role/exportXls 导出接口权限缺失",
+      "published": "2025-09-25",
+      "source": "NVD",
+      "severity": "MEDIUM"
+    },
+    {
       "id": "CVE-2026-134925",
       "aliases": [],
       "component": "ruoyi",
@@ -674,6 +696,17 @@
       "fix": "截至 4.8.3 官方尚未发布修复版本，关注后续 release",
       "description": "RuoYi <=4.8.3 角色管理 view.html renderUserCards 反射型 XSS",
       "published": "2026-11-23",
+      "source": "NVD",
+      "severity": "LOW"
+    },
+    {
+      "id": "CVE-2025-10976",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 3.1,
+      "fix": "升级 3.8.3+（校验部门归属）",
+      "description": "JeecgBoot <=3.8.2 /api/getDepartUserList departId 越权",
+      "published": "2025-09-25",
       "source": "NVD",
       "severity": "LOW"
     }

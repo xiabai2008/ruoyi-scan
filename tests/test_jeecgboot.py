@@ -30,7 +30,7 @@ class FakeSession:
 def test_f5_plugin_package_registered():
     """F5: jeecgboot 插件包加载（10 个 POC，含 P1 新增 2 个）"""
     plugins = load_plugins("plugins.jeecgboot")
-    assert len(plugins) == 10, f"应有 10 个 JeecgBoot 插件，实际 {len(plugins)}"
+    assert len(plugins) == 11, f"应有 11 个 JeecgBoot 插件，实际 {len(plugins)}"
     names = [getattr(p, "name", "") for p in plugins]
     assert "JeecgBoot 报表 SSTI" in names
     assert "JeecgBoot queryUserByDepId SQL注入" in names
@@ -43,7 +43,7 @@ def test_f5_router_mapping():
 
     fp = FingerprintResult(cms="jeecgboot", confidence=1.0, matched=["test"])
     plugins = Router().resolve(fp)
-    assert len(plugins) == 10, f"jeecgboot 应路由 10 个插件，实际 {len(plugins)}"
+    assert len(plugins) == 11, f"jeecgboot 应路由 11 个插件，实际 {len(plugins)}"
     print("PASS test_f5_router_mapping")
 
 

@@ -1,6 +1,6 @@
 # 桌面端（单 exe）
 
-> **一个 exe 双击即用**：无需安装 Python、无需命令行。引擎（FastAPI + 66 POC + 字典 +
+> **一个 exe 双击即用**：无需安装 Python、无需命令行。引擎（FastAPI + 67 POC + 字典 +
 > 与报告模板）经 PyInstaller 冻结后在编译期整块嵌入壳程序，首次运行自动释放并拉起。
 
 ## 下载
@@ -96,7 +96,7 @@ CLI 终端版使用 `--check-update` / `--self-update`，详见[在线更新](up
 ```python
 import requests
 r = requests.get("http://127.0.0.1:8123/api/plugins")
-print(len(r.json()))  # 66
+print(len(r.json()))  # 67
 ```
 
 端点全表见 [API 文档](api.md)。

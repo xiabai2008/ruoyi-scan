@@ -6,6 +6,7 @@
 from plugins.jeecgboot.default_password import JeecgDefaultPasswordPlugin
 from plugins.jeecgboot.dict_linkrecord_sqli import JeecgDictLinkRecordSqliPlugin
 from plugins.jeecgboot.dict_unauth import JeecgDictUnauthPlugin
+from plugins.jeecgboot.export_authz import JeecgExportAuthzPlugin
 from plugins.jeecgboot.file_read_download import JeecgFileReadDownloadPlugin
 from plugins.jeecgboot.file_upload_jmreport import JeecgFileUploadJmreportPlugin
 from plugins.jeecgboot.freemarker_ssti import JeecgFreemarkerSstiPlugin
@@ -26,5 +27,6 @@ plugin_list = [
     JeecgDictLinkRecordSqliPlugin,  # CVE-2026-144887 字典关联查询 SQL 注入（high）
     JeecgJmreportListUnauthPlugin,  # 报表未授权（medium）
     JeecgDictUnauthPlugin,  # 字典越权（medium）
+    JeecgExportAuthzPlugin,  # 导出接口权限缺失（medium，CVE-2025-10978/10979）
     JeecgDefaultPasswordPlugin,  # 默认口令（medium）
 ]

@@ -147,8 +147,8 @@ baseline diff 已升级为完整交付闭环：
 
 | 指标 | 基线（2026-12） | 目标 |
 |------|----------------|------|
-| 检测插件数 | 66（ruoyi 24 / spring 14 / common 16 / jeecgboot 10 / yudao 2） | 100+ |
-| 组件 CVE 覆盖 | 41 组件 / 59 条离线条目（NVD+GHSA+CNVD，含 2025–2026） | 50+ 组件 / 自动情报同步 |
+| 检测插件数 | 67（ruoyi 24 / spring 14 / common 16 / jeecgboot 11 / yudao 2） | 100+ |
+| 组件 CVE 覆盖 | 41 组件 / 62 条离线条目（NVD+GHSA+CNVD，含 2025–2026） | 50+ 组件 / 自动情报同步 |
 | nightly 误报 / 漏报率 | acceptance 基线对拍 | 持续 ≤ 0（回归即阻断） |
 | 外部贡献者数 | 0 | 5+ |
 | GitHub star | ![GitHub stars](https://img.shields.io/github/stars/xiabai2008/ruoyi-scan) | 500 |

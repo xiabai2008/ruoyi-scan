@@ -979,6 +979,33 @@
       "fix": "",
       "cvss": 0.0,
       "note": "JeecgBoot 3.9.x 仍有新的权限与注入问题披露；建议随官方版本滚动升级"
+    },
+    {
+      "range": "<=3.8.2",
+      "cve": "CVE-2025-10978",
+      "fix": "升级 3.8.3+（厂商未回复；补导出权限注解）",
+      "cvss": 4.3,
+      "published": "2025-09-25",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.8.2 /sys/user/exportXls 导出接口权限缺失"
+    },
+    {
+      "range": "<=3.8.2",
+      "cve": "CVE-2025-10979",
+      "fix": "升级 3.8.3+（补导出权限）",
+      "cvss": 4.3,
+      "published": "2025-09-25",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.8.2 /sys/role/exportXls 导出接口权限缺失"
+    },
+    {
+      "range": "<=3.8.2",
+      "cve": "CVE-2025-10976",
+      "fix": "升级 3.8.3+（校验部门归属）",
+      "cvss": 3.1,
+      "published": "2025-09-25",
+      "source": "NVD",
+      "note": "JeecgBoot <=3.8.2 /api/getDepartUserList departId 越权"
     }
   ],
   "thymeleaf": [
