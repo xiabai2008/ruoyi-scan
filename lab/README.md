@@ -155,3 +155,22 @@ Redis 未授权用真实容器：`docker run -d --rm -p 16379:6379 redis:7-alpin
 
 > 这些靶场同样只用于本机/授权测试；SSRF/XXE 靶场只允许回环出站，不会被当成开放代理。
 
+
+
+## v2.4.0 新只读 POC 验收靶场
+
+`lab/real-jeecg-v240/` 是 2026-12-06 新增的 JeecgBoot 3.9.5 响应形态靶场，用于验证
+v2.4.0 的 AI/RAG、用户组、公告附件、`/sys/api`、导出与 RuoYi 注册前置条件等只读能力：
+
+```powershell
+cd lab/real-jeecg-v240
+$env:LAB_MODE="vuln"; $env:LAB_PORT="19400"
+python server.py
+# 另一终端在项目根执行：
+python main.py -u http://127.0.0.1:19400/ --cms jeecgboot -p `
+  --surface-account low:lowpass --report <dir> --report-format json `
+  --no-pause --no-cta --skip-preflight
+```
+
+实测结果见 `lab/real-jeecg-v240/VERIFY-v2.4.0.md`：vuln 9 个 CONFIRMED、safe 0 误报、
+RuoYi 注册前置条件 vuln CONFIRMED / safe SAFE，evidence 无敏感值泄漏。
