@@ -37,7 +37,10 @@ ENDPOINTS = (
     ("/sys/api/getUserByName", {"username": "admin"}, "任意用户对象"),
     ("/sys/api/getUserById", {"id": "1"}, "任意用户对象"),
     ("/sys/api/queryAllUser", {"pageNo": "1", "pageSize": "5"}, "用户列表"),
+    ("/sys/api/queryUserRoles", {"username": "admin"}, "用户角色"),
 )
+# 数据源 code 无法枚举，只尝试常见默认值；不保证命中，但不产生写操作
+DB_SOURCE_CODES = ("master", "default", "mysql", "business")
 PREFIXES = ("/jeecg-boot", "")
 SENSITIVE_KEYS = ("password", "salt", "email", "phone", "telephone", "mobile", "avatar")
 
@@ -117,8 +120,8 @@ class JeecgSysApiAuthzPlugin(PluginBase):
     vuln_type = "auth"
     description = (
         "JeecgBoot <=3.9.5 的 /sys/getEncryptedString 免登录返回 AES key/iv；"
-        "/sys/api/getUserByName、getUserById、queryAllUser 缺少权限注解，低权账号可读取任意用户对象"
-        "（含 password 字段）与用户列表，可组合解密敏感字段"
+        "/sys/api/getUserByName、getUserById、queryAllUser、queryUserRoles、getDynamicDbSourceByCode 缺少权限注解，低权账号可读取任意用户对象"
+        "（含 password 字段）、用户列表、admin 角色与数据源凭据（含明文密码），可组合解密敏感字段"
     )
     fix = "升级 JeecgBoot 至 3.9.6+；为 SystemApiController 所有只读接口补权限注解；轮换泄露凭据"
     fix_detail = (
@@ -216,6 +219,12 @@ class JeecgSysApiAuthzPlugin(PluginBase):
             )
         headers = {"X-Access-Token": token}
         denied = 0
+        # 先试数据源凭据接口（常见 code）；命中则直接返回，不继续请求
+        db_hit, db_denied = self._db_source_hit(session, target, headers)
+        if db_hit:
+            emit(ok("存在 JeecgBoot /sys/api 数据源凭据读取越权（低权账号）"))
+            return db_hit
+        denied += db_denied
         for prefix in PREFIXES:
             for path, params, _label in ENDPOINTS:
                 url = join_url(target, f"{prefix}{path}")
@@ -295,7 +304,83 @@ class JeecgSysApiAuthzPlugin(PluginBase):
             },
         )
 
+    def _db_source_hit(self, session, target: str, headers: dict):
+        """探测 getDynamicDbSourceByCode 是否返回数据源凭据字段；不返回值。
+
+        Returns:
+            (ScanResult | None, denied_count)
+        """
+        denied = 0
+        for prefix in PREFIXES:
+            for code in DB_SOURCE_CODES:
+                url = join_url(target, f"{prefix}/sys/api/getDynamicDbSourceByCode")
+                try:
+                    resp = session.get(url, params={"dbSourceCode": code}, headers=headers)
+                except Exception:
+                    continue
+                if _is_denied(resp):
+                    denied += 1
+                    continue
+                body = _business_body(resp)
+                if body is None:
+                    continue
+                data = body.get("result") if "result" in body else body.get("data")
+                if not isinstance(data, dict):
+                    continue
+                fields = sorted(
+                    key
+                    for key in ("dbUrl", "dbUsername", "dbPassword", "dbDriver", "driverClassName")
+                    if data.get(key) not in (None, "", [], {})
+                )
+                if not fields:
+                    continue
+                return (
+                    ScanResult(
+                        kind="vuln",
+                        name=self.name,
+                        severity=self.severity,
+                        status=STATUS_CONFIRMED,
+                        url=url,
+                        evidence=(
+                            f"低权账号读取数据源 {code} 配置，返回字段：{'、'.join(fields)}"
+                            "（凭据值未输出）；可获取 JDBC URL/账号/明文密码"
+                        ),
+                        fix=self.fix,
+                        extra={
+                            "vuln_type": "auth",
+                            "plugin_name": "jeecg_sys_api_authz",
+                            "cve": "CVE-2026-108648",
+                            "fields": fields,
+                            "db_source_code": code,
+                        },
+                    ),
+                    0,
+                )
+        return None, denied
+
     def _hit(self, url: str, body) -> ScanResult | None:
+        # queryUserRoles：低权账号能读到 admin 的角色列表（只统计条数，不展开角色名）
+        if "queryUserRoles" in url:
+            data = body.get("result") if "result" in body else body.get("data")
+            if isinstance(data, dict):
+                data = data.get("roles") or data.get("list") or data.get("records")
+            if isinstance(data, list) and data:
+                return ScanResult(
+                    kind="vuln",
+                    name=self.name,
+                    severity=self.severity,
+                    status=STATUS_CONFIRMED,
+                    url=url,
+                    evidence=f"低权账号读取 admin 的角色绑定，共 {len(data)} 条（角色名未输出）",
+                    fix=self.fix,
+                    extra={
+                        "vuln_type": "auth",
+                        "plugin_name": "jeecg_sys_api_authz",
+                        "cve": self.cve,
+                        "count": len(data),
+                    },
+                )
+            return None
         fields = _sensitive_fields(body)
         count = _record_count(body)
         # 判定阈值：出现 password 字段，或 user 列表返回至少 1 条带 identity 字段的记录

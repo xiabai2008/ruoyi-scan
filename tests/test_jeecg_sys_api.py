@@ -149,6 +149,54 @@ class TestJeecgSysApiAuthz:
         assert result.status == STATUS_UNKNOWN
         assert result.unknown_reason == "auth_wall"
 
+    def test_db_source_credentials_confirms_without_leaking(self):
+        """getDynamicDbSourceByCode 返回 dbUrl/dbPassword → CONFIRMED，证据不含凭据值。"""
+        secret = "Sup3rSecret!"
+
+        def get(url, params, headers):
+            if headers.get("X-Access-Token") != "jwt-token":
+                return Resp(401, '{"code":401,"message":"请登录"}')
+            if "/sys/api/getDynamicDbSourceByCode" in url and params.get("dbSourceCode") == "master":
+                return Resp(
+                    200,
+                    json.dumps(
+                        {
+                            "success": True,
+                            "code": 200,
+                            "result": {
+                                "dbUrl": "jdbc:mysql://db:3306/x",
+                                "dbUsername": "root",
+                                "dbPassword": secret,
+                            },
+                        }
+                    ),
+                )
+            return Resp(200, json.dumps({"success": True, "code": 200, "result": {}}))
+
+        session = Session(get, lambda url, data, headers: _login_ok(), surface_account=("low", "lowpass"))
+        result = JeecgSysApiAuthzPlugin().verify(TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert result.extra["cve"] == "CVE-2026-108648"
+        assert "dbPassword" in result.evidence
+        assert secret not in result.evidence
+        assert "jdbc:mysql" not in result.evidence
+
+    def test_query_user_roles_confirms(self):
+        def get(url, params, headers):
+            if headers.get("X-Access-Token") != "jwt-token":
+                return Resp(401, '{"code":401,"message":"请登录"}')
+            if "/sys/api/queryUserRoles" in url:
+                return Resp(
+                    200,
+                    json.dumps({"success": True, "code": 200, "result": ["admin", "test"]}),
+                )
+            return Resp(200, json.dumps({"success": True, "code": 200, "result": {}}))
+
+        session = Session(get, lambda url, data, headers: _login_ok(), surface_account=("low", "lowpass"))
+        result = JeecgSysApiAuthzPlugin().verify(TARGET, session)
+        assert result.status == STATUS_CONFIRMED
+        assert "test" not in result.evidence
+
     def test_business_but_no_sensitive_fields_is_unknown(self):
         def get(url, params, headers):
             if headers.get("X-Access-Token") != "jwt-token":

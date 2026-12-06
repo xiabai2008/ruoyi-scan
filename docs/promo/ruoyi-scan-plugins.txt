@@ -351,7 +351,7 @@
  062  高危  漏洞  CVE-2026-108677
       名称：JeecgBoot /sys/api 凭据读取越权
       影响版本：<=3.9.5
-      说明：JeecgBoot <=3.9.5 的 /sys/getEncryptedString 免登录返回 AES key/iv；/sys/api/getUserByName、getUserById、queryAllUser 缺少权限注解，低权账号可读取任意用户对象（含 password 字段）与用户列表，可组合解密敏感字段
+      说明：JeecgBoot <=3.9.5 的 /sys/getEncryptedString 免登录返回 AES key/iv；/sys/api/getUserByName、getUserById、queryAllUser、queryUserRoles、getDynamicDbSourceByCode 缺少权限注解，低权账号可读取任意用户对象（含 password 字段）、用户列表、admin 角色与数据源凭据（含明文密码），可组合解密敏感字段
       修复：升级 JeecgBoot 至 3.9.6+；为 SystemApiController 所有只读接口补权限注解；轮换泄露凭据
 
  063  中危  爆破
