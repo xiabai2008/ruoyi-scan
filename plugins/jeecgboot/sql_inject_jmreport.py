@@ -43,6 +43,7 @@ def _has_sql_result_echo(resp):
 class JeecgSqlInjectJmreportPlugin(PluginBase):
     name = "JeecgBoot jmreport SQL注入"
     cve = "CNVD-2022-30348"
+    source = "CNVD"
     severity = "high"
     category = "vuln"
     description = "JeecgBoot 报表模块 /jmreport/queryFieldBySql 可执行任意 SQL（未授权）"

@@ -1,6 +1,6 @@
 {
   "schema": "ruoyi-scan-offline-cve",
-  "updated": "2026-12-05",
+  "updated": "2026-12-06",
   "source": "auto-generated from data/component_cve_map.json by scripts/build_offline_cve.py",
   "entries": [
     {
@@ -12,6 +12,8 @@
       "cvss": 10.0,
       "fix": "13.8.8+ / 13.9.6+ / 13.10.3+",
       "description": "ExifTool 图片解析未授权远程代码执行（11.9 起全部分支）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -21,6 +23,8 @@
       "cvss": 10.0,
       "fix": "1.4.2+ / 2.0.0+",
       "description": "AuthFilter 鉴权绕过，未授权访问管理接口",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -32,6 +36,8 @@
       "cvss": 10.0,
       "fix": "2.15.0+（建议 2.17.1+）",
       "description": "Log4Shell JNDI 注入 RCE",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -43,6 +49,8 @@
       "cvss": 10.0,
       "fix": "3.0.7+ / 3.1.1+",
       "description": "Actuator gateway 端点暴露时通过 SpEL 注入执行命令（需 /actuator/gateway 可写）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -52,6 +60,30 @@
       "cvss": 10.0,
       "fix": "5.15.16+ / 5.16.7+ / 5.17.6+ / 5.18.3+",
       "description": "OpenWire 协议反序列化未授权 RCE（默认 61616 端口，2023 年起被大规模利用）",
+      "published": "",
+      "source": "",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CNVD-2021-27656",
+      "aliases": [],
+      "component": "plugin:plugins.jeecgboot",
+      "cvss": 9.8,
+      "fix": "升级 JeecgBoot 至 3.4.2+；报表接口强制鉴权",
+      "description": "JeecgBoot 报表模块 /jmreport/upload 存在未授权任意文件上传",
+      "published": "",
+      "source": "plugin-metadata",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CNVD-2022-30348",
+      "aliases": [],
+      "component": "plugin:plugins.jeecgboot",
+      "cvss": 9.8,
+      "fix": "升级 JeecgBoot 至 3.4.3+；报表接口强制鉴权",
+      "description": "JeecgBoot 报表模块 /jmreport/queryFieldBySql 可执行任意 SQL（未授权）",
+      "published": "",
+      "source": "plugin-metadata",
       "severity": "CRITICAL"
     },
     {
@@ -63,6 +95,8 @@
       "cvss": 9.8,
       "fix": "1.2.5+（强烈建议 1.4.2+ 并更换默认密钥）",
       "description": "rememberMe 默认密钥反序列化 RCE",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -72,6 +106,8 @@
       "cvss": 9.8,
       "fix": "7.6.14+ / 7.13.5+ / 8.0.3+ / 8.1.2+ / 8.2.3+",
       "description": "ContactAdministrators/SendBulkMail 服务端模板注入（可致 RCE，需开启联系管理员功能）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -81,6 +117,8 @@
       "cvss": 9.8,
       "fix": "8.3.1+",
       "description": "VelocityResponseWriter 模板注入 RCE（需启用 Velocity 插件，建议人工复核）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -90,6 +128,8 @@
       "cvss": 9.8,
       "fix": "6.6.1+（建议 7.x）",
       "description": "Timelion 原型链污染 RCE",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -99,6 +139,8 @@
       "cvss": 9.8,
       "fix": "8.0.1+ / 8.1.0+",
       "description": "GraphQL wildcard 查询 SQL 注入（H2/MySQL/TiDB 存储时）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -108,6 +150,8 @@
       "cvss": 9.8,
       "fix": "9.0.31+ / 8.5.51+ / 7.0.100+",
       "description": "Ghostcat AJP 文件包含/读取（需 AJP 8009 端口可达，HTTP 探测仅版本比对，需人工确认 AJP 暴露）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -117,6 +161,8 @@
       "cvss": 9.8,
       "fix": "6.13.23+ / 7.4.11+ / 7.11.6+ / 7.12.5+",
       "description": "OGNL 注入未授权远程代码执行（6.13.23 之前全版本）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -126,6 +172,8 @@
       "cvss": 9.8,
       "fix": "2.4.1+",
       "description": "ShenYu Admin JWT 鉴权绕过未授权访问（需人工复核控制台暴露面）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -137,6 +185,8 @@
       "cvss": 9.8,
       "fix": "2.4.51+",
       "description": "2.4.49 路径规范化缺陷导致目录穿越（Alias 配置下可读任意文件，开启 CGI 可执行命令）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -148,6 +198,19 @@
       "cvss": 9.8,
       "fix": "2.4.51+",
       "description": "路径穿越/远程代码执行（CVE-2021-41773 的修复不完整，2.4.49 与 2.4.50 均受影响）",
+      "published": "",
+      "source": "",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "CVE-2022-22880",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 9.8,
+      "fix": "升级 JeecgBoot 3.4.4+",
+      "description": "Jeecg-Boot 3.0 /sys/user/queryUserByDepId code 参数 SQL 注入",
+      "published": "2022-02-16",
+      "source": "NVD",
       "severity": "CRITICAL"
     },
     {
@@ -159,6 +222,8 @@
       "cvss": 9.8,
       "fix": "3.1.7+ / 3.2.3+",
       "description": "routing function 的 SpEL 注入（spring.cloud.function.routing-expression 头可执行命令）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -168,6 +233,8 @@
       "cvss": 9.8,
       "fix": "2.6.15+ / 2.7.x",
       "description": "Spring4Shell 远程代码执行（Spring Framework <5.3.18/<5.2.20，需确认 spring-webmvc 组件）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -179,6 +246,8 @@
       "cvss": 9.8,
       "fix": "2.1.210+",
       "description": "H2 Console 的 JDBC URL 支持 INIT 执行任意 SQL（可加载远程类致 RCE，需 Console 可达）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -188,6 +257,8 @@
       "cvss": 9.8,
       "fix": "1.2.83 / 2.0.64",
       "description": "fastjson 反序列化绕过 autoType 限制，可致 RCE",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -197,6 +268,8 @@
       "cvss": 9.8,
       "fix": "7.4.17+ / 7.13.7+ / 7.14.3+ / 7.15.2+ / 7.16.4+ / 7.17.4+",
       "description": "OGNL 注入未授权远程代码执行（7.4.17 之前全版本）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -206,6 +279,8 @@
       "cvss": 9.8,
       "fix": "8.3.3+ / 8.4.3+ / 8.5.2+",
       "description": "未授权创建管理员账号（Confluence Data Center/Server 8.x 分支）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -215,6 +290,8 @@
       "cvss": 9.8,
       "fix": "2.2.3+",
       "description": "Nacos 配置中心越权/权限绕过",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -226,6 +303,8 @@
       "cvss": 9.8,
       "fix": "4.9.6+ / 5.1.1+",
       "description": "NameServer/Broker 配置更新接口未授权，可通过更新配置执行命令（4.9.6 之前）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -235,6 +314,8 @@
       "cvss": 9.8,
       "fix": "1.12.0+",
       "description": "默认密钥反序列化 RCE（需确认未更换密钥）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -244,6 +325,21 @@
       "cvss": 9.8,
       "fix": "2.442+",
       "description": "CLI 任意文件读取（默认开启 CLI，可读取凭据/密钥，常被组合利用致 RCE）",
+      "published": "",
+      "source": "",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "QVD-2026-59388",
+      "aliases": [
+        "XVE-2026-53002"
+      ],
+      "component": "nacos",
+      "cvss": 9.8,
+      "fix": "升级 Nacos 3.2.4+",
+      "description": "Nacos 3.0.0–3.2.3 UserControllerV3.createUser() 的 @Secured 缺 apiType，未授权可创建管理员",
+      "published": "2026-09-01",
+      "source": "奇安信 QVD（无 CVE 编号）",
       "severity": "CRITICAL"
     },
     {
@@ -253,6 +349,8 @@
       "cvss": 9.1,
       "fix": "6.0.28+ / 7.0.1+ / 6.4.13+",
       "description": "Zabbix Server 审计日志 SQL 注入（管理员脚本可致命令执行）",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -262,6 +360,8 @@
       "cvss": 9.0,
       "fix": "2.16.0+（建议 2.17.1+）",
       "description": "Log4Shell 绕过修复的变种",
+      "published": "",
+      "source": "",
       "severity": "CRITICAL"
     },
     {
@@ -273,6 +373,8 @@
       "cvss": 8.8,
       "fix": "4.8.2+",
       "description": "index.php 的 target 参数本地文件包含（可读取/执行服务器文件，需已登录或配置 allow 无密码）",
+      "published": "",
+      "source": "",
       "severity": "HIGH"
     },
     {
@@ -282,6 +384,8 @@
       "cvss": 8.1,
       "fix": "7.0.80+",
       "description": "Windows PUT 任意文件写入 RCE（需 readonly=false，建议人工复核）",
+      "published": "",
+      "source": "",
       "severity": "HIGH"
     },
     {
@@ -294,6 +398,30 @@
       "cvss": 7.7,
       "fix": "1.20.1+ / 1.19.3.2+",
       "description": "resolver 组件 1 字节内存越界（可伪造 DNS 响应触发，导致 worker 崩溃或潜在代码执行）",
+      "published": "",
+      "source": "",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CNVD-2021-01931",
+      "aliases": [],
+      "component": "multiple-plugins",
+      "cvss": 7.5,
+      "fix": "限制 resource 参数路径，禁止 .. 目录穿越，下载接口强制鉴权",
+      "description": "多个插件引用该编号：通过 /common/download/resource 的 resource 参数目录穿越读取 /etc/passwd；若依 /common/download/resource?resource= 接口未对 resource 参数做白名单校验，攻击者构造 ../ 路径穿越可读取任意文件",
+      "published": "",
+      "source": "plugin-metadata",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CNVD-2022-39817",
+      "aliases": [],
+      "component": "plugin:plugins.jeecgboot",
+      "cvss": 7.5,
+      "fix": "升级 JeecgBoot 至 3.5.1+；download 接口增加路径白名单校验",
+      "description": "JeecgBoot /common/download 接口 fileName 参数目录穿越读取任意文件",
+      "published": "",
+      "source": "plugin-metadata",
       "severity": "HIGH"
     },
     {
@@ -303,6 +431,8 @@
       "cvss": 7.5,
       "fix": "2.0+",
       "description": "Spring Framework 反射绕过漏洞",
+      "published": "",
+      "source": "",
       "severity": "HIGH"
     },
     {
@@ -312,6 +442,8 @@
       "cvss": 7.5,
       "fix": "1.5.3+",
       "description": "Spring 集成下路径绕过认证",
+      "published": "",
+      "source": "",
       "severity": "HIGH"
     },
     {
@@ -321,6 +453,8 @@
       "cvss": 7.5,
       "fix": "2.3.0+",
       "description": "2.2.0 的用户管理接口未做权限校验，可未授权读取用户名/邮箱/口令等敏感信息",
+      "published": "",
+      "source": "",
       "severity": "HIGH"
     },
     {
@@ -330,6 +464,8 @@
       "cvss": 7.5,
       "fix": "8.9+",
       "description": "api/settings/values 未授权可读明文 SMTP/SVN/GitLab 凭据（厂商对部分配置项有争议）",
+      "published": "",
+      "source": "",
       "severity": "HIGH"
     },
     {
@@ -339,6 +475,8 @@
       "cvss": 7.5,
       "fix": "3.8.16+",
       "description": "AMQP 1.0 客户端连接端点输入校验不当，可被未认证用户触发拒绝服务",
+      "published": "",
+      "source": "",
       "severity": "HIGH"
     },
     {
@@ -348,6 +486,8 @@
       "cvss": 7.5,
       "fix": "9.4.43+ / 10.0.9+",
       "description": "URI 编码绕过读取 WEB-INF 敏感信息",
+      "published": "",
+      "source": "",
       "severity": "HIGH"
     },
     {
@@ -357,6 +497,8 @@
       "cvss": 7.5,
       "fix": "8.3.1+",
       "description": "未授权目录穿越读取任意文件（/public/plugins/）",
+      "published": "",
+      "source": "",
       "severity": "HIGH"
     },
     {
@@ -366,6 +508,19 @@
       "cvss": 7.5,
       "fix": "1.9.17+ / 1.10.10+ / 1.11.5+",
       "description": "HTTP 健康检查会跟随被检查端点返回的重定向，导致服务端请求伪造（SSRF）",
+      "published": "",
+      "source": "",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CVE-2023-38286",
+      "aliases": [],
+      "component": "thymeleaf",
+      "cvss": 7.5,
+      "fix": "升级 Thymeleaf 3.1.2.RELEASE+",
+      "description": "Thymeleaf <=3.1.1 沙箱绕过，构造 HTML 可触发 SSTI",
+      "published": "2023-07-14",
+      "source": "NVD",
       "severity": "HIGH"
     },
     {
@@ -375,6 +530,52 @@
       "cvss": 7.5,
       "fix": "1.13.0+",
       "description": "认证绕过漏洞",
+      "published": "",
+      "source": "",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CVE-2025-46174",
+      "aliases": [],
+      "component": "ruoyi",
+      "cvss": 7.5,
+      "fix": "升级至 RuoYi 4.8.2+，并核对官方公告",
+      "description": "RuoYi <=4.8.0 resetPwd 缺少数据权限校验，普通用户可越权读取任意用户信息",
+      "published": "2025-11-26",
+      "source": "NVD",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CVE-2025-70986",
+      "aliases": [],
+      "component": "ruoyi",
+      "cvss": 7.5,
+      "fix": "升级至 RuoYi 4.8.3+，并核对官方公告",
+      "description": "RuoYi 4.8.2 selectDept 访问控制不当，未授权读取部门数据",
+      "published": "2026-01-23",
+      "source": "NVD",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CVE-2026-132286",
+      "aliases": [],
+      "component": "ruoyi",
+      "cvss": 7.3,
+      "fix": "截至 4.8.3 官方尚未发布修复版本，关注后续 release",
+      "description": "RuoYi <=4.8.3 用户注册端点 deptId/status/userId/createBy 参数校验不当",
+      "published": "2026-11-19",
+      "source": "NVD",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CVE-2026-9580",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 7.3,
+      "fix": "升级 JeecgBoot 3.9.2+",
+      "description": "JeecgBoot <=3.9.1 /sys/selectDepart 权限提升",
+      "published": "2026-05-26",
+      "source": "NVD",
       "severity": "HIGH"
     },
     {
@@ -384,6 +585,8 @@
       "cvss": 6.6,
       "fix": "2.17.1+",
       "description": "JDBC Appender 反序列化",
+      "published": "",
+      "source": "",
       "severity": "MEDIUM"
     },
     {
@@ -393,6 +596,52 @@
       "cvss": 6.5,
       "fix": "1.7.6+ / 1.8.3+",
       "description": "普通用户可通过 POST /api/users 创建管理员账号（DB 认证且开启自助注册时）",
+      "published": "",
+      "source": "",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CVE-2023-1454",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 6.3,
+      "fix": "升级 JeecgBoot 3.5.1+",
+      "description": "Jeecg-Boot jmreport/qurestSql apiSelectId SQL 注入",
+      "published": "2023-03-17",
+      "source": "NVD",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CVE-2026-144887",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 6.3,
+      "fix": "升级 JeecgBoot 3.9.6+",
+      "description": "JeecgBoot <=3.9.5 字典表查询 keyValues SQL 注入",
+      "published": "2026-12-04",
+      "source": "NVD",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CVE-2026-9581",
+      "aliases": [],
+      "component": "jeecgboot",
+      "cvss": 6.3,
+      "fix": "升级 JeecgBoot 3.9.2+",
+      "description": "JeecgBoot <=3.9.1 /sys/comment/add 访问控制不当",
+      "published": "2026-05-26",
+      "source": "NVD",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CVE-2026-108825",
+      "aliases": [],
+      "component": "ruoyi",
+      "cvss": 5.4,
+      "fix": "截至 4.8.3 官方尚未发布修复版本，关注后续 release",
+      "description": "RuoYi <=4.8.3 /system/role/authDataScope 参数 roleKey 权限提升",
+      "published": "2026-10-12",
+      "source": "NVD",
       "severity": "MEDIUM"
     },
     {
@@ -402,7 +651,20 @@
       "cvss": 5.3,
       "fix": "1.17.7+",
       "description": "特定 error_page 配置下的 HTTP 请求走私（可未授权读取上游响应）",
+      "published": "",
+      "source": "",
       "severity": "MEDIUM"
+    },
+    {
+      "id": "CVE-2026-134925",
+      "aliases": [],
+      "component": "ruoyi",
+      "cvss": 3.5,
+      "fix": "截至 4.8.3 官方尚未发布修复版本，关注后续 release",
+      "description": "RuoYi <=4.8.3 角色管理 view.html renderUserCards 反射型 XSS",
+      "published": "2026-11-23",
+      "source": "NVD",
+      "severity": "LOW"
     }
   ]
 }

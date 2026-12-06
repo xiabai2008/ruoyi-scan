@@ -61,6 +61,7 @@ def _is_passwd_file(text):
 class RuoyiFileReadPathPlugin(PluginBase):
     name = "任意文件读取（路径穿越）"
     cve = "CNVD-2021-01931"
+    source = "CNVD"
     severity = "high"
     category = "vuln"
     description = (

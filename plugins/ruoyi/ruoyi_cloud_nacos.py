@@ -9,6 +9,8 @@ from plugins.base import PluginBase
 class RuoyiCloudNacosPlugin(PluginBase):
     name = "RuoYi-Cloud Nacos 配置泄露"
     cve = "CVE-2021-29441"
+    cve_published = "2021-04-27"
+    source = "NVD"
     severity = SEVERITY_HIGH
     category = "vuln"
     description = (

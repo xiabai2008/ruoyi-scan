@@ -1,8 +1,10 @@
 # G1：离线 CVE 库生成器（内网无外网场景兜底）
 #
-# 从 data/component_cve_map.json（组件版本→CVE 区间映射，随包分发）自动生成
-# data/cve_offline.json（按 CVE 编号索引的离线漏洞库），供 lib/cve_sync.lookup_offline
-# 在 NVD/GHSA/CNVD 均不可达（内网渗透测试常态）时兜底查询。
+# 从两个来源生成 data/cve_offline.json（按 CVE/CNVD 编号索引的离线漏洞库）：
+#   1. data/component_cve_map.json —— 组件版本→CVE 区间映射（组件检出用）；
+#   2. plugins/* 的类属性 cve/cve_published/cvss_vector —— 保证插件引用的每个
+#      CVE/CNVD 编号都能在离线库里查到，避免「报告里有编号、离线查不到」。
+# 供 lib/cve_sync.lookup_offline 在 NVD/GHSA/CNVD 均不可达（内网渗透测试常态）时兜底查询。
 #
 # 用法：
 #   python scripts/build_offline_cve.py                # 生成/更新离线库
@@ -89,8 +91,73 @@ def load_aliases() -> Dict[str, List[str]]:
     return aliases
 
 
+def build_plugin_entries() -> List[dict]:
+    """把插件类声明的 CVE/CNVD 编号并入离线库。
+
+    背景：插件报告里会展示 `cve` 编号，如果离线库只从组件映射生成，就会出现
+    「报告写了 CVE、内网 --cve-offline 查不到」。这里以插件自身元数据为准补齐，
+    编号与描述同源，不额外编造。
+    """
+    if PROJECT_ROOT not in sys.path:
+        sys.path.insert(0, PROJECT_ROOT)
+    try:
+        from core.loader import discover_plugin_packages, load_plugins
+        from plugins.base import cvss_score
+    except Exception as e:  # pragma: no cover - 数据脚本依赖仓库完整
+        print(f"[!] 插件元数据加载失败，跳过插件来源：{e}")
+        return []
+
+    placeholders = {"", "n/a", "na", "none", "null", "-", "—"}
+    # 同一编号可能被多个插件引用（例如 CNVD 通用编号）：先收集，再合并描述
+    by_id: Dict[str, List[dict]] = {}
+    seen_classes = set()
+    for pkg in discover_plugin_packages():
+        try:
+            classes = load_plugins(pkg)
+        except Exception as e:
+            print(f"[!] 插件包 {pkg} 加载失败，跳过：{e}")
+            continue
+        for cls in classes:
+            cls_key = getattr(cls, "__name__", "")
+            if cls_key in seen_classes:
+                continue
+            seen_classes.add(cls_key)
+            cve = str(getattr(cls, "cve", "") or "").strip()
+            if cve.lower() in placeholders:
+                continue
+            vector = str(getattr(cls, "cvss_vector", "") or "")
+            score = cvss_score(vector) if vector else 0.0
+            sev = str(getattr(cls, "severity", "") or "").lower()
+            entry = {
+                "id": cve,
+                "aliases": [],
+                "component": "plugin:" + pkg,
+                "cvss": score if score > 0 else None,
+                "fix": str(getattr(cls, "fix", "") or ""),
+                "description": str(getattr(cls, "description", "") or ""),
+                "published": str(getattr(cls, "cve_published", "") or ""),
+                "source": "plugin-metadata",
+                "severity": {"high": "HIGH", "medium": "MEDIUM", "low": "LOW"}.get(sev, "UNKNOWN"),
+            }
+            by_id.setdefault(cve, []).append(entry)
+
+    entries = []
+    for cve, items in by_id.items():
+        base = dict(items[0])
+        if len(items) > 1:
+            names = []
+            for it in items:
+                desc = it["description"] or it["component"]
+                if desc not in names:
+                    names.append(desc)
+            base["component"] = "multiple-plugins"
+            base["description"] = "多个插件引用该编号：" + "；".join(names[:3]) + (" 等" if len(names) > 3 else "")
+        entries.append(base)
+    return entries
+
+
 def build_entries() -> list:
-    """从组件 CVE 映射表生成离线条目（range='*' 兜底提示项不生成 CVE 条目）"""
+    """从组件 CVE 映射表 + 插件元数据生成离线条目（range='*' 兜底提示项不生成 CVE 条目）"""
     with open(COMPONENT_MAP, encoding="utf-8") as f:
         cve_map = json.load(f)
 
@@ -112,8 +179,23 @@ def build_entries() -> list:
                     "cvss": cvss,  # None = 源数据缺失，落盘前统一折算为 UNKNOWN
                     "fix": item.get("fix", ""),
                     "description": item.get("note", ""),
+                    "published": item.get("published", ""),
+                    "source": item.get("source", ""),
                 }
             )
+
+    # 插件声明的编号：组件映射里没有的补进来；已有的以组件映射数据为准（更结构化）
+    existing_ids = {e["id"] for e in entries}
+    plugin_entries = build_plugin_entries()
+    added = 0
+    for e in plugin_entries:
+        if e["id"] in existing_ids:
+            continue
+        entries.append(e)
+        existing_ids.add(e["id"])
+        added += 1
+    if added:
+        print(f"[+] 从插件元数据补充 {added} 条离线条目")
 
     # 同一 CVE 多版本段的条目合并（如 Tomcat Ghostcat 三个版本段 → 一条）
     merged = {}
@@ -131,9 +213,11 @@ def build_entries() -> list:
             merged[key] = e
     for e in merged.values():
         if e["cvss"] is None:
-            # 未知严重度显式标注 UNKNOWN；cvss 落盘为 0.0 仅为兼容下游 float() 解析
+            # 未知严重度显式标注 UNKNOWN；cvss 落盘为 0.0 仅为兼容下游 float() 解析。
+            # 插件元数据自带 severity 时保留它（不能因为没算 CVSS 就把高危降成低危）。
             e["cvss"] = 0.0
-            e["severity"] = "UNKNOWN"
+            if not e.get("severity"):
+                e["severity"] = "UNKNOWN"
         else:
             e["severity"] = severity_from_cvss(e["cvss"])
 

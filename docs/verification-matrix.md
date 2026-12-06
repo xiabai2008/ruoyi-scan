@@ -19,8 +19,8 @@
 | L1 | Swagger API 文档泄露 | N/A | medium | 是 | — | `plugins/common/swagger_leak.py` |
 | L1 | HTTP 方法探测 | N/A | low | 是 | — | `plugins/common/trace_method.py` |
 | L1 | JeecgBoot 默认口令 | N/A | medium | 是 | — | `plugins/jeecgboot/default_password.py` |
-| L1 | JeecgBoot 字典越权 | CVE-2023-1454 | medium | 是 | — | `plugins/jeecgboot/dict_unauth.py` |
-| L1 | JeecgBoot 报表未授权 | CVE-2023-1454 | medium | 是 | — | `plugins/jeecgboot/jmreport_list_unauth.py` |
+| L1 | JeecgBoot 字典越权 | N/A | medium | 是 | — | `plugins/jeecgboot/dict_unauth.py` |
+| L1 | JeecgBoot 报表未授权 | N/A | medium | 是 | — | `plugins/jeecgboot/jmreport_list_unauth.py` |
 | L1 | Gateway 路由表泄露（RuoYi-Cloud） | N/A | medium | 是 | — | `plugins/ruoyi/cloud_gateway_routes.py` |
 | L1 | 部门树越权访问 | CVE-2025-70986 | medium | 是 | — | `plugins/ruoyi/cve_2025_70986_select_dept_tree.py` |
 | L1 | 目录扫描 | N/A | low | 是 | — | `plugins/ruoyi/directory_scan.py` |
@@ -41,7 +41,7 @@
 | L2 | JeecgBoot jmreport 文件上传 | CNVD-2021-27656 | high | 是 | — | `plugins/jeecgboot/file_upload_jmreport.py` |
 | L2 | JeecgBoot 报表 SSTI | N/A | high | 是 | — | `plugins/jeecgboot/freemarker_ssti.py` |
 | L2 | JeecgBoot jmreport SQL注入 | CNVD-2022-30348 | high | 是 | — | `plugins/jeecgboot/sql_inject_jmreport.py` |
-| L2 | JeecgBoot queryUserByDepId SQL注入 | CVE-2022-44153 | high | 是 | — | `plugins/jeecgboot/sql_inject_query_user.py` |
+| L2 | JeecgBoot queryUserByDepId SQL注入 | CVE-2022-22880 | high | 是 | — | `plugins/jeecgboot/sql_inject_query_user.py` |
 | L2 | Nacos 控制台默认口令（RuoYi-Cloud） | N/A | high | 是 | — | `plugins/ruoyi/cloud_nacos_default_password.py` |
 | L2 | 重置密码页数据权限绕过 | CVE-2025-46174 | high | 是 | — | `plugins/ruoyi/cve_2025_46174_resetpwd_scope.py` |
 | L2 | 后台默认口令（admin/admin123） | N/A | high | 是 | — | `plugins/ruoyi/default_password.py` |
@@ -49,7 +49,7 @@
 | L2 | RuoYi-Plus 定时任务未授权 | N/A | high | 是 | — | `plugins/ruoyi/plus_job_unauth.py` |
 | L2 | RuoYi-Cloud Nacos 配置泄露 | CVE-2021-29441 | high | 是 | — | `plugins/ruoyi/ruoyi_cloud_nacos.py` |
 | L2 | RuoYi 代码生成模块 SSTI | N/A | high | 是 | — | `plugins/ruoyi/ruoyi_gen_rce.py` |
-| L2 | 时间盲注（dept） | CNVD-2021-01931 | high | 是 | — | `plugins/ruoyi/sql_blind_time.py` |
+| L2 | 时间盲注（dept） | N/A | high | 是 | — | `plugins/ruoyi/sql_blind_time.py` |
 | L2 | Spring Boot Actuator env 配置覆盖 RCE | N/A | high | 是 | — | `plugins/spring/actuator_env_rce.py` |
 | L2 | Spring Boot Actuator 未授权访问 | N/A | medium | 是 | — | `plugins/spring/actuator_unauth.py` |
 | L2 | CVE-2022-22963 Spring Cloud Function 远程代码执行 | CVE-2022-22963 | high | 是 | — | `plugins/spring/cloud_function_rce.py` |
@@ -69,7 +69,7 @@
 | L3 | 定时任务调用目标未校验 | N/A | high | 是 | — | `plugins/ruoyi/job_invoke_target.py` |
 | L3 | 定时任务 RCE（未授权访问） | N/A | high | 是 | — | `plugins/ruoyi/job_rce.py` |
 | L3 | Nacos 未授权访问 | CVE-2021-29441 | medium | 是 | — | `plugins/ruoyi/nacos_unauth.py` |
-| L3 | POST型报错注入（dept） | CNVD-2021-01931 | high | 是 | — | `plugins/ruoyi/sql_inject_dept.py` |
-| L3 | POST型报错注入（role） | CNVD-2021-01931 | high | 是 | — | `plugins/ruoyi/sql_inject_role.py` |
+| L3 | POST型报错注入（dept） | N/A | high | 是 | — | `plugins/ruoyi/sql_inject_dept.py` |
+| L3 | POST型报错注入（role） | N/A | high | 是 | — | `plugins/ruoyi/sql_inject_role.py` |
 | L3 | Thymeleaf/SpEL 模板注入 | CVE-2023-38286 | high | 是 | — | `plugins/ruoyi/thymeleaf_ssti.py` |
 | L3 | 未授权访问（批量） | N/A | medium | 是 | — | `plugins/ruoyi/unauth_batch.py` |

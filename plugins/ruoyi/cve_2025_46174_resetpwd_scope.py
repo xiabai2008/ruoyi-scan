@@ -81,6 +81,8 @@ class Cve202546174ResetPwdScopePlugin(PluginBase):
 
     name = "重置密码页数据权限绕过"
     cve = "CVE-2025-46174"
+    cve_published = "2025-11-26"
+    source = "NVD"
     severity = "high"
     category = "vuln"
     description = "RuoYi <=4.8.0 的 GET /system/user/resetPwd/{userId} 缺少数据权限校验，普通用户可越权读取任意用户信息"

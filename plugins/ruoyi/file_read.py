@@ -15,6 +15,7 @@ logger = get_logger(__name__)
 class FileReadPlugin(PluginBase):
     name = "任意文件读取"
     cve = "CNVD-2021-01931"
+    source = "CNVD"
     severity = "high"
     category = "vuln"
     description = "通过 /common/download/resource 的 resource 参数目录穿越读取 /etc/passwd"

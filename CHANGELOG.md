@@ -6,6 +6,25 @@
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-06
+
+### Added
+- **P0 漏洞库时效维护链路**：离线 CVE 库补齐 2025–2026 高价值条目（RuoYi 4.8.3、JeecgBoot 3.9.x、
+  Nacos 3.x、Thymeleaf），条目新增 `published` / `source` 字段；离线库从 42 条 / 30 组件扩到
+  **58 条 / 35 组件条目**，并保证插件引用的 15 个 CVE/CNVD 编号 100% 可离线查询。
+- 插件契约新增 `cve_published` / `source` / `last_verified` 维护元数据；新增
+  `scripts/check_plugin_freshness.py` 并纳入 CI：校验 CVE 编号是否可离线查询、公布日期与编号年份、
+  版本区间格式、插件复核时效（git 提交 >365 天失败、>180 天告警）、离线库是否超过 120 天未更新。
+- 新增 `docs/plugin-maintenance.md`：月度情报同步、数据可信口径、发布与验证流程。
+
+### Fixed
+- **插件 CVE 误标**：JeecgBoot `queryUserByDepId` SQL 注入由 `CVE-2022-44153`（实为 Rapid SCADA XSS）
+  修正为 `CVE-2022-22880`；字典/报表未授权插件移除错误的 `CVE-2023-1454`（该编号属 jmreport SQL 注入）；
+  RuoYi dataScope SQL 注入插件移除误用的 `CNVD-2021-01931`（该编号实为任意文件下载）。
+- 离线库生成器改为同时读取插件元数据，避免「报告有编号、离线查不到」；`QVD-2026-59388`
+  （Nacos 3.x 鉴权绕过，暂无 CVE）与 `XVE-2026-53002` 建立检索别名。
+- CI lint job 改为全历史 checkout，插件时效门禁不再被浅克隆掩盖。
+
 ## [2.1.1] - 2026-12-06
 
 ### Fixed

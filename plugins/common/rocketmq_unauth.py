@@ -13,6 +13,8 @@ class RocketmqUnauthPlugin(PluginBase):
 
     name = "RocketMQ Dashboard 未授权"
     cve = "CVE-2023-33246"
+    cve_published = "2023-05-24"
+    source = "NVD"
     severity = "medium"
     category = "vuln"
     description = "RocketMQ Dashboard 控制台未授权访问（可查看/操作集群）"

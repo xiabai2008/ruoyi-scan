@@ -91,6 +91,8 @@ class Cve202570986SelectDeptTreePlugin(PluginBase):
 
     name = "部门树越权访问"
     cve = "CVE-2025-70986"
+    cve_published = "2026-01-23"
+    source = "NVD"
     severity = "medium"
     category = "vuln"
     description = "RuoYi <=4.8.0 的部门树接口无权限注解，普通用户可越权查看组织架构"

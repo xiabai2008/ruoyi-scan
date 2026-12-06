@@ -37,7 +37,8 @@ def _is_dict_list_json(resp):
 
 class JeecgDictUnauthPlugin(PluginBase):
     name = "JeecgBoot 字典越权"
-    cve = "CVE-2023-1454"
+    # 未授权访问类无公开 CVE；CVE-2023-1454 实为 jmreport/qurestSql SQL 注入，不能硬套
+    cve = "N/A"
     severity = "medium"
     category = "vuln"
     description = "JeecgBoot /sys/dict/list 未授权访问，泄露系统字典配置"

@@ -29,6 +29,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # 插件新鲜度门禁用 git 提交日期判断「插件多久没复核」；浅克隆会把所有文件
+          # 都算成 HEAD 日期，等于门禁失效，所以 lint job 取全历史。
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
@@ -116,6 +120,11 @@ jobs:
         # 两份依赖声明手工维护，漂移过（测试专用库 requests-mock 曾被列进
         # requirements.txt 的「核心必装」段）。安全工具用户对依赖清单格外敏感。
         run: python scripts/check_deps.py
+
+      - name: 插件新鲜度 / 离线 CVE 覆盖（P0 维护流程）
+        # 插件引用的 CVE/CNVD 必须能离线查到；离线库超过 120 天未更新或落后一年即失败。
+        # 「无 affected_versions」只告警（配置类漏洞全版本适用），不阻断 CI。
+        run: python scripts/check_plugin_freshness.py
 
   # ── 单元 + 回归：纯 mock，最快，必跑 ─────────────────────────────
   # G2：增加 Windows matrix——国内使用主力环境之一，防编码（GBK）/路径分隔符回归

@@ -28,7 +28,8 @@ CONTROL = "and if(1=2,sleep(3),0)"  # 同一请求形状，条件为假 → 不�
 
 class SqlBlindTimePlugin(PluginBase):
     name = "时间盲注（dept）"
-    cve = "CNVD-2021-01931"
+    # dataScope SQL 注入无公开 CVE/CNVD 编号；CNVD-2021-01931 实为任意文件下载，不能混用
+    cve = "N/A"
     severity = "high"
     category = "vuln"
     # 使用共享高权会话；未认证时引擎会降级

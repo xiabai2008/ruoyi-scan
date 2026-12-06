@@ -281,7 +281,9 @@ class TestPluginFieldsIntegrity:
         from plugins.ruoyi.sql_inject_dept import SqlInjectDeptPlugin
 
         plugin = SqlInjectDeptPlugin()
-        assert plugin.cve == "CNVD-2021-01931"
+        # dataScope SQL 注入没有公开 CVE/CNVD 编号；CNVD-2021-01931 实为任意文件下载，
+        # 不能再挂在 SQL 注入插件上（P0 数据修正）。
+        assert plugin.cve in ("", "N/A")
         assert plugin.cvss_vector != ""
         assert plugin.compliance != ""
         meta = plugin.meta()

@@ -238,6 +238,13 @@ class PluginBase(ABC):
     affected_versions = ""
     # E1：适用变体标识（空串=全变体适用；如 'ruoyi-app' / 'ruoyi-plus'）
     variant = ""
+    # P0 维护元数据（2026-12 起）：CVE 公布日期与数据来源，供离线 CVE 库校验和
+    # 「插件新鲜度」门禁使用。留空表示未登记，不伪造；source 取 NVD / GHSA / CNVD / 厂商公告。
+    cve_published = ""
+    source = ""
+    # 最近一次人工复核日期（YYYY-MM-DD）。留空时 scripts/check_plugin_freshness.py
+    # 以插件文件的最后一次 git 提交日期兜底，避免为了过门禁编造日期。
+    last_verified = ""
     # D12：CVSS 评分与合规映射
     cvss_vector = ""  # CVSS v3.1 向量字符串（如 'AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H'）
     compliance = ""  # 合规映射标签（如 '等保2.0:8.1.3;OWASP:A03:2021'）
@@ -384,4 +391,7 @@ class PluginBase(ABC):
             "compliance": parse_compliance(self.compliance),
             "affected_versions": self.affected_versions,
             "variant": self.variant,
+            "cve_published": self.cve_published,
+            "source": self.source,
+            "last_verified": self.last_verified,
         }

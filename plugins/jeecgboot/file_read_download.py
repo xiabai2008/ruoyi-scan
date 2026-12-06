@@ -12,6 +12,7 @@ from plugins.base import PluginBase
 class JeecgFileReadDownloadPlugin(PluginBase):
     name = "JeecgBoot 任意文件读取"
     cve = "CNVD-2022-39817"
+    source = "CNVD"
     severity = "high"
     category = "vuln"
     description = "JeecgBoot /common/download 接口 fileName 参数目录穿越读取任意文件"

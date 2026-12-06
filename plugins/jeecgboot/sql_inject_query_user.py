@@ -1,4 +1,4 @@
-# JeecgBoot SQL 注入（CVE-2022-44153 家族）：/sys/user/queryUserByDepId depId 参数报错注入
+# JeecgBoot SQL 注入（CVE-2022-22880）：/sys/user/queryUserByDepId depId 参数报错注入
 # 存在性验证：depId 注入单引号 + 报错函数，与基线请求差分比对，仅强报错特征命中才确认
 from common.models import STATUS_CONFIRMED, STATUS_SAFE, STATUS_UNKNOWN, ScanResult
 from core.http import join_url
@@ -10,7 +10,9 @@ from plugins.base import PluginBase
 
 class JeecgSqlInjectQueryUserPlugin(PluginBase):
     name = "JeecgBoot queryUserByDepId SQL注入"
-    cve = "CVE-2022-44153"
+    cve = "CVE-2022-22880"
+    cve_published = "2022-02-16"
+    source = "NVD"
     severity = "high"
     category = "vuln"
     description = "JeecgBoot /sys/user/queryUserByDepId 的 depId 参数存在报错型 SQL 注入"

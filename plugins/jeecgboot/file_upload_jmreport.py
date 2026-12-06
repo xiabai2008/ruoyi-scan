@@ -32,6 +32,7 @@ def _is_upload_success_json(resp):
 class JeecgFileUploadJmreportPlugin(PluginBase):
     name = "JeecgBoot jmreport 文件上传"
     cve = "CNVD-2021-27656"
+    source = "CNVD"
     severity = "high"
     category = "vuln"
     description = "JeecgBoot 报表模块 /jmreport/upload 存在未授权任意文件上传"

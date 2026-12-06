@@ -13,7 +13,8 @@ from plugins.base import PluginBase
 
 class SqlInjectRolePlugin(PluginBase):
     name = "POST型报错注入（role）"
-    cve = "CNVD-2021-01931"
+    # dataScope SQL 注入无公开 CVE/CNVD 编号；CNVD-2021-01931 实为任意文件下载，不能混用
+    cve = "N/A"
     severity = "high"
     category = "vuln"
     # 使用共享会话访问 /system/role/list；没有高权会话时只能得到登录墙响应，不能下 SAFE 结论

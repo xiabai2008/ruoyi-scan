@@ -12,6 +12,8 @@ from plugins.base import PluginBase
 class ThymeleafSstiPlugin(PluginBase):
     name = "Thymeleaf/SpEL 模板注入"
     cve = "CVE-2023-38286"
+    cve_published = "2023-07-14"
+    source = "NVD"
     severity = "high"
     category = "vuln"
     description = (

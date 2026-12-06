@@ -20,6 +20,8 @@ GW_MARKER = "spring-gateway-rce-confirmed"
 class SpringGatewayRcePlugin(PluginBase):
     name = "CVE-2022-22947 Spring Cloud Gateway 远程代码执行"
     cve = "CVE-2022-22947"
+    cve_published = "2022-03-03"
+    source = "NVD"
     severity = "high"
     # D12：CVSS v3.1 + 合规映射
     cvss_vector = "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"

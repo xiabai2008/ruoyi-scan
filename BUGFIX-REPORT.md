@@ -279,11 +279,46 @@
 | 端到端 | `60-e2e-newscan-filled.png`、`62-e2e-progress-*.png`、`63-e2e-done.png` |
 | 窗口边界 | `90-1024x720-*.png`、`90-800x600-*.png` |
 
-## 6. 备注
+## 6. GitHub 发布结果（v2.1.1）
+
+审计时发现：修复只存在于本地工作区，GitHub 上 `v2.1.0` Release 仍是带 bug 的旧产物。
+网络恢复后，已按仓库自带的发布流水线发布补丁版 **v2.1.1**：
+
+| 项 | 结果 |
+|---|---|
+| 提交 | `9a2c0cd fix(v2.1.1): 桌面端体验缺陷修复 15 项 + 发布位与说明`，已推送 `main` |
+| Tag | `v2.1.1`（annotated，已推送） |
+| GitHub Release | https://github.com/xiabai2008/ruoyi-scan/releases/tag/v2.1.1 （已标记为 latest） |
+| CI | `Ruoyi-Scan CI`、`Release`、`Desktop Release` 三个 workflow 全部 **success** |
+| 桌面资产 | `Ruoyi-Scan_v2.1.1_x64-setup.exe`（NSIS 安装包）、`ruoyi-scan-desktop.exe`（免安装单文件）、`ruoyi-scan.exe`（CLI）、`.sig`、`latest.json`、`version.json`、checksums、命令手册/使用指导/插件清单 |
+| 在线更新清单 | `latest.json` 的 `version=2.1.1`，Windows 平台 URL 指向 `v2.1.1/Ruoyi-Scan_v2.1.1_x64-setup.exe`，签名存在 |
+| PyPI | `ruoyi-scan` 最新版本 = **2.1.1**（wheel + sdist 已发布） |
+
+### 下载产物的最终验证（不是只看 CI 绿灯）
+
+从 GitHub Release 重新下载 `ruoyi-scan-desktop.exe`：
+
+- SHA256 `0e811e3c8dfa88439f68c1b367cd22da4fc84523006ae2d9e4a0298e4cd13fdc`
+  与 Release 内 `checksums-desktop.txt` **完全一致**；
+- 文件属性 FileVersion / ProductVersion = **2.1.1**；
+- 真实启动该下载版（CDP 接管）后左上角显示 **v2.1.1 · ONLINE**；
+- 在下载版里点击「目录扫描」→ 卡片高亮 `rgb(43,92,255)`、`aria-pressed=true`
+  → 用户从 GitHub 下载到的产物确认已包含修复（`95-github-release-v2.1.1-fixed.png`）。
+
+因此：
+
+- **新用户**访问 `releases/latest` 会直接拿到 v2.1.1 修复版；
+- **已安装 2.1.0 的用户**会因 `latest.json` 版本更高而收到应用内更新提示；
+- `v2.1.0` Release 作为历史版本保留（未覆盖其资产）；如需连历史下载页也替换，可再单独覆盖资产，
+  但常规做法是让 latest 指向修复版。
+
+## 7. 备注
 
 1. 审计开始时工作区里已存在上一轮对 BUG-1（浮层叠加）、命令面板空态文案、新建扫描高级参数沿用的
    未提交修复与测试；本次重新验证后保留，并在此基础上继续审计/修复其余问题。
-2. `desktop-e2e/` 为本次新增的审计脚本与截图目录，不属于桌面端运行时代码。
-3. 若要在本机重新完整打包 NSIS 安装包，需要可访问 GitHub 的 `tauri-apps/binary-releases`；
-   本次受网络限制使用 `--no-bundle`，未改动 `tauri.conf.json` 任何构建配置。
+2. `desktop-e2e/` 为本次新增的审计脚本与截图目录，保留在本地，不进入发布提交。
+3. 早先受 GitHub 不通影响，本地只做了 `--no-bundle` 构建；网络恢复后，v2.1.1 的
+   NSIS 安装包与在线更新清单已由仓库 CI（`Desktop Release` workflow）完整构建并上传，
+   未手工改动任何构建配置。
+
 
