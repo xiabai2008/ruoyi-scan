@@ -18,7 +18,7 @@ import { useApp } from "../state/AppCtx";
 import { playThemeTick } from "../state/personalize";
 import { getVisual, setVisual, subscribeVisual, type FontMode, type VisualPrefs } from "../state/visual";
 import { loadWidgetPrefs, saveWidgetPrefs, type WidgetPrefs } from "../state/widgets";
-import { api, fetchMetrics, setApiBase, type MetricsSnapshot } from "../services/backend";
+import { api, DEFAULT_API_BASE, fetchMetrics, setApiBase, type MetricsSnapshot } from "../services/backend";
 import { checkForUpdate, installPendingUpdate, isTauriRuntime, type UpdateInfo } from "../services/updater";
 import { toast } from "../state/toast";
 import oflText from "../assets/fonts/OFL.txt?raw";
@@ -150,6 +150,7 @@ export function Settings() {
     if (!tauriRuntime || updateBusy) return;
     setUpdateBusy(true);
     setUpdateErr("");
+    setUpdateProgress(null);
     setUpdateMsg(auto ? "正在后台检查更新…" : "正在检查更新…");
     try {
       const found = await checkForUpdate();
@@ -157,9 +158,14 @@ export function Settings() {
       setUpdateMsg(found ? "发现新版本 v" + found.version : "当前已是最新版本");
     } catch (err) {
       setUpdateInfo(null);
-      setUpdateMsg("");
-      // 后台自动检查失败不打扰用户；手动检查才显示错误
-      if (!auto) setUpdateErr(err instanceof Error ? err.message : String(err));
+      setUpdateProgress(null);
+      if (auto) {
+        // 后台检查失败也要留痕：否则和「已是最新版本」一样安静，用户会被误导
+        setUpdateMsg("自动检查更新失败（网络不可用？），可手动重试");
+      } else {
+        setUpdateMsg("");
+        setUpdateErr(err instanceof Error ? err.message : String(err));
+      }
     } finally {
       setUpdateBusy(false);
     }
@@ -180,6 +186,7 @@ export function Settings() {
     } catch (err) {
       setUpdateErr(err instanceof Error ? err.message : String(err));
       setUpdateMsg("");
+      setUpdateProgress(null);
     } finally {
       setUpdateBusy(false);
     }
@@ -195,10 +202,36 @@ export function Settings() {
 
   const applyBase = async () => {
     const v = baseInput.trim().replace(/\/+$/, "");
-    if (!v) return;
+    if (!v) {
+      toast("后端地址不能为空", "请填写 http://host:port");
+      return;
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(v);
+    } catch {
+      toast("地址格式无效", "需以 http:// 或 https:// 开头");
+      return;
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      toast("地址格式无效", "仅支持 http / https");
+      return;
+    }
+    const normalized = parsed.toString().replace(/\/+$/, "");
+    setBaseInput(normalized);
+    setApiBase(normalized);
+    const ok = await refreshHealth();
+    // 只有探测成功才说「已保存并连接」：旧实现无条件弹成功，
+    // 填错地址后全站离线还告诉用户保存成功。
+    toast(ok ? "后端地址已保存" : "地址已保存，但连接失败", ok ? normalized : "请确认引擎已启动或地址可达");
+  };
+
+  const resetBase = async () => {
+    const v = DEFAULT_API_BASE;
+    setBaseInput(v);
     setApiBase(v);
-    await refreshHealth();
-    toast("后端地址已保存", v);
+    const ok = await refreshHealth();
+    toast(ok ? "已恢复默认地址" : "已恢复默认地址，但连接失败", ok ? v : "请确认引擎已启动");
   };
 
   const probeFingerprint = async () => {
@@ -268,6 +301,7 @@ export function Settings() {
             return;
           }
           saveCustomTheme(out);
+          setDraft(draftFromTheme(out));
           setTheme("custom");
           playThemeTick();
           setCustomHint("主题已导入并启用");
@@ -321,10 +355,24 @@ export function Settings() {
                     <span>描边波普（日间）或墨色霓虹（夜间）</span>
                   </div>
                   <div className="seg" role="group" aria-label="界面主题">
-                    <button type="button" aria-pressed={!dark} onClick={() => pickTheme("bluewhite")}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (theme === "bluewhite") return;
+                        pickTheme("bluewhite");
+                      }}
+                      aria-pressed={theme === "bluewhite"}
+                    >
                       日间
                     </button>
-                    <button type="button" aria-pressed={dark} onClick={() => pickTheme("darkneon")}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (theme === "darkneon") return;
+                        pickTheme("darkneon");
+                      }}
+                      aria-pressed={theme === "darkneon"}
+                    >
                       夜间
                     </button>
                   </div>
@@ -672,7 +720,7 @@ export function Settings() {
                     <button type="button" className="btn btn-sm" onClick={() => void applyBase()}>
                       保存并连接
                     </button>
-                    <button type="button" className="btn btn-sm" onClick={() => setBaseInput("http://127.0.0.1:8123")}>
+                    <button type="button" className="btn btn-sm" onClick={() => void resetBase()}>
                       恢复默认
                     </button>
                   </div>

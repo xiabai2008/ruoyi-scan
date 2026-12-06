@@ -74,11 +74,22 @@ export function VulnDb() {
     [plugins],
   );
 
-  const categories = useMemo(() => {
+  // 分类胶囊的计数按「其余筛选条件下还剩多少」重算（分面计数）：
+  // 只看全量插件会让「高危」下显示「漏洞利用 54」，点进去却只有 32 行。
+  const facets = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const base = plugins.filter((p) => {
+      if (sev !== "all" && p.severity !== sev) return false;
+      if (!q) return true;
+      return [p.name, p.description, p.cve, p.vuln_type, p.category, p.affected_versions]
+        .some((f) => (f || "").toLowerCase().includes(q));
+    });
     const tally = new Map<string, number>();
-    for (const p of plugins) tally.set(p.category, (tally.get(p.category) || 0) + 1);
-    return [...tally.entries()].sort((a, b) => b[1] - a[1]);
-  }, [plugins]);
+    for (const p of base) tally.set(p.category, (tally.get(p.category) || 0) + 1);
+    return { all: base.length, cats: [...tally.entries()].sort((a, b) => b[1] - a[1]) };
+  }, [plugins, query, sev]);
+
+  const filtersActive = query.trim() !== "" || cat !== "all" || sev !== "all";
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -146,15 +157,29 @@ export function VulnDb() {
         <div className="pn-b">
           <div className="chips">
             <button type="button" className="chip" aria-pressed={cat === "all"} onClick={() => setCat("all")}>
-              全部<small>{counts.all}</small>
+              全部<small>{facets.all}</small>
             </button>
-            {categories.map(([key, n]) => (
+            {facets.cats.map(([key, n]) => (
               <button key={key} type="button" className="chip" aria-pressed={cat === key} onClick={() => setCat(key)}>
                 {CATEGORY_LABEL[key] || key}
                 <small>{n}</small>
               </button>
             ))}
             <span className="grow" />
+            {filtersActive ? (
+              <button
+                type="button"
+                className="tbtn"
+                onClick={() => {
+                  setQuery("");
+                  setCat("all");
+                  setSev("all");
+                }}
+                title="清空关键词、分类与严重度筛选"
+              >
+                清除筛选
+              </button>
+            ) : null}
             <div className="seg" role="group" aria-label="严重度">
               {SEV_FILTERS.map((f) => (
                 <button key={f.key} type="button" aria-pressed={sev === f.key} onClick={() => setSev(f.key)}>

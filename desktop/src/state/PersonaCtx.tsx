@@ -99,7 +99,10 @@ export function PersonaProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetOperator = useCallback(() => {
-    const def = defaultOperator();
+    const cur = operatorRef.current;
+    // 「重置操作员」只重置头像 / 代号 / 口头禅；播报与音效是独立的媒体偏好，
+    // 不能顺手静默改回默认（用户关掉音效后点重置，不该被重新打开）。
+    const def = { ...defaultOperator(), speak: cur.speak, sound: cur.sound };
     const c = { ...def, avatar: assetFor(OPERATORS[0].file) };
     setOperatorState(c);
     saveConfig(c);

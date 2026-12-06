@@ -214,7 +214,8 @@ export function CmdButton({ onClick }: { onClick: () => void }) {
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <span className="toggle">
-      <button type="button" role="switch" aria-pressed={on} aria-label={label} onClick={() => onChange(!on)} />
+      {/* role=switch 用 aria-checked 表达开/关；aria-pressed 在 switch 上会被读屏忽略 */}
+      <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />
     </span>
   );
 }
@@ -272,7 +273,9 @@ export function useFocusTrap(onClose: () => void) {
     document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("keydown", onKey, true);
-      prev?.focus();
+      // 归一焦点前确认节点还挂在文档上：浮层里触发的元素可能已随浮层卸载，
+      // 对游离节点调 focus() 会把焦点丢回 body。
+      if (prev?.isConnected) prev.focus();
     };
   }, [box]);
 

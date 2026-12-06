@@ -30,12 +30,14 @@ export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-export async function checkForUpdate(): Promise<UpdateInfo | null> {
+export async function checkForUpdate(timeoutMs = 12_000): Promise<UpdateInfo | null> {
   if (!isTauriRuntime()) {
     throw new Error("当前不是桌面端运行环境，无法检查桌面更新");
   }
   const mod = await import("@tauri-apps/plugin-updater");
-  const update = await mod.check();
+  // 必须显式传超时：插件默认无超时，GitHub 不可达时会一直「检查中…」，
+  // 按钮全程 disabled，用户既等不到失败也点不了重试。
+  const update = await mod.check({ timeout: timeoutMs });
   if (!update) {
     pending = null;
     return null;

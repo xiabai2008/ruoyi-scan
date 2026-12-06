@@ -205,4 +205,24 @@ describe("NewScanDialog", () => {
     expect(screen.getByTestId("ns-auth")).toHaveValue("");
     expect(screen.getByTestId("preset-reason")).toHaveTextContent("--auth-login");
   });
+
+  it("BUG-7 回归：重开弹窗时高级参数复位，不沿用上次的代理/端口/线程", () => {
+    // 旧实现只重置 target/mode/picked，代理、端口、线程等折叠在「引擎参数」里的字段
+    // 会静默沿用上一次的值：上一次填的代理会让下一次扫描悄悄走代理。
+    const { rerender } = render(<NewScanDialog />);
+    fireEvent.change(screen.getByLabelText("代理（可选）"), {
+      target: { value: "http://127.0.0.1:7890" },
+    });
+    fireEvent.change(screen.getByLabelText("自定义端口"), { target: { value: "8080" } });
+    fireEvent.change(screen.getByLabelText("线程（1-50）"), { target: { value: "33" } });
+
+    mocks.app.current = state({ dialogOpen: false });
+    rerender(<NewScanDialog />);
+    mocks.app.current = state({ dialogOpen: true });
+    rerender(<NewScanDialog />);
+
+    expect((screen.getByLabelText("代理（可选）") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("自定义端口") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("线程（1-50）") as HTMLInputElement).value).toBe("8");
+  });
 });

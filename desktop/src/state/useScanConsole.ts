@@ -26,6 +26,8 @@ interface ConsoleState {
   results: ScanResultItem[];
   wsState: WsState;
   taskDone: boolean;
+  /** 任务耗时（秒）：WS complete 事件先于任务列表轮询到达时用它，避免完成瞬间显示 00:00:00 */
+  duration: number;
   error: string;
   connectedAt: number;
 }
@@ -39,7 +41,8 @@ const empty: ConsoleState = {
   lines: [], status: "pending", fingerprint: "", waf: "",
   progress: { done: 0, total: 0, percent: 0 },
   tally: { CONFIRMED: 0, SAFE: 0, UNKNOWN: 0 },
-  resultCount: 0, results: [], wsState: "connecting", taskDone: false, error: "", connectedAt: 0,
+  resultCount: 0, results: [], wsState: "connecting", taskDone: false,
+  duration: 0, error: "", connectedAt: 0,
 };
 
 /** WS result 事件的 data 就是 ScanResult.to_dict()：只挑 UI 需要的字段，类型不明的值不硬塞 */
@@ -138,6 +141,7 @@ export function useScanConsole(task: ScanTask | null, key: string) {
       wsState: "connecting",
       // 选中时已是终态：直接走 REST 兜底，WS 不可用也能拿到结果明细
       taskDone: isTerminalStatus(snapshot.status),
+      duration: Number(snapshot.duration) || 0,
     }));
     push("info", `task ${snapshot.task_id} · ${snapshot.mode} mode · target ${snapshot.target}`);
 
@@ -149,7 +153,7 @@ export function useScanConsole(task: ScanTask | null, key: string) {
           push("info", `status: ${s}`, e.timestamp);
           setSt((prev) => ({ ...prev, status: s as TaskStatus }));
           if (s === "done" || s === "failed" || s === "cancelled" || s === "interrupted") {
-            setSt((prev) => ({ ...prev, taskDone: true }));
+            setSt((prev) => ({ ...prev, taskDone: true, duration: Number(d.duration) || prev.duration }));
           }
           break;
         }
@@ -274,7 +278,9 @@ export function useScanConsole(task: ScanTask | null, key: string) {
         }
         case "complete":
           push("meiyi", `complete: ${d.result_count} findings · ${d.confirmed_count} confirmed · duration ${(Number(d.duration) || 0).toFixed(1)}s`, e.timestamp);
-          setSt((prev) => ({ ...prev, taskDone: true }));
+          // complete 带权威 duration：任务列表轮询有 2.5s 延迟，旧实现只认列表里的
+          // duration=0，导致刚完成的瞬间「已用时」跳成 00:00:00。
+          setSt((prev) => ({ ...prev, taskDone: true, duration: Number(d.duration) || prev.duration }));
           // 历史回放的 complete 不是「刚跑完」，不弹完成提示
           if (liveRef.current) {
             void import("./personaHooks").then((m) =>

@@ -28,7 +28,7 @@ function sanitizeWidgetPrefs(raw: unknown): WidgetPrefs {
 
 /** 主体直接铺满 Tauri 窗口：墨色书脊侧栏 + 可滚动的页面区 + 浮层 */
 function Shell() {
-  const { theme, setTheme, customRev, view, setView, dialogOpen, openDialog, online, tasks, setCmdOpen } = useApp();
+  const { theme, setTheme, customRev, view, setView, dialogOpen, openDialog, online, tasks, setCmdOpen, cmdOpen } = useApp();
   useVisualBoot();
   // customRev 参与依赖：theme 已是 "custom" 时再改调色板，theme 值没变
   // （React 会 bail out），只有计数变化能让这里重新 applyTheme。
@@ -52,14 +52,22 @@ function Shell() {
   // Esc 与 Ctrl Enter 交给浮层自己（焦点陷阱 / 弹窗容器），避免两处重复处理。
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // 弹窗打开时全局快捷键整体让位：命令面板叠在弹窗上会抢焦点，Alt 1–7 会在弹窗下面换页
+      // 新建扫描弹窗优先：它打开时其余全局快捷键整体让位
       if (dialogOpen) return;
-      if (e.ctrlKey || e.metaKey) {
-        const k = e.key.toLowerCase();
-        if (k === "k") {
-          e.preventDefault();
-          setCmdOpen((open) => !open);
-        } else if (k === "n") {
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      // Ctrl K 负责开关命令面板：面板已开时再按一次应当收起（toggle），
+      // 不能和「浮层打开时其余快捷键让位」混在一起，否则面板只能用 Esc 关。
+      if (mod && k === "k") {
+        e.preventDefault();
+        setCmdOpen((open) => !open);
+        return;
+      }
+      // 命令面板打开时其余快捷键让位：Alt 1–7 会在面板底下换页，
+      // Ctrl+N 又会在面板上再叠一个弹窗。
+      if (cmdOpen) return;
+      if (mod) {
+        if (k === "n") {
           e.preventDefault();
           openDialog();
         }
@@ -72,7 +80,7 @@ function Shell() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setCmdOpen, openDialog, dialogOpen, setView]);
+  }, [setCmdOpen, openDialog, dialogOpen, cmdOpen, setView]);
 
   // Widgets 偏好做成 state：Settings 里开关 → 立即驱动 WidgetsLayer 重渲染
   const [widgetPrefs, setWidgetPrefs] = useState<WidgetPrefs>(() => loadWidgetPrefs());
@@ -144,18 +152,31 @@ function Shell() {
       <WidgetsLayer prefs={widgetPrefs} />
 
       {updateAvailable ? (
-        <button
-          type="button"
-          className="upd"
-          onClick={() => { setUpdateAvailable(null); setView("settings"); }}
-          title="打开设置页安装更新"
-        >
+        <div className="upd" role="status" aria-live="polite">
           <Icon n="download" s={18} />
-          <span>
+          <span className="upd-tx">
             <b>发现新版本 v{updateAvailable.version}</b>
-            <small>点击到设置页安装</small>
+            <small>到设置页安装，或关闭本次提示</small>
           </span>
-        </button>
+          <span className="upd-acts">
+            <button
+              type="button"
+              className="upd-go"
+              onClick={() => { setUpdateAvailable(null); setView("settings"); }}
+            >
+              去安装
+            </button>
+            <button
+              type="button"
+              className="upd-x"
+              aria-label="关闭更新提示"
+              title="关闭"
+              onClick={() => setUpdateAvailable(null)}
+            >
+              <Icon n="x" s={14} />
+            </button>
+          </span>
+        </div>
       ) : null}
     </>
   );

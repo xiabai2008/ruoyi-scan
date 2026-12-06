@@ -54,12 +54,24 @@ export function NewScanDialog() {
     setShowPlugins(false);
     setMode(dialogPreset?.mode ?? "u");
     setPicked(new Set(dialogPreset?.plugins ?? []));
+    // 高级参数必须回到默认值。只重置 mode 是不够的：上次填的代理 / 端口 / 线程 /
+    // 限速 / 免去重都折叠在「引擎参数」里，用户看不见却被下一次扫描静默沿用
+    // （与 P2-23 同一类问题；静默走代理、静默改并发比记错模式更危险）。
+    setCms("");
+    setThreads(8);
+    setRate(0);
+    setTimeoutV(dialogPreset?.timeout ?? 10);
+    setPassLevel("top100");
+    setBypassWaf(dialogPreset?.bypassWaf ?? "auto");
+    setPortscan(false);
+    setPorts("");
+    setProxy("");
+    setNoDedup(false);
+    setFormats(new Set(["json", "html", "csv"]));
     // 「带条件重扫」的预填：能安全预填的直接填，需要凭据的只展开区块并提示
     setAuthLogin("");
     setSurfaceAccount("");
     setTimeBudget(dialogPreset?.timeBudget ?? 0);
-    if (dialogPreset?.timeout) setTimeoutV(dialogPreset.timeout);
-    if (dialogPreset?.bypassWaf) setBypassWaf(dialogPreset.bypassWaf);
     setShowAuth(Boolean(dialogPreset?.needAuthLogin || dialogPreset?.needSurfaceAccount || dialogPreset?.timeBudget));
   }, [dialogOpen, dialogPreset]);
 

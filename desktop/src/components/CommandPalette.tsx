@@ -144,12 +144,18 @@ export function CommandPalette() {
               autoComplete="off"
               spellCheck={false}
               aria-label="命令"
+              role="combobox"
+              aria-expanded
+              aria-controls="cmd-list"
+              aria-autocomplete="list"
+              aria-activedescendant={filtered.length ? "cmd-opt-" + i : undefined}
             />
             <ul role="listbox" id="cmd-list">
               {filtered.length ? (
                 filtered.map((it, idx) => (
                   <li
                     key={it.t + "|" + it.s}
+                    id={"cmd-opt-" + idx}
                     role="option"
                     aria-selected={idx === i}
                     onMouseEnter={() => setI(idx)}
@@ -161,7 +167,7 @@ export function CommandPalette() {
                   </li>
                 ))
               ) : (
-                <li className="none">没有匹配的命令</li>
+                <li className="none">没有匹配的结果</li>
               )}
             </ul>
           </div>

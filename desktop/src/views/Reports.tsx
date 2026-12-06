@@ -27,6 +27,9 @@ interface ExportRec {
   path: string;
 }
 
+/** 本次会话的导出记录：组件随换页卸载（App 用 key={view} 重挂），放模块级才能兑现「最近导出」。 */
+let sessionExports: ExportRec[] = [];
+
 export function Reports() {
   const { tasks, online, setCmdOpen } = useApp();
   const [rows, setRows] = useState<ReportRow[]>([]);
@@ -35,8 +38,12 @@ export function Reports() {
   const [busy, setBusy] = useState("");
   const [actionErr, setActionErr] = useState("");
   const [preview, setPreview] = useState<ScanTask | null>(null);
-  const [exports, setExports] = useState<ExportRec[]>([]);
+  const [exports, setExports] = useState<ExportRec[]>(() => sessionExports);
   const [batchOpen, setBatchOpen] = useState(false);
+
+  useEffect(() => {
+    sessionExports = exports;
+  }, [exports]);
 
   // 终态任务 → 逐个查询可用报告格式。依赖用 id+状态串：任务轮询每 2.5s 换一批新对象，
   // 引用比较会每次都重拉一遍全部 reportMeta。
@@ -74,6 +81,23 @@ export function Reports() {
   const { items, loading } = useTaskFindings(current?.task.task_id ?? null, online);
   const findings = useMemo(() => sortFindings(items), [items]);
 
+  // 当前任务实际可导出的格式；任务没有报告文件时（历史任务/已取消）允许按所选格式走「重建」路径
+  const currentFormats = current?.formats ?? [];
+  const currentTaskId = current?.task.task_id ?? "";
+  const availablePicked = currentFormats.length > 0 ? currentFormats.filter((f) => fmts.has(f)) : [...fmts];
+  const canDownload = !!current && online && busy === "" && availablePicked.length > 0;
+
+  // 切换任务时把已选格式收敛到该任务真实拥有的格式：
+  // 旧逻辑保持默认 html，遇到只有 json/csv 的任务时按钮可点但点了没有任何反应。
+  useEffect(() => {
+    if (!current || current.formats.length === 0) return;
+    setFmts((prev) => {
+      const kept = [...prev].filter((f) => current.formats.includes(f));
+      return new Set(kept.length > 0 ? kept : [current.formats[0]]);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTaskId]);
+
   const toggleFmt = (f: string) => {
     const next = new Set(fmts);
     if (next.has(f)) {
@@ -91,7 +115,8 @@ export function Reports() {
     try {
       for (const fmt of list) {
         const path = await saveReport(task.task_id, fmt);
-        if (!path) continue; // 用户取消保存
+        // 用户取消保存 = 放弃整批：旧实现 continue，会接着为下一个格式再弹保存框
+        if (!path) break;
         setExports((prev) => [
           { id: task.task_id, target: task.target, fmt, at: fmtDateTime(Date.now() / 1000), path },
           ...prev,
@@ -165,7 +190,9 @@ export function Reports() {
         title={<>报告<mark>中心</mark></>}
         sub={
           online
-            ? rows.length + " 个任务有报告 · 命中项带证据与复现命令 · 引擎生成，本机保存"
+            ? (rows.length - stale.length) + " 个任务有可下载报告" +
+              (stale.length > 0 ? " · " + stale.length + " 个可按结果明细重建" : "") +
+              " · 命中项带证据与复现命令 · 引擎生成，本机保存"
             : "引擎离线 —— 无法加载报告"
         }
       >
@@ -205,7 +232,11 @@ export function Reports() {
                     {rows.map((r) => (
                       <option key={r.task.task_id} value={r.task.task_id}>
                         #{r.task.task_id.slice(0, 8)} · {shortTarget(r.task.target)} · {modeName(r.task.mode)}
-                        {r.formats.length === 0 ? "（历史报告已失效，可重建）" : ""}
+                        {r.formats.length === 0
+                          ? r.task.status === "done"
+                            ? "（历史报告已失效，可重建）"
+                            : "（无报告文件，可重建）"
+                          : ""}
                       </option>
                     ))}
                   </select>
@@ -213,22 +244,31 @@ export function Reports() {
                 <div className="field mt">
                   <span className="lb">格式（可多选）</span>
                   <div className="fmt">
-                    {FMT_ALL.map((f) => (
-                      <button key={f} type="button" aria-pressed={fmts.has(f)} onClick={() => toggleFmt(f)}>
-                        {f}
-                      </button>
-                    ))}
+                    {FMT_ALL.map((f) => {
+                      const missing = currentFormats.length > 0 && !currentFormats.includes(f);
+                      return (
+                        <button
+                          key={f}
+                          type="button"
+                          aria-pressed={fmts.has(f)}
+                          disabled={missing}
+                          title={missing ? "该任务没有 " + f + " 报告文件，可先「重建报告」" : undefined}
+                          onClick={() => toggleFmt(f)}
+                        >
+                          {f}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
                 <div className="inline wrap mt">
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={!current || !online || busy !== "" || (current.formats.length > 0 && fmts.size === 0)}
+                    disabled={!canDownload}
                     onClick={() => {
-                      if (!current) return;
-                      const avail = current.formats.filter((f) => fmts.has(f));
-                      void download(current.task, current.formats.length > 0 ? avail : [...fmts]);
+                      if (!current || !canDownload) return;
+                      void download(current.task, availablePicked);
                     }}
                   >
                     <Icon n="download" s={16} />
@@ -362,7 +402,7 @@ export function Reports() {
           width={720}
         >
           <p className="hint">
-            以下任务的报告文件已失效（旧版本所有任务共用同一个 report.*，新版本按归属校验拒绝认领）。
+            以下任务没有可用报告文件（旧版本所有任务共用同一个 report.*，或任务在生成报告前被取消 / 中断）。
             重建会用库里持久化的结果明细重新生成 <code>{"{task_id}_report.*"}</code>，每个任务写 3 个文件（html / json / csv）。
           </p>
           <dl className="kv cols">

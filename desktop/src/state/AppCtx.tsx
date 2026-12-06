@@ -44,7 +44,8 @@ interface AppCtx {
   apiBase: string;
   engine: EngineInfo | null;
   lastError: string;
-  refreshHealth: () => Promise<void>;
+  /** 重新拉取 health + version；返回这次探测是否连上（设置页保存地址后据此提示） */
+  refreshHealth: () => Promise<boolean>;
 
   /* 任务 */
   tasks: ScanTask[];
@@ -115,19 +116,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // 健康检查序号：4s 轮询可能重叠，过期响应直接丢弃，避免乱序结果互相覆盖
   const healthSeq = useRef(0);
 
-  const refreshHealth = useCallback(async () => {
+  const refreshHealth = useCallback(async (): Promise<boolean> => {
     const seq = ++healthSeq.current;
     try {
       // health 与 version 一起取，避免 health 成功而 version 失败时 online 状态自相矛盾
       const [h, v] = await Promise.all([api.health(), api.version()]);
-      if (seq !== healthSeq.current) return;
+      if (seq !== healthSeq.current) return false;
       setOnline(h.status === "ok");
       setEngine(v);
       setLastError("");
+      return h.status === "ok";
     } catch (e) {
-      if (seq !== healthSeq.current) return;
+      if (seq !== healthSeq.current) return false;
       setOnline(false);
       setLastError(e instanceof Error ? e.message : String(e));
+      return false;
     }
   }, []);
 

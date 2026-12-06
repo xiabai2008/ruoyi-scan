@@ -65,7 +65,10 @@ export function LiveScan() {
     () => visibleTasks.find((t) => t.task_id === selectedTaskId) ?? visibleTasks[0] ?? null,
     [visibleTasks, selectedTaskId],
   );
-  const console = useScanConsole(active, active?.task_id ?? "none");
+  // 断线重连用的连接代次：自增后 useScanConsole 以新 key 重建 WebSocket。
+  // 自动退避最多 6 次就放弃，旧实现放弃后界面只显示「ws 已断开」，没有任何恢复入口。
+  const [wsRetry, setWsRetry] = useState(0);
+  const console = useScanConsole(active, (active?.task_id ?? "none") + ":" + wsRetry);
   const boxRef = useRef<HTMLDivElement>(null);
   const [actionError, setActionError] = useState("");
   const [detail, setDetail] = useState<ScanResultItem | null>(null);
@@ -101,7 +104,11 @@ export function LiveScan() {
     liveStatus === "done" || liveStatus === "failed" || liveStatus === "cancelled" || liveStatus === "interrupted";
   const elapsed = active
     ? terminal
-      ? fmtDuration(active.duration)
+      ? fmtDuration(
+          // WS 可能先送 status:done、后送 complete(duration)：拿到权威 duration 前先用
+          // 「现在 - started_at」过渡，绝不能显示 00:00:00。
+          console.duration || active.duration || Math.max(0, (Date.now() - active.started_at * 1000) / 1000),
+        )
       : fmtDuration((now - active.started_at * 1000) / 1000)
     : "00:00:00";
 
@@ -292,6 +299,16 @@ export function LiveScan() {
                   <span className="ws" data-s={console.wsState === "open" ? "open" : "closed"}>
                     {console.wsState === "open" ? "ws 已连接" : console.wsState === "connecting" ? "ws 连接中" : "ws 已断开"}
                   </span>
+                  {running && console.wsState === "closed" ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setWsRetry((n) => n + 1)}
+                      title="实时流已断开（自动重试可能已用尽），点此重新连接并补播事件"
+                    >
+                      重连
+                    </button>
+                  ) : null}
                 </div>
                 <div className="term-b" ref={boxRef}>
                   {console.lines.map((l) => (

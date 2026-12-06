@@ -69,7 +69,8 @@ describe("CommandPalette", () => {
     expect(screen.queryByText("前往 总览")).not.toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: "不存在的东西" } });
-    expect(screen.getByText("没有匹配的命令")).toBeInTheDocument();
+    // 面板同时搜页面 / 任务 / 插件，空态文案不应只说「命令」
+    expect(screen.getByText("没有匹配的结果")).toBeInTheDocument();
   });
 
   it("方向键移动选中项，Enter 执行并关闭面板", () => {
