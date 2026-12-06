@@ -16,6 +16,7 @@ from plugins.ruoyi.file_upload import FileUploadPlugin
 from plugins.ruoyi.job_invoke_target import JobInvokeTargetPlugin
 from plugins.ruoyi.job_rce import JobRcePlugin
 from plugins.ruoyi.nacos_unauth import RuoyiNacosUnauthPlugin
+from plugins.ruoyi.nacos_v3_auth_bypass import NacosV3AuthBypassPlugin
 from plugins.ruoyi.plus_auth_login import PlusAuthLoginProbePlugin
 from plugins.ruoyi.plus_job_unauth import PlusJobUnauthPlugin
 from plugins.ruoyi.ruoyi_cloud_nacos import RuoyiCloudNacosPlugin
@@ -60,4 +61,6 @@ plugin_list = [
     # F6：RuoYi-Plus 变体专项（variant='ruoyi-plus'，仅 Plus 变体目标执行）
     PlusAuthLoginProbePlugin,  # 认证服务探测（low）
     PlusJobUnauthPlugin,  # 定时任务未授权（high）
+    # P1：2026 新增（Nacos 3.x 管理 API 鉴权绕过，只读探测）
+    NacosV3AuthBypassPlugin,  # QVD-2026-59388 未授权读用户/角色列表（high）
 ]

@@ -19,7 +19,7 @@ def _ruoyi_plugins():
 def test_all_ruoyi_plugins_have_versions():
     """17 个基础 ruoyi POC + 2 个 Plus 专属 + 1 个时间盲注（dept），全部携带 affected_versions"""
     plugins = _ruoyi_plugins()
-    assert len(plugins) == 23, f"应有 23 个若依插件（21 基础 + F6 Plus 专属 2），实际 {len(plugins)}"
+    assert len(plugins) == 24, f"应有 24 个若依插件（22 基础 + F6 Plus 专属 2），实际 {len(plugins)}"
     for cls in plugins:
         # 类属性必须存在（None 视为未定义 → 失败）
         assert hasattr(cls, "affected_versions"), f"{cls.__name__} 缺少 affected_versions"

@@ -37,7 +37,8 @@
         "RuoYi Swagger 未授权访问",
         "RuoYi 代码生成模块 SSTI",
         "Gateway 路由表泄露（RuoYi-Cloud）",
-        "Nacos 控制台默认口令（RuoYi-Cloud）"
+        "Nacos 控制台默认口令（RuoYi-Cloud）",
+        "Nacos 3.x 管理 API 鉴权绕过"
       ],
       "auth_login": "admin:admin123",
       "surface_account": "scanner_low:LowPriv_2026"

@@ -212,7 +212,7 @@ class TestRouterVersionFilter(unittest.TestCase):
         """版本未识别 → 跑全部 POC（保守策略）"""
         fp = FingerprintResult(cms="ruoyi", version="", confidence=1.0, matched=[])
         plugins = Router().resolve(fp)
-        self.assertEqual(len(plugins), 21, f"版本未识别应跑全部 21 个 POC，实际 {len(plugins)}")
+        self.assertEqual(len(plugins), 22, f"版本未识别应跑全部 22 个 POC，实际 {len(plugins)}")
 
     def test_filterd_out_plugins(self):
         """4.7.8 过滤掉的 POC 类名正确（sql_inject_role/dept 等）"""

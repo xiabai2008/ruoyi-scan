@@ -6,6 +6,23 @@
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-06
+
+### Added
+- **P1 首批 2025–2026 高价值 POC（3 个，均只读探测）**：
+  - `Nacos 3.x 管理 API 鉴权绕过`（QVD-2026-59388，影响 3.0.0–3.2.3）：
+    匿名只读 `GET /v3/auth/user/list`、`/v3/auth/role/list`，不调用 create/delete/update；
+  - `JimuReport 报表目录未授权枚举`（CVE-2026-75479，影响 <=2.3.4）：
+    只读 `GET /jmreport/query/report/folder/template`，报告只统计分享令牌数量、不落令牌原文；
+  - `JeecgBoot 登录部门越权`（CVE-2026-9580，影响 <=3.9.1）：
+    只读 `GET /sys/selectDepart`，不调用 PUT 修改分支。
+- 三个 POC 均通过 L1 签名靶场三态用例（CONFIRMED / SAFE / UNKNOWN），并纳入
+  `docs/verification-matrix.md`；插件总数 63 → 66（ruoyi 24 / jeecgboot 10）。
+- 离线 CVE 库同步扩容到 **59 条 / 36 个组件条目**，组件映射表 41 个组件键（新增 JimuReport）。
+
+### Changed
+- 漏洞库维护基线更新：`docs/plugin-maintenance.md`、README / ROADMAP / 插件清单 / 能力矩阵计数同步。
+
 ## [2.1.2] - 2026-12-06
 
 ### Added

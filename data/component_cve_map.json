@@ -998,5 +998,23 @@
       "cvss": 0.0,
       "note": "Thymeleaf 表达式注入与版本强相关；建议升级到 3.1.2+ 并禁止用户可控视图名"
     }
+  ],
+  "jimureport": [
+    {
+      "range": "<=2.3.4",
+      "cve": "CVE-2026-75479",
+      "fix": "升级 JimuReport 2.3.5+（以官方公告为准）",
+      "cvss": 7.5,
+      "published": "2026-08-17",
+      "source": "NVD",
+      "note": "JimuReport <=2.3.4 /jmreport/query/report/folder/template 免登录，可匿名枚举报表并获取 share token"
+    },
+    {
+      "range": "*",
+      "cve": "",
+      "fix": "",
+      "cvss": 0.0,
+      "note": "JimuReport 与 JeecgBoot 版本相互独立，升级前请核对积木报表版本（/jmreport/ 页面底部或依赖版本）"
+    }
   ]
 }

@@ -3,7 +3,7 @@
 > 由 `scripts/verification_matrix.py` 自动生成（证据来自 lab 文档与测试源码，非人工填写）。
 > 级别定义：L3 真实软件双向验证 / L2 真实响应靶场（无 marker）/ L1 签名靶场 / none 无自动化验证。
 
-**总计 66 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 10 个，L2 34 个，L1 22 个，none 0 个
+**总计 69 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 10 个，L2 34 个，L1 25 个，none 0 个
 
 | 级别 | 插件 | CVE | 严重度 | 测试引用 | 已知误报 | 文件 |
 |------|------|-----|--------|---------|---------|------|
@@ -20,10 +20,13 @@
 | L1 | HTTP 方法探测 | N/A | low | 是 | — | `plugins/common/trace_method.py` |
 | L1 | JeecgBoot 默认口令 | N/A | medium | 是 | — | `plugins/jeecgboot/default_password.py` |
 | L1 | JeecgBoot 字典越权 | N/A | medium | 是 | — | `plugins/jeecgboot/dict_unauth.py` |
+| L1 | JimuReport 报表目录未授权枚举 | CVE-2026-75479 | high | 是 | — | `plugins/jeecgboot/jmreport_folder_unauth.py` |
 | L1 | JeecgBoot 报表未授权 | N/A | medium | 是 | — | `plugins/jeecgboot/jmreport_list_unauth.py` |
+| L1 | JeecgBoot 登录部门越权 | CVE-2026-9580 | high | 是 | — | `plugins/jeecgboot/select_depart_unauth.py` |
 | L1 | Gateway 路由表泄露（RuoYi-Cloud） | N/A | medium | 是 | — | `plugins/ruoyi/cloud_gateway_routes.py` |
 | L1 | 部门树越权访问 | CVE-2025-70986 | medium | 是 | — | `plugins/ruoyi/cve_2025_70986_select_dept_tree.py` |
 | L1 | 目录扫描 | N/A | low | 是 | — | `plugins/ruoyi/directory_scan.py` |
+| L1 | Nacos 3.x 管理 API 鉴权绕过 | QVD-2026-59388 | high | 是 | — | `plugins/ruoyi/nacos_v3_auth_bypass.py` |
 | L1 | RuoYi-Plus 认证接口探测 | N/A | low | 是 | — | `plugins/ruoyi/plus_auth_login.py` |
 | L1 | RuoYi Swagger 未授权访问 | N/A | medium | 是 | — | `plugins/ruoyi/ruoyi_swagger_unauth.py` |
 | L1 | Spring Boot Admin 未授权访问 | N/A | medium | 是 | — | `plugins/spring/spring_boot_admin.py` |

@@ -557,6 +557,17 @@
       "severity": "HIGH"
     },
     {
+      "id": "CVE-2026-75479",
+      "aliases": [],
+      "component": "jimureport",
+      "cvss": 7.5,
+      "fix": "升级 JimuReport 2.3.5+（以官方公告为准）",
+      "description": "JimuReport <=2.3.4 /jmreport/query/report/folder/template 免登录，可匿名枚举报表并获取 share token",
+      "published": "2026-08-17",
+      "source": "NVD",
+      "severity": "HIGH"
+    },
+    {
       "id": "CVE-2026-132286",
       "aliases": [],
       "component": "ruoyi",

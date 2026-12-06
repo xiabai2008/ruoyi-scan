@@ -7,12 +7,12 @@
 
 | 项 | 数值 | 说明 |
 |---|---|---|
-| 插件 | 63 个（ruoyi 23 / spring 14 / common 16 / jeecgboot 8 / yudao 2） | `--plugin-list` 同源 |
-| 离线 CVE 库 | **58 条 / 35 个组件条目** | `data/cve_offline.json` |
-| 组件映射表 | 40 个组件键 | `data/component_cve_map.json` |
+| 插件 | 66 个（ruoyi 24 / spring 14 / common 16 / jeecgboot 10 / yudao 2） | `--plugin-list` 同源 |
+| 离线 CVE 库 | **59 条 / 36 个组件条目** | `data/cve_offline.json` |
+| 组件映射表 | 41 个组件键 | `data/component_cve_map.json` |
 | CVE 年份覆盖 | 2016–2026（其中 2025 年 2 条、2026 年 7 条） | 2026 条目含 RuoYi 4.8.3 / JeecgBoot 3.9.x / Nacos 3.x |
-| 插件引用的 CVE/CNVD | 15 个编号，离线库覆盖率 100% | 由门禁强制 |
-| 验证级别 | L3 10 / L2 34 / L1 22 / none 0 | `docs/verification-matrix.md` |
+| 插件引用的 CVE/CNVD | 18 个编号，离线库覆盖率 100% | 由门禁强制 |
+| 验证级别 | L3 10 / L2 34 / L1 25 / none 0 | `docs/verification-matrix.md` |
 
 近期补齐的高价值条目（NVD/GHSA 核验）：
 
@@ -20,6 +20,8 @@
 - JeecgBoot：CVE-2022-22880、CVE-2023-1454、CVE-2026-9580、CVE-2026-9581、CVE-2026-144887
 - Nacos 3.x：`QVD-2026-59388`（奇安信通告，**暂无 CVE 编号**；影响 3.0.0–3.2.3，修复 3.2.4+）
 - Thymeleaf：CVE-2023-38286
+- 2026 新增 POC 对应：CVE-2026-75479（JimuReport 报表目录未授权）、CVE-2026-9580（JeecgBoot 登录部门越权）、
+  `QVD-2026-59388`（Nacos 3.x 管理 API 鉴权绕过）
 
 > 数据可信口径：只登记能在 NVD / GHSA / CVE.org / 厂商公告核验的编号、CVSS 与公布日期；
 > 核验不了的条目 `source` 如实写 `CNVD` / `厂商通告`，并允许 `cvss=null`（严重度记 UNKNOWN）。
