@@ -23,6 +23,8 @@
 - 新增只读 POC：JeecgBoot `/sys/api` 凭据读取越权（CVE-2026-108677 家族，影响 <=3.9.5）——
   低权账号读 `getUserByName`/`getUserById`/`queryAllUser`，只报 password/email 等字段存在，
   不解密、不输出字段值；插件总数 69（jeecgboot 13），离线 CVE 库 65 条。
+- 新增只读 POC：JeecgBoot 部门负责人信息越权（CVE-2026-108635，影响 <=3.9.5）——
+  先读部门树取 id，再读部门员工；只输出条数/脱敏姓名/字段名，不输出手机号；插件总数 70（jeecgboot 14）。
 
 ## [2.3.0] - 2026-12-06
 

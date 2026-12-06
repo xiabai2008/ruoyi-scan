@@ -91,12 +91,12 @@ flowchart TB
 | `lib/` | 48 个实现模块 | 可独立复用的能力模块（信息收集、WAF、AI、交付等） |
 | `api/` | 10 个实现模块 | FastAPI 应用、鉴权、REST 路由、WebSocket |
 | `common/` | 4 个实现模块 | 结果模型、日志、控制台、路径安全 |
-| `plugins/` | 69 个已登记插件 | 5 个框架包 + 1 个链步骤包，共 72 个插件文件 |
+| `plugins/` | 70 个已登记插件 | 5 个框架包 + 1 个链步骤包，共 73 个插件文件 |
 | `chains/` | 3 条利用链 | DAG 拓扑编排 |
 | `desktop/` | React 19 + Tauri 2 | 前端 7 个视图 + Rust 壳 + 内嵌引擎 |
 | `tests/` | 128 个 `test_*.py` | pytest + 2 个回归脚本 |
 
-> 插件数量口径：`plugin_list` 登记总数 63；`plugins/` 下插件文件 72（含 `plugins/chain/` 的 3 个链步骤文件）；
+> 插件数量口径：`plugin_list` 登记总数 63；`plugins/` 下插件文件 73（含 `plugins/chain/` 的 3 个链步骤文件）；
 > 通用目标实际执行数 61（减去 2 个 RuoYi-Plus 变体专属插件）。
 
 ---
@@ -121,7 +121,7 @@ flowchart TB
 | [01 整体架构](01-architecture.md) | 分层、端到端数据流、`_run` 九阶段、三态降级链、限速与取消 | 一次扫描到底发生了什么？ |
 | [02 入口与 CLI](02-entrypoint-cli.md) | `main.py` 参数体系、`cli/dispatcher.py` 分发顺序、各 runner、退出码、环境变量 | 命令怎么进来、怎么落到执行器？ |
 | [03 核心引擎层](03-core.md) | `core/` 逐模块职责、关键类/函数、调用关系 | 引擎、会话、指纹、路由、报告各自做什么？ |
-| [04 插件体系与利用链](04-plugins-chains.md) | `PluginBase` 契约、5 条发现路径、69 个插件清单、DAG 链引擎 | 插件怎么写、怎么被选中？ |
+| [04 插件体系与利用链](04-plugins-chains.md) | `PluginBase` 契约、5 条发现路径、70 个插件清单、DAG 链引擎 | 插件怎么写、怎么被选中？ |
 | [05 工具库层](05-lib.md) | `lib/` 按能力域分组的模块与关键函数 | WAF 绕过、OAST、nuclei、AI、交付能力在哪？ |
 | [06 API 服务](06-api-web.md) | 应用工厂、生命周期、鉴权分级、REST/WS 契约、持久化与调度 | 服务端接口是什么形状？ |
 | [07 桌面端、靶场与部署](07-desktop-deploy.md) | Tauri 桌面端、lab 靶场、Docker、监控、CI、测试 | 怎么打包、部署、验收？ |
