@@ -36,7 +36,7 @@ uvicorn[standard]==0.55.0
 # 1.46.0 与 fastapi 0.165.1 不兼容（get_logger 参数改成 keyword-only，
 # fastapi 仍按位置传参 → TypeError，API 测试全线崩），故锁在 1.45.1。
 # 它是传递依赖，不写在这里就没人能看见这个 pin，浮动约束会把它带偏。
-opentelemetry-api==1.45.1
+opentelemetry-api==1.45.3
 
 # D8 报告格式依赖（PDF/Word/Excel）
 reportlab==5.1.3

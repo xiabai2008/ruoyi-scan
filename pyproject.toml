@@ -113,7 +113,7 @@ dev = [
     # opentelemetry-api 是 fastapi 的传递依赖，但必须显式锁版：
     # 1.46.0 与 fastapi 0.165.1 不兼容（get_logger 参数变 keyword-only，fastapi 仍按位置传）。
     # 传递依赖不写在这里，就等于没人看得见这个 pin。
-    "opentelemetry-api==1.45.1",
+    "opentelemetry-api==1.45.3",
     "reportlab==5.1.3",
     "python-docx==1.2.0",
     "openpyxl==3.1.5",
