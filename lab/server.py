@@ -452,6 +452,37 @@ def dispatch(path, method):
             return json_body({"code": 500, "msg": "注册失败：验证码不能为空"})
         return whitelabel_404()
 
+    # v2.4.0：调试/测试端点暴露（I4）与通用参数注入（I1/I2）的签名响应。
+    # vuln 模式：/test/debug 返回运行环境字段；/portal/news 拼接 id 触发 SQL 语法错误
+    #           （与 N5-05 同形态）；safe 模式：两者都不存在。
+    if path == "/test/debug":
+        if vuln:
+            return json_body(
+                {
+                    "app": "若依签名靶场",
+                    "endpoint": "/test/debug",
+                    "activeProfiles": "druid,prod",
+                    "serverPort": "8080",
+                    "osName": "Linux",
+                }
+            )
+        return whitelabel_404()
+
+    if path == "/portal/news":
+        if not vuln:
+            return whitelabel_404()
+        news_id = str(request.args.get("id") or "")
+        if "'" in news_id:
+            return json_body(
+                {
+                    "msg": "查询新闻时发生数据库错误",
+                    "code": 500,
+                    "error": "java.sql.SQLSyntaxErrorException: You have an error in your SQL syntax",
+                },
+                500,
+            )
+        return json_body({"code": 200, "data": [{"newsId": news_id, "title": "医院公告"}]})
+
     if path == "/login":
         if method == "POST":
             if vuln:
