@@ -3,13 +3,15 @@
 > 由 `scripts/verification_matrix.py` 自动生成（证据来自 lab 文档与测试源码，非人工填写）。
 > 级别定义：L3 真实软件双向验证 / L2 真实响应靶场（无 marker）/ L1 签名靶场 / none 无自动化验证。
 
-**总计 80 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 10 个，L2 34 个，L1 36 个，none 0 个
+**总计 82 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 10 个，L2 34 个，L1 38 个，none 0 个
 
 | 级别 | 插件 | CVE | 严重度 | 测试引用 | 已知误报 | 文件 |
 |------|------|-----|--------|---------|---------|------|
 | L1 | 备份文件泄露 | N/A | medium | 是 | — | `plugins/common/backup_scan.py` |
 | L1 | CORS 跨域配置不当 | N/A | medium | 是 | — | `plugins/common/cors_misconfig.py` |
+| L1 | 调试/测试端点暴露 | N/A | medium | 是 | — | `plugins/common/debug_endpoint.py` |
 | L1 | 目录遍历探测 | N/A | low | 是 | — | `plugins/common/dir_listing.py` |
+| L1 | 通用参数注入 | N/A | high | 是 | — | `plugins/common/generic_param_injection.py` |
 | L1 | MinIO 未授权访问 | N/A | medium | 是 | — | `plugins/common/minio_unauth.py` |
 | L1 | RocketMQ Dashboard 未授权 | CVE-2023-33246 | medium | 是 | — | `plugins/common/rocketmq_unauth.py` |
 | L1 | Shiro 框架指纹（rememberMe） | N/A | low | 是 | — | `plugins/common/shiro_rememberme.py` |
