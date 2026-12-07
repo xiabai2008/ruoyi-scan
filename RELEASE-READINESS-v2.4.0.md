@@ -1,19 +1,19 @@
 # v2.4.0 发布就绪清单（持续开发目标）
 
-> 状态：**发布候选开发中**。本清单用于把 `main` 上的持续开发推进到可发版水平；
-> 满足条件后等用户确认，**不自动打 tag / 发布 Release/PyPI/桌面包**。
-> 当前版本位保持 2.3.0。
+> 状态：**v2.4.0 已发布（2026-12-07）**。tag `v2.4.0`、GitHub Release、PyPI wheel/sdist
+> 均已产出；桌面安装包由 `Desktop Release` 工作流构建后附到同一 Release。
 
 ## 当前基线（自动统计）
 
 | 指标 | 当前值 | v2.4.0 目标 | 状态 |
 |---|---|---|---|
-| 插件总数 | 77（ruoyi 25 / jeecgboot 20） | ≥77 | ✅ |
+| 插件总数 | 82（common 21 / jeecgboot 20 / ruoyi 25 / spring 14 / yudao 2） | ≥77 | ✅ |
 | 离线 CVE 库 | 76 条 / 36 组件 | ≥76 | ✅ |
-| 能力矩阵 | L3 10 / L2 34 / L1 36 / none 0 | none 0 | ✅ |
+| 能力矩阵 | L3 10 / L2 34 / L1 41 / none 0 | none 0 | ✅ |
 | 插件清单 CVE | 26 个 | 随数据增长 | ✅ |
 | 真实 HTTP 集成测试 | 5 个能力族 | ≥5 | ✅ |
-| 2025–2026 新只读 POC | 6 个（AI 应用/提示词/历史、用户组、公告附件、注册前置条件） | ≥6 | ✅ |
+| N1–N8 GT 检出率 | 12/13（92%） | ≥11/13 | ✅ |
+| 桌面端 UX | 7 页零运行时错误 + 4 项体验修复 | 无 bug | ✅ |
 | main CI | 连续绿 | 连续绿 | ✅（最终待新提交验证） |
 
 ## 验收门禁（每批必跑）
@@ -44,7 +44,7 @@ $env:RUOYI_SCAN_TEST_STRICT_NETWORK='1'; .venv\Scripts\python.exe -m pytest test
 - **真实 HTTP 集成测试**：sys_api、export、depart_head、AI RAG、用户组 5 个族。
 - **数据**：离线 CVE 76 条；插件引用编号离线覆盖率 100%。
 
-## 发版前剩余动作（等确认后执行）
+## 发版动作（已执行）
 
 1. 将版本位从 2.3.0 升到 2.4.0（5 个 SSOT 文件 + lock）；
 2. 完成 [release-notes/v2.4.0.md](release-notes/v2.4.0.md) 最终稿并核对 CHANGELOG；
