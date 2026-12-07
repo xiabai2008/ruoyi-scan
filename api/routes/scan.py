@@ -226,17 +226,37 @@ async def get_scan_results(
     registry: TaskRegistry = Depends(get_registry),
     storage: Storage = Depends(get_storage),
 ):
-    """获取扫描任务的结果列表（实时事件优先，持久化明细兜底）"""
+    """获取扫描任务的结果列表
+
+    口径（v2.4.0 修正）：
+      - **运行中** 的任务：用内存事件（实时进度最完整，事件就是当次插件结论）；
+      - **终态**（completed/failed/cancelled）任务：优先读 findings 表（持久化明细）。
+
+    为什么终态要改成持久化优先：扫描结束时编排器会做「认证墙降级」——
+    未认证时把一堆 SAFE 改成 UNKNOWN（因为没登录不能断言"不存在"），
+    然后才写入 findings。而事件流里保留的是**降级前**的原始结论。
+    旧实现一律事件优先，导致桌面端「扫描现场」显示 31 SAFE / 19 UNKNOWN，
+    而同一任务的报告显示 3 SAFE / 47 UNKNOWN —— 同一任务两套口径，
+    用户会质疑到底哪个可信（2026-12-07 桌面端实测）。
+    """
     record = registry.get(task_id)
     if record is None:
         raise HTTPException(status_code=404, detail=f"任务不存在: {task_id}")
-    # 优先从内存事件提取（实时任务/刚完成的任务，事件最完整）
+
+    terminal = str(getattr(record, "status", "") or "").lower() in ("completed", "failed", "cancelled", "done")
     results = []
-    for event in record.events:
-        if event.get("type") == "result":
-            data = event.get("data", {})
-            if isinstance(data, dict):
-                results.append(data)
+    if terminal:
+        try:
+            results = storage.get_results(task_id)
+        except Exception:  # noqa: BLE001 - 存储读失败时退回事件，不让接口 500
+            results = []
+    # 运行中任务，或终态但持久化无数据（老库/进程重启）：退回内存事件
+    if not results:
+        for event in record.events:
+            if event.get("type") == "result":
+                data = event.get("data", {})
+                if isinstance(data, dict):
+                    results.append(data)
     # 进程重启后事件可能被 500 条上限截断，或任务来自更早版本：读 findings 表
     if not results:
         try:

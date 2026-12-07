@@ -237,7 +237,12 @@ export function VulnDb() {
                   >
                     <td>
                       <div className="name">{p.name}</div>
-                      <div className="url">{p.description || "—"}</div>
+                      {/* v2.4.0：描述在表格里单行省略（.url 有 ellipsis），
+                          但原先没有 title，长描述被裁切后用户无从查看完整内容。
+                          加上 title 让悬停可见全文，不改变行高。 */}
+                      <div className="url" title={p.description || ""}>
+                        {p.description || "—"}
+                      </div>
                     </td>
                     <td>
                       <Sev s={sevToUi(p.severity)} />

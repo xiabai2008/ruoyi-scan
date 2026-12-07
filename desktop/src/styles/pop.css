@@ -737,7 +737,7 @@ kbd {
 .sch-card .acts { display: flex; gap: 6px; flex: none; }
 @media (max-width: 760px) { .sch-card { flex-direction: column; align-items: stretch; } .sch-card .acts { justify-content: flex-end; } }
 .drawer-h .acts { display: flex; gap: 6px; flex: none; }
-.tbtn { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font-size: 12px; font-weight: 700; color: var(--text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: var(--pink); }
+.tbtn { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font-size: 12px; font-weight: 700; color: var(--text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: var(--pink); min-height: 24px; }
 .tbtn:hover { background: var(--hl); }
 .ul { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.7; }
 .hint .ic, .err .ic, .note .ic { display: inline-block; vertical-align: -3px; margin-right: 4px; }

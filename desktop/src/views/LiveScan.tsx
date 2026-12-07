@@ -227,10 +227,8 @@ export function LiveScan() {
                 );
               })}
             </div>
-            <button type="button" className="tab" onClick={() => openDialog()}>
-              <Icon n="plus" s={14} />
-              新建
-            </button>
+            {/* v2.4.0 UX：标签行末尾的「+ 新建」与页面右上角的「+ 新建扫描」重复，
+                用户反馈冗余，已移除（新建入口统一走右上角主按钮）。 */}
           </div>
 
           {errBanner ? (

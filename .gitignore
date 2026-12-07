@@ -148,3 +148,6 @@ scripts/doc_shots.py
 .vscode/
 
 pytest_*.txt
+eng_*.log
+eng_*.err
+eng_*.txt
