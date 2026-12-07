@@ -146,3 +146,5 @@ scripts/doc_shots.py
 
 # IDE 本地配置
 .vscode/
+
+pytest_*.txt
