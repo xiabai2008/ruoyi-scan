@@ -27,6 +27,7 @@
   medium「任意扩展名上传（需登录）」。此前 admin 正常上传被报成高危未授权写入（5 站误报）。
 - 部门树越权增加空列表守卫：treeData 返回 `[]` 时判 UNKNOWN 而非 CONFIRMED
   （4 站误报根因，证据自述「返回 2 字节 JSON」）。
+  同时修订 `tests/regression_ruoyi.py` 中 P1-0b 时代的逆断言（原要求空列表判 CONFIRMED）。
 - 通用参数注入在注入序列撞 429 时限流退避重试一次（N5 的 20 req/min WAF）。
 
 - Spring Boot 4 Actuator 版本提取：支持 `/actuator/info` 的 `build.version` 与嵌套

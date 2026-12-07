@@ -1069,19 +1069,23 @@ class TestCve202570986SelectDeptTree(unittest.TestCase):
         self.assertIn("测试部门", result.evidence, "证据应点名泄露的部门名称")
 
     @requests_mock.Mocker()
-    def test_confirmed_when_business_layer_executes_without_data(self, m):
-        """P1-0b（v2.0 修正）：无权限下业务层仍执行，即使 treeData=[] 也判 CONFIRMED。
+    def test_unknown_when_business_layer_executes_without_data(self, m):
+        """N1–N8 审计（2026-12-07）修订：treeData=[] 不再判 CONFIRMED
 
-        旧行为要求必须出现部门数据行；但 R4 实测低权账号拿到 treeData=[]、
-        selectDeptTree 返回 500 NPE，这正是「无权限但业务层执行」的漏洞签名。
-        数据行因数据权限过滤为空，不应否定已经证实的越权执行路径。
+        P1-0b（v2.0）曾把「低权拿到 treeData=[]、selectDeptTree 500 NPE」当作
+        「无权限但业务层执行」的漏洞签名并判 CONFIRMED。但 N4/N6/N7/N8 四站实测
+        证明这会误报：这些站点的 treeData 同样返回 2 字节 `[]`，而它们的 ground
+        truth 明确要求「200 空列表只能记 UNKNOWN」——空数据无法区分「权限生效后
+        被过滤」与「越权但确实无数据」。
+
+        现要求至少一项实质证据才判 CONFIRMED：泄露了部门记录、页面渲染出部门名、
+        或 treeData 非空。仅「业务层执行 + 空列表」归 UNKNOWN。
         """
         self._mock_login(m)
         self._mock_probes(m, "[]", self.JSON_500)
         result = Cve202570986SelectDeptTreePlugin().verify(MOCK_TARGET, mock_session())
-        self.assertEqual(result.status, STATUS_CONFIRMED, f"业务层已执行应判 CONFIRMED，实际 {result.status}")
-        self.assertIn("登录成功", result.evidence, "必须证明低权登录成功，不能把 captcha 失败当判据")
-        self.assertNotIn("登录失败", result.evidence)
+        self.assertEqual(result.status, STATUS_UNKNOWN, f"空列表应判 UNKNOWN，实际 {result.status}")
+        self.assertIn("空列表", result.evidence, "证据应说明是空列表导致不可判定")
 
     @requests_mock.Mocker()
     def test_safe_when_permission_denied(self, m):
