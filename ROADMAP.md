@@ -147,7 +147,7 @@ baseline diff 已升级为完整交付闭环：
 
 | 指标 | 基线（2026-12） | 目标 |
 |------|----------------|------|
-| 检测插件数 | 77（ruoyi 25 / spring 14 / common 16 / jeecgboot 20 / yudao 2） | 100+ |
+| 检测插件数 | 79（ruoyi 25 / spring 14 / common 16 / jeecgboot 20 / yudao 2） | 100+ |
 | 组件 CVE 覆盖 | 41 组件 / 76 条离线条目（NVD+GHSA+CNVD，含 2025–2026） | 50+ 组件 / 自动情报同步 |
 | nightly 误报 / 漏报率 | acceptance 基线对拍 | 持续 ≤ 0（回归即阻断） |
 | 外部贡献者数 | 0 | 5+ |

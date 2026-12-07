@@ -71,6 +71,27 @@ class BackupScanPlugin(PluginBase):
         ".swn",
     ]
 
+    # I3：备份文件常驻的子目录（末尾带 /）
+    _BACKUP_DIRS = ["/backup/", "/bak/", "/db/", "/data/", "/sql/", "/dump/", "/legacy/backup/"]
+
+    # I3：子目录里的真实业务备份文件名（配置、库导出、报表导出）
+    _BACKUP_FILENAMES = [
+        "application.yml.bak",
+        "application.yml",
+        "application.properties.bak",
+        "application-dev.yml",
+        "db.sql",
+        "backup.sql",
+        "ry_20210915.sql",
+        "ry.sql",
+        "data.sql",
+        "report_2021.csv",
+        "export.csv",
+        "config.zip",
+        "web.zip",
+        "www.zip",
+    ]
+
     def verify(self, target, session) -> ScanResult:
         """探测常见备份/交换/系统残留文件后缀是否可被外网访问
 
@@ -84,29 +105,43 @@ class BackupScanPlugin(PluginBase):
         """
         found = []
         baseline = Soft404Baseline.probe(target, session)
+
+        def probe_path(path):
+            """请求单个候选路径，命中则记入 found（异常只留痕不中断）"""
+            url = join_url(target, path)
+            try:
+                resp = session.get(url)
+            except Exception:
+                # 单路径请求异常（超时/连接拒绝）跳过，但必须留痕：
+                # 静默吞掉会让「请求失败」与「目标返回 404」在日志中不可区分
+                logger.debug("备份文件探测请求失败: %s", url, exc_info=True)
+                return
+            try:
+                # 存在性判定交给基线：无兜底路由时等价于「2xx + 非空」，
+                # 有兜底路由时额外要求响应内容与兜底页不同
+                if baseline.looks_like_real_file(resp):
+                    found.append(path)
+            except Exception:
+                # 基线判定自身出错（非常规异常）单独记录，不影响其余组合的探测
+                logger.debug("备份文件基线判定异常: %s", path, exc_info=True)
+
         # 探测根路径的几个常见配置文件名组合
         base_names = ["index", "config", ".env", "web", "app"]
         for base in base_names:
             for suf in self._BACKUP_SUFFIXES:
                 # 后缀直接衔接文件名（/index.bak、/.env.bak 形态）；点号开头与否
                 # 对拼接结果无影响（历史遗留的恒真条件表达式已简化）
-                path = f"/{base}{suf}"
-                url = join_url(target, path)
-                try:
-                    resp = session.get(url)
-                except Exception:
-                    # 单路径请求异常（超时/连接拒绝）跳过，但必须留痕：
-                    # 静默吞掉会让「请求失败」与「目标返回 404」在日志中不可区分
-                    logger.debug("备份文件探测请求失败: %s", url, exc_info=True)
-                    continue
-                try:
-                    # 存在性判定交给基线：无兜底路由时等价于「2xx + 非空」，
-                    # 有兜底路由时额外要求响应内容与兜底页不同
-                    if baseline.looks_like_real_file(resp):
-                        found.append(path)
-                except Exception:
-                    # 基线判定自身出错（非常规异常）单独记录，不影响其余组合的探测
-                    logger.debug("备份文件基线判定异常: %s", path, exc_info=True)
+                probe_path(f"/{base}{suf}")
+
+        # I3（N1–N8 审计 2026-12-07）：旧实现只拼「根目录 + 常见文件名 + 后缀」，
+        # 真实事故里备份几乎都放在 /backup/、/db/、/data/ 等子目录，且文件名是
+        # application.yml.bak / ry_20210915.sql / report_2021.csv 这类业务名。
+        # N3（/backup/application.yml.bak）、N7（/legacy/backup/report_2021.csv）、
+        # N8（/backup/ 目录列表）三处真阳性全部因此被判 SAFE —— 错误的 SAFE
+        # 比 UNKNOWN 更危险，必须补上子目录 × 业务文件名的组合。
+        for prefix in self._BACKUP_DIRS:
+            for name in self._BACKUP_FILENAMES:
+                probe_path(f"{prefix}{name}")
         if found:
             return ScanResult(
                 kind=self.category,

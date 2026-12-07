@@ -5,8 +5,10 @@ from plugins.common.backup_scan import BackupScanPlugin
 from plugins.common.blind_ssrf import BlindSsrfPlugin
 from plugins.common.blind_xxe import BlindXxePlugin
 from plugins.common.cors_misconfig import CorsMisconfigPlugin
+from plugins.common.debug_endpoint import DebugEndpointPlugin
 from plugins.common.dir_listing import DirListingPlugin
 from plugins.common.env_leak import EnvLeakPlugin
+from plugins.common.generic_param_injection import GenericParamInjectionPlugin
 from plugins.common.git_leak import GitLeakPlugin
 from plugins.common.minio_unauth import MinioUnauthPlugin
 from plugins.common.redis_unauth import RedisUnauthPlugin
@@ -23,6 +25,8 @@ plugin_list = [
     GitLeakPlugin,  # .git 源码泄露探测
     EnvLeakPlugin,  # .env 配置文件泄露
     BackupScanPlugin,  # 备份文件扫描
+    DebugEndpointPlugin,  # 调试/测试端点暴露（I4）
+    GenericParamInjectionPlugin,  # 通用参数注入 SQLi/穿越（I1+I2）
     SourceMapLeakPlugin,  # 前端 sourcemap 源码泄露
     RedisUnauthPlugin,  # Redis 未授权（F7 中间件）
     # vuln：中危通用漏洞

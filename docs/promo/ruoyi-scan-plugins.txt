@@ -1,7 +1,7 @@
 ﻿===============================================================================
  Ruoyi-Scan 插件清单（POC 覆盖范围）
- 版本：v2.3.0　共 77 个插件
- 高危 39　中危 26　低危 12　含 CVE 编号 26 个
+ 版本：v2.3.0　共 79 个插件
+ 高危 40　中危 27　低危 12　含 CVE 编号 26 个
  说明：本清单由 scripts/export_plugin_list.py 从插件源码导出，与运行时一致；
        装好后可用 ruoyi-scan --plugin-list 实时查看同一份数据。
 ===============================================================================
@@ -9,7 +9,7 @@
  按类别：
    ruoyi       若依专项         25 个
    spring      Spring 生态    14 个
-   common      通用 Web       16 个
+   common      通用 Web       18 个
    jeecgboot   JeecgBoot    20 个
    yudao       芋道            2 个
 
@@ -230,7 +230,7 @@
       修复：为 Repository 接口添加 @RepositoryRestResource(exported=false) 或设置方法级安全
 
 ===============================================================================
- 通用 Web（common）· 16 个
+ 通用 Web（common）· 18 个
 ===============================================================================
 
  040  高危  漏洞
@@ -249,66 +249,76 @@
       修复：在 Web 服务器配置中禁止对 .env 等配置文件的外网访问，添加规则阻止下载隐藏文件
 
  043  高危  漏洞
+      名称：通用参数注入
+      说明：对站点上带查询参数的入口逐个注入单引号与路径穿越载荷，用数据库报错差分与配置文件正文特征判定，覆盖非内置路径的业务端点注入
+      修复：对所有查询参数使用预编译参数化查询；文件下载类参数做白名单与规范化路径校验
+
+ 044  高危  漏洞
       名称：.git 源码泄露
       说明：目标 Web 根目录下存在可访问的 .git 目录，攻击者可下载源码及提交历史
       修复：在 Web 服务器配置中禁止对 .git 目录的访问，或在部署时删除 .git 目录
 
- 044  高危  漏洞
+ 045  高危  漏洞
       名称：Redis 未授权访问
       说明：Redis 服务未设置认证（requirepass 为空），任意连接可执行 INFO/CONFIG 等命令
       修复：为 Redis 设置 requirepass；bind 仅内网；禁用 CONFIG 命令
 
- 045  中危  漏洞
+ 046  中危  漏洞
       名称：备份文件泄露
       说明：目标服务器上存在可访问的备份文件（.bak/.swp/.DS_Store 等），可能泄露源码或配置
       修复：禁止 Web 服务器对外提供备份/交换/系统文件的访问，或在部署时清理此类文件
 
- 046  中危  漏洞
+ 047  中危  漏洞
       名称：CORS 跨域配置不当
       说明：目标服务器 CORS 配置不当，允许任意 Origin 跨域请求，可被利用发起 CSRF 攻击窃取数据
       修复：将 Access-Control-Allow-Origin 限制为可信域名白名单，禁止使用 * 或反射任意 Origin
 
- 047  中危  漏洞
+ 048  中危  漏洞
+      名称：调试/测试端点暴露
+      说明：遗留的 /test/debug、/debug 等开发调试接口在生产环境仍可匿名访问，泄露运行环境、JVM 路径、激活配置等主机指纹信息
+      修复：生产环境删除或下线所有调试/测试接口；必要探活只保留最小健康检查
+
+ 049  中危  漏洞
       名称：MinIO 未授权访问
       说明：MinIO 对象存储未授权访问（默认配置匿名可列举/读取 bucket）
       修复：配置 MinIO 访问凭证（AccessKey/SecretKey）；关闭匿名策略
 
- 048  中危  漏洞  CVE-2023-33246
+ 050  中危  漏洞  CVE-2023-33246
       名称：RocketMQ Dashboard 未授权
       说明：RocketMQ Dashboard 控制台未授权访问（可查看/操作集群）
       修复：为 RocketMQ Dashboard 配置认证；限制管理端口访问来源
 
- 049  中危  漏洞
+ 051  中危  漏洞
       名称：IDE/SCM 残留文件泄露
       说明：目标服务器上存在 IDE 配置或版本控制残留文件，可能泄露项目结构、源码路径等敏感信息
       修复：禁止 Web 服务器对外提供 .svn/.hg/.idea/.vscode 等隐藏目录的访问，部署时清理这些目录
 
- 050  中危  漏洞
+ 052  中危  漏洞
       名称：前端 SourceMap 源码泄露
       说明：前端构建产物保留了 sourcemap，攻击者可下载 .map 还原完整前端源码、接口与注释
       修复：生产构建关闭 sourcemap（webpack devtool=false / Vite build.sourcemap=false），并删除已部署的 .map 文件
 
- 051  中危  漏洞
+ 053  中危  漏洞
       名称：Swagger API 文档泄露
       说明：目标存在未授权的 API 文档界面，攻击者可了解全部 API 接口、参数及数据结构，辅助进一步攻击
       修复：为 Swagger/API 文档添加访问认证，或在生产环境中禁用 Swagger 端点
 
- 052  低危  信息
+ 054  低危  信息
       名称：目录遍历探测
       说明：目标服务器开启了目录列表功能，攻击者可浏览目录结构发现隐藏文件和敏感路径
       修复：在 Web 服务器配置中关闭目录列表功能（nginx: autoindex off; apache: Options -Indexes）
 
- 053  低危  信息
+ 055  低危  信息
       名称：Shiro 框架指纹（rememberMe）
       说明：站点使用 Apache Shiro 框架（响应含 rememberMe=deleteMe 特征）。Shiro 的 rememberMe Cookie 在默认配置下使用硬编码 AES 密钥，存在反序列化 RCE 风险（CVE-2016-4437），但**是否可利用需人工验证密钥**——本插件只确认框架存在。
       修复：确认 Shiro 版本 ≥1.2.5 且 rememberMe 密钥已更换（默认密钥 kPH+bIxk5D2deZiIxcaaaA== 必须替换）
 
- 054  低危  信息
+ 056  低危  信息
       名称：爬取攻击面盘点
       说明：消费 --crawl / --js-extract 产出的攻击面清单，逐个入口用匿名会话探测，输出端点清单与未认证可达状态（是否被登录墙拦截/明确拒绝/可读业务数据）
       修复：对爬取到的业务接口统一实施服务端鉴权，删除前端遗留的调试/测试入口
 
- 055  低危  信息
+ 057  低危  信息
       名称：HTTP 方法探测
       说明：通过 OPTIONS 请求探测目标支持的 HTTP 方法，检测 TRACE 方法是否开启（可被利用于跨站追踪攻击）
       修复：在 Web 服务器中禁用 TRACE/TRACK 方法；限制 Allow 头中仅暴露必要方法
@@ -317,113 +327,113 @@
  JeecgBoot（jeecgboot）· 20 个
 ===============================================================================
 
- 056  高危  漏洞  CVE-2026-144887
+ 058  高危  漏洞  CVE-2026-144887
       名称：JeecgBoot 字典关联查询 SQL 注入
       影响版本：<=3.9.5
       说明：JeecgBoot <=3.9.5 的 /sys/dict/queryTableDataForLinkRecord 将 keyValues 拼接进 SQL IN 条件（仅转义单引号），可用反斜杠闭合字符串注入只读查询
       修复：升级 JeecgBoot 至 3.9.6+；keyValues/keyword 使用参数绑定，禁止拼接 SQL
 
- 057  高危  漏洞  CNVD-2022-39817
+ 059  高危  漏洞  CNVD-2022-39817
       名称：JeecgBoot 任意文件读取
       说明：JeecgBoot /common/download 接口 fileName 参数目录穿越读取任意文件
       修复：升级 JeecgBoot 至 3.5.1+；download 接口增加路径白名单校验
 
- 058  高危  漏洞  CNVD-2021-27656
+ 060  高危  漏洞  CNVD-2021-27656
       名称：JeecgBoot jmreport 文件上传
       说明：JeecgBoot 报表模块 /jmreport/upload 存在未授权任意文件上传
       修复：升级 JeecgBoot 至 3.4.2+；报表接口强制鉴权
 
- 059  高危  漏洞
+ 061  高危  漏洞
       名称：JeecgBoot 报表 SSTI
       说明：JeecgBoot 报表模块 /jmreport/testConnection 存在 Freemarker 模板注入，可 RCE
       修复：升级 JeecgBoot 至 3.5.3+；限制报表模块访问权限
 
- 060  高危  漏洞  CVE-2026-75479
+ 062  高危  漏洞  CVE-2026-75479
       名称：JimuReport 报表目录未授权枚举
       影响版本：<=2.3.4
       说明：JimuReport <=2.3.4 的 /jmreport/query/report/folder/template 标注 @JimuNoLoginRequired，匿名可枚举报表目录并获取 share token，进而读取报表定义、内嵌 SQL 与查询数据
       修复：升级 JimuReport 至 2.3.5+；/jmreport/** 强制 token 校验；轮换已泄露的分享令牌
 
- 061  高危  漏洞  CNVD-2022-30348
+ 063  高危  漏洞  CNVD-2022-30348
       名称：JeecgBoot jmreport SQL注入
       说明：JeecgBoot 报表模块 /jmreport/queryFieldBySql 可执行任意 SQL（未授权）
       修复：升级 JeecgBoot 至 3.4.3+；报表接口强制鉴权
 
- 062  高危  漏洞  CVE-2022-22880
+ 064  高危  漏洞  CVE-2022-22880
       名称：JeecgBoot queryUserByDepId SQL注入
       说明：JeecgBoot /sys/user/queryUserByDepId 的 depId 参数存在报错型 SQL 注入
       修复：升级 JeecgBoot 至 3.4.4+；对 depId 参数做参数化查询
 
- 063  高危  漏洞  CVE-2026-108677
+ 065  高危  漏洞  CVE-2026-108677
       名称：JeecgBoot /sys/api 凭据读取越权
       影响版本：<=3.9.5
       说明：JeecgBoot <=3.9.5 的 /sys/getEncryptedString 免登录返回 AES key/iv；/sys/api/getUserByName、getUserById、queryAllUser、queryUserRoles、getDeptHeadByDepId、selectAllById、getDynamicDbSourceByCode 缺少权限注解，低权账号可读取任意用户对象（含 password 字段）、用户列表、admin 角色与数据源凭据（含明文密码），可组合解密敏感字段
       修复：升级 JeecgBoot 至 3.9.6+；为 SystemApiController 所有只读接口补权限注解；轮换泄露凭据
 
- 064  中危  漏洞  CVE-2026-108878
+ 066  中危  漏洞  CVE-2026-108878
       名称：JeecgBoot AI 应用定义越权
       影响版本：<=3.9.5
       说明：JeecgBoot <=3.9.5 的 /airag/app/listDict 与 queryById 缺少权限校验，低权账号可读取 AI 应用 system prompt、模型/知识库绑定与 shareToken（CVE-2026-108878）
       修复：升级 JeecgBoot 至 3.9.6+；为 /airag/app/** 只读接口补权限与租户校验；轮换 shareToken
 
- 065  中危  漏洞  CVE-2026-108672
+ 067  中危  漏洞  CVE-2026-108672
       名称：JeecgBoot AI 生成历史越权
       影响版本：<=3.9.5
       说明：JeecgBoot <=3.9.5 的 /airag/video/listByUser 与 /airag/voice/listByUser 不校验 userId 归属，低权账号可读取他人 AI 视频/语音生成历史（CVE-2026-108672）
       修复：升级 JeecgBoot 至 3.9.6+；listByUser 绑定当前登录用户，忽略客户端传入的 userId
 
- 066  中危  漏洞  CVE-2026-108664
+ 068  中危  漏洞  CVE-2026-108664
       名称：JeecgBoot AI 提示词模板越权
       影响版本：<=3.9.5
       说明：JeecgBoot <=3.9.5 的 /airag/prompts/list 与 queryById 缺少权限校验，低权账号可读取任意 AI 提示词模板正文与模型参数（CVE-2026-108664）
       修复：升级 JeecgBoot 至 3.9.6+；为 /airag/prompts/** 只读接口补权限与归属校验
 
- 067  中危  爆破
+ 069  中危  爆破
       名称：JeecgBoot 默认口令
       说明：JeecgBoot 后台默认口令 admin/123456（未修改则可直接登录）
       修复：修改默认口令 admin/123456；启用强密码策略
 
- 068  中危  漏洞  CVE-2026-108635
+ 070  中危  漏洞  CVE-2026-108635
       名称：JeecgBoot 部门负责人信息越权
       影响版本：<=3.9.5
       说明：JeecgBoot <=3.9.5 的 /sys/sysDepart/getDepartmentHead 缺少权限校验，低权账号可枚举部门员工手机号/联系方式（CVE-2026-108635）
       修复：升级 JeecgBoot 至 3.9.6+；为 getDepartmentHead 补权限与部门归属校验；隐藏字段脱敏
 
- 069  中危  漏洞
+ 071  中危  漏洞
       名称：JeecgBoot 字典越权
       说明：JeecgBoot /sys/dict/list 未授权访问，泄露系统字典配置
       修复：升级 JeecgBoot；sys 接口强制鉴权
 
- 070  中危  漏洞  CVE-2025-10978
+ 072  中危  漏洞  CVE-2025-10978
       名称：JeecgBoot 导出接口权限缺失
       影响版本：<=3.8.2
       说明：JeecgBoot <=3.8.2 的用户/角色/岗位/租户导出接口（exportXls/exportLog）缺少导出权限校验，低权账号可越权导出用户、角色、岗位、租户、评论、部门角色数据（CVE-2025-10978/10979/10980/10981、CVE-2026-108887/108888）
       修复：升级 JeecgBoot；为导出接口补 @RequiresPermissions；限制导出仅授权角色可用
 
- 071  中危  漏洞
+ 073  中危  漏洞
       名称：JeecgBoot 报表未授权
       说明：JeecgBoot 报表模块 /jmreport/list 未授权访问，泄露报表列表与配置
       修复：升级 JeecgBoot；/jmreport/** 接口强制鉴权
 
- 072  低危  漏洞  CVE-2026-108676
+ 074  低危  漏洞  CVE-2026-108676
       名称：JeecgBoot 公告附件 ZIP 越权
       影响版本：<=3.9.5
       说明：JeecgBoot <=3.9.5 的 /sys/annountCement/downLoadFiles 缺少权限/收件人校验，低权账号可下载任意公告附件 ZIP（CVE-2026-108676）
       修复：升级 JeecgBoot 至 3.9.6+；下载前校验公告发布状态与收件人；附件加短期签名
 
- 073  低危  漏洞  CVE-2025-15120
+ 075  低危  漏洞  CVE-2025-15120
       名称：JeecgBoot 部门角色列表越权
       影响版本：<=3.9.0
       说明：JeecgBoot <=3.9.0 的 /sys/sysDepartRole/getDeptRoleList、getDeptRoleByUserId 缺少权限校验，低权账号可读取任意部门的角色目录、用户角色绑定与用户组成员关系（CVE-2025-15120/15121 与 sysUgroupUser 同族）
       修复：升级 JeecgBoot 至 3.9.1+；为 sysDepartRole 只读接口补权限与部门归属校验
 
- 074  低危  漏洞  CVE-2025-10976
+ 076  低危  漏洞  CVE-2025-10976
       名称：JeecgBoot 部门用户列表越权
       影响版本：<=3.8.2
       说明：JeecgBoot <=3.8.2 的 /api/getDepartUserList 未校验 departId 归属/权限，低权用户可读取任意部门用户列表（CVE-2025-10976）
       修复：升级 JeecgBoot；为 getDepartUserList 补部门归属与权限校验；限制返回字段
 
- 075  低危  漏洞
+ 077  低危  漏洞
       名称：JeecgBoot 用户组定义越权
       影响版本：<=3.9.5
       说明：JeecgBoot <=3.9.5 的 /sys/ugroup/list 与 queryById 缺少权限校验，低权账号可枚举用户组并读取组名/描述/创建者/租户定义
@@ -433,12 +443,12 @@
  芋道（yudao）· 2 个
 ===============================================================================
 
- 076  高危  漏洞
+ 078  高危  漏洞
       名称：芋道 Druid 监控未授权
       说明：芋道默认把 Druid 监控页的 login-username/login-password 留空，导致 /druid/*.json 数据接口匿名可读——泄露数据源配置、真实 SQL 语句与全部访问 URI
       修复：为 Druid 控制台设置强口令，或直接在生产环境关闭 stat-view-servlet
 
- 077  中危  漏洞
+ 079  中危  漏洞
       名称：芋道租户列表未授权
       说明：芋道 yudao 的 /system/tenant/simple-list 接口匿名可读，泄露全部租户 ID 与名称——多租户隔离的起点情报，可用于定向攻击
       修复：为 /system/tenant/simple-list 增加鉴权，或只返回当前域名对应的单个租户

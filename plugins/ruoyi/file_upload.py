@@ -235,24 +235,9 @@ class FileUploadPlugin(PluginBase):
         code_ok = code is None or code in (0, 200, "0", "200")
         if (url_valid or name_valid) and code_ok:
             if dimension == "authenticated":
-                # 登录后上传必须回读：只有文件真的可访问，才能证明扩展名限制失效/可落地。
-                # R6 实测：后端返回绝对 URL http://host/profile/upload/...，但该站点
-                # 实际静态目录挂在 /prod-api/profile/...；直接按返回 URL 回读会拿到
-                # SPA index（不含 marker），必须同时尝试 target 的 base-path 前缀。
-                served = False
-                served_url = ""
-                candidates = self._served_candidates(target, up_url)
-                for candidate in candidates:
-                    try:
-                        get_resp = probe.get(candidate)
-                        body = getattr(get_resp, "text", "") or ""
-                        if getattr(get_resp, "status_code", 0) == 200 and self.AUTH_PROBE_MARKER in body:
-                            served = True
-                            served_url = candidate
-                            break
-                    except Exception:
-                        logger.debug("登录后上传回读失败: %s", candidate, exc_info=True)
-                if not served:
+                served = self._readback_served(target, probe, up_url)
+                if served is None:
+                    candidates = self._served_candidates(target, up_url)
                     emit(no("任意文件上传（登录后上传成功但文件不可访问）"))
                     return ScanResult(
                         kind="vuln",
@@ -265,12 +250,14 @@ class FileUploadPlugin(PluginBase):
                         ),
                         extra={"uploaded_url": up_url, "file_name": file_name, "dimension": "authenticated"},
                     )
-                up_url = served_url or up_url
+                up_url = served
             emit(ok("存在任意文件上传漏洞"))
+            # I6（N1–N8 审计 2026-12-07）：按触发维度区分定级，见 _dimension_label
+            result_name, result_severity = self._dimension_label(dimension)
             return ScanResult(
                 kind="vuln",
-                name=self.name,
-                severity=self.severity,
+                name=result_name,
+                severity=result_severity,
                 status=STATUS_CONFIRMED,
                 url=url,
                 evidence=(
@@ -290,3 +277,41 @@ class FileUploadPlugin(PluginBase):
         return ScanResult(
             kind="vuln", name=self.name, status=STATUS_SAFE, url=url, evidence=f"响应未含上传字段：{text[:200]}"
         )
+
+    def _readback_served(self, target, probe, up_url):
+        """登录后上传的回读验证：确认上传文件真的可访问
+
+        R6 实测：后端返回绝对 URL http://host/profile/upload/...，但该站点实际
+        静态目录挂在 /prod-api/profile/...；直接按返回 URL 回读会拿到 SPA index
+        （不含 marker），必须同时尝试 target 的 base-path 前缀。
+
+        Args:
+            target: 站点根 URL
+            probe: 已认证的 HTTP 会话
+            up_url: 上传响应里返回的文件 URL
+
+        Returns:
+            可访问的 URL 字符串；全部候选都不可访问时返回 None
+        """
+        for candidate in self._served_candidates(target, up_url):
+            try:
+                get_resp = probe.get(candidate)
+                body = getattr(get_resp, "text", "") or ""
+                if getattr(get_resp, "status_code", 0) == 200 and self.AUTH_PROBE_MARKER in body:
+                    return candidate
+            except Exception:
+                logger.debug("登录后上传回读失败: %s", candidate, exc_info=True)
+        return None
+
+    def _dimension_label(self, dimension):
+        """按触发维度返回 (名称, 严重度)
+
+        I6（N1–N8 审计 2026-12-07）：匿名可写 = PR:N 高危（原语义）；
+        登录后可写且文件可回读 = PR:L 中危（受限用户可上传任意扩展名，但需要会话，
+        危害取决于上传目录可执行性）。旧实现两种维度都报「任意文件上传 / high」，
+        在 N3/N4/N6/N7/N8 五站造成高危误报 —— admin 能上传是产品正常功能，
+        不是未授权写入。
+        """
+        if dimension == "authenticated":
+            return "任意扩展名上传（需登录）", "medium"
+        return self.name, self.severity

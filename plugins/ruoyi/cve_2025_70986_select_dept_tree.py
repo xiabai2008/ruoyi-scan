@@ -204,59 +204,11 @@ class Cve202570986SelectDeptTreePlugin(PluginBase):
                 )
             bodies = {"treeData": r_data.text or "", "selectDeptTree": r_page.text or ""}
 
-            # 端点缺失守卫：探针 404 说明目标根本没有该端点（非若依站点 / 该版本无此路径）。
-            # 差分的两个分支——「业务层在无权限下执行」与「被权限门拦下」——此时一个都不成立，
-            # 属不可判定情形，按铁律返回 UNKNOWN。
-            # 缺这道守卫时，任何不含 403 标记的响应（如 Whitelabel 404 页）都会落进
-            # 「全部未命中权限门」分支被判成 CONFIRMED——实测签名靶场未实现该端点即触发假阳性。
-            # 端点缺失有两种形态：显式 404；以及若依（Spring Boot 4 / Vue 版）对
-            # 不存在的路径返回 HTTP 200 + {"msg":"No static resource ...","code":500}。
-            # 后者若只按 404 判断会漏过守卫 → 直接落进「未命中权限门」被判 CONFIRMED。
-            missing = [
-                label
-                for label, resp in (("treeData", r_data), ("selectDeptTree", r_page))
-                if getattr(resp, "status_code", 0) == 404 or is_missing_resource_page(getattr(resp, "text", "") or "")
-            ]
-            if missing:
-                emit(no(f"部门树越权访问（端点不存在：{'、'.join(missing)}）"))
-                return ScanResult(
-                    kind="info",
-                    name=self.name,
-                    status=STATUS_UNKNOWN,
-                    url=url_data,
-                    evidence=(
-                        f"探针 {'、'.join(missing)} 返回 404，目标未暴露部门树端点，"
-                        f"无法区分「业务层无权限执行」与「端点不存在」，不予判定"
-                    ),
-                    unknown_reason=UnknownReason.ENDPOINT_ABSENT.value,
-                )
-
-            # 会话失效守卫：响应是登录页、或是分离版的「认证失败」JSON，说明认证态丢了，不能据此判定
-            if any(LOGIN_PAGE_MARKER in b or AUTH_FAIL_RE.search(b) for b in bodies.values()):
-                emit(no("部门树越权访问（会话失效，响应为登录页）"))
-                return ScanResult(
-                    kind="info",
-                    name=self.name,
-                    status=STATUS_UNKNOWN,
-                    url=url_data,
-                    evidence="低权请求返回登录页，会话未生效，不予判定",
-                    unknown_reason=UnknownReason.AUTH_WALL.value,
-                )
-
-            denied = {k: (DENIED_MARKER in b) or bool(JSON_DENIED_RE.search(b)) for k, b in bodies.items()}
-            if all(denied.values()):
-                emit(no("不存在部门树越权访问"))
-                return ScanResult(
-                    kind="info",
-                    name=self.name,
-                    status=STATUS_SAFE,
-                    url=url_data,
-                    evidence=(
-                        f"无 system:dept:list 权限的账号 {low_user} 访问 "
-                        f"treeData 与 selectDeptTree 均被拒（403：单机版为 RuoYi - 403 权限页，"
-                        f"分离版为 JSON code=403）⇒ 权限注解已生效"
-                    ),
-                )
+            # 三道前置守卫（端点缺失 / 会话失效 / 全被拒）合并到 _precheck_guards，
+            # 既保证判定顺序不变，也避免 verify() 变成巨函数
+            guard, denied = self._precheck_guards(url_data, r_data, r_page, bodies, low_user)
+            if guard is not None:
+                return guard
             if any(denied.values()):
                 # 一个被拦一个没拦：形态矛盾，不能贸然下结论
                 emit(no("部门树越权访问（响应形态矛盾）"))
@@ -312,6 +264,12 @@ class Cve202570986SelectDeptTreePlugin(PluginBase):
             # 权限注解、业务层被执行」；低权账号被数据权限过滤后返回 [] 同样成立
             # （R4 实测 treeData=[] + selectDeptTree=500 NPE）。只有两个探针都没有
             # 业务执行形态时才退回 UNKNOWN，避免把「无数据」误判成 SAFE。
+            #
+            # N1–N8 审计（2026-12-07）再修订：`treeData=[]`（**空数组**）不能单独
+            # 支撑 CONFIRMED，见 _empty_tree_unknown 的说明。
+            empty_result = self._empty_tree_unknown(bodies, url_data, low_user, select_status, leaked, tree_name)
+            if empty_result is not None:
+                return empty_result
             if not business_executed:
                 emit(no("部门树越权访问（无业务执行形态，不能证明越权）"))
                 return ScanResult(
@@ -349,6 +307,104 @@ class Cve202570986SelectDeptTreePlugin(PluginBase):
 
     # ── 辅助 ────────────────────────────────────────────────────
 
+    def _precheck_guards(self, url_data, r_data, r_page, bodies, low_user):
+        """三道前置守卫：端点缺失 / 会话失效 / 两个探针均被权限门拒绝
+
+        顺序不能变：先排除「端点不存在」，再排除「会话丢了」，最后才是「被权限拦」。
+        任一步判错都会把不可判定情形写成 CONFIRMED 或 SAFE。
+
+        Returns:
+            (ScanResult|None, denied_dict)：第一项命中守卫的结果（None=三道都通过），
+            第二项是「两个探针是否被权限门拒绝」的按探针字典，供调用方判形态矛盾。
+        """
+        # 端点缺失守卫：探针 404 说明目标根本没有该端点（非若依站点 / 该版本无此路径）。
+        # 差分的两个分支——「业务层在无权限下执行」与「被权限门拦下」——此时一个都不成立，
+        # 属不可判定情形，按铁律返回 UNKNOWN。
+        # 缺这道守卫时，任何不含 403 标记的响应（如 Whitelabel 404 页）都会落进
+        # 「全部未命中权限门」分支被判成 CONFIRMED——实测签名靶场未实现该端点即触发假阳性。
+        # 端点缺失有两种形态：显式 404；以及若依（Spring Boot 4 / Vue 版）对
+        # 不存在的路径返回 HTTP 200 + {"msg":"No static resource ...","code":500}。
+        # 后者若只按 404 判断会漏过守卫 → 直接落进「未命中权限门」被判 CONFIRMED。
+        denied = {k: (DENIED_MARKER in b) or bool(JSON_DENIED_RE.search(b)) for k, b in bodies.items()}
+        missing = [
+            label
+            for label, resp in (("treeData", r_data), ("selectDeptTree", r_page))
+            if getattr(resp, "status_code", 0) == 404 or is_missing_resource_page(getattr(resp, "text", "") or "")
+        ]
+        if missing:
+            emit(no(f"部门树越权访问（端点不存在：{'、'.join(missing)}）"))
+            return ScanResult(
+                kind="info",
+                name=self.name,
+                status=STATUS_UNKNOWN,
+                url=url_data,
+                evidence=(
+                    f"探针 {'、'.join(missing)} 返回 404，目标未暴露部门树端点，"
+                    f"无法区分「业务层无权限执行」与「端点不存在」，不予判定"
+                ),
+                unknown_reason=UnknownReason.ENDPOINT_ABSENT.value,
+            ), denied
+
+        # 会话失效守卫：响应是登录页、或是分离版的「认证失败」JSON，说明认证态丢了，不能据此判定
+        if any(LOGIN_PAGE_MARKER in b or AUTH_FAIL_RE.search(b) for b in bodies.values()):
+            emit(no("部门树越权访问（会话失效，响应为登录页）"))
+            return ScanResult(
+                kind="info",
+                name=self.name,
+                status=STATUS_UNKNOWN,
+                url=url_data,
+                evidence="低权请求返回登录页，会话未生效，不予判定",
+                unknown_reason=UnknownReason.AUTH_WALL.value,
+            ), denied
+
+        if all(denied.values()):
+            emit(no("不存在部门树越权访问"))
+            return ScanResult(
+                kind="info",
+                name=self.name,
+                status=STATUS_SAFE,
+                url=url_data,
+                evidence=(
+                    f"无 system:dept:list 权限的账号 {low_user} 访问 "
+                    f"treeData 与 selectDeptTree 均被拒（403：单机版为 RuoYi - 403 权限页，"
+                    f"分离版为 JSON code=403）⇒ 权限注解已生效"
+                ),
+            ), denied
+        return None, denied
+
+    def _empty_tree_unknown(self, bodies, url_data, low_user, select_status, leaked, tree_name):
+        """空列表守卫：treeData 返回 `[]` 时不得判 CONFIRMED
+
+        N1–N8 审计（2026-12-07）新增。空列表既可能是「权限生效后数据被过滤」，
+        也可能是「部门表本就为空」，与靶场判定纪律「200 空列表只能记 UNKNOWN」
+        一致。N4/N6/N7/N8 四站曾因 `treeData=[]`（自述"2 字节 JSON"）各报 1 条误报。
+
+        Returns:
+            ScanResult(UNKNOWN)——命中空列表且无其它证据；
+            None——未命中，调用方继续原有判定。
+        """
+        if not self._is_json_body(bodies["treeData"]):
+            return None
+        if self._json_has_items(bodies["treeData"]):
+            return None
+        if leaked or tree_name:
+            return None
+        npe_probe = select_status == 500 and self._is_json_body(bodies["selectDeptTree"])
+        emit(no("部门树越权访问（空列表，不能证明越权）"))
+        return ScanResult(
+            kind="info",
+            name=self.name,
+            status=STATUS_UNKNOWN,
+            url=url_data,
+            evidence=(
+                f"低权账号 {low_user} 登录成功，接口未被权限门拦截，但 treeData 返回空列表"
+                f"（{len(bodies['treeData'])} 字节）"
+                + ("、selectDeptTree 500" if npe_probe else "")
+                + "；空数据无法区分「权限生效后过滤」与「越权但无数据」，判 UNKNOWN"
+            ),
+            unknown_reason=UnknownReason.INSUFFICIENT_EVIDENCE.value,
+        )
+
     @staticmethod
     def _is_json_body(body):
         """响应是否为合法 JSON 对象/数组（业务层执行的正向形态证据）"""
@@ -356,6 +412,20 @@ class Cve202570986SelectDeptTreePlugin(PluginBase):
             return isinstance(json.loads(body or ""), (list, dict))
         except Exception:
             return False
+
+    @staticmethod
+    def _json_has_items(body):
+        """JSON 是否承载了实际条目（空数组/空对象返回 False）
+
+        空列表只能证明「接口存在且业务层被执行」，不能证明「越权读到了数据」。
+        """
+        try:
+            data = json.loads(body or "")
+        except Exception:
+            return False
+        if isinstance(data, (list, dict)):
+            return len(data) > 0
+        return False
 
     @staticmethod
     def _extract_leaked_depts(body):

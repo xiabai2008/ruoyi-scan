@@ -733,7 +733,7 @@ Q11 -l 爆破把管理员账号锁了
 
 Q12 想扫若依之外的 Spring 站点
     ruoyi-scan -u http://target:8080/ --cms spring
-    77 个插件：若依 24、Spring Boot 14、通用 16、JeecgBoot 10、芋道 2。
+    79 个插件：若依 24、Spring Boot 14、通用 16、JeecgBoot 10、芋道 2。
 
 Q13 启动时提示「检测到顶层包名冲突」
     你的项目里可能也有 core / common / lib 等同名包，且排在 sys.path 前面，

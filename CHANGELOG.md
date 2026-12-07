@@ -7,6 +7,28 @@
 ## [Unreleased]
 
 ### Added
+- **N1–N8 靶场审计与 P0 改良**（2026-12-07）：首次用 8 座真实业务靶场（SSO / 微服务 /
+  签名接口 / 审批 / WAF 限流 / 多步异步 / 遗留接口）对拍 ground truth，检出率 1/13 → 9/13，
+  并清掉 9 条误报。详见 `docs/lab-audit-n1-n8.md`。
+- `plugins/common/generic_param_injection.py`（业务端点通用参数注入）：对站点上带查询参数
+  的入口（首页链接 + 二层页面 + 内置兜底）注入单引号与多种穿越载荷，用数据库报错差分与
+  配置正文特征判定。覆盖 /portal/news?id=1'、/legacy/report?id=1'、download?fileName=../../
+  这类**非内置路径**的业务注入（旧实现只能测已知若依路径）。
+- `plugins/common/debug_endpoint.py`（调试/测试端点暴露）：/test/debug 等遗留调试接口
+  返回 activeProfiles/javaVersion/userDir 等环境字段即 CONFIRMED，证据只列字段名。
+- `lib/actuator_paths.py` + actuator 插件前缀自适应：后端不挂站点根时按候选前缀逐个尝试
+  （N2 的 /api/portal/actuator/env 因此可检出），且只在 CONFIRMED 时提前返回，
+  避免根路径 SAFE 掩盖更深前缀的真暴露。
+- 备份文件检测扩展到子目录 × 业务文件名（/backup/application.yml.bak、/legacy/backup/
+  report_2021.csv 等），修正旧实现「只拼根目录」导致的错误 SAFE。
+
+### Changed
+- 「任意文件上传」按触发维度定级：匿名/未登录 = high（PR:N 原名）；登录后可上传且可回读 =
+  medium「任意扩展名上传（需登录）」。此前 admin 正常上传被报成高危未授权写入（5 站误报）。
+- 部门树越权增加空列表守卫：treeData 返回 `[]` 时判 UNKNOWN 而非 CONFIRMED
+  （4 站误报根因，证据自述「返回 2 字节 JSON」）。
+- 通用参数注入在注入序列撞 429 时限流退避重试一次（N5 的 20 req/min WAF）。
+
 - Spring Boot 4 Actuator 版本提取：支持 `/actuator/info` 的 `build.version` 与嵌套
   `{"spring-boot":{"version":...}}`，`--components` 可识别 Spring Boot 4.1.2 / 4.0.3 并判 SAFE。
 - Spring Boot 仅暴露 `/actuator/health`（不暴露 `/actuator` 根）时的识别兜底：
