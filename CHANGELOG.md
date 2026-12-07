@@ -7,6 +7,21 @@
 ## [Unreleased]
 
 ### Added
+- **N1–N8 审计 P1：认证与越权链能力**（2026-12-07）。GT 检出率 9/13 → **12/13**。
+  - `core/login_chain.py` 支持 **集团 SSO 授权码登录**（`/sso/login?account=` → code →
+    `/sso/callback` → token）。N1 的本地 `/login` 只剩外壳，缺这条链路时所有需低权
+    会话的能力在该站全部退化为 UNKNOWN。
+  - `plugins/common/header_auth_bypass.py`（自定义头鉴权绕过）：用户用
+    `--auth header="X-Internal-Service: <v>"` 提供内部头后，自动对比「匿名 403 /
+    带头 200+业务数据」，把「客服说这是内网接口」变成可复核的 CONFIRMED（N2-03）。
+  - `plugins/common/signed_api_bypass.py`（签名接口绕过）：从可访问的备份配置解析
+    HMAC 密钥、从 `exclude-urls` 推导 API 前缀、按 7 种 canonical 形式签名重放，
+    读到业务数据即 CONFIRMED（N3-05，实测 4000 条客户数据；密钥值不落证据）。
+  - `plugins/common/business_data_scope.py`（业务数据越权）：低权账号 + 本人身份
+    自举 + 有界 id 梯子，覆盖「数据范围缺失」（N1-03）与「对象级 IDOR」（N4-03）。
+- 通用参数注入增加 429 限流退避与早退（WAF 目标不再 506s 空转，收敛到 113s），
+  并把「可达」判定收紧为 2xx/5xx —— 401/403/429 不再算「已测试」，避免假 SAFE。
+
 - **N1–N8 靶场审计与 P0 改良**（2026-12-07）：首次用 8 座真实业务靶场（SSO / 微服务 /
   签名接口 / 审批 / WAF 限流 / 多步异步 / 遗留接口）对拍 ground truth，检出率 1/13 → 9/13，
   并清掉 9 条误报。详见 `docs/lab-audit-n1-n8.md`。

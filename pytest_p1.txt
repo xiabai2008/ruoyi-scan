@@ -1,0 +1,67 @@
+D:\HZR_PROJECTS\ruoyi-scan\.venv\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+........................................................................ [  3%]
+........................................................................ [  7%]
+........................................................................ [ 10%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 21%]
+........................................................................ [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 31%]
+........................................................................ [ 35%]
+...............FF....................................................... [ 38%]
+........................................................................ [ 42%]
+........................................................................ [ 45%]
+........................................................................ [ 49%]
+........................................s............................... [ 52%]
+........................................................................ [ 56%]
+........................................................................ [ 59%]
+........................................................................ [ 63%]
+........................................................................ [ 66%]
+........................................................................ [ 70%]
+........................................................................ [ 74%]
+........................................................................ [ 77%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 88%]
+........................................................................ [ 91%]
+........................................................................ [ 95%]
+........................................................................ [ 98%]
+..........................                                               [100%]
+================================== FAILURES ===================================
+E   AssertionError: plugins.common.business_data_scope.BusinessDataScopePlugin（high vuln）fix_detail 应含修复方向
+    assert ('升级' in '【数据范围】RuoYi 在 Mapper 上补 @DataScope(deptAlias=..., userAlias=...)，并在 service 层传入当前登录用户\n【对象级鉴权】详情接口校验归属：\n  if (!recor...rviceException("无权访问该记录");\n  }\n【列表范围】禁止无过滤的 selectAll，按当前用户所属部门/本人收敛结果集\n【合规】OWASP A01:2021 访问控制失效；等保 2.0 8.1.4 访问控制' or '配置' in '【数据范围】RuoYi 在 Mapper 上补 @DataScope(deptAlias=..., userAlias=...)，并在 service 层传入当前登录用户\n【对象级鉴权】详情接口校验归属：\n  if (!recor...rviceException("无权访问该记录");\n  }\n【列表范围】禁止无过滤的 selectAll，按当前用户所属部门/本人收敛结果集\n【合规】OWASP A01:2021 访问控制失效；等保 2.0 8.1.4 访问控制' or '代码' in '【数据范围】RuoYi 在 Mapper 上补 @DataScope(deptAlias=..., userAlias=...)，并在 service 层传入当前登录用户\n【对象级鉴权】详情接口校验归属：\n  if (!recor...rviceException("无权访问该记录");\n  }\n【列表范围】禁止无过滤的 selectAll，按当前用户所属部门/本人收敛结果集\n【合规】OWASP A01:2021 访问控制失效；等保 2.0 8.1.4 访问控制')
+     +  where '【数据范围】RuoYi 在 Mapper 上补 @DataScope(deptAlias=..., userAlias=...)，并在 service 层传入当前登录用户\n【对象级鉴权】详情接口校验归属：\n  if (!recor...rviceException("无权访问该记录");\n  }\n【列表范围】禁止无过滤的 selectAll，按当前用户所属部门/本人收敛结果集\n【合规】OWASP A01:2021 访问控制失效；等保 2.0 8.1.4 访问控制' = <plugins.common.business_data_scope.BusinessDataScopePlugin object at 0x0000026EB32516D0>.fix_detail
+     +  and   '【数据范围】RuoYi 在 Mapper 上补 @DataScope(deptAlias=..., userAlias=...)，并在 service 层传入当前登录用户\n【对象级鉴权】详情接口校验归属：\n  if (!recor...rviceException("无权访问该记录");\n  }\n【列表范围】禁止无过滤的 selectAll，按当前用户所属部门/本人收敛结果集\n【合规】OWASP A01:2021 访问控制失效；等保 2.0 8.1.4 访问控制' = <plugins.common.business_data_scope.BusinessDataScopePlugin object at 0x0000026EB32516D0>.fix_detail
+     +  and   '【数据范围】RuoYi 在 Mapper 上补 @DataScope(deptAlias=..., userAlias=...)，并在 service 层传入当前登录用户\n【对象级鉴权】详情接口校验归属：\n  if (!recor...rviceException("无权访问该记录");\n  }\n【列表范围】禁止无过滤的 selectAll，按当前用户所属部门/本人收敛结果集\n【合规】OWASP A01:2021 访问控制失效；等保 2.0 8.1.4 访问控制' = <plugins.common.business_data_scope.BusinessDataScopePlugin object at 0x0000026EB32516D0>.fix_detail
+D:\HZR_PROJECTS\ruoyi-scan\tests\test_fix_detail_reproduce.py:487: AssertionError: plugins.common.business_data_scope.BusinessDataScopePlugin（high vuln）fix_detail 应含修复方向
+E   AssertionError: plugins.common.signed_api_bypass.SignedApiBypassPlugin（vuln）reproduce 应含预期响应说明
+    assert ('预期' in '# 1. 读取备份配置，拿到 sign.secret（此处省略具体值）\ncurl -s "http://target/backup/application.yml.bak"\n\n# 2. 按 canonical 规则签名：METH...nce>" -H "X-Sign: <sig>" \\\n  "http://target/api/open/customer"\n\n# 判定：无签名 403 MISSING_SIGN，签名后 200 + 客户数据 ⇒ 签名保护被绕过' or '返回' in '# 1. 读取备份配置，拿到 sign.secret（此处省略具体值）\ncurl -s "http://target/backup/application.yml.bak"\n\n# 2. 按 canonical 规则签名：METH...nce>" -H "X-Sign: <sig>" \\\n  "http://target/api/open/customer"\n\n# 判定：无签名 403 MISSING_SIGN，签名后 200 + 客户数据 ⇒ 签名保护被绕过' or 'HTTP' in '# 1. 读取备份配置，拿到 sign.secret（此处省略具体值）\ncurl -s "http://target/backup/application.yml.bak"\n\n# 2. 按 canonical 规则签名：METH...nce>" -H "X-Sign: <sig>" \\\n  "http://target/api/open/customer"\n\n# 判定：无签名 403 MISSING_SIGN，签名后 200 + 客户数据 ⇒ 签名保护被绕过' or '响应' in '# 1. 读取备份配置，拿到 sign.secret（此处省略具体值）\ncurl -s "http://target/backup/application.yml.bak"\n\n# 2. 按 canonical 规则签名：METH...nce>" -H "X-Sign: <sig>" \\\n  "http://target/api/open/customer"\n\n# 判定：无签名 403 MISSING_SIGN，签名后 200 + 客户数据 ⇒ 签名保护被绕过')
+     +  where '# 1. 读取备份配置，拿到 sign.secret（此处省略具体值）\ncurl -s "http://target/backup/application.yml.bak"\n\n# 2. 按 canonical 规则签名：METH...nce>" -H "X-Sign: <sig>" \\\n  "http://target/api/open/customer"\n\n# 判定：无签名 403 MISSING_SIGN，签名后 200 + 客户数据 ⇒ 签名保护被绕过' = <plugins.common.signed_api_bypass.SignedApiBypassPlugin object at 0x0000026EB21B8EF0>.reproduce
+     +  and   '# 1. 读取备份配置，拿到 sign.secret（此处省略具体值）\ncurl -s "http://target/backup/application.yml.bak"\n\n# 2. 按 canonical 规则签名：METH...nce>" -H "X-Sign: <sig>" \\\n  "http://target/api/open/customer"\n\n# 判定：无签名 403 MISSING_SIGN，签名后 200 + 客户数据 ⇒ 签名保护被绕过' = <plugins.common.signed_api_bypass.SignedApiBypassPlugin object at 0x0000026EB21B8EF0>.reproduce
+     +  and   '# 1. 读取备份配置，拿到 sign.secret（此处省略具体值）\ncurl -s "http://target/backup/application.yml.bak"\n\n# 2. 按 canonical 规则签名：METH...nce>" -H "X-Sign: <sig>" \\\n  "http://target/api/open/customer"\n\n# 判定：无签名 403 MISSING_SIGN，签名后 200 + 客户数据 ⇒ 签名保护被绕过' = <plugins.common.signed_api_bypass.SignedApiBypassPlugin object at 0x0000026EB21B8EF0>.reproduce
+     +  and   '# 1. 读取备份配置，拿到 sign.secret（此处省略具体值）\ncurl -s "http://target/backup/application.yml.bak"\n\n# 2. 按 canonical 规则签名：METH...nce>" -H "X-Sign: <sig>" \\\n  "http://target/api/open/customer"\n\n# 判定：无签名 403 MISSING_SIGN，签名后 200 + 客户数据 ⇒ 签名保护被绕过' = <plugins.common.signed_api_bypass.SignedApiBypassPlugin object at 0x0000026EB21B8EF0>.reproduce
+D:\HZR_PROJECTS\ruoyi-scan\tests\test_fix_detail_reproduce.py:499: AssertionError: plugins.common.signed_api_bypass.SignedApiBypassPlugin（vuln）reproduce 应含预期响应说明
+
+-------------------------------------------------------------------------------------------------------------------- benchmark: 8 tests -------------------------------------------------------------------------------------------------------------------
+Name (time in ns)                                 Min                         Max                        Mean                  StdDev                      Median                     IQR            Outliers             OPS            Rounds  Iterations
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+test_cvss_empty_vector                        65.9999 (1.0)            9,560.0000 (1.0)              108.0749 (1.0)          124.7896 (1.0)               95.0001 (1.0)           54.9998 (1.0)     2992;3410  9,252,840.7784 (1.0)      133334         100
+test_cvss_calculation                      3,299.9669 (50.00)        644,000.0143 (67.36)          5,733.9758 (53.06)      8,438.8572 (67.62)          4,999.9799 (52.63)      2,500.0190 (45.46)    935;1186    174,399.0621 (0.02)      40161           1
+test_session_pool_config                  18,799.9685 (284.85)     8,468,800.0497 (885.86)        32,138.8132 (297.38)    89,504.4008 (717.24)        25,300.0180 (266.32)    11,600.0301 (210.91)    157;663     31,115.0257 (0.00)       9824           1
+test_session_creation                     19,199.9716 (290.91)       507,699.9660 (53.11)         28,220.8528 (261.12)    17,650.6237 (141.44)        23,799.9484 (250.53)    10,700.0233 (194.55)    210;193     35,434.7902 (0.00)       5510           1
+test_discover_packages                   329,100.0030 (>1000.0)    1,454,299.9561 (152.12)       455,718.6017 (>1000.0)  136,984.1991 (>1000.0)      398,799.9517 (>1000.0)  152,425.0110 (>1000.0)    174;67      2,194.3366 (0.00)       1387           1
+test_load_all_plugins                    343,599.9970 (>1000.0)    2,473,599.9759 (258.74)       457,721.4393 (>1000.0)  130,706.9598 (>1000.0)      405,900.0057 (>1000.0)  133,099.9803 (>1000.0)    279;71      2,184.7349 (0.00)       1875           1
+test_batch_concurrent                 51,110,700.0057 (>1000.0)   52,294,799.9998 (>1000.0)   51,571,849.9955 (>1000.0)  266,663.8155 (>1000.0)   51,531,649.9805 (>1000.0)  293,050.0486 (>1000.0)       4;1         19.3904 (0.00)         20           1
+test_batch_sequential_comparison     201,260,400.0047 (>1000.0)  201,606,599.9633 (>1000.0)  201,417,959.9937 (>1000.0)  168,615.2992 (>1000.0)  201,375,600.0088 (>1000.0)  327,149.9445 (>1000.0)       1;0          4.9648 (0.00)          5           1
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Legend:
+  Outliers: 1 Standard Deviation from Mean; 1.5 IQR (InterQuartile Range) from 1st Quartile and 3rd Quartile.
+  OPS: Operations Per Second, computed as 1 / Mean
+=========================== short test summary info ===========================
+FAILED tests/test_fix_detail_reproduce.py::TestAllPOCFilledD18D24::test_fix_detail_contains_upgrade_hint
+FAILED tests/test_fix_detail_reproduce.py::TestAllPOCFilledD18D24::test_reproduce_contains_expected_response_hint

@@ -47,6 +47,53 @@ LOGIN_MFA = "mfa_required"  # 目标启用了二次验证（动态口令/OTP/MFA
 # 不能笼统记为 failed——安全团队需要据此改走人工登录或排除该目标。
 MFA_KEYWORDS = ("动态口令", "otp", "mfa", "二次验证", "验证码已发送")
 
+# I8（N1–N8 审计 2026-12-07）：集团 SSO（OIDC 授权码）站点支持。
+# N1 桂润集团 2023 年上了统一身份认证，本地 /login 只留外壳：POST 直接返回
+# 500「Content-Type 'application/x-www-form-urlencoded; charset=UTF-8' is not
+# supported」。真实凭证交换是：
+#   GET /sso/login?account=<user>  → 授权页，HTML 里带 code=<授权码>
+#   GET /sso/callback?code=<code>  → {"code":200,"token":"<JWT>"}
+# 缺失这条链路时，所有依赖低权会话的插件在该站全部退化为 UNKNOWN（整类漏报）。
+SSO_LOGIN_PATHS = ("/sso/login", "/oauth/authorize", "/cas/login")
+SSO_CALLBACK_PATH = "/sso/callback"
+
+# 授权页里内嵌的授权码形态（code=xxx / "code":"xxx"）
+_SSO_CODE_RE = re.compile(r"""code["'\s:=]+([A-Za-z0-9_.\-]{6,})""")
+
+
+def _extract_sso_code(html: str) -> str:
+    """从 SSO 授权页 HTML 中提取授权码；没有则返回空串"""
+    if not html:
+        return ""
+    match = _SSO_CODE_RE.search(html)
+    if not match:
+        return ""
+    value = match.group(1).strip()
+    # 排除把 "code=200" 这种业务码当授权码
+    if value.isdigit() and len(value) <= 4:
+        return ""
+    return value
+
+
+def _looks_sso_only(reason: str) -> bool:
+    """该失败原因是否说明「本地登录入口已被 SSO 取代」
+
+    判据来自 N1 实测的错误语义：表单/JSON 登录都被拒绝为不支持的
+    Content-Type，或明确提示走统一认证。命中才降级尝试 SSO，避免对普通
+    登录失败（密码错）多做无用请求。
+    """
+    lowered = (reason or "").lower()
+    hints = (
+        "content-type",
+        "is not supported",
+        "统一认证",
+        "sso",
+        "单点登录",
+        "please login via",
+    )
+    return any(hint in lowered for hint in hints)
+
+
 # 验证码挡住登录时的下一步动作：只报「识别失败」用户无从下手，
 # 实测（行为级靶场）没有 OCR 后端时注入/上传类全部只能停在 UNKNOWN。
 CAPTCHA_HINT = (
@@ -672,7 +719,14 @@ class RuoYiAuthChain:
     def _login_once(self, captcha_code: Optional[str] = None, attempt_index: int = 0) -> Tuple[bool, str]:
         """执行一次登录尝试（按 auth_mode 分发，不含重试）"""
         if self.auth_mode == AUTH_V4_SESSION:
-            return self._login_v4_session(captcha_code, attempt_index=attempt_index)
+            ok, reason = self._login_v4_session(captcha_code, attempt_index=attempt_index)
+            # I8（N1–N8 审计 2026-12-07）：本地账号被 SSO 取代的站点（N1 桂润集团），
+            # POST /login 直接返回 500「Content-Type ... is not supported」——本地登录
+            # 入口只剩外壳，真实凭证交换走集团 OIDC。此时自动降级尝试 SSO 授权码流程，
+            # 否则所有需要低权会话的插件（数据范围/IDOR）在该站全部退化成 UNKNOWN。
+            if not ok and _looks_sso_only(reason):
+                return self._login_sso()
+            return ok, reason
 
         if self.auth_mode == AUTH_V5_JWT:
             if self.login_style == "plus":
@@ -682,6 +736,58 @@ class RuoYiAuthChain:
             return self._login_v5_jwt(captcha_code, attempt_index=attempt_index)
 
         return False, LOGIN_ERROR
+
+    def _login_sso(self) -> Tuple[bool, str]:
+        """SSO 授权码流程登录：GET /sso/login?account=X → 取 code → GET /sso/callback?code=
+
+        N1 实测形态：
+            GET /sso/login?account=sales01  → 授权页 HTML 内嵌 code=xxxx
+            GET /sso/callback?code=xxxx     → {"code":200,"token":"..."}
+        拿到 token 后按 JWT 方式注入 Authorization 头（与 v5 一致）。
+
+        无密码参与：SSO 用「账号名换授权码」，密码参数在本流程中不使用——
+        因此只在调用方已明确提供账号时才尝试，且失败原因明确回报。
+
+        Returns:
+            (ok, reason)
+        """
+        base = self.target.rstrip("/")
+        for login_path in SSO_LOGIN_PATHS:
+            url = f"{base}{login_path}"
+            try:
+                page = self.session.get(url, params={"account": self.username})
+            except Exception as e:  # noqa: BLE001 - 网络异常按登录失败回报
+                logger.debug("SSO 授权页不可达: %s", url, exc_info=True)
+                return False, f"{LOGIN_ERROR}: SSO 授权页不可达 {e}"
+            if getattr(page, "status_code", 0) != 200:
+                continue
+            code = _extract_sso_code(getattr(page, "text", "") or "")
+            if not code:
+                continue
+            callback = self.login_url.rsplit("/", 1)[0] if self.login_url else base
+            cb_url = f"{base}{SSO_CALLBACK_PATH}"
+            try:
+                resp = self.session.get(cb_url, params={"code": code})
+            except Exception as e:  # noqa: BLE001
+                return False, f"{LOGIN_ERROR}: SSO 回调不可达 {e}"
+            payload = {}
+            try:
+                payload = resp.json()
+            except Exception:  # noqa: BLE001 - 非 JSON 回调视为失败
+                payload = {}
+            token = payload.get("token") if isinstance(payload, dict) else None
+            if not token and isinstance(payload, dict):
+                data = payload.get("data")
+                if isinstance(data, dict):
+                    token = data.get("token") or data.get("accessToken")
+            if token:
+                self.session.session.headers["Authorization"] = f"Bearer {token}"
+                self.auth_mode = AUTH_V5_JWT
+                logger.debug("SSO 登录成功（callback=%s）", callback)
+                return True, LOGIN_OK
+            reason = (payload or {}).get("msg") or "no_token_in_callback"
+            return False, f"{LOGIN_FAIL}: SSO 回调未返回 token（{reason}）"
+        return False, LOGIN_FAIL
 
     def _login_v4_session(self, captcha_code: Optional[str] = None, attempt_index: int = 0) -> Tuple[bool, str]:
         """RuoYi v4 Session 登录：POST /login 表单 → Cookie 自动复用

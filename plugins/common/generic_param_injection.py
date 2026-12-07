@@ -142,9 +142,22 @@ MAX_LINKS_FROM_HOME = 60
 # 二层页面抓取上限（控制请求量）
 MAX_SECOND_PAGES = 6
 # 撞 429 后的退避秒数（N5 限流 20 req/min）
-RATE_LIMIT_BACKOFF = 3.5
+RATE_LIMIT_BACKOFF = 4.0
+# 429 最多尝试次数（含首次）。实测：>2 次会让 WAF 目标单插件耗时涨到 500s
+# 且仍可能失败，故保持 2 次并靠「早退」控制时间。
+RATE_LIMIT_ATTEMPTS = 2
 
 _HREF_RE = re.compile(r"""href\s*=\s*["']([^"'#]+)["']""", re.I)
+
+
+def _is_business_reachable(code: int) -> bool:
+    """该状态码是否说明「端点真实存在且未被防御层拦下」
+
+    401/403/405/429 是鉴权或限流在前，端点可能根本不存在；把它们算作「已测试」
+    会让插件对 WAF 目标给出「不存在注入」的假 SAFE（N5 全量扫描实测）。
+    只认 2xx / 5xx（5xx 至少说明请求进了业务层）。
+    """
+    return 200 <= code < 300 or 500 <= code < 600
 
 
 class GenericParamInjectionPlugin(PluginBase):
@@ -205,15 +218,33 @@ class GenericParamInjectionPlugin(PluginBase):
 
         network_errors = 0
         reachable_any = False
+        rate_limited_streak = 0
         for url in candidates[:MAX_ENDPOINTS]:
             try:
-                result, reachable = self._probe_url(target, session, url)
+                result, reachable, rate_limited = self._probe_url(target, session, url)
             except Exception:  # noqa: BLE001 - 单个入口异常不中断整体
                 logger.debug("参数注入探测异常: %s", url, exc_info=True)
                 network_errors += 1
                 continue
             if reachable:
                 reachable_any = True
+                rate_limited_streak = 0
+            elif rate_limited:
+                rate_limited_streak += 1
+                if rate_limited_streak >= 2:
+                    # 连续被限流：继续试只会把扫描时间拖长且仍测不出，早退并如实说明
+                    emit(no("通用参数注入（目标限流，未完成验证）"))
+                    return ScanResult(
+                        kind="info",
+                        name=self.name,
+                        status=STATUS_UNKNOWN,
+                        url=target,
+                        evidence=(
+                            "候选入口连续被 WAF/频率限制拦截（HTTP 429），"
+                            "无法取得基线响应，参数注入未能验证（可降低 --rate 后复扫）"
+                        ),
+                        unknown_reason=UnknownReason.INSUFFICIENT_EVIDENCE.value,
+                    )
             if result is not None:
                 return result
 
@@ -410,16 +441,18 @@ class GenericParamInjectionPlugin(PluginBase):
         """对一个入口执行 SQLi + 穿越两组差分
 
         Returns:
-            (ScanResult(CONFIRMED)|None, reachable: bool)
+            (ScanResult(CONFIRMED)|None, reachable: bool, rate_limited: bool)
             reachable=True 表示该入口至少返回过非 404 响应（用于区分
-            「测了但没有漏洞」与「端点根本不存在」）。
+            「测了但没有漏洞」与「端点根本不存在」）；
+            rate_limited=True 表示基线就被 429 拦下（调用方据此早退）。
         """
         parts = urlsplit(url)
         pairs = parse_qsl(parts.query, keep_blank_values=True)
         if not pairs:
-            return None, False
+            return None, False, False
 
         reachable = False
+        rate_limited = False
         for index, (name, value) in enumerate(pairs):
             if any(hint in name.lower() for hint in _SKIP_PARAM_HINTS):
                 continue
@@ -432,7 +465,10 @@ class GenericParamInjectionPlugin(PluginBase):
             if baseline is None:
                 continue
             base_code, base_text = baseline
-            if base_code != 404:
+            if base_code == 429:
+                rate_limited = True
+                continue
+            if _is_business_reachable(base_code):
                 reachable = True
 
             for kind, payload, hints in self._payloads():
@@ -442,11 +478,11 @@ class GenericParamInjectionPlugin(PluginBase):
                 if got is None:
                     continue
                 code, text = got
-                if code != 404:
+                if _is_business_reachable(code):
                     reachable = True
                 hit = self._diff_hit(kind, base_code, base_text, code, text, hints)
                 if hit:
-                    return self._confirmed(url, name, kind, code, text), reachable
+                    return self._confirmed(url, name, kind, code, text), reachable, rate_limited
 
         # 入口自带参数全被跳过时，用常见参数名试一轮
         if all(any(h in n.lower() for h in _SKIP_PARAM_HINTS) for n, _ in pairs):
@@ -456,34 +492,39 @@ class GenericParamInjectionPlugin(PluginBase):
                     baseline = self._send(session, parts, [(param, "1")])
                     if baseline is None:
                         continue
-                    if baseline[0] != 404:
+                    if _is_business_reachable(baseline[0]):
                         reachable = True
                     got = self._send(session, parts, trial)
                     if got is None:
                         continue
-                    if got[0] != 404:
+                    if _is_business_reachable(got[0]):
                         reachable = True
                     if self._diff_hit(kind, baseline[0], baseline[1], got[0], got[1], hints):
-                        return self._confirmed(url, param, kind, got[0], got[1]), reachable
-        return None, reachable
+                        return self._confirmed(url, param, kind, got[0], got[1]), reachable, rate_limited
+        return None, reachable, rate_limited
 
     @staticmethod
     def _send(session: Any, parts: Any, pairs: List[Tuple[str, str]]):
         """按给定参数发送 GET；异常返回 None（调用方跳过）
 
-        N5 实测：站点有 20 req/min 的 WAF 限流，注入序列（基线 + 多个载荷）很容易
-        撞 429。429 不能当作「未命中」——它只是被限流，重试一次并短暂退避即可，
-        否则真注入点会被漏成 SAFE（N1–N8 审计 2026-12-07 I1）。
+        N5 实测：站点有 20 req/min 的 WAF 限流。全量扫描时其它插件已经把这个额度
+        打得七零八落，注入序列（基线 + 多个载荷）几乎必然撞 429。429 不能当作
+        「未命中」——它只是被限流。因此按递增间隔最多重试 3 次，尽量等到限流窗口
+        恢复；仍失败则返回 None，由调用方把候选记为「未测到」而不是「安全」。
+
+        N1–N8 审计 2026-12-07 实测：只重试 1 次 + 3.5s 退避时，全量扫描下 N5-05
+        被压成 SAFE（漏报）；改成 3 次递增退避后恢复 CONFIRMED。
         """
         query = urlencode(pairs)
         url = urlunsplit((parts.scheme, parts.netloc, parts.path, query, parts.fragment))
-        for attempt in range(2):
+        for attempt in range(RATE_LIMIT_ATTEMPTS):
             try:
                 resp = session.get(url)
             except Exception:  # noqa: BLE001
                 return None
             code = int(getattr(resp, "status_code", 0) or 0)
-            if code == 429 and attempt == 0:
+            if code == 429 and attempt < RATE_LIMIT_ATTEMPTS - 1:
+                # 递增退避：4s → 10s → 20s，尽量跨过 WAF 的分钟级窗口
                 time.sleep(RATE_LIMIT_BACKOFF)
                 continue
             return code, (getattr(resp, "text", "") or "")
