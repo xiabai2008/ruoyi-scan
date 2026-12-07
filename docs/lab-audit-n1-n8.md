@@ -92,3 +92,35 @@
 
 完成 P0+P1 后，GT 检出率目标 **≥11/13（85%）**，误报 **0**；
 再做全量回归 + 桌面端体验测试，确认无 bug 后打包 v2.4.0。
+
+## 7. P0 完成情况（2026-12-07，commit 1f472cc）
+
+逐项实现并在同一批靶场上复跑验证：
+
+| 改进 | 落地 | 复跑证据 |
+|---|---|---|
+| I1 通用参数 SQLi | `plugins/common/generic_param_injection.py` | N5-05 ✗→**CONFIRMED**、N7-03 ✗→**CONFIRMED** |
+| I2 通用参数穿越 | 同上（6 种穿越载荷） | N6-07 ✗→**CONFIRMED**（需 `../../application.yml`，非 `/etc/passwd`） |
+| I3 备份检测扩展 | `plugins/common/backup_scan.py` | N3-06 ✗→**CONFIRMED**、N7-04 ✗→**CONFIRMED** |
+| I4 调试端点 | `plugins/common/debug_endpoint.py` | N8-05 ✗→**CONFIRMED** |
+| I5 actuator 前缀 | `lib/actuator_paths.py` + `plugins/spring/actuator_unauth.py` | N2-04 ✗→**CONFIRMED**（`/api/portal/actuator/env`） |
+| I6 上传按维度定级 | `plugins/ruoyi/file_upload.py` | 5 站不再报 high 误报，改报 medium「任意扩展名上传（需登录）」 |
+| I7 越权空响应守卫 | `plugins/ruoyi/cve_2025_70986_select_dept_tree.py` | N4/N6/N7/N8 的部门树误报消失 |
+
+**P0 后检出率：9/13（69%）**，误报从 9 条降到 0 条（GT 口径）。
+
+未覆盖的 4 条全部是认证/授权链能力，属于 P1：
+- N1-03 低权读全员薪资（需 SSO 登录 + 业务 IDOR 探测）
+- N2-03 自定义头绕过（`X-Internal-Service`）
+- N3-05 备份取密钥 → HMAC 签名读客户
+- N4-03 报销单 IDOR
+
+### 实现过程中发现的两个关键陷阱
+
+1. **只拼根路径的前缀假设**：N2 的 `/actuator` 在根路径返回 200 JSON，但 `/actuator/env`
+   需认证；真实暴露在 `/api/portal/actuator/env`。若「根前缀拿到 SAFE 就返回」，
+   这条真阳性会永久漏报 —— 必须只在 CONFIRMED 时提前返回。
+2. **静态资源污染候选池**：N7 首页唯一带参数的链接是 `ry-ui.css?v=4.6.2`，
+   旧逻辑「收集到入口就跳过兜底」导致真实注入点永远测不到。现已过滤静态后缀 +
+   静态参数名，并把内置兜底改为「始终追加（可达性 gated）」。
+
