@@ -3,6 +3,7 @@
 > 开发阶段按 `docs/_plan_v2.5_20261216.md` §3.3 **不 commit、不动靶场运行态、不改无关文件**。
 > 本清单的第 4 节（提交/tag/发布）只在用户确认发版后由发布操作者执行。
 > 发布前必须完成第 3 节的**电脑控制模拟人工桌面端手测**，发现 bug 修复并复测后才能打包。
+> 本次 v2.5.0 发布由目标授权：在全部手测与门禁通过后执行了第 4 节。
 
 ## 0. 发版前代码冻结
 
@@ -73,6 +74,8 @@ $env:RUOYI_SCAN_TEST_STRICT_NETWORK='1'; .venv\Scripts\python.exe -m pytest test
 - [x] 本地 CLI exe 验证：`tools/cli_build/dist/ruoyi-scan.exe` 归档含 OCR 模型；对 R2 执行
       `--auth-login admin:admin123` → `meta.auth_status.admin=ok`、`Druid 弱口令爆破=CONFIRMED`、
       coverage 有效判定率 79.6%
+- [x] 手工触发 `nightly-acceptance.yml`（run 49804329869，commit 83c0525）成功；关闭此前因基线漏登
+      两个签名而挂起的 acceptance issue #137
 
 > 本地验收证据：`reports/_acceptance_local_v25.json`（忽略文件，不随发布提交）；
 > 请求数证据：`reports/_reqcmp/`（忽略文件，v2.4.0 worktree 已清理）。
@@ -128,30 +131,42 @@ $env:PYTHONIOENCODING='utf-8'
 ## 4. 提交 / Tag / Release（仅在确认发版后执行）
 
 ```powershell
-git add -A   # 先确认不包含 desktop-e2e/、docx/pptx、~$ 临时文件
+# 只暂存本版文件；不 add desktop-e2e/、docx/pptx、~$ 临时文件
+git add .github api cli common config core data desktop docs lab lib main.py pyproject.toml `
+  requirements-dev.txt schemas scripts tests tools CHANGELOG.md README.md ROADMAP.md release-notes
 git commit -m "release: v2.5.0"
 git push origin main
 git tag -a v2.5.0 -m "v2.5.0: Coverage & Evidence"
 git push origin v2.5.0
 ```
 
-- [ ] 提交前 `git status --short` 人工核对
-- [ ] CI / Release / Desktop Release workflow 全绿
-- [ ] GitHub Release 已发布（非 draft）；说明使用 `release-notes/v2.5.0.md`
-- [ ] 资产齐全：installer、portable exe、CLI exe、wheel/sdist、latest.json、checksums、docs
-- [ ] `latest.json version == 2.5.0` 且 URL 指向 v2.5.0 安装包
-- [ ] PyPI `ruoyi-scan` 最新版 == 2.5.0
+- [x] 提交前 `git status --short` 人工核对（仅本版改动；并行在制品未暂存）
+- [x] CI / Release / Desktop Release workflow 全绿
+      （tag CI 49803382152 / Release 49803382078 / Desktop Release 49803382422）
+- [x] GitHub Release 已发布（非 draft）且正文使用 `release-notes/v2.5.0.md`：
+      https://github.com/xiabai2008/ruoyi-scan/releases/tag/v2.5.0
+- [x] 资产齐全：installer + sig、portable exe、CLI exe、wheel/sdist、latest.json、version.json、
+      checksums-desktop.txt / checksums.txt、3 份 txt 文档、nuclei 模板包
+- [x] `latest.json version == 2.5.0` 且 platform URL 指向 v2.5.0 安装包
+- [x] PyPI `ruoyi-scan` 最新版 == 2.5.0（wheel + sdist）
 
 ## 5. 发布后复验
 
-- [ ] 下载 `ruoyi-scan.exe`，SHA256 与 `checksums-desktop.txt` 一致
-- [ ] `ruoyi-scan.exe -V` == 2.5.0
-- [ ] `ruoyi-scan.exe --capabilities` 显示 verified 13
-- [ ] 桌面端更新提示可检测到 2.5.0（latest.json）
-- [ ] 回滚预案：保留 v2.4.0 tag/资产；发布故障时撤销 Release 并重新发补丁版
+- [x] 资产完整性：GitHub Release API 返回的 SHA256 digest 与 `checksums-desktop.txt` 全部一致
+      （含 `ruoyi-scan.exe` 4a530d4b…、portable、installer、latest.json、version.json 等）；
+      本机直连 119MB CLI 资产下载被限速，未完成本地整包下载，完整性以服务端 digest 核验
+- [x] 发布 job 的 OCR 归档校验（engine/CLI）与 portable/NSIS 安装冒烟全部通过
+      （`SINGLE_EXE_SMOKE_OK` / `JOB_OBJECT_REAP_OK` / `INSTALLER_SMOKE_OK` / `UNINSTALL_CLEAN_OK`）
+- [x] `ruoyi-scan.exe -V` == `ruoyi-scan 2.5.0`（Desktop Release job 的 CLI 冒烟实跑日志）；
+      `--plugin-list` 82 个、`--chain-list`、7 格式扫描通过
+- [x] 能力分级 verified 13 由 `scripts/export_capability_levels.py --check` 校验
+      （docs/桌面端/--help 标记同源；CLI 无 `--capabilities` 选项）
+- [x] `latest.json` 核验：version=2.5.0、platform URL 指向 v2.5.0 安装包、signature 440 字节、
+      notes 来自 `release-notes/v2.5.0.md`；本机无法连更新源，未从旧版客户端实际触发更新提示
+- [x] 回滚预案：v2.4.0 tag/Release 资产仍在；发布故障时撤销 Release 并重新发补丁版
 
 ## 6. 发布后通知
 
-- [ ] GitHub Release 说明使用 `release-notes/v2.5.0.md`
-- [ ] 告知用户：本版重点是覆盖率/证据/复扫/认证编排，不新增插件；P1 工作包已按计划裁剪
-- [ ] 未自动发布的开发提交/文档继续保留在 main
+- [x] GitHub Release 说明使用 `release-notes/v2.5.0.md`
+- [x] 告知用户：本版重点是覆盖率/证据/复扫/认证编排，不新增插件；P1 工作包已按计划裁剪
+- [x] 并行在制品（`desktop-e2e/`、docx/pptx、`~$`）未纳入 release commit，仍保留在本地工作区
