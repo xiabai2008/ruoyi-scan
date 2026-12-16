@@ -332,9 +332,10 @@ ruoyi-scan -l http://target:8080/login --proxy http://127.0.0.1:8080
 - **跳过**：忽略验证码字段（适用于无验证码场景）
 
 > 没有可用的 OCR 后端时（提示 `captcha_infra ... 后端=none`），所有需要登录的检测项都会落到
-> `UNKNOWN`——这是正确判定，但不代表目标没问题。两条出路：
-> 1. `pip install ddddocr` 启用验证码识别（本项目未提供 `[ocr]` extra）；
-> 2. 用浏览器登录后 `--auth "cookie: JSESSIONID=..."` 复用已有会话（推荐，不依赖识别率）。
+> `UNKNOWN`——这是正确判定，但不代表目标没问题。三条出路：
+> 1. 下载官方**单文件桌面端 / CLI exe**：已内置 ddddocr 默认模型，开箱即可识别验证码（v2.5.0 起）；
+> 2. 源码 / pip 安装：`pip install ddddocr` 启用验证码识别（本项目未提供 `[ocr]` extra）；
+> 3. 用浏览器登录后 `--auth "cookie: JSESSIONID=..."` 复用已有会话（推荐，不依赖识别率）。
 
 ### -f 批量扫描模式
 

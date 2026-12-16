@@ -2,7 +2,7 @@
 # ScanResult / FingerprintResult
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 # 判定三态（agents.md §5）：网络异常归 UNKNOWN，绝不判 SAFE
 STATUS_CONFIRMED = "CONFIRMED"  # 确认存在
@@ -164,6 +164,77 @@ SEVERITY_CN = {
 
 
 @dataclass
+class Evidence:
+    """结构化判定证据（v2.5 WP-2，additive）。
+
+    由 `core/evidence.py` 在引擎统一封装，插件不得自行拼装。所有字段从
+    结果既有字段与 `extra` 的结构化标记取材，**不新增 HTTP 请求**。
+    脱敏红线：摘要字段只保存哈希/规范化文本，不含 Cookie、Authorization、
+    口令或 Token 原文；`matched_features` / `negative_exclusions` 只收集
+    白名单字段，不搬运 `extra` 中的凭据键。
+    """
+
+    schema_version: str = "1.0"
+    request_digest: str = ""  # 方法/规范化路径摘要（sha256，不含凭据）
+    response_digest: str = ""  # 状态码/长度/关键体摘要（sha256）
+    matched_features: List[str] = field(default_factory=list)  # 正向命中特征
+    negative_exclusions: List[str] = field(default_factory=list)  # 负向排除项
+    soft404_baseline: str = ""  # catch-all 基线摘要
+    session_id: str = ""  # 会话标识（随机值，不含 Cookie/口令）
+    retry_count: int = 0
+    attribution: str = ""  # 归属（site/host），复用 lib/attribution
+    plugin_version: str = ""
+    target_base: str = ""  # 实际探测基准（api/root/both）
+    timestamp: float = 0.0
+
+    def to_dict(self) -> Dict[str, Any]:
+        """固定键序的 JSON 形状。"""
+        return {
+            "schema_version": self.schema_version,
+            "request_digest": self.request_digest,
+            "response_digest": self.response_digest,
+            "matched_features": list(self.matched_features),
+            "negative_exclusions": list(self.negative_exclusions),
+            "soft404_baseline": self.soft404_baseline,
+            "session_id": self.session_id,
+            "retry_count": self.retry_count,
+            "attribution": self.attribution,
+            "plugin_version": self.plugin_version,
+            "target_base": self.target_base,
+            "timestamp": self.timestamp,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Evidence":
+        """从字典恢复（旧报告/落盘快照读取用，缺字段按默认值）。"""
+        return cls(
+            schema_version=str(data.get("schema_version", "1.0")),
+            request_digest=str(data.get("request_digest", "") or ""),
+            response_digest=str(data.get("response_digest", "") or ""),
+            matched_features=[str(x) for x in (data.get("matched_features") or [])],
+            negative_exclusions=[str(x) for x in (data.get("negative_exclusions") or [])],
+            soft404_baseline=str(data.get("soft404_baseline", "") or ""),
+            session_id=str(data.get("session_id", "") or ""),
+            retry_count=int(data.get("retry_count", 0) or 0),
+            attribution=str(data.get("attribution", "") or ""),
+            plugin_version=str(data.get("plugin_version", "") or ""),
+            target_base=str(data.get("target_base", "") or ""),
+            timestamp=float(data.get("timestamp", 0.0) or 0.0),
+        )
+
+
+def _evidence_to_dict(value: Any) -> Optional[Dict[str, Any]]:
+    """Evidence / dict / None → 固定序列化形状（兼容历史字典输入）。"""
+    if value is None:
+        return None
+    if isinstance(value, Evidence):
+        return value.to_dict()
+    if isinstance(value, dict):
+        return dict(value)
+    return None
+
+
+@dataclass
 class ScanResult:
     """单次插件扫描结果"""
 
@@ -186,6 +257,8 @@ class ScanResult:
     compliance: Dict[str, str] = field(default_factory=dict)  # 合规映射 {'等保2.0': '8.1.3', 'OWASP': 'A03:2021'}
     # v1.7 WP-1：UNKNOWN 的结构化原因码（见 UnknownReason）。非 UNKNOWN 时为空。
     unknown_reason: str = ""
+    # v2.5 WP-2：结构化判定证据（additive，默认 None；引擎统一封装）
+    evidence_v2: Optional[Evidence] = None
 
     @property
     def is_vuln(self) -> bool:
@@ -212,6 +285,9 @@ class ScanResult:
             "cvss_vector": self.cvss_vector,
             "compliance": self.compliance,
             "unknown_reason": self.unknown_reason,
+            # v2.5 WP-2：结构化证据（None 或固定键序 dict，形状固定）。
+            # 只追加键，不改变既有键的值；`--report-schema=v1` 由报告层省略。
+            "evidence_v2": _evidence_to_dict(self.evidence_v2),
             # v2.1 A4：UNKNOWN 逐条给出「补什么条件可判定」。非 UNKNOWN 时为空，
             # 序列化形状固定（消费方不必判空键是否存在）。
             "next_action": unknown_reason_action(self.unknown_reason).get("action", "")

@@ -20,7 +20,7 @@ if not exist "%PY%" (
   "%PY%" -m pip install --quiet --upgrade pip || goto :err
   echo [2/4] Install dependencies ^(first run only, 1-3 min^)...
   "%PY%" -m pip install --quiet pyinstaller requests reportlab python-docx openpyxl pyyaml ^
-    fastapi "uvicorn[standard]" redis aiohttp cryptography || goto :err
+    fastapi "uvicorn[standard]" redis aiohttp cryptography apscheduler ddddocr onnxruntime || goto :err
 ) else (
   echo [1/4] Reuse existing venv: %VENV%
 )

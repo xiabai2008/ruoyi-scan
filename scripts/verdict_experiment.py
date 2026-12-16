@@ -59,6 +59,9 @@ GT_PATH = REPO / "data" / "verdict_experiment_gt.json"
 DATA_DIR = REPO / "data" / "verdict_experiment"
 # 入库数据集优先；缺失时回退到工作区的 artifacts/（两条路径都不存在才报错）
 GT_DIR = DATA_DIR / "gt"
+# v2.5 GT v1.2：独立探测记录（probe_gt.py 生成）与结果表；历史 v1.0/v1.1 文件不改
+GT_PATH_V12 = REPO / "data" / "verdict_experiment_gt_v12.json"
+GT_DIR_V12 = DATA_DIR / "gt_v12"
 LEGACY_GT_DIR = REPO / "artifacts" / "blind_v2" / "gt"
 REPORTS_DIR = DATA_DIR / "blind_v4"
 LEGACY_REPORTS_DIR = REPO / "artifacts" / "blind_v4"
@@ -87,14 +90,12 @@ def _resolve_reports_dir() -> Path:
     return REPORTS_DIR if REPORTS_DIR.is_dir() else LEGACY_REPORTS_DIR
 
 
-def _load_gt_compare() -> Any:
+def _load_gt_compare(ref_path: Path | None = None) -> Any:
     """只读复用 gt_compare.py 的 GT→插件映射与判定逻辑。"""
-    path = _resolve_gt_dir().parent / "gt_compare.py"
+    path = ref_path or (_resolve_gt_dir().parent / "gt_compare.py")
     spec = importlib.util.spec_from_file_location("_gt_compare_ref", path)
     if spec is None or spec.loader is None:
-        raise SystemExit(
-            f"[ERROR] 无法加载 {path}（需要 data/verdict_experiment/gt_compare.py 或 artifacts/blind_v2/gt_compare.py）"
-        )
+        raise SystemExit(f"[ERROR] 无法加载 {path}（需要 gt_compare.py / gt_compare_v12.py）")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -108,11 +109,16 @@ def _merge_label(old: str, new: str) -> str:
     return old if rank.get(old, -1) >= rank.get(new, -1) else new
 
 
-def build_gt_table() -> Dict[str, Any]:
-    gt_dir = _resolve_gt_dir()
+def build_gt_table(
+    gt_dir: Path | None = None,
+    ref_path: Path | None = None,
+    version: str = "1.1",
+    views: Dict[str, Any] | None = None,
+) -> Dict[str, Any]:
+    gt_dir = gt_dir or _resolve_gt_dir()
     if not gt_dir.is_dir():
         raise SystemExit(f"[ERROR] GT 目录不存在：{GT_DIR} 与 {LEGACY_GT_DIR} 都没有")
-    ref = _load_gt_compare()
+    ref = _load_gt_compare(ref_path)
     entries: Dict[Tuple[str, str], Dict[str, Any]] = {}
 
     for gf in sorted(gt_dir.glob("*.json")):
@@ -180,16 +186,35 @@ def build_gt_table() -> Dict[str, Any]:
     for rec in sorted(entries.values(), key=lambda r: (r["site"], r["plugin"])):
         rec["sources"] = sorted(set(rec["sources"]))
         rows.append(rec)
-    return {
+    table: Dict[str, Any] = {
         "schema": "ruoyi-scan-verdict-gt",
         # 1.0 → 1.1（v2.1 A2）：GT 扩容。新增 10 个 R 站点的独立探测（默认口令 /
         # Swagger / Actuator / Druid / .git 等），vulnerable 11 → 26。
         # 版本号必须跟着变：v1.7 文档的数字对应 1.0，拿 1.1 的 GT 去复跑会得到不同结果，
         # 不标版本就会变成「同一份文档两种数字」的经典口径事故。
-        "version": "1.1",
+        "version": version,
         "description": "WP-2 三态/二态对照实验 GT 表：site × plugin → vulnerable/safe/unknown；逐条注明来源",
         "entries": rows,
     }
+    if views:
+        table["views"] = views
+    return table
+
+
+def build_gt_table_v12() -> Dict[str, Any]:
+    """v2.5：用独立探测记录（gt_v12）+ 修正后的映射构建 GT v1.2。"""
+    views = {
+        "G0": "三态原始判定（CONFIRMED/SAFE/UNKNOWN）",
+        "G1": "二态保守折叠（UNKNOWN→SAFE）",
+        "G2": "二态激进折叠（UNKNOWN→CONFIRMED）",
+        "G3": "认证视角组：有登录成功报告的站点采用 auth 报告；requires_auth 插件确定结论率 ≥70%",
+    }
+    return build_gt_table(
+        gt_dir=GT_DIR_V12,
+        ref_path=DATA_DIR / "gt_compare_v12.py",
+        version="1.2",
+        views=views,
+    )
 
 
 def _runtime_plugins() -> List[Dict[str, Any]]:
@@ -224,6 +249,55 @@ def discover_reports(reports_dir: Path, anon_only: bool = True) -> Dict[str, Pat
         if site not in found:
             found[site] = path
     return found
+
+
+def discover_reports_by_view(reports_dir: Path, view: str) -> Dict[str, Path]:
+    """按视角发现报告（v2.5）：`anon` = 匿名视角，`auth` = 认证视角。
+
+    认证视角只接受 `meta.auth_status.admin == "ok"` 的报告——口令错误导致
+    auth_status=failed 的扫描等同匿名，混入 G3 会伪造成「认证后的改善」。
+    若目录里没有 auth 报告（旧数据集），返回空 dict。
+    """
+    suffix = f"-{view}"
+    found: Dict[str, Path] = {}
+    for path in sorted(reports_dir.glob(f"*{suffix}/report.json")):
+        site = _site_from_dir(path.parent.name)
+        if view == "auth":
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            auth = (data.get("meta") or {}).get("auth_status") or {}
+            if auth.get("admin") != "ok":
+                continue
+        if site not in found:
+            found[site] = path
+    return found
+
+
+def discover_primary_reports(reports_dir: Path) -> Dict[str, Path]:
+    """v2.5 主口径：有认证视角报告的站点用认证视角，其余回落到匿名视角。"""
+    found = discover_reports(reports_dir, anon_only=True)
+    found.update(discover_reports_by_view(reports_dir, "auth"))
+    return found
+
+
+def _requires_auth_names() -> set:
+    """需要高权会话才能给出 CONFIRMED/SAFE 的插件名集合（G3 判定率用）。"""
+    try:
+        from core.orchestrator import load_plugins
+
+        names = set()
+        for pkg in ("plugins.ruoyi", "plugins.spring", "plugins.common", "plugins.jeecgboot", "plugins.yudao"):
+            try:
+                for cls in load_plugins(pkg):
+                    if getattr(cls, "requires_auth", False):
+                        names.add(str(getattr(cls, "name", cls.__name__)))
+            except Exception:
+                continue
+        return names
+    except Exception:
+        return set()
 
 
 def validate_reports(reports: Dict[str, Path]) -> List[str]:
@@ -332,18 +406,36 @@ def _metrics(counts: Dict[str, int]) -> Dict[str, float]:
     }
 
 
-def evaluate(gt: Dict[str, Any], reports_dir: Path, anon_only: bool = True) -> Dict[str, Any]:
+def evaluate(
+    gt: Dict[str, Any],
+    reports_dir: Path,
+    anon_only: bool = True,
+    view: str = "",
+    report_paths: Dict[str, Path] | None = None,
+    candidates_only: bool = False,
+) -> Dict[str, Any]:
     by_site: Dict[str, Dict[str, str]] = defaultdict(dict)
     for rec in gt.get("entries", []):
         by_site[rec["site"]][rec["plugin"]] = rec["gt_label"]
 
-    reports = discover_reports(reports_dir, anon_only=anon_only)
+    if report_paths is not None:
+        reports = dict(report_paths)
+    elif view:
+        reports = discover_reports_by_view(reports_dir, view)
+    else:
+        reports = discover_reports(reports_dir, anon_only=anon_only)
     sites = {}
     aggregate = {m: defaultdict(int) for m in ("G0", "G1", "G2")}
     unknown_total = 0
     entry_total = 0
     hidden = 0
     vuln_gt = 0
+    requires_auth_names = _requires_auth_names()
+    ra_total = 0
+    ra_determined = 0
+    ra_reasons: Dict[str, int] = defaultdict(int)
+    decidable_total = 0
+    decidable_determined = 0
 
     label_counts: Dict[str, int] = defaultdict(int)
     status_counts: Dict[str, int] = defaultdict(int)
@@ -366,10 +458,32 @@ def evaluate(gt: Dict[str, Any], reports_dir: Path, anon_only: bool = True) -> D
             continue
         statuses = load_statuses(path)
         reasons = load_unknown_reasons(path)
+        # v2.5 G3：requires_auth 插件在本次视角下的确定结论率（按报告里实际出现的插件结果计）
+        for pname in requires_auth_names:
+            st = statuses.get(pname)
+            if st is None:
+                continue
+            ra_total += 1
+            if st in ("CONFIRMED", "SAFE"):
+                ra_determined += 1
+            else:
+                ra_reasons[reasons.get(pname, "unclassified")] += 1
         site_counts = {m: defaultdict(int) for m in ("G0", "G1", "G2")}
+        counted_entries = 0
         for plugin, label in labels.items():
             status = statuses.get(plugin, "MISSING")
+            # v2.5：候选判定项 = GT 覆盖且本次扫描实际加载（有结果）的插件。
+            # MISSING 代表插件不是候选（CMS/版本/可选 flag 未加载），不是「没测就安全」；
+            # 引擎对所有已执行插件都会产出三态结果（含异常/预算为 UNKNOWN），
+            # 所以缺席只能说明不是候选。严格口径（candidates_only=False）保留 MISSING 以做对照。
+            if candidates_only and status == "MISSING":
+                continue
+            counted_entries += 1
             entry_total += 1
+            if label != LABEL_UNKNOWN:
+                decidable_total += 1
+                if status in ("CONFIRMED", "SAFE"):
+                    decidable_determined += 1
             label_counts[label] += 1
             status_counts[status] += 1
             gt_cross[label][status] += 1
@@ -389,7 +503,7 @@ def evaluate(gt: Dict[str, Any], reports_dir: Path, anon_only: bool = True) -> D
                     aggregate[mode][cell] += 1
         sites[site] = {
             "report": _rel(path),
-            "entries": len(labels),
+            "entries": counted_entries,
             "skipped": False,
             "modes": {m: _metrics(site_counts[m]) for m in ("G0", "G1", "G2")},
         }
@@ -402,11 +516,26 @@ def evaluate(gt: Dict[str, Any], reports_dir: Path, anon_only: bool = True) -> D
         "dataset": {
             "reports_dir": reports_dir_label,
             "anon_only": anon_only,
+            "view": view or ("anon" if anon_only else "all"),
+            "candidates_only": candidates_only,
             "sites_total": len(by_site),
             "sites_evaluated": sum(1 for s in sites.values() if not s["skipped"]),
             "entries_evaluated": entry_total,
             "labels": dict(sorted(label_counts.items())),
             "statuses": dict(sorted(status_counts.items())),
+            # v2.5 北极星：有效判定率 = (CONFIRMED+SAFE) / GT 可判定条目数
+            # 口径与 v2.1（56.47% = 48/85，85 = GT safe 67 + vulnerable 18）完全一致：
+            # GT 自认「不可判定」（gt_label=unknown）的条目不进分母，单独在 gt_cross 里观测。
+            "determined": int(status_counts.get("CONFIRMED", 0) + status_counts.get("SAFE", 0)),
+            "decidable_entries": decidable_total,
+            "decidable_determined": decidable_determined,
+            "effective_rate": round(decidable_determined / decidable_total, 4) if decidable_total else 0.0,
+            # 更保守的对照：连 GT unknown 标签条目也算进分母
+            "effective_rate_all_entries": round(
+                (status_counts.get("CONFIRMED", 0) + status_counts.get("SAFE", 0)) / entry_total, 4
+            )
+            if entry_total
+            else 0.0,
             "unknown_reasons": dict(sorted(reason_counts.items(), key=lambda kv: (-kv[1], kv[0]))),
             "unknown_reason_by_gt": {
                 label: dict(sorted(counter.items(), key=lambda kv: (-kv[1], kv[0])))
@@ -415,6 +544,14 @@ def evaluate(gt: Dict[str, Any], reports_dir: Path, anon_only: bool = True) -> D
             "gt_cross": {label: dict(sorted(counter.items())) for label, counter in gt_cross.items()},
             "unknown_rate": round(unknown_total / entry_total, 4) if entry_total else 0.0,
             "false_negative_hiding_rate": round(hidden / vuln_gt, 4) if vuln_gt else 0.0,
+            # v2.5 G3：默认加载的 requires_auth 插件在本次视角下的确定结论率
+            "requires_auth": {
+                "plugins": sorted(requires_auth_names),
+                "results": ra_total,
+                "determined": ra_determined,
+                "determination_rate": round(ra_determined / ra_total, 4) if ra_total else 0.0,
+                "unknown_reasons": dict(sorted(ra_reasons.items(), key=lambda kv: (-kv[1], kv[0]))),
+            },
         },
         "modes": {m: _metrics(aggregate[m]) for m in ("G0", "G1", "G2")},
         "sites": sites,
@@ -436,11 +573,14 @@ def render_markdown(result: Dict[str, Any], title: str = "三态 vs 二态对照
         "",
         "## 数据集",
         "",
-        f"- 报告目录：`{ds['reports_dir']}`（仅匿名报告：{ds['anon_only']}）",
+        f"- 报告目录：`{ds['reports_dir']}`（仅匿名报告：{ds['anon_only']}；视角：`{ds.get('view', '')}`）",
         f"- GT 站点：{ds['sites_total']}，可评估：{ds['sites_evaluated']}",
         f"- 评估条目：{ds['entries_evaluated']}",
         f"- GT 标签构成：{ds.get('labels', {})}",
         f"- 扫描器状态构成：{ds.get('statuses', {})}",
+        f"- 有效判定率（CONFIRMED+SAFE / GT 可判定条目）：{ds.get('effective_rate', 0.0):.2%}"
+        f"（{ds.get('decidable_determined', 0)} / {ds.get('decidable_entries', 0)}；"
+        f"GT unknown 标签 {ds['entries_evaluated'] - ds.get('decidable_entries', 0)} 条不计入分母）",
         f"- UNKNOWN 率：{ds['unknown_rate']:.2%}",
         f"- 假阴性藏匿率（GT 真漏洞中被标 UNKNOWN 的比例）：{ds['false_negative_hiding_rate']:.2%}",
         "",
@@ -451,6 +591,16 @@ def render_markdown(result: Dict[str, Any], title: str = "三态 vs 二态对照
     ]
     for code, n in (ds.get("unknown_reasons") or {}).items():
         lines.append(f"| `{code}` | {n} |")
+    ra = ds.get("requires_auth") or {}
+    if ra.get("results"):
+        lines += [
+            "",
+            f"### G3：requires_auth 插件确定结论率（{ds.get('view', '')} 视角）",
+            "",
+            f"- 确定结论率：**{ra.get('determination_rate', 0.0):.2%}**"
+            f"（{ra.get('determined', 0)} / {ra.get('results', 0)}；目标 ≥ 70%）",
+            f"- 未确定原因：{ra.get('unknown_reasons', {})}",
+        ]
     lines += [
         "",
         "### GT 标签 × 扫描器状态",
@@ -566,7 +716,7 @@ def render_markdown(result: Dict[str, Any], title: str = "三态 vs 二态对照
         "",
         "## 适用边界",
         "",
-        "- 数据来自自建靶场与匿名视角，不能外推到生产环境；",
+        f"- 数据来自自建靶场与 `{ds.get('view', '')}` 视角，不能外推到生产环境；",
         f"- GT 只覆盖手工探过的项，GT 未覆盖的结果不计入混淆矩阵；当前 GT 表 {ds['sites_total']} 个站点中 "
         f"{ds['sites_evaluated']} 个有报告，{skipped} 个无报告（跳过）；",
         "- 二态 G1/G2 是分析层折叠，不改变扫描器运行时的三态语义；",
@@ -592,13 +742,34 @@ def main(argv: List[str]) -> int:
         help="匿名报告集目录（默认 data/verdict_experiment，缺失时回退 artifacts/blind_v4）",
     )
     parser.add_argument("--all-variants", action="store_true", help="包含 auth/surface 等非匿名报告")
+    parser.add_argument(
+        "--view",
+        choices=["anon", "auth", "primary"],
+        default="",
+        help="v2.5 视角：anon=匿名；auth=仅认证成功报告（G3）；primary=有认证用认证否则匿名",
+    )
+    parser.add_argument(
+        "--candidates-only",
+        action="store_true",
+        help="v2.5 候选口径：GT 条目仅在报告里实际出现（插件已加载）时计入分母",
+    )
     parser.add_argument("--build-gt", action="store_true", help="重建 GT 表")
+    parser.add_argument(
+        "--build-gt-v12",
+        action="store_true",
+        help="用 data/verdict_experiment/gt_v12 的独立探测重建 GT v1.2（不改历史 v1.1 文件）",
+    )
     parser.add_argument("--emit", default="", help="输出 Markdown 路径")
     parser.add_argument("--check", action="store_true", help="只校验数据/指标可计算，退出码 0/1")
     parser.add_argument("--json", action="store_true", help="同时输出机器可读 JSON")
     parser.add_argument("--title", default="三态 vs 二态对照实验", help="报告标题（区分不同数据集/版本的复跑）")
     args = parser.parse_args(argv)
 
+    if args.build_gt_v12:
+        table = build_gt_table_v12()
+        _write_text(GT_PATH_V12, json.dumps(table, ensure_ascii=False, indent=2) + "\n")
+        print(f"[OK] 已生成 {GT_PATH_V12}：{len(table['entries'])} 条 (site, plugin, gt_label)")
+        return 0
     if args.build_gt:
         table = build_gt_table()
         _write_text(GT_PATH, json.dumps(table, ensure_ascii=False, indent=2) + "\n")
@@ -622,14 +793,29 @@ def main(argv: List[str]) -> int:
         return 1
 
     reports_dir = Path(args.reports_dir) if args.reports_dir else _resolve_reports_dir()
-    problems = validate_reports(discover_reports(reports_dir, anon_only=not args.all_variants))
+    selected_reports: Dict[str, Path] | None = None
+    if args.view == "primary":
+        selected_reports = discover_primary_reports(reports_dir)
+    elif args.view:
+        selected_reports = discover_reports_by_view(reports_dir, args.view)
+    if selected_reports is not None:
+        problems = validate_reports(selected_reports)
+    else:
+        problems = validate_reports(discover_reports(reports_dir, anon_only=not args.all_variants))
     if problems:
         print("[ERROR] 报告集字段不完整（数据集与脚本的字段契约漂移）：", file=sys.stderr)
         for p in problems[:10]:
             print("  " + p, file=sys.stderr)
         return 1
 
-    result = evaluate(gt, reports_dir, anon_only=not args.all_variants)
+    result = evaluate(
+        gt,
+        reports_dir,
+        anon_only=not args.all_variants,
+        view=args.view if args.view in ("auth", "primary") else "",
+        report_paths=selected_reports,
+        candidates_only=args.candidates_only,
+    )
     if result["dataset"]["sites_evaluated"] == 0:
         print("[ERROR] 没有任何站点可评估（报告集与 GT 站点不匹配）", file=sys.stderr)
         return 1

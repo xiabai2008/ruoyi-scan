@@ -1,0 +1,251 @@
+{
+  "schema": "ruoyi-scan-verdict-gt-probe",
+  "tag": "R9",
+  "url": "http://127.0.0.1:19109",
+  "kind": "plus",
+  "probe_version": "v1.2",
+  "elapsed": 4.5,
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "probed": "/prod-api/.git/HEAD",
+      "status": 200,
+      "len": 54,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "{\"code\":404,\"msg\":\"请求地址不存在\",\"data\":null}",
+      "error": "",
+      "also_tried": [
+        "/.git/HEAD"
+      ]
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "probed": "/prod-api/.env",
+      "status": 200,
+      "len": 54,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "{\"code\":404,\"msg\":\"请求地址不存在\",\"data\":null}",
+      "error": "",
+      "also_tried": [
+        "/.env"
+      ]
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "probed": "/prod-api/backup.zip",
+      "status": 200,
+      "len": 54,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "{\"code\":404,\"msg\":\"请求地址不存在\",\"data\":null}",
+      "error": "",
+      "also_tried": [
+        "/backup.zip"
+      ]
+    },
+    {
+      "id": "g_lbak",
+      "path": "/index.bak",
+      "probed": "/prod-api/index.bak",
+      "status": 200,
+      "len": 54,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "{\"code\":404,\"msg\":\"请求地址不存在\",\"data\":null}",
+      "error": "",
+      "also_tried": [
+        "/index.bak"
+      ]
+    },
+    {
+      "id": "g_lbak",
+      "path": "/config.old",
+      "probed": "/prod-api/config.old",
+      "status": 200,
+      "len": 54,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "{\"code\":404,\"msg\":\"请求地址不存在\",\"data\":null}",
+      "error": "",
+      "also_tried": [
+        "/config.old"
+      ]
+    },
+    {
+      "id": "g_lsvn",
+      "path": "/.svn/entries",
+      "probed": "/prod-api/.svn/entries",
+      "status": 200,
+      "len": 54,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "{\"code\":404,\"msg\":\"请求地址不存在\",\"data\":null}",
+      "error": "",
+      "also_tried": [
+        "/.svn/entries"
+      ]
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "probed": "/prod-api/actuator/env",
+      "status": 401,
+      "len": 51,
+      "ctype": "application/json;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"code\": 401, \"msg\": \"no basic auth\", \"data\": null}",
+      "error": "",
+      "also_tried": [
+        "/actuator/env"
+      ]
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "probed": "/prod-api/swagger-ui/index.html",
+      "status": 200,
+      "len": 54,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "{\"code\":404,\"msg\":\"请求地址不存在\",\"data\":null}",
+      "error": "",
+      "also_tried": [
+        "/swagger-ui/index.html"
+      ]
+    },
+    {
+      "id": "g_swagger",
+      "path": "/v3/api-docs",
+      "probed": "/prod-api/v3/api-docs",
+      "status": 200,
+      "len": 312996,
+      "ctype": "application/json",
+      "exists": true,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"openapi\":\"3.1.0\",\"info\":{\"title\":\"标题：RuoYi-Vue-Plus多租户管理系统_接口文档\",\"description\"",
+      "error": "",
+      "also_tried": []
+    },
+    {
+      "id": "j_doc",
+      "path": "/doc.html",
+      "probed": "/prod-api/doc.html",
+      "status": 200,
+      "len": 54,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "{\"code\":404,\"msg\":\"请求地址不存在\",\"data\":null}",
+      "error": "",
+      "also_tried": [
+        "/doc.html"
+      ]
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "probed": "/prod-api/druid/index.html",
+      "status": 200,
+      "len": 54,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "{\"code\":404,\"msg\":\"请求地址不存在\",\"data\":null}",
+      "error": "",
+      "also_tried": [
+        "/druid/index.html"
+      ]
+    },
+    {
+      "id": "g_favicon",
+      "path": "/favicon.ico",
+      "probed": "/favicon.ico",
+      "status": 200,
+      "len": 8131,
+      "ctype": "image/x-icon",
+      "exists": true,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "�PNG\r \u001a \u0000\u0000\u0000\rIHDR\u0000\u0000\u0000@\u0000\u0000\u0000@\b\u0006\u0000\u0000\u0000�iq�\u0000\u0000\u0000\u0004gAMA\u0000\u0000��|�Q�\u0000\u0000\u0000 cHRM\u0000\u0000�\u000f\u0000\u0000�\u000f\u0000\u0000�R\u0000\u0000�@\u0000\u0000}y\u0000\u0000�",
+      "error": "",
+      "also_tried": [
+        "/prod-api/favicon.ico"
+      ]
+    },
+    {
+      "id": "g_docs_sql",
+      "path": "/docs/ry_20210415.sql",
+      "probed": "/prod-api/docs/ry_20210415.sql",
+      "status": 200,
+      "len": 54,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "{\"code\":404,\"msg\":\"请求地址不存在\",\"data\":null}",
+      "error": "",
+      "also_tried": [
+        "/docs/ry_20210415.sql"
+      ]
+    },
+    {
+      "id": "g_idea",
+      "path": "/.idea/workspace.xml",
+      "probed": "/prod-api/.idea/workspace.xml",
+      "status": 200,
+      "len": 54,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": true,
+      "auth_wall": false,
+      "head": "{\"code\":404,\"msg\":\"请求地址不存在\",\"data\":null}",
+      "error": "",
+      "also_tried": [
+        "/.idea/workspace.xml"
+      ]
+    },
+    {
+      "id": "g_fingerprint",
+      "root_status": 200,
+      "root_len": 114032,
+      "root_title": "华电巡检管理系统",
+      "login_status": 200,
+      "login_title": "华电巡检管理系统",
+      "copyright": ""
+    },
+    {
+      "id": "g_defaultpw",
+      "exists": false,
+      "note": "fail: code=404 msg=请求地址不存在"
+    },
+    {
+      "id": "g_druid_defaultpw",
+      "exists": false,
+      "note": "默认组合均未返回 success"
+    }
+  ]
+}

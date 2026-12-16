@@ -31,11 +31,14 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 from common.logger import get_logger
 from common.models import STATUS_CONFIRMED, STATUS_SAFE, STATUS_UNKNOWN, FingerprintResult, ScanResult, UnknownReason
 from config import settings
+from core.coverage import CoverageReport, build_coverage
 from core.engine import ScanEngine
+from core.evidence import ensure_evidence
 from core.fingerprint import detect_cms, detect_waf
 from core.fingerprint_cache import FingerprintCache
 from core.http import normalize_scan_target, normalize_target, preflight
 from core.loader import load_plugins
+from core.login_chain import SessionHealth
 from core.report import ReportBuilder
 from core.router import Router
 from core.session import RequestCounter, SessionManager
@@ -319,6 +322,11 @@ class ScanRequest:
     debug: bool = False  # 调试模式
     report_dir: str = ""  # 报告输出目录（空=不生成报告）
     report_format: str = "all"  # 报告格式
+    # v2.5 WP-2：报告形状版本。v2=含 coverage/evidence_v2 的 additive 新键；
+    # v1=省略新字段（旧消费者严格 schema 场景）
+    report_schema: str = "v2"
+    # v2.5 WP-3：复扫 attempt 序号（1=首次扫描；>1=第 N-1 次复扫），由调用方注入
+    attempt: int = 1
     no_dedup: bool = False  # 关闭去重
     pass_level: str = "top100"  # 口令字典级别（安全默认：完整字典需显式 --pass-level full）
     portscan: bool = False  # 端口扫描
@@ -427,6 +435,8 @@ class ScanTask:
     plugin_metrics: List[Dict[str, Any]] = field(default_factory=list)
     error: str = ""
     report_paths: List[str] = field(default_factory=list)
+    # v2.5 WP-1：判定覆盖度（降级完成后一次性计算；additive 字段）
+    coverage: Optional[CoverageReport] = None
 
     def to_dict(self) -> Dict[str, Any]:
         """转为可序列化字典（API 响应用）"""
@@ -455,6 +465,7 @@ class ScanTask:
             else None,
             "waf": self.waf_info or None,
             "report_paths": self.report_paths,
+            "coverage": self.coverage.to_dict() if self.coverage is not None else None,
         }
 
 
@@ -512,6 +523,8 @@ class ScanOrchestrator:
         self.last_auth_wall: Dict[str, Any] = {"wall": False}
         # 最近一次 WAF 探测结果（报告 summary 用；R12/R13 曾因缺字段无法解释拦截）
         self.last_waf_info: Dict[str, Any] = {"waf": "", "display": "", "bypass_hint": ""}
+        # v2.5 WP-1：最近一次 run_sync 的覆盖度（CLI 出报告用，与 API 的 task.coverage 同源）
+        self.last_coverage: Optional[CoverageReport] = None
 
     def run_sync(self, req: ScanRequest, on_event: Optional[EventHandler] = None) -> List[ScanResult]:
         """同步执行扫描（CLI 模式）
@@ -531,6 +544,7 @@ class ScanOrchestrator:
         results = self._run(task, on_event)
         self.last_request_count = task.request_count
         self.last_plugin_metrics = list(task.plugin_metrics)
+        self.last_coverage = task.coverage
         return results
 
     def submit(self, req: ScanRequest) -> str:
@@ -617,6 +631,87 @@ class ScanOrchestrator:
         if self._cancelled(task_id):
             raise TaskCancelled
 
+    def _finalize_coverage(
+        self,
+        task: ScanTask,
+        results: List[ScanResult],
+        candidate_names: List[str],
+        request_counter: Optional[Any],
+        emit: Callable[..., None],
+    ) -> CoverageReport:
+        """v2.5 WP-1：降级完成后一次性计算覆盖度并广播 coverage 事件。
+
+        成功、取消、失败三条终态路径共用此处，保证分母始终是「本轮候选插件数」；
+        没有产出结果的候选保留在分母中（未执行），不会虚高有效判定率。
+        """
+        if task.coverage is None:
+            request_count = request_counter.value() if request_counter is not None else task.request_count
+            task.request_count = request_count
+            task.coverage = build_coverage(results, candidates=candidate_names, request_count=request_count)
+            emit("coverage", task.coverage.to_dict())
+        return task.coverage
+
+    def _build_session_health(self, req: ScanRequest, target: str) -> Optional[SessionHealth]:
+        """v2.5 WP-4：只有「口令登录成功」才具备可重登凭据；显式 Cookie 无法重登。"""
+        login = str(req.auth_login or "")
+        if req.auth_status != "ok" or not login or not req.auth or ":" not in login:
+            return None
+        user, _, password = login.partition(":")
+        return SessionHealth(target, user, password, timeout=float(req.timeout))
+
+    def _check_session_health(
+        self,
+        health: Optional[SessionHealth],
+        session: SessionManager,
+        emit: Callable[..., None],
+        task_id: str,
+    ) -> None:
+        """在插件分组边界做会话心跳；失效时在隔离会话重登并注入新凭据。"""
+        if health is None:
+            return
+        status = health.ensure(session)
+        if not status.checked:
+            return
+        if status.relogin_attempted or not status.healthy:
+            emit(
+                "auth_health",
+                {
+                    "healthy": status.healthy,
+                    "relogin_attempted": status.relogin_attempted,
+                    "relogin_succeeded": status.relogin_succeeded,
+                    "reason": status.reason,
+                    "task_id": task_id,
+                },
+            )
+        if not status.healthy:
+            # 后续需会话结果由引擎按 session.authenticated=False 诚实降级
+            session.authenticated = False
+        elif status.relogin_attempted:
+            session.authenticated = True
+
+    def _close_run_resources(
+        self,
+        task: ScanTask,
+        request_counter: Optional[Any],
+        oast_client: Optional[Any],
+        session: Optional[SessionManager],
+    ) -> None:
+        """统一收尾：刷新真实请求数并释放 OAST/会话资源（成功/异常路径共用）。"""
+        if request_counter is not None:
+            task.request_count = request_counter.value()
+        if oast_client is not None:
+            try:
+                oast_client.close()
+                if oast_client.server is not None:
+                    oast_client.server.stop()
+            except Exception:
+                logger.debug("OAST 服务器关闭失败", exc_info=True)
+        if session is not None:
+            try:
+                session.close()
+            except Exception:
+                logger.debug("会话关闭失败", exc_info=True)
+
     def is_task_active(self, task_id: str) -> bool:
         """任务是否仍在执行队列中（调度器防堆积用）"""
         with self._cancel_lock:
@@ -660,7 +755,7 @@ class ScanOrchestrator:
                 # 先同步 task_dict 再广播：状态事件会立即把 record.status 改为新状态，
                 # 若 task_dict 后写，GET /api/scan 可能短暂看到「status=failed 但 error 为空」。
                 # error 事件同样要落 task_dict（否则异常原因只在事件流里）。
-                if event_type in ("status", "error", "fingerprint", "waf", "complete"):
+                if event_type in ("status", "error", "fingerprint", "waf", "complete", "coverage"):
                     self.registry.update_task_dict(task.task_id, task.to_dict())
                 self.registry.notify(task.task_id, event_type, payload)
 
@@ -674,6 +769,8 @@ class ScanOrchestrator:
         oast_client: Optional[Any] = None
         # 扫描级共享请求计数器；创建失败/目标不可达时可能保持 None
         request_counter: Optional[RequestCounter] = None
+        # v2.5 WP-1：本轮候选插件名（取消/失败路径的覆盖率分母仍以此为准）
+        candidate_names: List[str] = []
 
         try:
             # 任务可能在排队期间就被取消：先检查，避免先广播 running 再 cancelled
@@ -763,7 +860,8 @@ class ScanOrchestrator:
 
             # 7. 引擎执行
             # （all_results 已在 try 外初始化：异常路径可返回已收集的部分结果）
-            total_plugins = sum(len(plugins_by_cat.get(c, [])) for c in categories)
+            candidate_names = [getattr(cls, "name", "") for cat in categories for cls in plugins_by_cat.get(cat, [])]
+            total_plugins = len(candidate_names)
             done_count = [0]  # 闭包可变
 
             def _on_metric(metric: Dict[str, Any]) -> None:
@@ -799,8 +897,10 @@ class ScanOrchestrator:
                     },
                 )
 
+            health = self._build_session_health(req, target)
             for cat in categories:
                 self._raise_if_cancelled(task.task_id)
+                self._check_session_health(health, session, _emit, task.task_id)
                 classes = plugins_by_cat.get(cat, [])
                 if not classes:
                     continue
@@ -844,6 +944,8 @@ class ScanOrchestrator:
             )
 
             task.results = all_results
+            # v2.5 WP-1：降级/原因码收口后计算覆盖度，coverage 事件先于 complete
+            self._finalize_coverage(task, all_results, candidate_names, request_counter, _emit)
             # 三态降级全部完成后再落一次完整快照（增量落盘只覆盖到第 25n 条）
             self._persist_results(task.task_id, all_results)
             self._raise_if_cancelled(task.task_id)
@@ -879,6 +981,7 @@ class ScanOrchestrator:
             task.duration = task.finished_at - task.started_at
             task.results = task.results or all_results
             fill_unknown_reasons(task.results)
+            self._finalize_coverage(task, task.results, candidate_names, request_counter, _emit)
             self._persist_results(task.task_id, task.results)
             _emit("status", {"status": "cancelled", "task_id": task.task_id})
             return task.results
@@ -891,6 +994,7 @@ class ScanOrchestrator:
             task.duration = task.finished_at - task.started_at
             task.results = all_results
             fill_unknown_reasons(all_results)
+            self._finalize_coverage(task, all_results, candidate_names, request_counter, _emit)
             self._persist_results(task.task_id, all_results)
             _emit("error", {"error": task.error, "code": "unreachable", "task_id": task.task_id})
             _emit("status", {"status": "failed", "task_id": task.task_id})
@@ -907,6 +1011,7 @@ class ScanOrchestrator:
             # 保留失败前已收集的部分结果（引擎中途异常时 task.results 可能尚未赋值）
             task.results = task.results or all_results
             fill_unknown_reasons(task.results)
+            self._finalize_coverage(task, task.results, candidate_names, request_counter, _emit)
             self._persist_results(task.task_id, task.results)
             _emit(
                 "error",
@@ -919,23 +1024,9 @@ class ScanOrchestrator:
             return task.results
 
         finally:
-            # 无论成功/失败都刷新真实请求数：失败路径也应收录已发生的流量
-            if request_counter is not None:
-                task.request_count = request_counter.value()
-            # 无论成功/失败都关闭会话（含认证注入、指纹、WAF、插件执行等中途异常）；
-            # 口令字典已改为扫描级注入（session.password_dict），无需恢复进程级全局
-            if oast_client is not None:
-                try:
-                    oast_client.close()
-                    if oast_client.server is not None:
-                        oast_client.server.stop()
-                except Exception:
-                    logger.debug("OAST 服务器关闭失败", exc_info=True)
-            if session is not None:
-                try:
-                    session.close()
-                except Exception:
-                    logger.debug("会话关闭失败", exc_info=True)
+            # 无论成功/失败都刷新真实请求数并关闭会话/OAST（含认证注入、指纹、WAF、
+            # 插件执行等中途异常）；口令字典为扫描级注入，无需恢复进程级全局
+            self._close_run_resources(task, request_counter, oast_client, session)
 
     def _stage_portscan(self, req: ScanRequest, target: str, emit: Callable[..., None], task_id: str) -> None:
         """步骤 1：可选端口扫描，只发事件（结果不进入插件流水线）。"""
@@ -1094,6 +1185,7 @@ class ScanOrchestrator:
                 # request 作用域由会话层限速，引擎必须传 0，避免双重限速把 QPS 压成 1/N
                 rate=0 if req.rate_scope == "request" else req.rate,
                 deadline=(time.monotonic() + req.time_budget) if req.time_budget > 0 else None,
+                retry_count=max(0, int(req.attempt) - 1),
             )
             # 时序盲注插件在花 20 秒之前要先问预算：把引擎的截止点交给会话，
             # 插件用 getattr(session, "deadline", None) 读取（哑对象 session 不会炸）
@@ -1418,7 +1510,11 @@ class ScanOrchestrator:
         from lib.component_detect import to_scan_result
 
         for cr in component_results:
-            all_results.append(to_scan_result(cr))
+            component_result = to_scan_result(cr)
+            # v2.5 WP-2：组件结果同样满足「CONFIRMED/SAFE 必有结构化证据」契约
+            if component_result.evidence_v2 is None:
+                ensure_evidence(None, component_result, None, target)
+            all_results.append(component_result)
         # SAFE → UNKNOWN：全站拦截时没有任何一条「确认不存在」成立（三态铁律）
         from lib.attribution import annotate as annotate_attribution
         from lib.reachability import (
@@ -1538,7 +1634,14 @@ class ScanOrchestrator:
                     "surface": req.surface_auth_status,
                 },
             }
-            builder = ReportBuilder(results=all_results, target=target, summary=summary, dedup=not req.no_dedup)
+            builder = ReportBuilder(
+                results=all_results,
+                target=target,
+                summary=summary,
+                dedup=not req.no_dedup,
+                coverage=task.coverage,
+                report_schema=req.report_schema,
+            )
             formats = self._parse_formats(req.report_format)
             paths = builder.render_all(req.report_dir, formats=formats, stem=task.task_id)
             task.report_paths = paths

@@ -236,7 +236,7 @@ def test_engine_rate_zero_in_request_scope(monkeypatch):
     class _Stop(Exception):
         pass
 
-    def fake_engine_init(self, threads=1, rate=0, deadline=None):
+    def fake_engine_init(self, threads=1, rate=0, deadline=None, retry_count=0):
         captured["rate"] = rate
         raise _Stop
 

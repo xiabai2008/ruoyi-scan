@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import threading
+import uuid
 from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 
 import requests
@@ -216,6 +217,8 @@ class SessionManager:
             request_counter: 外部共享的 RequestCounter（匿名/隔离会话必须传父会话的计数器，
                 否则报告 request_count 只统计主会话）
         """
+        # v2.5 Evidence：会话标识（随机值，不含 Cookie/口令），供证据字段引用
+        self.session_id = uuid.uuid4().hex[:12]
         self.session = requests.Session()
         self.session.headers.update({"User-Agent": ua or settings.DEFAULT_UA})
         self.proxy = proxy if proxy is not None else settings.PROXY

@@ -485,9 +485,23 @@ def dispatch(path, method):
 
     if path == "/login":
         if method == "POST":
+            # v2.5 WP-4：签名靶场提供真实登录链（auth-scan 升 verified 的 E2E 证据）。
+            # 之前 vuln 模式对任意口令都返回成功，导致「错误口令」也能 auth_status=ok；
+            # 现在只接受靶场声明的两个账号（admin:admin123 / user:user123），
+            # 其他凭据返回真实若依的登录失败响应。
             if vuln:
-                # vuln 模式：检查 validateCode，空则通过（模拟无验证码或验证码正确）
-                return json_body({"code": 200, "msg": "操作成功", "token": "eyJhbGciOiJIUzI1NiJ9.ruoyi-lab-signature"})
+                payload = request.get_json(silent=True) or request.form.to_dict() or {}
+                username = str(payload.get("username", "") or "")
+                password = str(payload.get("password", "") or "")
+                if (username, password) in {
+                    ("admin", "admin123"),
+                    ("user", "user123"),
+                    ("scanner_low", "LowPriv_2026"),
+                }:
+                    return json_body(
+                        {"code": 200, "msg": "操作成功", "token": "eyJhbGciOiJIUzI1NiJ9.ruoyi-lab-signature"}
+                    )
+                return json_body({"code": 500, "msg": "用户或密码错误"})
             # safe 模式：返回密码错误（模拟登录失败，不校验验证码）
             return json_body({"code": 500, "msg": "用户或密码错误"})
         # GET /login 返回 JSON（v5 前后端分离形态）：AuthChain.detect_auth_mode 依此

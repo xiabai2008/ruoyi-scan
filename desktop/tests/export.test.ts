@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const invokeMock = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
-import { saveReport, revealPath, isTauri } from "../src/services/export";
+import { openExternalUrl, saveReport, saveTextFile, revealPath, isTauri } from "../src/services/export";
 
 const okResponse = (bytes: number[] = [1, 2, 3]) =>
   new Response(new Uint8Array(bytes), { status: 200 });
@@ -173,5 +173,41 @@ describe("revealPath", () => {
     invokeMock.mockResolvedValue(undefined);
     await revealPath("D:\\a.pdf");
     expect(invokeMock).toHaveBeenCalledWith("reveal_path", { path: "D:\\a.pdf" });
+  });
+});
+
+describe("saveTextFile", () => {
+  it("Tauri 下走 save_report，文本 UTF-8 编码后落盘", async () => {
+    setTauri(true);
+    invokeMock.mockResolvedValue("D:\\ruoyi-scan-theme.json");
+    const path = await saveTextFile("ruoyi-scan-theme.json", '{"a":1}');
+    expect(path).toBe("D:\\ruoyi-scan-theme.json");
+    expect(invokeMock).toHaveBeenCalledWith("save_report", {
+      defaultName: "ruoyi-scan-theme.json",
+      dataB64: btoa('{"a":1}'),
+    });
+  });
+
+  it("浏览器回退触发带正确文件名的下载", async () => {
+    setTauri(false);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await expect(saveTextFile("theme.json", "{}")).resolves.toBe("theme.json");
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("openExternalUrl", () => {
+  it("Tauri 下调 open_external（不再让 window.open 静默失效）", async () => {
+    setTauri(true);
+    invokeMock.mockResolvedValue(undefined);
+    await openExternalUrl("https://github.com/xiabai2008/RuoYi-Scan");
+    expect(invokeMock).toHaveBeenCalledWith("open_external", { url: "https://github.com/xiabai2008/RuoYi-Scan" });
+  });
+
+  it("浏览器环境用 window.open 新窗口打开", async () => {
+    setTauri(false);
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    await openExternalUrl("https://github.com/xiabai2008/RuoYi-Scan");
+    expect(open).toHaveBeenCalledWith("https://github.com/xiabai2008/RuoYi-Scan", "_blank", "noopener,noreferrer");
   });
 });

@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, cast
 
 from common.logger import get_logger
 from common.models import STATUS_CONFIRMED, STATUS_SAFE, STATUS_UNKNOWN, ScanResult, UnknownReason
+from core.evidence import build_exception_evidence, ensure_evidence
 from lib.attribution import ATTR_KEY, classify
 from lib.rate_limit import TokenBucket
 
@@ -69,10 +70,37 @@ def _exception_unknown_reason(exc: Exception) -> str:
     return UnknownReason.INSUFFICIENT_EVIDENCE.value
 
 
+def _exception_result(
+    cls: type,
+    exc: Exception,
+    session: "SessionManager",
+    exec_target: str,
+    root_target: str,
+    retry_count: int = 0,
+) -> ScanResult:
+    """异常路径统一结果：UNKNOWN 原因码不变 + 结构化异常证据（不泄露消息/堆栈）。"""
+    return ScanResult(
+        kind="error",
+        name=getattr(cls, "name", cls.__name__),
+        status=STATUS_UNKNOWN,
+        evidence=f"执行异常: {exc}",
+        unknown_reason=_exception_unknown_reason(exc),
+        evidence_v2=build_exception_evidence(
+            cls, exc, session, exec_target, root_target=root_target, retry_count=retry_count
+        ),
+    )
+
+
 class ScanEngine:
     """插件执行引擎：同步或并发运行插件，可选限速"""
 
-    def __init__(self, threads: int = 1, rate: int = 0, deadline: Optional[float] = None) -> None:
+    def __init__(
+        self,
+        threads: int = 1,
+        rate: int = 0,
+        deadline: Optional[float] = None,
+        retry_count: int = 0,
+    ) -> None:
         """初始化扫描引擎
 
         Args:
@@ -86,6 +114,8 @@ class ScanEngine:
                 站点会让一次 -p 跑过 5 分钟，操作者以为卡死）。None = 不限制
         """
         self.threads = max(1, threads)
+        # v2.5 WP-3：复扫 attempt 序号（0=首次扫描；N=第 N 次复扫），写入证据审计字段
+        self.retry_count = max(0, int(retry_count))
         self.rate = rate  # 每秒插件启动数上限，0 表示不限速
         self.deadline = deadline  # 单目标时间预算截止点（monotonic）
         # 令牌桶：rate<=0 时 acquire 自带短路，零额外开销
@@ -282,16 +312,15 @@ class ScanEngine:
                 # 这是本站点的漏洞还是这台机器上别的服务（2026-11-02 实测）。
                 original.extra = dict(original.extra or {})
                 original.extra[ATTR_KEY] = classify(_root, getattr(original, "url", "") or "")
+                # v2.5 WP-3：复扫结果标注 attempt 序号（首次扫描不写，保持旧形状）
+                if self.retry_count:
+                    original.extra["attempt"] = self.retry_count + 1
+                # v2.5 WP-2：证据由引擎统一封装（只填空值），保证终端与报告同口径
+                ensure_evidence(inst, original, session, exec_target, root_target=_root, retry_count=self.retry_count)
                 return original
             except Exception as e:
                 # 网络异常等不阻断整体流程，判为 UNKNOWN（绝不判 SAFE）
-                return ScanResult(
-                    kind="error",
-                    name=getattr(cls, "name", cls.__name__),
-                    status=STATUS_UNKNOWN,
-                    evidence=f"执行异常: {e}",
-                    unknown_reason=_exception_unknown_reason(e),
-                )
+                return _exception_result(cls, e, session, exec_target, _root, self.retry_count)
 
         # 单线程模式：按插件定义顺序串行执行，结果顺序稳定（多线程用 as_completed 无序）
         if self.threads <= 1:

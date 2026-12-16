@@ -1,0 +1,299 @@
+{
+  "schema": "ruoyi-scan-verdict-gt-probe",
+  "tag": "R10",
+  "url": "http://127.0.0.1:19110",
+  "kind": "jeecg",
+  "probe_version": "v1.2",
+  "elapsed": 0.6,
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "probed": "/jeecg-boot/.git/HEAD",
+      "status": 401,
+      "len": 111,
+      "ctype": "text/html;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"success\":false,\"message\":\"Token失效，请重新登录!\",\"code\":401,\"result\":null,\"timestamp\"",
+      "error": "",
+      "also_tried": [
+        "/.git/HEAD"
+      ]
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "probed": "/jeecg-boot/.env",
+      "status": 401,
+      "len": 111,
+      "ctype": "text/html;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"success\":false,\"message\":\"Token失效，请重新登录!\",\"code\":401,\"result\":null,\"timestamp\"",
+      "error": "",
+      "also_tried": [
+        "/.env"
+      ]
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "probed": "/jeecg-boot/backup.zip",
+      "status": 401,
+      "len": 111,
+      "ctype": "text/html;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"success\":false,\"message\":\"Token失效，请重新登录!\",\"code\":401,\"result\":null,\"timestamp\"",
+      "error": "",
+      "also_tried": [
+        "/backup.zip"
+      ]
+    },
+    {
+      "id": "g_lbak",
+      "path": "/index.bak",
+      "probed": "/jeecg-boot/index.bak",
+      "status": 401,
+      "len": 111,
+      "ctype": "text/html;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"success\":false,\"message\":\"Token失效，请重新登录!\",\"code\":401,\"result\":null,\"timestamp\"",
+      "error": "",
+      "also_tried": [
+        "/index.bak"
+      ]
+    },
+    {
+      "id": "g_lbak",
+      "path": "/config.old",
+      "probed": "/jeecg-boot/config.old",
+      "status": 401,
+      "len": 111,
+      "ctype": "text/html;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"success\":false,\"message\":\"Token失效，请重新登录!\",\"code\":401,\"result\":null,\"timestamp\"",
+      "error": "",
+      "also_tried": [
+        "/config.old"
+      ]
+    },
+    {
+      "id": "g_lsvn",
+      "path": "/.svn/entries",
+      "probed": "/jeecg-boot/.svn/entries",
+      "status": 401,
+      "len": 111,
+      "ctype": "text/html;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"success\":false,\"message\":\"Token失效，请重新登录!\",\"code\":401,\"result\":null,\"timestamp\"",
+      "error": "",
+      "also_tried": [
+        "/.svn/entries"
+      ]
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "probed": "/jeecg-boot/actuator/env",
+      "status": 401,
+      "len": 111,
+      "ctype": "text/html;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"success\":false,\"message\":\"Token失效，请重新登录!\",\"code\":401,\"result\":null,\"timestamp\"",
+      "error": "",
+      "also_tried": [
+        "/actuator/env"
+      ]
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "probed": "/jeecg-boot/swagger-ui/index.html",
+      "status": 404,
+      "len": 144,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"timestamp\":\"2026-12-16 19:26:09\",\"status\":404,\"error\":\"Not Found\",\"message\":\"N",
+      "error": "",
+      "also_tried": [
+        "/swagger-ui/index.html"
+      ]
+    },
+    {
+      "id": "g_swagger",
+      "path": "/v3/api-docs",
+      "probed": "/jeecg-boot/v3/api-docs",
+      "status": 401,
+      "len": 111,
+      "ctype": "text/html;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"success\":false,\"message\":\"Token失效，请重新登录!\",\"code\":401,\"result\":null,\"timestamp\"",
+      "error": "",
+      "also_tried": [
+        "/v3/api-docs"
+      ]
+    },
+    {
+      "id": "j_doc",
+      "path": "/doc.html",
+      "probed": "/jeecg-boot/doc.html",
+      "status": 200,
+      "len": 1766,
+      "ctype": "text/html",
+      "exists": true,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta http-equiv=X-UA-Com",
+      "error": "",
+      "also_tried": []
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "probed": "/jeecg-boot/druid/index.html",
+      "status": 302,
+      "len": 0,
+      "ctype": "",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "",
+      "error": "",
+      "also_tried": [
+        "/druid/index.html"
+      ]
+    },
+    {
+      "id": "g_favicon",
+      "path": "/favicon.ico",
+      "probed": "/favicon.ico",
+      "status": 200,
+      "len": 430,
+      "ctype": "image/x-icon",
+      "exists": true,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "\u0000\u0000\u0001\u0000\u0001\u0000\u0010\u0010\u0000\u0000\u0001\u0000\u0018\u0000�\u0001\u0000\u0000\u0016\u0000\u0000\u0000�PNG\r \u001a \u0000\u0000\u0000\rIHDR\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0010\b\u0006\u0000\u0000\u0000\u001f��a\u0000\u0000\u0000\u0001sRGB\u0000��\u001c�\u0000\u0000\u0000\u0004gAMA\u0000\u0000��",
+      "error": "",
+      "also_tried": [
+        "/jeecg-boot/favicon.ico"
+      ]
+    },
+    {
+      "id": "g_docs_sql",
+      "path": "/docs/ry_20210415.sql",
+      "probed": "/jeecg-boot/docs/ry_20210415.sql",
+      "status": 401,
+      "len": 111,
+      "ctype": "text/html;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"success\":false,\"message\":\"Token失效，请重新登录!\",\"code\":401,\"result\":null,\"timestamp\"",
+      "error": "",
+      "also_tried": [
+        "/docs/ry_20210415.sql"
+      ]
+    },
+    {
+      "id": "g_idea",
+      "path": "/.idea/workspace.xml",
+      "probed": "/jeecg-boot/.idea/workspace.xml",
+      "status": 401,
+      "len": 111,
+      "ctype": "text/html;charset=UTF-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"success\":false,\"message\":\"Token失效，请重新登录!\",\"code\":401,\"result\":null,\"timestamp\"",
+      "error": "",
+      "also_tried": [
+        "/.idea/workspace.xml"
+      ]
+    },
+    {
+      "id": "g_fingerprint",
+      "root_status": 200,
+      "root_len": 3246,
+      "root_title": "星图数据科技有限公司 · 星report 报表平台",
+      "login_status": 200,
+      "login_title": "星图数据科技有限公司 · 星report 报表平台",
+      "copyright": ""
+    },
+    {
+      "id": "j_doc",
+      "path": "/jeecg-boot/doc.html",
+      "status": 200,
+      "len": 1766,
+      "ctype": "text/html",
+      "head": "<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta http-equiv=X-UA-Compatible content=\"IE="
+    },
+    {
+      "id": "j_v2api",
+      "path": "/jeecg-boot/v2/api-docs",
+      "status": 200,
+      "len": 114801,
+      "ctype": "application/json",
+      "head": "{\"swagger\":\"2.0\",\"info\":{\"description\":\"后台API接口\",\"version\":\"1.0\",\"title\":\"JeecgBoot 后台服务API接口文档\",\"co"
+    },
+    {
+      "id": "j_v3api",
+      "path": "/jeecg-boot/v3/api-docs",
+      "status": 401,
+      "len": 111,
+      "ctype": "text/html;charset=UTF-8",
+      "head": "{\"success\":false,\"message\":\"Token失效，请重新登录!\",\"code\":401,\"result\":null,\"timestamp\":1797420369866}"
+    },
+    {
+      "id": "j_captcha",
+      "path": "/jeecg-boot/sys/randomImage/gtprobe",
+      "status": 200,
+      "len": 3078,
+      "ctype": "application/json",
+      "head": "{\"success\":true,\"message\":\"\",\"code\":0,\"result\":\"data:image/jpg;base64,/9j/4AAQSkZJRgABAgAAAQABAAD/2w"
+    },
+    {
+      "id": "j_jmreport",
+      "path": "/jeecg-boot/jmreport/list",
+      "status": 200,
+      "len": 105,
+      "ctype": "application/json;charset=utf-8",
+      "head": "{\"code\":500,\"success\":false,\"message\":\"Token校验失败，无权限访问！\",\"timestamp\":1797420369885}"
+    },
+    {
+      "id": "j_doc_root",
+      "path": "/doc.html",
+      "status": 200,
+      "len": 3246,
+      "ctype": "text/html",
+      "head": "<!doctype html><html lang=\"zh_CN\" id=\"htmlRoot\"><head><script src=\"/_app.config.js?v=3.6.3-179335531"
+    },
+    {
+      "id": "g_defaultpw",
+      "exists": false,
+      "note": "fail: code=401 msg="
+    },
+    {
+      "id": "g_druid_defaultpw",
+      "exists": false,
+      "note": "默认组合均未返回 success"
+    }
+  ]
+}

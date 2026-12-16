@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -81,12 +82,18 @@ def _write_json(path: Path, data: Dict[str, Any]) -> None:
 
 
 def slim_report(raw: Dict[str, Any], site: str) -> Dict[str, Any]:
-    """裁剪单份报告：字段白名单 + target 匿名化。"""
+    """裁剪单份报告：字段白名单 + target 匿名化。
+
+    v2.5 起保留顶层 coverage / meta：
+      - coverage 让「有效判定率」可直接从入库数据集复算；
+      - meta.auth_status 让 G3 认证视角能区分「真的登录成功（ok）」与失败报告。
+    结果行仍只保留三态判定相关字段（体积可控、旧门禁白名单不变）。
+    """
     results = []
     for row in raw.get("results", []):
         out = {k: row[k] for k in KEEP_RESULT_FIELDS if k in row}
         results.append(out)
-    return {
+    slim: Dict[str, Any] = {
         "schema": "ruoyi-scan-verdict-report-slim",
         "site": site,
         "target": "http://%s/" % site,
@@ -94,27 +101,48 @@ def slim_report(raw: Dict[str, Any], site: str) -> Dict[str, Any]:
         "mode": raw.get("mode", ""),
         "results": results,
     }
+    coverage = raw.get("coverage")
+    if isinstance(coverage, dict):
+        slim["coverage"] = coverage
+    meta = raw.get("meta")
+    if isinstance(meta, dict) and meta:
+        slim["meta"] = meta
+    return slim
+
+
+_VARIANT_SUFFIX = re.compile(
+    r"^(?P<site>.+?)-(?:anon|auth|surface|exploit|basepath-.+|contextpath|backup|nacos-anon|plusjob)$"
+)
 
 
 def _site_of(path: Path) -> str:
     name = path.parent.name
-    return name[: -len("-anon")] if name.endswith("-anon") else name
+    m = _VARIANT_SUFFIX.match(name)
+    return m.group("site") if m else name
 
 
 def build_from_reports(source: Path, out: Path, dry_run: bool) -> int:
-    paths = sorted(source.glob("*-anon/report.json"))
+    paths = sorted(source.glob("*/report.json"))
     if not paths:
-        print("[ERROR] %s 下没有 *-anon/report.json" % _rel(source), file=sys.stderr)
+        print("[ERROR] %s 下没有 */report.json" % _rel(source), file=sys.stderr)
         return 1
     total_before = total_after = 0
+    written = 0
     for path in paths:
         site = _site_of(path)
         raw = json.loads(path.read_text(encoding="utf-8"))
+        # G3 认证视角只收「真的登录成功」的报告：失败报告等同匿名，混入会污染认证指标
+        if path.parent.name.endswith("-auth"):
+            auth = (raw.get("meta") or {}).get("auth_status") or {}
+            if auth.get("admin") != "ok":
+                print("[skip] %s：认证状态不是 ok（%s）" % (_rel(path), auth.get("admin")))
+                continue
         slim = slim_report(raw, site)
         text = json.dumps(slim, ensure_ascii=False, indent=2) + "\n"
         dst = out / path.parent.name / "report.json"
         total_before += path.stat().st_size
         total_after += len(text.encode("utf-8"))
+        written += 1
         if dry_run:
             print("[dry-run] %s → %s" % (_rel(path), _rel(dst)))
             continue
@@ -123,7 +151,7 @@ def build_from_reports(source: Path, out: Path, dry_run: bool) -> int:
         "[%s] %d 份报告，%s：%.2f MB → %.2f MB"
         % (
             "dry-run" if dry_run else "OK",
-            len(paths),
+            written,
             _rel(out),
             total_before / 1024 / 1024,
             total_after / 1024 / 1024,

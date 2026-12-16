@@ -96,6 +96,8 @@ class ReportBuilder:
         target: str = "",
         summary: Optional[Dict[str, Any]] = None,
         dedup: bool = True,
+        coverage: Optional[Any] = None,
+        report_schema: str = "v2",
     ) -> None:
         self.results = results or []
         self.target = target
@@ -103,6 +105,10 @@ class ReportBuilder:
         self.summary = summary or {}
         # D8: 结果去重聚合（渲染前合并同指纹漏洞，可 --no-dedup 关闭）
         self.dedup_enabled = dedup
+        # v2.5 WP-1：覆盖度（CoverageReport 或已序列化 dict；None=不输出该章节）
+        self.coverage = coverage
+        # v2.5 WP-2：报告形状 v1=省略 coverage/evidence_v2 新键；v2=additive 新形状
+        self.report_schema = report_schema if report_schema in ("v1", "v2") else "v2"
         self._cached_effective: Optional[List[Any]] = None  # 缓存去重后结果
         self._cached_dedup_report: Optional[Any] = None  # 缓存去重统计
 
@@ -238,10 +244,107 @@ class ReportBuilder:
 
         return sorted(self._effective_results(), key=key)
 
+    def _coverage_dict(self) -> Optional[Dict[str, Any]]:
+        """覆盖度字典；v1 报告形状省略新字段（兼容严格 schema 的旧消费者）。"""
+        if self.report_schema == "v1":
+            return None
+        cov = self.coverage
+        if cov is None:
+            return None
+        if isinstance(cov, dict):
+            return dict(cov)
+        to_dict = getattr(cov, "to_dict", None)
+        return cast(Dict[str, Any], to_dict()) if callable(to_dict) else None
+
+    def _render_results_payload(self) -> List[Dict[str, Any]]:
+        rows = [r.to_dict() for r in self._effective_results()]
+        if self.report_schema == "v1":
+            for row in rows:
+                row.pop("evidence_v2", None)
+        return rows
+
+    def _evidence_cell_html(self, result: Any) -> str:
+        """证据单元格：原文 + v2 结构化证据折叠区（v1 形状不渲染）。"""
+        text = html_module.escape(str(getattr(result, "evidence", "") or ""))
+        evidence_v2 = getattr(result, "evidence_v2", None)
+        if self.report_schema == "v1" or evidence_v2 is None:
+            return text
+        if hasattr(evidence_v2, "to_dict"):
+            data = evidence_v2.to_dict()
+        elif isinstance(evidence_v2, dict):
+            data = evidence_v2
+        else:
+            return text
+        parts: List[str] = []
+        for key in (
+            "request_digest",
+            "response_digest",
+            "session_id",
+            "attribution",
+            "plugin_version",
+            "target_base",
+            "soft404_baseline",
+        ):
+            value = data.get(key)
+            if value:
+                parts.append(f"<div><b>{key}</b>: {html_module.escape(str(value))}</div>")
+        features = data.get("matched_features") or []
+        if features:
+            parts.append(
+                "<div><b>matched_features</b>: " + html_module.escape("; ".join(str(x) for x in features)) + "</div>"
+            )
+        exclusions = data.get("negative_exclusions") or []
+        if exclusions:
+            parts.append(
+                "<div><b>negative_exclusions</b>: "
+                + html_module.escape("; ".join(str(x) for x in exclusions))
+                + "</div>"
+            )
+        if not parts:
+            return text
+        return text + '<details class="evidence-v2"><summary>证据详情 v2</summary>' + "".join(parts) + "</details>"
+
+    def _render_coverage_html(self) -> str:
+        """覆盖度章节（v2.5 WP-1）：有效判定率 + actionability + 原因码分布。"""
+        cov = self._coverage_dict()
+        if not cov:
+            return ""
+        total = int(cov.get("total_candidates", 0) or 0)
+        determined = int(cov.get("determined", 0) or 0)
+        executed = int(cov.get("executed", 0) or 0)
+        rate = float(cov.get("effective_rate", 0.0) or 0.0)
+        by_reason = cov.get("by_reason") or {}
+        reason_rows = "".join(
+            "<tr><td>%s</td><td>%s</td><td>%d</td></tr>"
+            % (
+                html_module.escape(unknown_reason_label(str(code))),
+                html_module.escape(str(code)),
+                int(count),
+            )
+            for code, count in sorted(by_reason.items(), key=lambda kv: (-int(kv[1]), str(kv[0])))
+        )
+        reason_table = (
+            "<table><thead><tr><th>原因码</th><th>code</th><th>数量</th></tr></thead>"
+            f"<tbody>{reason_rows}</tbody></table>"
+            if reason_rows
+            else ""
+        )
+        return (
+            "<h2>判定覆盖度（有效判定率）</h2>"
+            '<div class="summary">'
+            f"<span><b>有效判定率：</b>{rate * 100:.1f}%（确定 {determined} / 候选 {total}）</span>"
+            f"<span><b>已执行：</b>{executed}</span>"
+            f"<span><b>可自动复扫 UNKNOWN：</b>{int(cov.get('actionable_unknown', 0) or 0)}</span>"
+            f"<span><b>需人工复核：</b>{int(cov.get('manual_unknown', 0) or 0)}</span>"
+            f"<span><b>不适用/正确行为：</b>{int(cov.get('not_applicable_unknown', 0) or 0)}</span>"
+            f"<span><b>请求数：</b>{int(cov.get('request_count', 0) or 0)}</span>"
+            "</div>" + reason_table
+        )
+
     def to_dict(self) -> Dict[str, Any]:
         """整体报告字典（JSON 用）"""
         dist = self.risk_distribution()
-        return {
+        data: Dict[str, Any] = {
             "target": self.target,
             "scan_time": self.summary.get("started_at", ""),
             "duration_sec": round(self.summary.get("duration", 0), 2),
@@ -268,8 +371,13 @@ class ReportBuilder:
             # 直接出现在报告摘要里，而不是让人去翻 567 条明细。
             "unknown_reasons": self.unknown_reason_distribution(),
             "unknown_next_actions": self.unknown_action_distribution(),
-            "results": [r.to_dict() for r in self._effective_results()],
         }
+        # v2.5 WP-1：覆盖度块（v1 形状省略）
+        coverage = self._coverage_dict()
+        if coverage is not None:
+            data["coverage"] = coverage
+        data["results"] = self._render_results_payload()
+        return data
 
     def unknown_reason_distribution(self) -> Dict[str, int]:
         """UNKNOWN 结果按原因码计数（无 UNKNOWN 时为空 dict）。"""
@@ -335,6 +443,27 @@ class ReportBuilder:
                     getattr(r, "fix_detail", "") or "",
                     getattr(r, "reproduce", "") or "",
                     _attribution_text(r),
+                ]
+            )
+        # v2.5 WP-1：CSV 末尾追加覆盖度汇总行（v1 形状省略）
+        cov = self._coverage_dict()
+        if cov is not None:
+            top = sorted((cov.get("by_reason") or {}).items(), key=lambda kv: (-int(kv[1]), str(kv[0])))[:3]
+            writer.writerow(
+                [
+                    "# 覆盖度汇总",
+                    f"effective_rate={float(cov.get('effective_rate', 0.0) or 0.0):.4f}",
+                    f"determined={int(cov.get('determined', 0) or 0)}/{int(cov.get('total_candidates', 0) or 0)}",
+                    f"executed={int(cov.get('executed', 0) or 0)}",
+                    f"actionable_unknown={int(cov.get('actionable_unknown', 0) or 0)}",
+                    f"manual_unknown={int(cov.get('manual_unknown', 0) or 0)}",
+                    f"not_applicable_unknown={int(cov.get('not_applicable_unknown', 0) or 0)}",
+                    f"request_count={int(cov.get('request_count', 0) or 0)}",
+                    "top_reasons=" + ",".join(f"{k}:{v}" for k, v in top),
+                    "",
+                    "",
+                    "",
+                    "",
                 ]
             )
         return buf.getvalue()
@@ -464,7 +593,7 @@ class ReportBuilder:
                 f'<td class="unknown-reason" title="{reason_title}">{reason_text}</td>'
                 f'<td class="cve">{cve_text}</td>'
                 f'<td class="cvss">{cvss_text}</td>'
-                f'<td class="evidence">{html_module.escape(r.evidence)}{bypass_badge}</td>'
+                f'<td class="evidence">{self._evidence_cell_html(r)}{bypass_badge}</td>'
                 f'<td class="fix">{html_module.escape(r.fix)}</td>'
                 f'<td class="fix-detail">{fix_detail_text}</td>'
                 f'<td class="reproduce">{reproduce_text}</td>'
@@ -666,7 +795,7 @@ function toggleFilter() {{
 </div>
 {donut_svg}
 {filter_html}
-{version_html}
+{self._render_coverage_html()}{version_html}
 {compliance_html}
 <h2>详细结果</h2>
 <div class="table-wrap">

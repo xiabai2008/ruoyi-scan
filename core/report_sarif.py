@@ -56,6 +56,28 @@ def _severity_to_level(severity: str) -> str:
     return GITHUB_SECURITY_SEVERITY.get(severity, "note")
 
 
+def _evidence_v2_summary(result: Any) -> Any:
+    """SARIF 只携带证据摘要（不改变 fingerprint 与既有 properties 语义）。"""
+    ev = getattr(result, "evidence_v2", None)
+    if ev is None:
+        return None
+    if hasattr(ev, "to_dict"):
+        data = ev.to_dict()
+    elif isinstance(ev, dict):
+        data = ev
+    else:
+        return None
+    return {
+        "schema_version": data.get("schema_version", ""),
+        "request_digest": data.get("request_digest", ""),
+        "response_digest": data.get("response_digest", ""),
+        "matched_features": list(data.get("matched_features") or []),
+        "negative_exclusions": list(data.get("negative_exclusions") or []),
+        "attribution": data.get("attribution", ""),
+        "plugin_version": data.get("plugin_version", ""),
+    }
+
+
 def _build_rules(results: List[Any]) -> Dict[str, Dict[str, Any]]:
     """从扫描结果构建 SARIF rules 字典
 
@@ -153,18 +175,15 @@ def _build_results(results: List[Any], rules: Dict[str, Dict[str, Any]]) -> List
                 "unknown_reason": getattr(r, "unknown_reason", "") or "",
             },
         }
+        # v2.5 WP-2：结构化证据摘要（sha256 摘要，不含凭据；不改 partialFingerprints）
+        evidence_summary = _evidence_v2_summary(r)
+        if evidence_summary is not None:
+            result_entry["properties"]["evidence_v2"] = evidence_summary
 
-        # 添加修复建议（GitHub Code Scanning 会显示）
-        fix = getattr(r, "fix", "") or ""
-        fix_detail = getattr(r, "fix_detail", "") or ""
-        if fix or fix_detail:
-            result_entry["fixes"] = [
-                {
-                    "description": {
-                        "text": f"{fix}\n\n{fix_detail}",
-                    },
-                }
-            ]
+        # 修复建议写入 rule.help（见 _build_rules），不再塞进 result.fixes：
+        # SARIF 2.1.0 规范中 fix 必须带 artifactChanges（源码替换），而我们的修复
+        # 是给运维的建议文本、没有可应用到文件的 patch。旧实现只写 description，
+        # 无法通过官方 schema（v2.5 平台校验门禁实测 18 条结果全被拒）。
 
         sarif_results.append(result_entry)
 
@@ -196,7 +215,7 @@ def to_sarif(report_builder: Any) -> str:
 
     # 运行信息
     summary = report_builder.summary or {}
-    run = {
+    run: Dict[str, Any] = {
         "tool": tool_info,
         "results": sarif_results,
         "invocations": [
@@ -214,6 +233,10 @@ def to_sarif(report_builder: Any) -> str:
             "mode": summary.get("mode", ""),
         },
     }
+    # v2.5 WP-1：覆盖度引用（v1 报告形状时 _coverage_dict 返回 None，自动省略）
+    coverage = report_builder._coverage_dict() if hasattr(report_builder, "_coverage_dict") else None
+    if coverage is not None:
+        run["properties"]["coverage"] = coverage
 
     sarif_doc = {
         "$schema": SARIF_SCHEMA,

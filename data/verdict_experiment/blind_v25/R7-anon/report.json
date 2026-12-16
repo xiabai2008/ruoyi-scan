@@ -1,0 +1,1865 @@
+{
+  "schema": "ruoyi-scan-verdict-report-slim",
+  "site": "R7",
+  "target": "http://R7/",
+  "scan_time": "2026-12-16 19:01:37",
+  "mode": "综合扫描",
+  "results": [
+    {
+      "kind": "vuln",
+      "name": ".git 源码泄露",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/.git/HEAD",
+      "evidence": "状态码=200, 响应为 .git/HEAD 引用(ref: refs/...)",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/.git/HEAD"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "brute",
+      "name": "Druid 弱口令爆破",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/prod-api/druid/submitLogin",
+      "evidence": "命中 success，用户名=ruoyi 密码=123456",
+      "extra": {
+        "username": "ruoyi",
+        "password": "123456",
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/druid/submitLogin"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "brute",
+      "name": "后台默认口令（admin/admin123）",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/prod-api/login",
+      "evidence": "默认口令登录成功，登录入口 http://127.0.0.1:19107/prod-api/login，受保护接口取到业务数据：/system/user/list 返回 rows=10 total=32（独立会话验证，凭证已脱敏）",
+      "extra": {
+        "username": "admin",
+        "password": "admin123",
+        "chain": "captcha_login",
+        "protected_data": "/system/user/list 返回 rows=10 total=32",
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "CORS 跨域配置不当",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/prod-api/",
+      "evidence": "Origin 完全反射 + Allow-Credentials=true（高风险：可携带 Cookie）（GET 响应）, ACAO=https://evil.example.com, ACAC=true",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "IDE/SCM 残留文件泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/",
+      "evidence": "发现 2 个残留文件: /.svn/entries, /.idea/workspace.xml；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___c3bd63872aab4cc29af141db940d5936/does-not-exist-c3bd63872aab4cc29af141db940d5936.txt 返回 200 / 12623 字节），已启用内容比对",
+      "extra": {
+        "paths": [
+          "/.svn/entries",
+          "/.idea/workspace.xml"
+        ],
+        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___c3bd63872aab4cc29af141db940d5936/does-not-exist-c3bd63872aab4cc29af141db940d5936.txt 返回 200 / 12623 字节），已启用内容比对",
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "RuoYi Swagger 未授权访问",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/prod-api/v2/api-docs",
+      "evidence": "/v2/api-docs 返回可用 API 文档（4 条接口定义）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "both",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/v2/api-docs"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Boot Actuator /mappings 路由映射泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/prod-api/actuator/mappings",
+      "evidence": "响应含 dispatcherServlets 映射（泄露控制器与请求方法）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/actuator/mappings"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Boot Actuator heapdump 敏感信息泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/prod-api/actuator/heapdump",
+      "evidence": "响应含 heapdump 二进制特征（JAVA PROFILE / 敏感字符串），Content-Type=application/octet-stream",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/actuator/heapdump"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Boot Actuator 未授权访问",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/prod-api/actuator/env",
+      "evidence": "/actuator/env 可匿名访问且返回真实 env 结构（propertySources/activeProfiles）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/actuator/env"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Swagger API 文档泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/prod-api/",
+      "evidence": "发现 3 个 API 文档端点: /swagger-resources, /v2/api-docs, /v3/api-docs",
+      "extra": {
+        "paths": [
+          "/swagger-resources",
+          "/v2/api-docs",
+          "/v3/api-docs"
+        ],
+        "plugin_capability": {
+          "path_scope": "both",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "前端 SourceMap 源码泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/static/js/chunk-elementUI.ef7743f1.js.map",
+      "evidence": "可下载 sourcemap：http://127.0.0.1:19107/static/js/chunk-elementUI.ef7743f1.js.map（version=3，sources=44）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/static/js/chunk-elementUI.ef7743f1.js.map"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "备份文件泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/",
+      "evidence": "发现 2 个可访问备份文件: /index.bak, /config.old；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___6fc98a35308e4257b2e872600e21d720/does-not-exist-6fc98a35308e4257b2e872600e21d720.txt 返回 200 / 12623 字节），已启用内容比对",
+      "extra": {
+        "paths": [
+          "/index.bak",
+          "/config.old"
+        ],
+        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___6fc98a35308e4257b2e872600e21d720/does-not-exist-6fc98a35308e4257b2e872600e21d720.txt 返回 200 / 12623 字节），已启用内容比对",
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "未授权访问（批量）",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19107/prod-api/",
+      "evidence": "Spring Actuator env(http://127.0.0.1:19107/prod-api/actuator/env) 命中 ['propertySources', 'activeProfiles', 'environment']",
+      "extra": {
+        "hit_endpoints": [
+          {
+            "name": "Spring Actuator env",
+            "url": "http://127.0.0.1:19107/prod-api/actuator/env",
+            "code": 200,
+            "matched_keywords": [
+              "propertySources",
+              "activeProfiles",
+              "environment"
+            ],
+            "snippet": "{\"activeProfiles\":[\"druid\",\"prod\"],\"propertySources\":[{\"name\":\"server.ports\",\"properties\":{\"local.server.port\":{\"value\":19207}}},{\"name\":\"commandLineArgs\",\"properties\":{\"server.port\":{\"value\":\"19207\"}"
+          }
+        ],
+        "all_status": [
+          {
+            "name": "Spring Actuator env",
+            "status": "CONFIRMED",
+            "detail": "命中关键字 ['propertySources', 'activeProfiles', 'environment'] HTTP 200"
+          },
+          {
+            "name": "Druid 监控",
+            "status": "SAFE",
+            "detail": "无特征关键字 HTTP 200"
+          },
+          {
+            "name": "Swagger UI",
+            "status": "SAFE",
+            "detail": "含关键字 ['swagger-ui'] 但 HTTP 404 非 200"
+          },
+          {
+            "name": "后台用户列表",
+            "status": "SAFE",
+            "detail": "已鉴权拦截"
+          }
+        ],
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi 代码生成模块 SSTI",
+      "severity": "high",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19107/prod-api/tool/gen/edit",
+      "evidence": "代码生成编辑器可达（HTTP 200，业务 JSON={'msg': '请求访问：/tool/gen/edit，认证失败，无法访问系统资源', 'code': 401}），但未执行模板求值探针，SSTI 未能证实，需人工复核",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "rce",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/tool/gen/edit"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "denied"
+    },
+    {
+      "kind": "info",
+      "name": "POST型报错注入（dept）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19107/prod-api/system/dept/list",
+      "evidence": "基线请求被拒绝（业务码 401/403/429（认证失败）），无法判定注入是否存在",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "sqli",
+          "requires_auth": true,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/system/dept/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "denied"
+    },
+    {
+      "kind": "info",
+      "name": "POST型报错注入（role）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19107/prod-api/system/role/list",
+      "evidence": "基线请求被拒绝（业务码 401/403/429（认证失败）），无法判定注入是否存在",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "sqli",
+          "requires_auth": true,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/system/role/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "denied"
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi 注册功能开放（批量赋值前置条件）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19107/prod-api/register",
+      "evidence": "注册接口响应无法区分开启/关闭（HTTP 200）：{\"msg\":\"Content type 'application/x-www-form-urlencoded;charset=UTF-8' not supported\",\"code\":500}",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "config",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/register"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator env 配置覆盖 RCE",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19107/prod-api/actuator/env",
+      "evidence": "POST 返回 200 但响应体无 Actuator env 配置特征，无法确认可写入，前 200 字节：{\"msg\":\"Request method 'POST' not supported\",\"code\":500}",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/actuator/env"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "业务数据越权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供（数据范围判定必须用低权账号对照）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "no_lowpriv"
+    },
+    {
+      "kind": "info",
+      "name": "任意文件上传",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19107/prod-api/common/upload",
+      "evidence": "响应被拒绝（认证失败，无法判定是否存在）；原证据：响应 msg=请求访问：/common/upload，认证失败，无法访问系统资源（疑似拦截）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "rce",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/common/upload"
+        },
+        "denied": true,
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "denied"
+    },
+    {
+      "kind": "info",
+      "name": "定时任务 RCE（未授权访问）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19107/prod-api/monitor/job/edit",
+      "evidence": "响应被拒绝（401，无法判定是否存在）；原证据：code=401 msg=请求访问：/monitor/job/edit，认证失败，无法访问系统资源",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "rce",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/monitor/job/edit"
+        },
+        "denied": true,
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "denied"
+    },
+    {
+      "kind": "info",
+      "name": "定时任务调用目标未校验",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个具备 monitor:job:edit 权限的普通账号）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "rce",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "no_lowpriv"
+    },
+    {
+      "kind": "info",
+      "name": "爬取攻击面盘点",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19107/",
+      "evidence": "未启用 --crawl/--js-extract 或未发现入口，无攻击面清单可盘点",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "dir",
+      "name": "目录扫描",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19107/prod-api/",
+      "evidence": "扫描 696 条，命中 94 条；剔除兜底页 341 条（与基线响应等价，非独立路径）；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___9040af4a401046d1a9891734a7ccb0c6/does-not-exist-9040af4a401046d1a9891734a7ccb0c6.txt 返回 200 / 192 字节），已启用内容比对；请求失败 3 条（RetryError: HTTPConnectionPool(host='127.0.0.1', port=19107): Max retries exceeded with url:<x> (Caused by ResponseError('too many 503 error responses')) × 3）",
+      "extra": {
+        "hits": [
+          {
+            "url": "http://127.0.0.1:19107/prod-api/",
+            "code": "200",
+            "length": 41
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/#/wallboard",
+            "code": "200",
+            "length": 41
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator",
+            "code": "200",
+            "length": 2141
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/#/wallboard",
+            "code": "200",
+            "length": 2141
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/beans",
+            "code": "200",
+            "length": 230065
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/caches",
+            "code": "200",
+            "length": 20
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/conditions",
+            "code": "200",
+            "length": 126817
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/configprops",
+            "code": "200",
+            "length": 64315
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/env",
+            "code": "200",
+            "length": 35414
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/env/java.home",
+            "code": "200",
+            "length": 874
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/info",
+            "code": "200",
+            "length": 2
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/loggers",
+            "code": "200",
+            "length": 117048
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/loggers/",
+            "code": "200",
+            "length": 117048
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/mappings",
+            "code": "200",
+            "length": 98709
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics",
+            "code": "200",
+            "length": 683
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/",
+            "code": "200",
+            "length": 683
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/scheduledtasks",
+            "code": "200",
+            "length": 54
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/threaddump",
+            "code": "200",
+            "length": 302091
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/druid/login.html",
+            "code": "200",
+            "length": 3819
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/swagger-resources",
+            "code": "200",
+            "length": 92
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/swagger-resources/configuration/security",
+            "code": "200",
+            "length": 2
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/swagger-resources/configuration/ui",
+            "code": "200",
+            "length": 434
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/swagger-ui/index.html",
+            "code": "200",
+            "length": 3129
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/v2/api-docs",
+            "code": "200",
+            "length": 4151
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/v3/api-docs",
+            "code": "200",
+            "length": 4227
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator",
+            "code": "200",
+            "length": 2141
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/env",
+            "code": "200",
+            "length": 35414
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/beans",
+            "code": "200",
+            "length": 230065
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/caches",
+            "code": "200",
+            "length": 20
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/conditions",
+            "code": "200",
+            "length": 126817
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/configprops",
+            "code": "200",
+            "length": 63897
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/env",
+            "code": "200",
+            "length": 35414
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/info",
+            "code": "200",
+            "length": 2
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/loggers",
+            "code": "200",
+            "length": 117643
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/mappings",
+            "code": "200",
+            "length": 98709
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/mappings%20%20%20%20%20%20%20%20%20%20%20%20",
+            "code": "200",
+            "length": 98709
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics",
+            "code": "200",
+            "length": 683
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics%20%20%20%20%20%20%20%20%20%20%20%20",
+            "code": "200",
+            "length": 683
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.buffer.count",
+            "code": "200",
+            "length": 226
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.buffer.memory.used",
+            "code": "200",
+            "length": 270
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.classes.loaded",
+            "code": "200",
+            "length": 216
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.classes.unloaded",
+            "code": "200",
+            "length": 230
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.gc.live.data.size",
+            "code": "200",
+            "length": 199
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.gc.max.data.size",
+            "code": "200",
+            "length": 185
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.gc.memory.allocated",
+            "code": "200",
+            "length": 253
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.gc.memory.promoted",
+            "code": "200",
+            "length": 242
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.gc.pause",
+            "code": "200",
+            "length": 366
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.memory.committed",
+            "code": "200",
+            "length": 364
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.memory.max",
+            "code": "200",
+            "length": 351
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.memory.used",
+            "code": "200",
+            "length": 301
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.threads.daemon",
+            "code": "200",
+            "length": 180
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.threads.live",
+            "code": "200",
+            "length": 216
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/jvm.threads.peak",
+            "code": "200",
+            "length": 220
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/process.cpu.usage",
+            "code": "200",
+            "length": 207
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/process.start.time",
+            "code": "200",
+            "length": 193
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/process.uptime",
+            "code": "200",
+            "length": 174
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/system.cpu.count",
+            "code": "200",
+            "length": 193
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/system.cpu.usage",
+            "code": "200",
+            "length": 214
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/tomcat.sessions.active.current",
+            "code": "200",
+            "length": 152
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/tomcat.sessions.active.max",
+            "code": "200",
+            "length": 148
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/tomcat.sessions.created",
+            "code": "200",
+            "length": 145
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/metrics/tomcat.sessions.expired",
+            "code": "200",
+            "length": 145
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/quartz",
+            "code": "200",
+            "length": 65
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/scheduledtasks",
+            "code": "200",
+            "length": 54
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/actuator/threaddump",
+            "code": "200",
+            "length": 303975
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/index.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/druid/login.html",
+            "code": "200",
+            "length": 3819
+          },
+          {
+            "url": "http://127.0.0.1:19107/druid/login.html",
+            "code": "200",
+            "length": 12623
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/swagger-resources",
+            "code": "200",
+            "length": 92
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/swagger-resources/configuration/security",
+            "code": "200",
+            "length": 2
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/swagger-resources/configuration/security/",
+            "code": "200",
+            "length": 2
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/swagger-resources/configuration/ui",
+            "code": "200",
+            "length": 434
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/swagger-resources/configuration/ui/",
+            "code": "200",
+            "length": 434
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/swagger-ui/index.html",
+            "code": "200",
+            "length": 3129
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/v2/api-docs",
+            "code": "200",
+            "length": 4151
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/v3/api-docs",
+            "code": "200",
+            "length": 4227
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/webjars/springfox-swagger-ui/springfox.js",
+            "code": "200",
+            "length": 97374
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/webjars/springfox-swagger-ui/springfox.js?v=2.9.2",
+            "code": "200",
+            "length": 97374
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/webjars/springfox-swagger-ui/swagger-ui-bundle.js",
+            "code": "200",
+            "length": 995769
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/webjars/springfox-swagger-ui/swagger-ui-bundle.js?v=2.9.2",
+            "code": "200",
+            "length": 995769
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/webjars/springfox-swagger-ui/swagger-ui-standalone-preset.js",
+            "code": "200",
+            "length": 310373
+          },
+          {
+            "url": "http://127.0.0.1:19107/prod-api/webjars/springfox-swagger-ui/swagger-ui-standalone-preset.js?v=2.9.2",
+            "code": "200",
+            "length": 310373
+          }
+        ],
+        "fail_reasons": {
+          "RetryError: HTTPConnectionPool(host='127.0.0.1', port=19107): Max retries exceeded with url:<x> (Caused by ResponseError('too many 503 error responses'))": 3
+        },
+        "soft_removed": 341,
+        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___9040af4a401046d1a9891734a7ccb0c6/does-not-exist-9040af4a401046d1a9891734a7ccb0c6.txt 返回 200 / 192 字节），已启用内容比对",
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "unreachable"
+    },
+    {
+      "kind": "info",
+      "name": "签名接口绕过",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "配置文件可访问但未解析出明文签名密钥（可能已打码），无法验证签名是否可绕过",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "自定义头鉴权绕过",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19107/",
+      "evidence": "未通过 --auth header 提供自定义请求头，缺少可验证的假设。如已知内部头（如 X-Internal-Service），可加 --auth header=\"Name: value\" 重扫",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": ".env 配置文件泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/.env",
+      "evidence": "状态码=200 但未命中环境变量关键字",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/.env"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "brute",
+      "name": "Nacos 控制台默认口令（RuoYi-Cloud）",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/",
+      "evidence": "非 Cloud/Nacos 目标，跳过 Nacos 控制台默认口令探测",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Cloud Nacos 配置泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/nacos/v1/cs/configs?dataId=&group=&pageSize=1",
+      "evidence": "状态码=200，响应未含 Nacos 配置列表特征（pageItems/configs）或明文配置关键字；已知 dataId 兜底探测未命中",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/nacos/v1/cs/configs?dataId=&group=&pageSize=1"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Cloud Config 配置未授权读取",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/application/default",
+      "evidence": "未发现非空 propertySources",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/application/default"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Gateway 路由表泄露（RuoYi-Cloud）",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/actuator/gateway/routes",
+      "evidence": "未发现 gateway 路由表（HTTP 404）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/actuator/gateway/routes"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Admin 未授权访问",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/",
+      "evidence": "未发现 SBA 未授权端点",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22947 Spring Cloud Gateway 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/actuator/gateway/routes/ruoyi-scan-probe-ab84168c",
+      "evidence": "响应未含 Gateway RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/actuator/gateway/routes/ruoyi-scan-probe-ab84168c"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22963 Spring Cloud Function 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/functionRouter",
+      "evidence": "响应未含 Cloud Function RCE 特征（可能未部署或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/functionRouter"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22965 Spring4Shell 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/",
+      "evidence": "根路径 200 但响应未含 Spring4Shell 特征，且未发现可提交表单",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "recon",
+      "name": "HTTP 方法探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/",
+      "evidence": "OPTIONS 无 Allow 头，TRACE 未回显请求报文",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "MinIO 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/minio/",
+      "evidence": "探测了 S3 根路径与 /minio/（最后 http://127.0.0.1:19107/prod-api/minio/ 返回 HTTP 200），未出现匿名 bucket 列表特征",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/minio/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Nacos 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/nacos/v1/auth/users?pageNo=1&pageSize=10",
+      "evidence": "200 但JSON 无用户列表；服务列表接口：JSON 无服务列表",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/nacos/v1/auth/users?pageNo=1&pageSize=10"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Redis 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "127.0.0.1:6379",
+      "evidence": "Redis 已启用认证",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "host",
+          "reason": "探测的是本机另一个端口（6379，站点为 19107），属宿主级资产",
+          "probe": "127.0.0.1:6379"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "RocketMQ Dashboard 未授权",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/rocketmq-console-ng/",
+      "evidence": "4 个 dashboard 路径均未命中 RocketMQ 控制台特征（最后探测 http://127.0.0.1:19107/prod-api/rocketmq-console-ng/）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/rocketmq-console-ng/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "recon",
+      "name": "Shiro 框架指纹（rememberMe）",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/login",
+      "evidence": "未检测到 Shiro rememberMe 特征",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator /trace 请求历史泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/actuator/trace",
+      "evidence": "/trace 未含泄露特征（HTTP 404），端点不可达或已修复",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/actuator/trace"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator H2 Console 未授权 JNDI RCE",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/h2-console",
+      "evidence": "H2 Console 不可达或已修复（404/401）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/h2-console"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator Jolokia MLet 链远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/actuator/jolokia/list",
+      "evidence": "响应未含 Jolokia MLet 链特征（端点不可达或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/actuator/jolokia/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator Jolokia 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/actuator/jolokia",
+      "evidence": "响应未含 Jolokia RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/actuator/jolokia"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Data REST 信息泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/api",
+      "evidence": "未发现 Data REST 端点",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/api"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Thymeleaf/SpEL 模板注入",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/__${7*7}__::.x",
+      "evidence": "所有候选路径均无求值结果 49",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "rce",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/__${7*7}__::.x"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "任意文件读取",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/prod-api/common/download/resource?resource=/profile/../../../../../../../windows/win.ini",
+      "evidence": "已尝试 Linux(/etc/passwd) 与 Windows(win.ini) 载荷，响应均未含真实系统文件特征：Linux（/etc/passwd）: 未见文件特征；Windows（win.ini）: 未见文件特征 | 200 但 响应不含 passwd 格式行；响应不含 win.ini 特征",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "file_read",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/prod-api/common/download/resource?resource=/profile/../../../../../../../windows/win.ini"
+        },
+        "sources": [],
+        "hit_count": 2,
+        "urls": [
+          "http://127.0.0.1:19107/prod-api/common/download/resource?resource=../../../windows/win.ini"
+        ]
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "recon",
+      "name": "目录遍历探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/",
+      "evidence": "未发现开启目录列表的路径",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "调试/测试端点暴露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/",
+      "evidence": "已探测 10 个调试端点，均未返回调试环境信息",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "通用参数注入",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19107/",
+      "evidence": "已对 12 个带参数入口做单引号与路径穿越差分，均未见注入特征",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "sqli",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19107/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    }
+  ],
+  "coverage": {
+    "schema_version": "1.0",
+    "total_candidates": 52,
+    "executed": 52,
+    "determined": 39,
+    "effective_rate": 0.75,
+    "by_status": {
+      "CONFIRMED": 13,
+      "SAFE": 26,
+      "UNKNOWN": 13
+    },
+    "by_reason": {
+      "unreachable": 1,
+      "insufficient_evidence": 5,
+      "no_lowpriv": 2,
+      "denied": 5
+    },
+    "by_plugin": {
+      "目录扫描": "UNKNOWN",
+      "Shiro 框架指纹（rememberMe）": "SAFE",
+      "目录遍历探测": "SAFE",
+      "HTTP 方法探测": "SAFE",
+      "爬取攻击面盘点": "UNKNOWN",
+      "Gateway 路由表泄露（RuoYi-Cloud）": "SAFE",
+      "任意文件读取": "SAFE",
+      "定时任务调用目标未校验": "UNKNOWN",
+      "POST型报错注入（role）": "UNKNOWN",
+      "POST型报错注入（dept）": "UNKNOWN",
+      "任意文件上传": "UNKNOWN",
+      "定时任务 RCE（未授权访问）": "UNKNOWN",
+      "Thymeleaf/SpEL 模板注入": "SAFE",
+      "任意文件读取（路径穿越）": "SAFE",
+      "未授权访问（批量）": "CONFIRMED",
+      "Nacos 未授权访问": "SAFE",
+      "RuoYi-Cloud Nacos 配置泄露": "SAFE",
+      "RuoYi 代码生成模块 SSTI": "UNKNOWN",
+      "RuoYi Swagger 未授权访问": "CONFIRMED",
+      "RuoYi 注册功能开放（批量赋值前置条件）": "UNKNOWN",
+      "CVE-2022-22965 Spring4Shell 远程代码执行": "SAFE",
+      "CVE-2022-22947 Spring Cloud Gateway 远程代码执行": "SAFE",
+      "Spring Boot Actuator env 配置覆盖 RCE": "UNKNOWN",
+      "Spring Boot Actuator Jolokia 远程代码执行": "SAFE",
+      "Spring Boot Actuator Jolokia MLet 链远程代码执行": "SAFE",
+      "CVE-2022-22963 Spring Cloud Function 远程代码执行": "SAFE",
+      "Spring Boot Actuator H2 Console 未授权 JNDI RCE": "SAFE",
+      "Spring Boot Actuator 未授权访问": "CONFIRMED",
+      "Spring Boot Actuator heapdump 敏感信息泄露": "CONFIRMED",
+      "Spring Boot Actuator /mappings 路由映射泄露": "CONFIRMED",
+      "Spring Boot Actuator /trace 请求历史泄露": "SAFE",
+      "Spring Cloud Config 配置未授权读取": "SAFE",
+      "Spring Boot Admin 未授权访问": "SAFE",
+      "Spring Data REST 信息泄露": "SAFE",
+      "通用参数注入": "SAFE",
+      ".git 源码泄露": "CONFIRMED",
+      ".env 配置文件泄露": "SAFE",
+      "备份文件泄露": "CONFIRMED",
+      "调试/测试端点暴露": "SAFE",
+      "业务数据越权": "UNKNOWN",
+      "自定义头鉴权绕过": "UNKNOWN",
+      "签名接口绕过": "UNKNOWN",
+      "前端 SourceMap 源码泄露": "CONFIRMED",
+      "Redis 未授权访问": "SAFE",
+      "CORS 跨域配置不当": "CONFIRMED",
+      "Swagger API 文档泄露": "CONFIRMED",
+      "IDE/SCM 残留文件泄露": "CONFIRMED",
+      "MinIO 未授权访问": "SAFE",
+      "RocketMQ Dashboard 未授权": "SAFE",
+      "Druid 弱口令爆破": "CONFIRMED",
+      "后台默认口令（admin/admin123）": "CONFIRMED",
+      "Nacos 控制台默认口令（RuoYi-Cloud）": "SAFE"
+    },
+    "by_host": {
+      "site": {
+        "CONFIRMED": 13,
+        "SAFE": 25,
+        "UNKNOWN": 13
+      },
+      "host": {
+        "CONFIRMED": 0,
+        "SAFE": 1,
+        "UNKNOWN": 0
+      }
+    },
+    "actionable_unknown": 8,
+    "manual_unknown": 5,
+    "not_applicable_unknown": 0,
+    "request_count": 1152
+  },
+  "meta": {
+    "auth_status": {
+      "admin": "not_attempted",
+      "surface": "not_attempted"
+    }
+  }
+}

@@ -332,6 +332,41 @@ async fn save_report(
     .map_err(|e| format!("保存任务异常: {e}"))?
 }
 
+/// 用系统默认浏览器打开外部链接。
+///
+/// 为什么需要单独命令：Tauri 2 的 WebView 没有默认 on_new_window 处理，
+/// Settings 里的 `window.open(engine.github, "_blank")` 在桌面端点击无任何反应
+/// （2026-12-16 桌面手测发现）。这里只允许 http/https，直接交给系统默认浏览器，
+/// 不走 cmd/sh（避免 URL 里的 `&` 等字符被 shell 解释）。
+#[tauri::command]
+fn open_external(url: String) -> Result<(), String> {
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err("仅允许打开 http/https 链接".to_string());
+    }
+    #[cfg(windows)]
+    {
+        Command::new("explorer")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| format!("打开浏览器失败: {e}"))?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| format!("打开浏览器失败: {e}"))?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        Command::new("xdg-open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| format!("打开浏览器失败: {e}"))?;
+    }
+    Ok(())
+}
+
 /// 在资源管理器中定位已保存的文件
 #[tauri::command]
 fn reveal_path(path: String) -> Result<(), String> {
@@ -373,7 +408,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![save_report, reveal_path])
+        .invoke_handler(tauri::generate_handler![save_report, reveal_path, open_external])
         .setup(|app| {
             let child = spawn_backend();
             app.manage(BackendChild(Mutex::new(child)));

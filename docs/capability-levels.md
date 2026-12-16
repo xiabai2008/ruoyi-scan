@@ -15,8 +15,8 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 
 | 级别 | 判定标准 | 能力数 |
 |---|---|---:|
-| 已验证 | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 9 |
-| 实验性 | 只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭 | 23 |
+| 已验证 | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 13 |
+| 实验性 | 只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭 | 22 |
 | 仅代码 | 仓库内无任何自动化测试引用，只有实现与入口 | 2 |
 
 ## 能力清单
@@ -26,14 +26,16 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 | 扫描引擎（综合 / 目录 / 漏洞 / 批量模式 + 63 插件） | 已验证 | CI `Signature Labs E2E` + nightly `lab/run_acceptance.py`（vuln 漏报门禁 / safe 误报门禁） | 插件级别的验证深度见 docs/verification-matrix.md（L1/L2/L3） | — |
 | 报告 HTML / JSON / CSV | 已验证 | CI `D8 Report Formats`（7 格式冒烟）+ tests/test_cli_reports.py | — | — |
 | 报告 PDF / Word / Excel | 已验证 | CI `D8 Report Formats`（render_all formats=all → 7 文件）+ 三个格式单测 | 依赖 reportlab / python-docx / openpyxl（[report] extra），未装时显式降级 | — |
-| SARIF 导出 | 实验性<br>[实验性] | 仅 tests/test_diff_notify_sarif_auth.py 单测 | 未在 CI 对真实平台导入做过验证 | — |
+| SARIF 导出 | 已验证 | CI `SARIF Schema Gate (official 2.1.0)`：真实靶场扫描 → OASIS SARIF 2.1.0 官方 schema 校验 + 跨运行指纹公式不变 | schema 随仓库分发于 schemas/sarif-schema-2.1.0.json；校验脚本 scripts/check_sarif_schema.py | — |
+| 结构化证据 v2 与覆盖度报告块 | 已验证 | CI `Plugin Contract Gate (evidence_v2 + coverage)`：真实靶场报告契约（CONFIRMED/SAFE 缺 evidence_v2 即失败）+ tests/test_evidence_*.py | additive 字段；--report-schema=v1 可省略新键；摘要只存 sha256，不含凭据 | `--report-schema SCHEMA` |
+| 判定覆盖率（有效判定率 / coverage 块） | 已验证 | CI `GT v1.2 Gate (effective rate / G3 / Wilson)`：30 站复跑（anon 85.84% / primary 90.56% / auth 90.91%）+ 口径与 Wilson 区间校验；CI `Plugin Contract Gate` 报告 coverage 可复算 | effective_rate = (CONFIRMED+SAFE) / 候选判定项（GT 可判定、插件实际加载）；GT v1.2 见 docs/verdict_experiment_v2.5.md | — |
 | Web API 服务（FastAPI + WebSocket + 任务编排） | 已验证 | CI `D9 Web API`（orchestrator + API + WebSocket + 报告下载） | 桌面端即消费者的真实用法 | `--serve` |
 | 桌面端（React + Tauri） | 已验证 | CI `Desktop Lint`（vitest 157 用例）+ `Desktop UI Smoke`（CDP 真点击 + 控制台错误即失败） | — | — |
 | WAF 绕过（策略库 / 引擎 / 成功率统计） | 已验证 | CI `D7 WAF Bypass`（tamper + bypass + origin + engine + acceptance + stats 全量） | — | `--bypass-waf <bypass-waf>` |
 | 对抗型传输层（指纹伪装 / 隐身浏览器） | 实验性<br>[实验性] | 仅 tests/test_auth_endpoint.py 中的可达性断言；无真实 CF/JS 挑战对拍 | 需 pip install 'ruoyi-scan[adversarial]'（拉 playwright/patchright，约 150MB+），刻意不并入 all | `--adversarial-transport` |
 | nuclei 模板包 | 已验证 | CI `Nuclei Template Pack`（模板校验 + vuln 模式 ≥3 命中 + safe 模式 0 误报） | nuclei 二进制版本在 CI 内 pin 并校验 SHA256 | `--nuclei DIR/FILE`<br>`--nuclei-tags a,b`<br>`--nuclei-severity high,medium` |
 | OAST 带外验证（Log4j JNDI / 盲 SSRF / 盲 XXE） | 已验证 | tests/test_oast_scan.py 用进程内真实 HTTP/TCP 回调对拍：有回调=CONFIRMED、无回调=UNKNOWN | 回调服务与扫描器同进程，属真实协议交互，非 mock | `--oast`<br>`--oast-server` |
-| 认证扫描（--auth-login / --auth-surface / 越权矩阵） | 实验性<br>[实验性] | tests/test_auth_endpoint.py、test_auth_surface.py 单测；签名靶场没有真实登录链与低权账号 | 无 --auth-login 时越权类插件诚实降级 UNKNOWN（见 signature-e2e 的 allow-safe 名单） | `--auth TYPE=VALUE`<br>`--auth-file PATH`<br>`--auth-login USER:PASS`<br>`--auth-surface`<br>`--surface-account USER:PASS` |
+| 认证扫描（--auth-login / --auth-surface / 越权矩阵） | 已验证 | CI `Auth E2E (real login chain + low-priv)`：签名靶场真实登录链（admin:admin123）+ 低权账号（user:user123），--auth-surface 越权矩阵与 requires_auth 插件确定率断言；`desktop-release` 归档校验 ddddocr 默认模型（冻结引擎/CLI exe 可 OCR 登录） | --auth > --auth-file > --auth-login 优先级固定；SessionHealth 在分组边界心跳，重登走隔离会话 | `--auth TYPE=VALUE`<br>`--auth-file PATH`<br>`--auth-login USER:PASS`<br>`--auth-surface`<br>`--surface-account USER:PASS`<br>`--surface-profile FILE` |
 | 利用链引擎（3 条链 / DAG 编排） | 实验性<br>[实验性] | tests/test_chain*.py 覆盖注册表与引擎；3 条链的步骤类只有 L1 签名靶场验证 | CI 未对靶场跑过 --chain 端到端 | `--chain NAME`<br>`--chain-list` |
 | 真实利用验证（Spring4Shell --exploit） | 实验性<br>[实验性] | 仅 tests/test_spring4shell_exploit.py 单测 | 默认关闭；非回环/内网目标自动拒绝；会写入一个无害 JSP | `--exploit` |
 | 信息收集（主动爬虫 / 被动代理 / 子域名 / JS 端点提取） | 实验性<br>[实验性] | 仅有单测（被动模式只断言 run_passive_mode 可调用，未跑真实代理流量） | 爬虫与 JS 提取的结果会影响攻击面盘点，但没有对靶场的端到端断言 | `--crawl`<br>`--passive`<br>`--subdomain`<br>`--js-extract` |
@@ -56,6 +58,7 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 | 异步批量引擎（--async） | 实验性<br>[实验性] | tests/test_async_distributed.py 单测 | 仅 -f 批量模式生效；CI 未对多目标批量跑端到端 | `--async`<br>`--async-workers <async-workers>` |
 | 组件版本检测（fastjson / Spring / Shiro / Nacos / Log4j） | 实验性<br>[实验性] | tests/test_component_detect.py 单测；综合扫描会调用，但无独立端到端断言 | 指纹判定的准确率直接决定 CVE 匹配质量，值得后续单独立靶场 | `--components` |
 | SIEM 导出（CEF / syslog） | 实验性<br>[实验性] [已弃用 v3.0] | 仅有单测（格式组装），从未对真实 syslog/SIEM 端点投递过 | v2.1 只标弃用与实验性，行为不变；v3.0 删除 | `--siem-export FORMAT`<br>`--siem-output PATH`<br>`--siem-syslog HOST[:PORT]`<br>`--siem-protocol <siem-protocol>` |
+| UNKNOWN 复扫闭环（--retry-unknown） | 实验性<br>[实验性] | tests/test_retry_unknown.py 单测；真实靶场「匿名→认证复扫」端到端演示尚未进入 CI | 只重跑 actionability=auto 的 UNKNOWN；brute_blocked 等人工项不进入自动复扫集合 | `--retry-unknown REPORT_JSON|TASK_ID` |
 | 分布式扫描（Redis Master-Worker） | 实验性<br>[实验性] [已弃用 v3.0] | tests/test_async_distributed.py / test_distributed_cli_wiring.py / test_distributed_recovery.py 单测；无真实 Redis 集群端到端 | v2.1 只标弃用与实验性，行为不变；v3.0 删除 | `--distributed MODE`<br>`--redis-url <redis-url>`<br>`--worker-max-tasks <worker-max-tasks>`<br>`--distributed-timeout <distributed-timeout>` |
 
 ## 弃用预告（v3.0）

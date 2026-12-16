@@ -18,8 +18,10 @@
 #   - 兼容签名靶场（无验证码）与真实若依（有验证码，D1 阶段判 UNKNOWN）
 import json as _json
 import re
+import threading
 import time
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Any, Dict, Iterator, Optional, Tuple
 from urllib.parse import urljoin, urlparse
 
@@ -229,6 +231,117 @@ def login_with_password(
             own.close()
         except Exception:  # pragma: no cover - 关闭失败不影响登录结论
             logger.debug("关闭公共登录器会话失败", exc_info=True)
+
+
+@dataclass
+class SessionHealthStatus:
+    """一次会话健康检查的结果（不包含任何凭据）。"""
+
+    healthy: bool
+    checked: bool
+    reason: str = ""
+    relogin_attempted: bool = False
+    relogin_succeeded: bool = False
+    checked_at: float = 0.0
+
+
+class SessionHealth:
+    """登录态心跳与失效重登（v2.5 WP-4）。
+
+    纪律：探测只读；重登必须走 `login_with_password` 的**独立临时会话**，
+    绝不在共享会话上发登录 POST（否则重演 core/engine.py 记录的认证状态泄漏：
+    插件各自在共享会话上登录，后续插件把已认证响应误读为"未授权可访问"）。
+    重登成功后只把新凭据注入调用方传入会话；失败时由调用方决定是否继续。
+    """
+
+    def __init__(
+        self,
+        target: str,
+        username: str,
+        password: str,
+        probe_path: str = "/getInfo",
+        min_interval: float = 60.0,
+        timeout: Optional[float] = None,
+    ) -> None:
+        self.target = target
+        self.username = username
+        self.password = password
+        self.probe_path = probe_path
+        self.min_interval = max(0.0, float(min_interval))
+        self.timeout = timeout
+        self._lock = threading.Lock()
+        self._last_check = 0.0
+
+    def check(self, session: Any, force: bool = True) -> SessionHealthStatus:
+        """探测当前会话是否仍有效（只读，不登录、不改会话）。"""
+        now = time.monotonic()
+        with self._lock:
+            if not force and self._last_check and (now - self._last_check) < self.min_interval:
+                return SessionHealthStatus(healthy=True, checked=False, reason="心跳间隔未到", checked_at=now)
+            self._last_check = now
+        try:
+            resp = session.get(join_url(self.target, self.probe_path))
+        except Exception as exc:  # noqa: BLE001 - 探针失败不能当作"会话失效"
+            return SessionHealthStatus(
+                healthy=True,
+                checked=False,
+                reason=f"探针请求失败（保守视为有效）: {type(exc).__name__}",
+                checked_at=now,
+            )
+        code = int(getattr(resp, "status_code", 0) or 0)
+        reason = ""
+        if code in (401, 403):
+            reason = f"探针返回 HTTP {code}"
+        elif code in (301, 302, 303, 307, 308):
+            headers = getattr(resp, "headers", {}) or {}
+            location = str(headers.get("Location", "") or headers.get("location", "") or "")
+            if "login" in location.lower() or "signin" in location.lower():
+                reason = f"探针被重定向到登录页: {location}"
+        if not reason:
+            try:
+                body = resp.json()
+            except Exception:  # noqa: BLE001 - 非 JSON 响应按 HTTP 状态判断
+                body = None
+            if isinstance(body, dict) and str(body.get("code")) in ("401", "403"):
+                reason = f"探针业务码 {body.get('code')}"
+        return SessionHealthStatus(healthy=not reason, checked=True, reason=reason or "ok", checked_at=now)
+
+    def relogin(self) -> Tuple[bool, str, Dict[str, Any]]:
+        """在独立临时会话上重新登录，返回新凭据（不触碰共享会话）。"""
+        return login_with_password(self.target, self.username, self.password, timeout=self.timeout)
+
+    def ensure(self, session: Any, force: bool = False) -> SessionHealthStatus:
+        """心跳 + 必要时重登并注入新凭据；返回最终健康状态。"""
+        status = self.check(session, force=force)
+        if status.healthy or not status.checked:
+            return status
+        ok, reason, config = self.relogin()
+        status.relogin_attempted = True
+        status.relogin_succeeded = bool(ok)
+        if ok:
+            try:
+                self._apply_credentials(session, config)
+            except Exception:  # noqa: BLE001 - 注入失败不能崩扫描
+                logger.debug("会话健康重登：凭据注入失败", exc_info=True)
+                status.healthy = False
+                status.reason = f"{status.reason}；重登凭据注入失败"
+                return status
+            status.healthy = True
+            status.reason = f"{status.reason}；重登成功（{reason}）"
+        else:
+            status.reason = f"{status.reason}；重登失败（{reason}）"
+        return status
+
+    @staticmethod
+    def _apply_credentials(session: Any, config: Dict[str, Any]) -> None:
+        """把隔离登录得到的新凭据写进目标会话（登录本身不在此会话上发生）。"""
+        inner = getattr(session, "session", session)
+        cookies = config.get("cookies") or {}
+        headers = config.get("headers") or {}
+        if isinstance(cookies, dict) and cookies:
+            inner.cookies.update(cookies)
+        if isinstance(headers, dict) and headers:
+            inner.headers.update(headers)
 
 
 class RuoYiAuthChain:

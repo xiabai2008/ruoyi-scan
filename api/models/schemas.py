@@ -99,6 +99,8 @@ class ScanTaskDTO(BaseModel):
     fingerprint: Optional[dict] = None
     waf: Optional[dict] = None
     report_paths: List[str] = []
+    # v2.5 WP-1：判定覆盖度（降级完成后写入；旧任务/旧库为 None）
+    coverage: Optional[dict] = None
 
 
 class ScanResultDTO(BaseModel):
@@ -125,6 +127,12 @@ class ScanResultDTO(BaseModel):
     compliance: dict = {}
     # v1.7 WP-1：UNKNOWN 结构化原因码（见 common.models.UnknownReason）
     unknown_reason: str = ""
+    # v2.5 WP-2：结构化证据（Option[dict]；旧事件/旧库缺该键时保持 None）
+    evidence_v2: Optional[dict] = None
+    # v2.1 A4 / v2.5 手测补充：UNKNOWN 的下一步动作与 CLI 参数建议。
+    # 旧 DTO 漏了这两个字段，桌面端「为什么是待定 / 带条件重扫」因此永远拿不到值。
+    next_action: str = ""
+    next_action_flag: str = ""
 
 
 # === 报告模型 ===

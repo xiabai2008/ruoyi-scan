@@ -77,3 +77,39 @@ export async function revealPath(path: string): Promise<void> {
   const { invoke } = await import("@tauri-apps/api/core");
   await invoke("reveal_path", { path });
 }
+
+/**
+ * 保存一个文本文件（主题 JSON、配置导出等）。
+ *
+ * Tauri 2 的 WebView 对 `<a download>` 不会打开保存框也不会落盘（报告导出已踩过同一个坑，
+ * 2026-12-16 主题导出再次复现）。因此走 save_report 命令的原生保存框 + 写盘；浏览器/dev
+ * 环境保留 Blob 下载回退。返回真实保存路径（用户取消返回空串）。
+ */
+export async function saveTextFile(name: string, text: string, mime = "application/json"): Promise<string> {
+  if (isTauri()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const bytes = new TextEncoder().encode(text);
+    return invoke<string>("save_report", {
+      defaultName: name,
+      dataB64: toBase64(bytes.buffer as ArrayBuffer),
+    });
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return name;
+}
+
+/** 用系统默认浏览器打开外部链接（桌面端经 Rust open_external，浏览器直接 window.open）。 */
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!url) return;
+  if (isTauri()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("open_external", { url });
+    return;
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+}

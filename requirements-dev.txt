@@ -24,6 +24,9 @@ pytest-benchmark==5.3.1
 # D1/D2/D3/D5 测试依赖：mock HTTP 请求（test_auth_chain/test_ruoyi_versions/test_captcha_solver/test_fp_lab）
 requests-mock==1.12.1
 
+# v2.5 WP-2：SARIF 官方 2.1.0 schema 校验（scripts/check_sarif_schema.py + tests/test_report_sarif_import.py）
+jsonschema==4.17.3
+
 # FastAPI TestClient 依赖（starlette.testclient 需要）
 httpx2==2.18.0
 starlette==1.10.0

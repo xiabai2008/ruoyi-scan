@@ -10,6 +10,15 @@ def _baseline_path():
     return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "acceptance_baseline.json")
 
 
+# 插件结果名可以按检测标签动态生成（GenericParamInjectionPlugin 的 name=f"业务端点{label}"），
+# 这类名字不会等于插件类的静态 name。显式登记「结果名 → 所属插件静态名」，避免把动态命名
+# 误判成插件已改名/删除，同时不放松对静态插件名字的看门狗。
+_DYNAMIC_RESULT_OWNERS = {
+    "业务端点SQL 注入（报错差分）": "通用参数注入",
+    "业务端点路径穿越（文件读取）": "通用参数注入",
+}
+
+
 def test_baseline_schema():
     """基线 schema 完整（schema/version/targets）"""
     with open(_baseline_path(), encoding="utf-8") as f:
@@ -25,15 +34,23 @@ def test_baseline_schema():
 
 
 def test_baseline_confirmed_matches_plugins():
-    """vuln 基线预期命中项都能在 ruoyi 插件包中找到对应插件名"""
-    from core.loader import load_plugins
+    """vuln 基线预期命中项都能在所有插件包中找到对应插件名"""
+    from core.loader import discover_plugin_packages, load_plugins
 
-    plugin_names = {getattr(cls, "name", "") for cls in load_plugins("plugins.ruoyi")}
+    # v2.4.0 后基线 expected 同时包含 common 包插件（业务端点SQL 注入/调试端点暴露），
+    # 不能只看 plugins.ruoyi；否则真实签名一进入基线就会让本测试误报。
+    plugin_names = set()
+    for package in discover_plugin_packages():
+        plugin_names.update(getattr(cls, "name", "") for cls in load_plugins(package))
     with open(_baseline_path(), encoding="utf-8") as f:
         baseline = json.load(f)
     vuln = [t for t in baseline["targets"] if t["mode"] == "vuln"][0]
     for name in vuln["expected_confirmed"]:
-        assert name in plugin_names, f"基线预期项 {name} 不在 ruoyi 插件包中（插件已改名/删除？）"
+        owner = _DYNAMIC_RESULT_OWNERS.get(name)
+        if owner is not None:
+            assert owner in plugin_names, f"动态结果名 {name} 的所属插件 {owner} 不在插件包中"
+            continue
+        assert name in plugin_names, f"基线预期项 {name} 不在任何插件包中（插件已改名/删除？）"
     print("PASS test_baseline_confirmed_matches_plugins: %d 项全部匹配" % len(vuln["expected_confirmed"]))
 
 

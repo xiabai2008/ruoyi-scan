@@ -6,7 +6,7 @@
 import hashlib
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit, urlunsplit
 
 from common.models import SEVERITY_HIGH, SEVERITY_LOW, SEVERITY_MEDIUM, STATUS_CONFIRMED, STATUS_SAFE, STATUS_UNKNOWN
@@ -129,6 +129,8 @@ class AggregatedVuln:
     reproduce: str = ""
     # v1.7 WP-1：UNKNOWN 原因码（从组内首个非空值继承；CONFIRMED/SAFE 时为空）
     unknown_reason: str = ""
+    # v2.5 WP-2：结构化证据（去重聚合后仍须保留，否则报告契约门禁失败）
+    evidence_v2: Optional[Dict[str, Any]] = None
 
     @property
     def is_vuln(self) -> bool:
@@ -157,6 +159,8 @@ class AggregatedVuln:
             "compliance": self.compliance,
             # v1.7 WP-1：UNKNOWN 归因（AggregatedVuln 必须透传，否则去重后报告丢列）
             "unknown_reason": self.unknown_reason,
+            # v2.5 WP-2：结构化证据（键序与 ScanResult 对齐：紧跟 unknown_reason）
+            "evidence_v2": self.evidence_v2,
             # 聚合扩展字段
             "fingerprint": self.fingerprint,
             "hit_count": self.hit_count,
@@ -202,6 +206,42 @@ def _merge_evidence(group: List[Any]) -> str:
         if ev and ev not in seen:
             seen.append(ev)
     return " | ".join(seen)
+
+
+def _merge_evidence_v2(group: List[Any]) -> Optional[Dict[str, Any]]:
+    """合并结构化证据：保留主证据摘要，特征/排除项取全组并集（去重保序）。
+
+    聚合可能把多条同指纹结果合成一条（如多个插件命中同一漏洞）；证据摘要
+    必须仍然存在，否则「去重后无证据」会让契约门禁与第三方复核同时失效。
+    """
+    evidences: List[Dict[str, Any]] = []
+    for r in group:
+        ev = getattr(r, "evidence_v2", None)
+        if ev is None:
+            continue
+        if hasattr(ev, "to_dict"):
+            data = ev.to_dict()
+        elif isinstance(ev, dict):
+            data = dict(ev)
+        else:
+            continue
+        if data:
+            evidences.append(data)
+    if not evidences:
+        return None
+    merged = dict(evidences[0])
+    features: List[str] = []
+    exclusions: List[str] = []
+    for data in evidences:
+        for item in data.get("matched_features") or []:
+            if item not in features:
+                features.append(item)
+        for item in data.get("negative_exclusions") or []:
+            if item not in exclusions:
+                exclusions.append(item)
+    merged["matched_features"] = features
+    merged["negative_exclusions"] = exclusions
+    return merged
 
 
 def _merge_extra(group: List[Any], primary_url: str) -> Dict[str, Any]:
@@ -335,6 +375,7 @@ def aggregate(results: List[Any]) -> Tuple[List[AggregatedVuln], DedupReport]:
                 fix_detail=getattr(group[0], "fix_detail", ""),
                 reproduce=getattr(group[0], "reproduce", ""),
                 unknown_reason=unknown_reason,
+                evidence_v2=_merge_evidence_v2(group),
             )
         )
 

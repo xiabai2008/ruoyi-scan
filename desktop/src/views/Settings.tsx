@@ -19,6 +19,7 @@ import { playThemeTick } from "../state/personalize";
 import { getVisual, setVisual, subscribeVisual, type FontMode, type VisualPrefs } from "../state/visual";
 import { loadWidgetPrefs, saveWidgetPrefs, type WidgetPrefs } from "../state/widgets";
 import { api, DEFAULT_API_BASE, fetchMetrics, setApiBase, type MetricsSnapshot } from "../services/backend";
+import { openExternalUrl, saveTextFile } from "../services/export";
 import { checkForUpdate, installPendingUpdate, isTauriRuntime, type UpdateInfo } from "../services/updater";
 import { toast } from "../state/toast";
 import oflText from "../assets/fonts/OFL.txt?raw";
@@ -265,17 +266,17 @@ export function Settings() {
     toast("主题已应用", "自定义配色");
   };
 
-  const exportTheme = () => {
+  const exportTheme = async () => {
     const t = loadCustomTheme() ?? derived;
     if (!t) return;
-    const blob = new Blob([JSON.stringify(t, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "ruoyi-scan-theme.json";
-    a.click();
-    // 立即 revoke 可能赶在浏览器启动下载前取消它；延后到下一个任务
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    try {
+      // Tauri 2 的 WebView 对 <a download> 不弹保存框也不落盘（2026-12-16 手测发现），
+      // 统一走原生保存命令；浏览器/开发环境仍回退 Blob 下载。
+      const path = await saveTextFile("ruoyi-scan-theme.json", JSON.stringify(t, null, 2));
+      if (path) toast("主题已导出", path);
+    } catch (e) {
+      toast("主题导出失败", e instanceof Error ? e.message : String(e));
+    }
   };
 
   const importTheme = () => {
@@ -543,7 +544,7 @@ export function Settings() {
                   <button type="button" className="btn btn-primary" onClick={applyCustom} disabled={!derived}>
                     应用自定义主题
                   </button>
-                  <button type="button" className="btn" onClick={exportTheme} disabled={!derived && !customReady}>
+                  <button type="button" className="btn" onClick={() => void exportTheme()} disabled={!derived && !customReady}>
                     导出 JSON
                   </button>
                   <button type="button" className="btn" onClick={importTheme}>
@@ -783,7 +784,11 @@ export function Settings() {
                     type="button"
                     className="btn btn-sm"
                     onClick={() => {
-                      if (engine?.github) window.open(engine.github, "_blank");
+                      if (engine?.github) {
+                        void openExternalUrl(engine.github).catch((e) => {
+                          toast("打开项目主页失败", e instanceof Error ? e.message : String(e));
+                        });
+                      }
                     }}
                   >
                     项目主页

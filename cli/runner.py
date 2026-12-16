@@ -19,9 +19,11 @@ from typing import Any, Dict, List, Optional
 
 from cli.preflight import EXIT_PARTIAL, EXIT_UNREACHABLE, preflight_target
 from cli.reporting import run_cli_report
+from cli.retry_runner import emit_retry_report
 from common.logger import get_logger
 from common.models import STATUS_CONFIRMED, STATUS_SAFE, ScanResult
 from config import settings
+from core.evidence import fill_missing_evidence
 from core.http import normalize_target
 from core.orchestrator import ScanRequest
 from core.report import BatchReport, ReportBuilder
@@ -146,6 +148,29 @@ def _render_batch_target_reports(batch: "BatchReport", out_dir: str, fmt_raw: Op
 
 def _build_scan_request(mode: str, target: str, args: Namespace) -> ScanRequest:
     """从 CLI args 构造 ScanRequest（供 ScanOrchestrator 统一执行）"""
+    # v2.5 WP-3：UNKNOWN 复扫上下文（插件集合 / attempt）
+    retry_info = getattr(args, "_retry_info", None)
+    if getattr(args, "retry_unknown", None) and not isinstance(retry_info, dict):
+        from cli.retry_runner import apply_retry_target
+
+        retry_info = apply_retry_target(args)
+    retry_plugins = list(retry_info.get("plugins") or []) if isinstance(retry_info, dict) else None
+    attempt = int(retry_info.get("attempt", 2) or 2) if isinstance(retry_info, dict) else 1
+    login_credential = ""
+    # v2.5 WP-4：低权账号 profile（显式 --surface-account 优先）
+    surface_accounts = getattr(args, "surface_account", None)
+    profile_path = getattr(args, "surface_profile", None)
+    if profile_path:
+        from core.lowpriv import resolve_surface_accounts
+
+        try:
+            resolved_accounts = resolve_surface_accounts(surface_accounts, profile_path, target)
+        except (OSError, ValueError) as e:
+            print(f"{RED}[!]低权账号 profile 读取失败：{e}{RESET}")
+        else:
+            if resolved_accounts:
+                surface_accounts = resolved_accounts
+                args.surface_account = resolved_accounts
 
     # D26：解析认证配置
     auth_config = None
@@ -153,27 +178,25 @@ def _build_scan_request(mode: str, target: str, args: Namespace) -> ScanRequest:
     # 仅凭 auth_config 是否为空只能区分 ok/failed，无法区分 MFA。
     auth_status_hint = ""
     if getattr(args, "auth", None) or getattr(args, "auth_file", None) or getattr(args, "auth_login", None):
-        from lib.auth_inject import auto_login, load_auth_file, parse_auth_arg, parse_login_arg
+        from lib.auth_inject import auto_login, load_auth_file, merge_auth_configs, parse_auth_arg, parse_login_arg
 
-        # 认证三来源（--auth 参数 / --auth-file 文件 / --auth-login 自动登录）合并进同一结构
+        # v2.5 WP-4：固定优先级 --auth > --auth-file > --auth-login（冲突键高优先级胜出）
         auth_config = {"cookies": {}, "headers": {}, "type": None}
         if args.auth:
-            parsed = parse_auth_arg(args.auth)
-            auth_config["cookies"].update(parsed["cookies"])
-            auth_config["headers"].update(parsed["headers"])
-            if parsed["type"]:
-                auth_config["type"] = parsed["type"]
+            auth_config = merge_auth_configs(parse_auth_arg(args.auth), auth_config)
         if args.auth_file:
             try:
-                file_config = load_auth_file(args.auth_file)
-                auth_config["cookies"].update(file_config["cookies"])
-                auth_config["headers"].update(file_config["headers"])
-                if file_config["type"]:
-                    auth_config["type"] = file_config["type"]
+                auth_config = merge_auth_configs(auth_config, load_auth_file(args.auth_file))
                 print(f"{YELLOW}[*]已加载认证文件: {args.auth_file}{RESET}")
             except FileNotFoundError as e:
                 print(f"{RED}[!]{e}{RESET}")
-        if args.auth_login:
+        explicit_creds = bool(auth_config["cookies"] or auth_config["headers"])
+        if args.auth_login and explicit_creds:
+            print(
+                f"{YELLOW}[*]已提供显式认证凭据，跳过 --auth-login 自动登录"
+                f"（优先级 --auth > --auth-file > --auth-login）{RESET}"
+            )
+        elif args.auth_login:
             try:
                 username, password = parse_login_arg(args.auth_login)
                 login_config = auto_login(target, username, password, verbose=True)
@@ -181,10 +204,8 @@ def _build_scan_request(mode: str, target: str, args: Namespace) -> ScanRequest:
                 if hint:
                     auth_status_hint = str(hint)
                 if login_config["cookies"] or login_config["headers"]:
-                    auth_config["cookies"].update(login_config["cookies"])
-                    auth_config["headers"].update(login_config["headers"])
-                    if login_config["type"]:
-                        auth_config["type"] = login_config["type"]
+                    auth_config = merge_auth_configs(auth_config, login_config)
+                    login_credential = args.auth_login
             except ValueError as e:
                 print(f"{RED}[!]{e}{RESET}")
         # 三来源均未产生可用凭据时整体回退为 None（无认证扫描）
@@ -209,6 +230,8 @@ def _build_scan_request(mode: str, target: str, args: Namespace) -> ScanRequest:
         target=target,
         mode=mode,
         cms=getattr(args, "cms", "") or "",
+        plugins=retry_plugins,
+        attempt=attempt,
         threads=args.threads,
         rate=args.rate,
         rate_scope=getattr(args, "rate_scope", "request"),
@@ -221,6 +244,7 @@ def _build_scan_request(mode: str, target: str, args: Namespace) -> ScanRequest:
         debug=getattr(args, "debug", False),
         report_dir="",  # CLI 自行处理报告（含基线/差异/通知等后处理）
         report_format=getattr(args, "report_format", "all") or "all",
+        report_schema=getattr(args, "report_schema", "v2") or "v2",
         no_dedup=getattr(args, "no_dedup", False),
         pass_level=getattr(args, "pass_level", "top100"),
         portscan=getattr(args, "portscan", False),
@@ -231,7 +255,8 @@ def _build_scan_request(mode: str, target: str, args: Namespace) -> ScanRequest:
         # F8：Spring4Shell 真实利用（默认关闭，非回环/内网目标由插件二次拒绝）
         exploit=getattr(args, "exploit", False),
         auth=auth_config,
-        surface_account=getattr(args, "surface_account", None),
+        auth_login=login_credential,
+        surface_account=surface_accounts,
         # v1.5.6 WP1：显式 API 前缀（--base-path），优先级高于自动探测
         base_paths=getattr(args, "base_path", None),
         auth_status=auth_status,
@@ -489,11 +514,9 @@ def run_mode(
 
     label, color = MODE_LABELS[mode]
     print(f"{YELLOW}[*]当前扫描模式:[{color}{label}{YELLOW}]{RESET}")
-
     # --async 只接在批量分支（_run_batch_async）；单目标下静默无效会让人误以为提速了
     if getattr(args, "async_mode", False):
         print(f"{YELLOW}[*]--async 仅对批量模式（-f）生效；本次单目标按同步并发执行{RESET}")
-
     # 口令字典分级：不在 CLI 修改 settings.PASSWORD_DICT 全局——--async 批量并发时
     # 各目标的 set/restore 会互相污染，改由 orchestrator 按 req.pass_level 统一处理
     if args.pass_level != "full" and args.pass_level in settings.PASSWORD_DICT_BY_LEVEL:
@@ -524,7 +547,9 @@ def run_mode(
     finally:
         set_findings_muted(muted_before)
     duration = time.time() - t0
-
+    # v2.5 WP-3：复扫闭环输出 coverage_diff 与仍 UNKNOWN 清单
+    if getattr(args, "_retry_info", None):
+        emit_retry_report(all_results, getattr(orch, "last_coverage", None), args)
     # 认证失败必须在终端显式说清：否则报告看起来"完整"，读者会把未认证扫描
     # 产出的 UNKNOWN/SAFE 当成已登录结论。密码只显示用户名，不回显口令。
     # 用 getattr 兜底：部分调用方（单测、插件直调）用轻量对象代替 ScanRequest，
@@ -585,11 +610,11 @@ def run_mode(
                     reproduce=lv.reproduce,
                 )
             )
-
+    # v2.5 WP-2：引擎外并入的 CONFIRMED/SAFE（auth-surface）补齐结构化证据
+    fill_missing_evidence(all_results, target_normalized)
     # 认证状态按链路分开记录：admin 是主扫描（--auth-login），surface 是
     # --auth-surface 的独立会话。两者成败可以不同，报告不能混成一句"未认证"。
     req.surface_auth_status = surface_status
-
     # ── 报告生成 + 后处理（CLI 专属，orchestrator 不涉及）──
     if args.report:
         run_cli_report(
@@ -604,7 +629,6 @@ def run_mode(
             surface_status,
             _parse_report_formats(args.report_format),
         )
-
     # D31：业务逻辑漏洞扫描
     if getattr(args, "logic_scan", False):
         from lib.logic_scan import LogicScanner, parse_endpoints_from_urls
@@ -642,7 +666,8 @@ def run_mode(
         finally:
             # 异常路径同样释放会话连接（scan 抛错时不能泄漏 socket/连接池）
             logic_session.close()
-
+    # v2.5 WP-2：业务逻辑检测等引擎外结果并入后统一补齐证据（只填空值）
+    fill_missing_evidence(all_results, target_normalized)
     # D33：SIEM 导出
     if getattr(args, "siem_export", None):
         from lib.siem_export import run_siem_export_mode
@@ -673,9 +698,9 @@ def run_mode(
                 "duration": duration,
                 "fingerprint": dict(detected_fingerprint),
                 "plugin_metrics": list(getattr(orch, "last_plugin_metrics", [])),
+                "coverage": getattr(orch, "last_coverage", None),
             }
         )
-
     if exit_on_auth_failure and getattr(req, "auth_status", "not_attempted") in ("failed", "mfa_required"):
         sys.exit(EXIT_PARTIAL)
 
@@ -758,6 +783,8 @@ def _run_batch_async(targets: list, mode: str, args: Namespace, label: str, max_
                     "fingerprint": target_stats.get("fingerprint", {"cms": "", "confidence": 0}),
                 },
                 dedup=not args.no_dedup,
+                coverage=target_stats.get("coverage"),
+                report_schema=getattr(args, "report_schema", "v2") or "v2",
             )
             batch.add(builder)
 
@@ -864,7 +891,6 @@ def run_mode_batch(filepath: str, mode: str, args: Namespace) -> Optional[BatchR
         scan_args.ci = False
 
     target_stats_by_target: dict = {}
-
     for i, target in enumerate(targets, 1):
         print(f"\n{SEPARATOR}")
         print(f"{YELLOW}[*]进度 [{i}/{len(targets)}] 目标：{target}{RESET}")
@@ -888,7 +914,6 @@ def run_mode_batch(filepath: str, mode: str, args: Namespace) -> Optional[BatchR
             print(f"{RED}[!]扫描异常 ({target})：{e}{RESET}")
             failed.append(target)
             continue
-
         all_results.extend(results)
         target_stats = target_stats_by_target.get(target, {})
         builder = ReportBuilder(
@@ -903,6 +928,8 @@ def run_mode_batch(filepath: str, mode: str, args: Namespace) -> Optional[BatchR
                 "fingerprint": target_stats.get("fingerprint", {"cms": "", "confidence": 0}),
             },
             dedup=not args.no_dedup,
+            coverage=target_stats.get("coverage"),
+            report_schema=getattr(args, "report_schema", "v2") or "v2",
         )
         batch.add(builder)
 

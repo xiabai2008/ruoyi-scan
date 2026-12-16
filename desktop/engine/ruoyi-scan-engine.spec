@@ -17,6 +17,18 @@
 
 import os
 
+from PyInstaller.utils.hooks import collect_data_files
+
+try:
+    # ddddocr 的 ONNX 模型是包内数据文件，不是 Python 模块；只靠 hiddenimports 不会进包。
+    # 缺失模型时 ddddocr 可 import 但初始化/识别失败，冻结引擎的验证码登录会全部失效
+    # （2026-12-16 桌面手测：源码 CLI 登录成功，桌面引擎 auth_status=failed）。
+    # core/captcha_solver 使用 DdddOcr(show_ad=False) 的默认旧模型 common_old.onnx；
+    # 只收集该模型，避免把未使用的 beta/det 模型（约 74MB）一并塞进安装包。
+    DDDDOCR_DATAS = collect_data_files("ddddocr", includes=["common_old.onnx"])
+except Exception:  # noqa: BLE001 - 未安装 OCR 依赖时仍允许构建，运行时会降级为无 OCR
+    DDDDOCR_DATAS = []
+
 REPO = os.path.abspath(SPECPATH + "/../..")  # desktop/engine → 仓库根
 
 a = Analysis(
@@ -32,7 +44,8 @@ a = Analysis(
         (os.path.join(REPO, "data"), "data"),
         # assets（若被 lib/ 或报告模板引用则一并带上，缺失不致命）
         (os.path.join(REPO, "assets"), "assets"),
-    ],
+    ]
+    + DDDDOCR_DATAS,
     hiddenimports=[
         "uvicorn.logging",
         "uvicorn.loops",
@@ -68,6 +81,10 @@ a = Analysis(
         "api.auth",
         "api.deps",
         "lib.scheduler",
+        # OCR 依赖：ddddocr 在 core/captcha_solver.py 的函数内动态 import，
+        # 且模型是数据文件；必须同时进 hiddenimports 与 DDDDOCR_DATAS。
+        "ddddocr",
+        "onnxruntime",
         # cron 定时扫描：APScheduler 由 extra [schedule] 安装，缺失时仍降级运行
         "apscheduler",
         "apscheduler.schedulers",

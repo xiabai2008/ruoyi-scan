@@ -233,6 +233,105 @@ jobs:
             --report-dir /tmp/e2e/spring --name spring-signature --require-all-confirmed \
             --allow-safe "Redis 未授权访问,MinIO 未授权访问,RocketMQ Dashboard 未授权,Shiro 框架指纹（rememberMe）,前端 SourceMap 源码泄露,调试/测试端点暴露,通用参数注入,业务数据越权,自定义头鉴权绕过,签名接口绕过"
 
+  # ── v2.5 WP-2：证据/覆盖度契约门禁（真实靶场报告）────────────────────
+  # 契约：CONFIRMED/SAFE 必带 evidence_v2；coverage 的 effective_rate 可复算。
+  plugin-contract-gate:
+    name: Plugin Contract Gate (evidence_v2 + coverage)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: unit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: "requirements*.txt"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Evidence / coverage contract unit tests
+        run: |
+          python -m pytest tests/test_evidence_schema.py tests/test_evidence_contract.py \
+            tests/test_coverage.py tests/test_coverage_contract.py tests/test_retry_unknown.py \
+            tests/test_plugin_unknown_contract.py -q
+      - name: Real lab scan + report contract
+        run: |
+          python scripts/run_e2e.py --lab lab/server.py --lab-port 8084 \
+            --target http://127.0.0.1:8084/ --mode p \
+            --report-dir /tmp/e2e/contract --name plugin-contract --min-confirmed 1
+          python scripts/check_evidence_contract.py /tmp/e2e/contract/report.json
+
+  # ── v2.5 WP-2：SARIF 官方 schema 校验（report-sarif 升 verified 的 E2E 证据）──
+  sarif-schema-gate:
+    name: SARIF Schema Gate (official 2.1.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: unit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: "requirements*.txt"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: SARIF renderer + schema unit tests
+        run: python -m pytest tests/test_report_sarif_import.py -q
+      - name: Real lab scan + official SARIF schema validation
+        run: |
+          python scripts/run_e2e.py --lab lab/server.py --lab-port 8085 \
+            --target http://127.0.0.1:8085/ --mode p \
+            --report-dir /tmp/e2e/sarif --name sarif-schema --min-confirmed 1
+          python scripts/check_sarif_schema.py /tmp/e2e/sarif/report.sarif
+
+  # ── v2.5 WP-4：认证编排真实 E2E（auth-scan 升 verified 的 CI 证据）──
+  # 真实登录链（admin:admin123）+ 低权账号（user:user123）+ --auth-surface 越权矩阵；
+  # 错误口令必须 auth_status=failed 且需会话插件诚实降级为 no_session UNKNOWN。
+  auth-e2e:
+    name: Auth E2E (real login chain + low-priv)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: unit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: "requirements*.txt"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Auth orchestration unit tests
+        run: |
+          python -m pytest tests/test_auth_health.py tests/test_auth_sources.py \
+            tests/test_auth_endpoint.py tests/test_auth_surface.py \
+            tests/test_session_isolation_gate.py -q
+      - name: Real lab login chain + low-priv E2E
+        run: python scripts/check_auth_e2e.py
+
+  # ── v2.5 WP-5：GT v1.2 指标门禁（有效判定率 / Precision / G3 / Wilson / 口径）──
+  gt-v25-gate:
+    name: GT v1.2 Gate (effective rate / G3 / Wilson)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: lint
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: "requirements*.txt"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: GT v1.2 metrics gate
+        run: python scripts/check_gt_v25.py --check
+      - name: GT / verdict / dataset unit tests
+        run: |
+          python -m pytest tests/test_verdict_experiment.py tests/test_verdict_gt.py \
+            tests/test_build_verdict_dataset.py -q
+
   # ── G4：RuoYi nuclei 模板包验证（语法校验 + 签名靶场双模式功能门）──
   # 功能门 = 与本地 EVIDENCE.md 相同的判定：vuln 模式 ≥3 命中、safe 模式 0 误报
   nuclei-templates:

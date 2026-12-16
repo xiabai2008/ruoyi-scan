@@ -19,7 +19,15 @@
 import os
 import re
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
+try:
+    # 同桌面引擎：ddddocr 的 ONNX 模型是数据文件，必须显式收集；否则终端版 exe 的
+    # 验证码登录（--auth-login）在冻结环境必定失败。只收默认旧模型 common_old.onnx
+    # （core/captcha_solver 的 DdddOcr(show_ad=False)），避免带上未使用的 beta/det 模型。
+    DDDDOCR_DATAS = collect_data_files("ddddocr", includes=["common_old.onnx"])
+except Exception:  # noqa: BLE001 - 未安装 OCR 依赖时仍允许构建
+    DDDDOCR_DATAS = []
 
 REPO = os.path.abspath(SPECPATH + "/../..")
 
@@ -100,6 +108,18 @@ hiddenimports = [
     "lib.plugin_sdk",
     "lib.nuclei_loader",
     "lib.scheduler",
+    # cron 定时扫描（lib/scheduler.py 函数内 import apscheduler）：缺失时降级 interval，但官方 exe 应带上
+    "apscheduler",
+    "apscheduler.schedulers",
+    "apscheduler.schedulers.background",
+    "apscheduler.triggers",
+    "apscheduler.triggers.cron",
+    "apscheduler.executors",
+    "apscheduler.executors.pool",
+    "tzlocal",
+    # OCR 依赖：函数内延迟 import + ONNX 数据文件，显式声明防漏包
+    "ddddocr",
+    "onnxruntime",
     "lib.logic_scan",
     "lib.cve_sync",
     "lib.oast",
@@ -135,7 +155,8 @@ a = Analysis(
         (os.path.join(REPO, "chains"), "chains"),
         (os.path.join(REPO, "assets"), "assets"),
     ]
-    + [(os.path.join(REPO, "data", name), "data") for name in DATA_FILES],
+    + [(os.path.join(REPO, "data", name), "data") for name in DATA_FILES]
+    + DDDDOCR_DATAS,
     hiddenimports=sorted(set(hiddenimports)),
     hookspath=[],
     hooksconfig={},

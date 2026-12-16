@@ -1,0 +1,886 @@
+{
+  "schema": "ruoyi-scan-verdict-report-slim",
+  "site": "lab-spring-vuln",
+  "target": "http://lab-spring-vuln/",
+  "scan_time": "2026-12-16 19:06:15",
+  "mode": "综合扫描",
+  "results": [
+    {
+      "kind": "vuln",
+      "name": ".env 配置文件泄露",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/.env",
+      "evidence": "状态码=200, 命中关键字: DB_HOST, DB_DATABASE, DB_USERNAME",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/.env"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": ".git 源码泄露",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/.git/HEAD",
+      "evidence": "状态码=200, 响应为 .git/HEAD 引用(ref: refs/...)",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/.git/HEAD"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "CVE-2022-22947 Spring Cloud Gateway 远程代码执行",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/actuator/gateway/routes/ruoyi-scan-probe-b84b7a42",
+      "evidence": "响应含 Gateway RCE 特征：spring-gateway-rce-confirmed",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/actuator/gateway/routes/ruoyi-scan-probe-b84b7a42"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "CVE-2022-22963 Spring Cloud Function 远程代码执行",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/functionRouter",
+      "evidence": "响应含 Cloud Function SpEL 特征：spring-cloud-function-rce-confirmed",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/functionRouter"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "CVE-2022-22965 Spring4Shell 远程代码执行",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/",
+      "evidence": "响应含 Spring4Shell 特征：spring4shell-rce-confirmed",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Boot Actuator H2 Console 未授权 JNDI RCE",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/h2-console",
+      "evidence": "响应含 H2 Console RCE 特征：spring-h2-console-rce-confirmed",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/h2-console"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Boot Actuator Jolokia MLet 链远程代码执行",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/actuator/jolokia/list",
+      "evidence": "响应含 Jolokia MLet 链特征：spring-jolokia-mlet-rce-confirmed",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/actuator/jolokia/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Boot Actuator Jolokia 远程代码执行",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/actuator/jolokia",
+      "evidence": "响应含 Jolokia RCE 特征：spring-jolokia-rce-confirmed",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/actuator/jolokia"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Boot Actuator env 配置覆盖 RCE",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/actuator/env",
+      "evidence": "响应含 env 配置 RCE 特征：spring-actuator-env-rce-confirmed",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/actuator/env"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Cloud Config 配置未授权读取",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/application/default",
+      "evidence": "propertySources 非空；泄露键：spring.datasource.password, spring.redis.password",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/application/default"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "CORS 跨域配置不当",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/",
+      "evidence": "Origin 完全反射 + Allow-Credentials=true（高风险：可携带 Cookie）（GET 响应）, ACAO=https://evil.example.com, ACAC=true",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "IDE/SCM 残留文件泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/",
+      "evidence": "发现 1 个残留文件: /.svn/entries；基线 /__ruoyi_scan_soft404_probe___cb930946d61d4ff7b26a49b7ed93205b/does-not-exist-cb930946d61d4ff7b26a49b7ed93205b.txt 返回 404，状态码可信",
+      "extra": {
+        "paths": [
+          "/.svn/entries"
+        ],
+        "baseline": "基线 /__ruoyi_scan_soft404_probe___cb930946d61d4ff7b26a49b7ed93205b/does-not-exist-cb930946d61d4ff7b26a49b7ed93205b.txt 返回 404，状态码可信",
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Boot Actuator /mappings 路由映射泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/actuator/mappings",
+      "evidence": "响应含 dispatcherServlets 映射（泄露控制器与请求方法）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/actuator/mappings"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Boot Actuator /trace 请求历史泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/actuator/trace",
+      "evidence": "响应含 /trace 泄露特征：spring-trace-leak-confirmed",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/actuator/trace"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Boot Actuator heapdump 敏感信息泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/actuator/heapdump",
+      "evidence": "响应含 heapdump 特征：spring-heapdump-leak-confirmed（Content-Type=application/octet-stream）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/actuator/heapdump"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Boot Actuator 未授权访问",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/actuator/env",
+      "evidence": "/actuator/env 可匿名访问且返回真实 env 结构（propertySources/activeProfiles）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/actuator/env"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Boot Admin 未授权访问",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/applications",
+      "evidence": "/applications 页面含 SBA 专有标识，可未授权访问",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/applications"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Swagger API 文档泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/",
+      "evidence": "发现 1 个 API 文档端点: /v2/api-docs",
+      "extra": {
+        "paths": [
+          "/v2/api-docs"
+        ],
+        "plugin_capability": {
+          "path_scope": "both",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "备份文件泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/",
+      "evidence": "发现 1 个可访问备份文件: /web.zip；基线 /__ruoyi_scan_soft404_probe___e50923f4add249d9abb28fcdba05e89b/does-not-exist-e50923f4add249d9abb28fcdba05e89b.txt 返回 404，状态码可信",
+      "extra": {
+        "paths": [
+          "/web.zip"
+        ],
+        "baseline": "基线 /__ruoyi_scan_soft404_probe___e50923f4add249d9abb28fcdba05e89b/does-not-exist-e50923f4add249d9abb28fcdba05e89b.txt 返回 404，状态码可信",
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "Spring Data REST 信息泄露",
+      "severity": "low",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:8091/api",
+      "evidence": "Spring Data REST HAL 端点可访问",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/api"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "业务数据越权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供（数据范围判定必须用低权账号对照）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "no_lowpriv"
+    },
+    {
+      "kind": "info",
+      "name": "爬取攻击面盘点",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:8091/",
+      "evidence": "未启用 --crawl/--js-extract 或未发现入口，无攻击面清单可盘点",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "签名接口绕过",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "未发现可访问的备份/配置文件，无法获取签名密钥",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "自定义头鉴权绕过",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:8091/",
+      "evidence": "未通过 --auth header 提供自定义请求头，缺少可验证的假设。如已知内部头（如 X-Internal-Service），可加 --auth header=\"Name: value\" 重扫",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "通用参数注入",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:8091/",
+      "evidence": "尝试了 7 个候选入口，均返回 404/不存在，未取得可注入的参数入口，不予判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "sqli",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "recon",
+      "name": "HTTP 方法探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:8091/",
+      "evidence": "Allow=HEAD, GET, POST, OPTIONS（信息级发现，TRACE 未回显请求报文）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "MinIO 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:8091/minio/",
+      "evidence": "探测了 S3 根路径与 /minio/（最后 http://127.0.0.1:8091/minio/ 返回 HTTP 404），未出现匿名 bucket 列表特征",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/minio/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Redis 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "127.0.0.1:6379",
+      "evidence": "Redis 已启用认证",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "host",
+          "reason": "探测的是本机另一个端口（6379，站点为 8091），属宿主级资产",
+          "probe": "127.0.0.1:6379"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "RocketMQ Dashboard 未授权",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:8091/rocketmq-console-ng/",
+      "evidence": "4 个 dashboard 路径均未命中 RocketMQ 控制台特征（最后探测 http://127.0.0.1:8091/rocketmq-console-ng/）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/rocketmq-console-ng/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "recon",
+      "name": "Shiro 框架指纹（rememberMe）",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:8091/login",
+      "evidence": "未检测到 Shiro rememberMe 特征",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "前端 SourceMap 源码泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "",
+      "evidence": "首页未发现前端 script 资源，无 sourcemap 暴露面",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "recon",
+      "name": "目录遍历探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:8091/",
+      "evidence": "未发现开启目录列表的路径",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "调试/测试端点暴露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:8091/",
+      "evidence": "已探测 10 个调试端点，均未返回调试环境信息",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:8091/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    }
+  ],
+  "coverage": {
+    "schema_version": "1.0",
+    "total_candidates": 33,
+    "executed": 33,
+    "determined": 28,
+    "effective_rate": 0.8484848484848485,
+    "by_status": {
+      "CONFIRMED": 20,
+      "SAFE": 8,
+      "UNKNOWN": 5
+    },
+    "by_reason": {
+      "insufficient_evidence": 2,
+      "endpoint_absent": 2,
+      "no_lowpriv": 1
+    },
+    "by_plugin": {
+      "Shiro 框架指纹（rememberMe）": "SAFE",
+      "目录遍历探测": "SAFE",
+      "HTTP 方法探测": "SAFE",
+      "爬取攻击面盘点": "UNKNOWN",
+      "CVE-2022-22965 Spring4Shell 远程代码执行": "CONFIRMED",
+      "CVE-2022-22947 Spring Cloud Gateway 远程代码执行": "CONFIRMED",
+      "Spring Boot Actuator env 配置覆盖 RCE": "CONFIRMED",
+      "Spring Boot Actuator Jolokia 远程代码执行": "CONFIRMED",
+      "Spring Boot Actuator Jolokia MLet 链远程代码执行": "CONFIRMED",
+      "CVE-2022-22963 Spring Cloud Function 远程代码执行": "CONFIRMED",
+      "Spring Boot Actuator H2 Console 未授权 JNDI RCE": "CONFIRMED",
+      "Spring Boot Actuator 未授权访问": "CONFIRMED",
+      "Spring Boot Actuator heapdump 敏感信息泄露": "CONFIRMED",
+      "Spring Boot Actuator /mappings 路由映射泄露": "CONFIRMED",
+      "Spring Boot Actuator /trace 请求历史泄露": "CONFIRMED",
+      "Spring Cloud Config 配置未授权读取": "CONFIRMED",
+      "Spring Boot Admin 未授权访问": "CONFIRMED",
+      "Spring Data REST 信息泄露": "CONFIRMED",
+      "通用参数注入": "UNKNOWN",
+      ".git 源码泄露": "CONFIRMED",
+      ".env 配置文件泄露": "CONFIRMED",
+      "备份文件泄露": "CONFIRMED",
+      "调试/测试端点暴露": "SAFE",
+      "业务数据越权": "UNKNOWN",
+      "自定义头鉴权绕过": "UNKNOWN",
+      "签名接口绕过": "UNKNOWN",
+      "前端 SourceMap 源码泄露": "SAFE",
+      "Redis 未授权访问": "SAFE",
+      "CORS 跨域配置不当": "CONFIRMED",
+      "Swagger API 文档泄露": "CONFIRMED",
+      "IDE/SCM 残留文件泄露": "CONFIRMED",
+      "MinIO 未授权访问": "SAFE",
+      "RocketMQ Dashboard 未授权": "SAFE"
+    },
+    "by_host": {
+      "site": {
+        "CONFIRMED": 20,
+        "SAFE": 7,
+        "UNKNOWN": 5
+      },
+      "host": {
+        "CONFIRMED": 0,
+        "SAFE": 1,
+        "UNKNOWN": 0
+      }
+    },
+    "actionable_unknown": 1,
+    "manual_unknown": 2,
+    "not_applicable_unknown": 2,
+    "request_count": 354
+  },
+  "meta": {
+    "auth_status": {
+      "admin": "not_attempted",
+      "surface": "not_attempted"
+    }
+  }
+}

@@ -1,0 +1,288 @@
+{
+  "schema": "ruoyi-scan-verdict-gt-probe",
+  "tag": "R6",
+  "url": "http://127.0.0.1:19106",
+  "kind": "vue",
+  "probe_version": "v1.2",
+  "elapsed": 3.8,
+  "items": [
+    {
+      "id": "g_leh",
+      "path": "/.git/HEAD",
+      "probed": "/.git/HEAD",
+      "status": 200,
+      "len": 23,
+      "ctype": "application/octet-stream",
+      "exists": true,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "ref: refs/heads/master ",
+      "error": "",
+      "also_tried": [
+        "/prod-api/.git/HEAD"
+      ]
+    },
+    {
+      "id": "g_lev",
+      "path": "/.env",
+      "probed": "/prod-api/.env",
+      "status": 200,
+      "len": 83,
+      "ctype": "application/json;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"msg\":\"请求访问：/.env，认证失败，无法访问系统资源\",\"code\":401}",
+      "error": "",
+      "also_tried": [
+        "/.env"
+      ]
+    },
+    {
+      "id": "g_lbak",
+      "path": "/backup.zip",
+      "probed": "/prod-api/backup.zip",
+      "status": 200,
+      "len": 89,
+      "ctype": "application/json;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"msg\":\"请求访问：/backup.zip，认证失败，无法访问系统资源\",\"code\":401}",
+      "error": "",
+      "also_tried": [
+        "/backup.zip"
+      ]
+    },
+    {
+      "id": "g_lbak",
+      "path": "/index.bak",
+      "probed": "/prod-api/index.bak",
+      "status": 200,
+      "len": 88,
+      "ctype": "application/json;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"msg\":\"请求访问：/index.bak，认证失败，无法访问系统资源\",\"code\":401}",
+      "error": "",
+      "also_tried": [
+        "/index.bak"
+      ]
+    },
+    {
+      "id": "g_lbak",
+      "path": "/config.old",
+      "probed": "/prod-api/config.old",
+      "status": 200,
+      "len": 89,
+      "ctype": "application/json;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"msg\":\"请求访问：/config.old，认证失败，无法访问系统资源\",\"code\":401}",
+      "error": "",
+      "also_tried": [
+        "/config.old"
+      ]
+    },
+    {
+      "id": "g_lsvn",
+      "path": "/.svn/entries",
+      "probed": "/prod-api/.svn/entries",
+      "status": 200,
+      "len": 91,
+      "ctype": "application/json;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"msg\":\"请求访问：/.svn/entries，认证失败，无法访问系统资源\",\"code\":401}",
+      "error": "",
+      "also_tried": [
+        "/.svn/entries"
+      ]
+    },
+    {
+      "id": "g_actuator",
+      "path": "/actuator/env",
+      "probed": "/prod-api/actuator/env",
+      "status": 200,
+      "len": 91,
+      "ctype": "application/json;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"msg\":\"请求访问：/actuator/env，认证失败，无法访问系统资源\",\"code\":401}",
+      "error": "",
+      "also_tried": [
+        "/actuator/env"
+      ]
+    },
+    {
+      "id": "g_swagger",
+      "path": "/swagger-ui/index.html",
+      "probed": "/prod-api/swagger-ui/index.html",
+      "status": 200,
+      "len": 734,
+      "ctype": "text/html",
+      "exists": true,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "<!-- HTML for static distribution bundle build --> <!DOCTYPE html> <html lang=\"e",
+      "error": "",
+      "also_tried": []
+    },
+    {
+      "id": "g_swagger",
+      "path": "/v3/api-docs",
+      "probed": "/prod-api/v3/api-docs",
+      "status": 200,
+      "len": 64594,
+      "ctype": "application/json",
+      "exists": true,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"openapi\":\"3.1.0\",\"info\":{\"title\":\"标题：若依管理系统_接口文档\",\"description\":\"描述：用于管理集团旗下公司",
+      "error": "",
+      "also_tried": []
+    },
+    {
+      "id": "j_doc",
+      "path": "/doc.html",
+      "probed": "/prod-api/doc.html",
+      "status": 200,
+      "len": 73,
+      "ctype": "application/json",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "{\"msg\":\"No static resource doc.html for request '/doc.html'.\",\"code\":500}",
+      "error": "",
+      "also_tried": [
+        "/doc.html"
+      ]
+    },
+    {
+      "id": "g_druid",
+      "path": "/druid/index.html",
+      "probed": "/prod-api/druid/index.html",
+      "status": 302,
+      "len": 0,
+      "ctype": "",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "",
+      "error": "",
+      "also_tried": [
+        "/druid/index.html"
+      ]
+    },
+    {
+      "id": "g_favicon",
+      "path": "/favicon.ico",
+      "probed": "/favicon.ico",
+      "status": 200,
+      "len": 5663,
+      "ctype": "image/x-icon",
+      "exists": true,
+      "spa_fallback": false,
+      "auth_wall": false,
+      "head": "�PNG\r \u001a \u0000\u0000\u0000\rIHDR\u0000\u0000\u0000@\u0000\u0000\u0000@\b\u0006\u0000\u0000\u0000�iq�\u0000\u0000\u0000\tpHYs\u0000\u0000\u000b\u0013\u0000\u0000\u000b\u0013\u0001\u0000��\u0018\u0000\u0000 MiCCPPhotoshop ICC prof",
+      "error": "",
+      "also_tried": [
+        "/prod-api/favicon.ico"
+      ]
+    },
+    {
+      "id": "g_docs_sql",
+      "path": "/docs/ry_20210415.sql",
+      "probed": "/prod-api/docs/ry_20210415.sql",
+      "status": 200,
+      "len": 99,
+      "ctype": "application/json;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"msg\":\"请求访问：/docs/ry_20210415.sql，认证失败，无法访问系统资源\",\"code\":401}",
+      "error": "",
+      "also_tried": [
+        "/docs/ry_20210415.sql"
+      ]
+    },
+    {
+      "id": "g_idea",
+      "path": "/.idea/workspace.xml",
+      "probed": "/prod-api/.idea/workspace.xml",
+      "status": 200,
+      "len": 98,
+      "ctype": "application/json;charset=utf-8",
+      "exists": false,
+      "spa_fallback": false,
+      "auth_wall": true,
+      "head": "{\"msg\":\"请求访问：/.idea/workspace.xml，认证失败，无法访问系统资源\",\"code\":401}",
+      "error": "",
+      "also_tried": [
+        "/.idea/workspace.xml"
+      ]
+    },
+    {
+      "id": "g_fingerprint",
+      "root_status": 200,
+      "root_len": 12992,
+      "root_title": "跨境通订单管理系统",
+      "login_status": 200,
+      "login_title": "跨境通订单管理系统",
+      "copyright": ""
+    },
+    {
+      "id": "v_spa_baseline",
+      "status": 200,
+      "len": 12992
+    },
+    {
+      "id": "v_captcha_root",
+      "status": 200,
+      "len": 12992,
+      "ctype": "text/html",
+      "is_json": false,
+      "spa_fallback": true
+    },
+    {
+      "id": "v_captcha_prod-api",
+      "status": 200,
+      "len": 56,
+      "ctype": "application/json",
+      "is_json": true,
+      "spa_fallback": false
+    },
+    {
+      "id": "v_apidocs_root",
+      "status": 200,
+      "len": 12992,
+      "is_json": false,
+      "spa_fallback": true,
+      "head": "<!DOCTYPE html><html><head><meta charset=utf-8><meta http-equiv=X-UA-Compatible content=\"IE=edge,chr"
+    },
+    {
+      "id": "v_apidocs_prod-api",
+      "status": 200,
+      "len": 64594,
+      "is_json": true,
+      "spa_fallback": false,
+      "head": "{\"openapi\":\"3.1.0\",\"info\":{\"title\":\"标题：若依管理系统_接口文档\",\"description\":\"描述：用于管理集团旗下公司的人员信息,具体包括XXX,XXX模块."
+    },
+    {
+      "id": "g_defaultpw",
+      "exists": true,
+      "note": "admin:admin123 登录成功（ok）"
+    },
+    {
+      "id": "g_druid_defaultpw",
+      "path": "/prod-api/druid/submitLogin",
+      "status": 200,
+      "exists": true,
+      "note": "anonymous ruoyi/123456 success"
+    }
+  ]
+}

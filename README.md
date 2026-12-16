@@ -246,6 +246,20 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 靶场本身也可以拿来用：克隆 [ruoyi-lab](https://github.com/xiabai2008/ruoyi-lab) 后 `python scripts/lab.py up`
 按需启停，三级判定（UP / DEGRADED / DOWN）避免「端口在监听但后端已死」的假活。
 
+**v2.5 起（GT v1.2，30 站 + G3 认证视角）**：
+
+| 视角 | 有效判定率 | Precision | Recall | Youden J | UNKNOWN 率 |
+|---|---:|---:|---:|---:|---:|
+| 匿名（GT v1.2 同口径，30 站） | 85.84% | 90.91% | 100.00% | 0.9667 | 25.37% |
+| 认证（G3，10 站） | 90.91% | 100.00% | 94.44% | 0.9444 | 6.84% |
+| **主口径**（有认证用认证，否则匿名） | **90.56%** | **91.80%** | **96.55%** | **0.9328** | 10.15% |
+
+- 有效判定率 = `(CONFIRMED + SAFE) / GT 可判定候选条目`（与 v2.1 的 56.47% 同口径：GT unknown 标签与未加载插件不计入分母）。
+- Wilson 95% 区间、G0/G1/G2 对照、UNKNOWN 原因与逐站结果见 [docs/verdict_experiment_v2.5.md](docs/verdict_experiment_v2.5.md)；
+  GT v1.2 独立探测由 `scripts/probe_gt.py` 生成（不读扫描器结论）。
+- 适配边界：GT 数据来自 30 个自建靶场（R/C/A/D + 3 个 Flask 签名靶场）；认证视角是 10 个登录成功站点，
+  不外推到生产环境；本版不新增检测插件（82 个插件零改动）。
+
 ---
 
 ## 文档
@@ -271,7 +285,7 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 ## 项目定位
 
 - **作者**：XIABAI
-- **版本**：2.4.0
+- **版本**：2.5.0
 - **仓库**：https://github.com/xiabai2008/Ruoyi-Scan
 - **技术栈**：Python 3.8+ / requests / FastAPI / Docker
 - **许可**：MIT License
@@ -321,14 +335,14 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 | CI/CD 集成 | 严重度阈值退出 + GitHub Code Scanning（SARIF）+ GitLab/Jenkins 模板 |
 | 漏洞知识库 | 离线 HTML Wiki + JSON API |
 
-### 非插件能力分级（v2.1）
+### 非插件能力分级（v2.5）
 
 上表里 82 个插件之外的能力，此前没有任何可信度声明——用户看不出「Web API」和「通知集成」的差别。v2.1 起按**证据强度**分三级，同一份事实源决定本表、`--help` 标记与桌面端设置页：
 
 | 级别 | 判定标准 | 能力数 |
 |---|---|---:|
-| **已验证** | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 9 |
-| **实验性** | 只有单元测试（外部依赖被 mock），或需外部服务 / 凭证 / 可选依赖，默认关闭 | 23 |
+| **已验证** | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 13 |
+| **实验性** | 只有单元测试（外部依赖被 mock），或需外部服务 / 凭证 / 可选依赖，默认关闭 | 22 |
 | **仅代码** | 仓库内无任何自动化测试引用，只有实现与入口 | 2 |
 
 - 仅代码的 2 项：`--plugin-update`（插件模板仓库，强制 Ed25519 验签）、`--self-update`（在线更新）——**不建议在生产依赖**。
@@ -369,7 +383,7 @@ ruoyi-scan -p http://target:8080/
 - **已有 Python、想离线装包**：下载最新 `.whl`，然后：
 
   ```bash
-  pip install ruoyi_scan-2.4.0-py3-none-any.whl
+  pip install ruoyi_scan-2.5.0-py3-none-any.whl
   ```
 
 ### 方式三：源码安装
@@ -563,6 +577,8 @@ docker compose down
 | `--save-baseline` | 保存本次扫描结果为基线 |
 | `--report-template <path>` | docx 合规报告模板（占位符注入，G5） |
 | `--remediation <baseline.json>` | 整改复测：与基线对比生成整改验证报告（G5） |
+| `--report-schema <v1\|v2>` | 报告结构；v2（默认）含 coverage/evidence_v2，v1 只输出旧字段 |
+| `--retry-unknown <report.json\|task_id>` | 只重跑 auto 类 UNKNOWN，输出 `coverage_diff.json`（不重跑需人工验证的项） |
 | `--no-cta` | 关闭扫描结尾的仓库引导提示 |
 
 #### WAF 绕过与利用链
@@ -592,6 +608,12 @@ docker compose down
 | `--auth <type=value>` | 认证注入（可多次指定） |
 | `--auth-file <path>` | 从文件加载认证信息 |
 | `--auth-login <user:pass>` | 自动登录获取认证 |
+| `--surface-profile <path>` | 低权账号档案 JSON（按目标匹配账号）；显式 `--surface-account` 优先 |
+
+> 认证来源优先级固定为 `--auth > --auth-file > --auth-login`；显式凭据不会触发自动口令登录。
+> 认证后会话有心跳与重登；会话失效时依赖认证的插件会降级为 UNKNOWN（不判 SAFE）。
+> 官方单文件桌面端 / CLI exe 已内置 ddddocr 默认模型（无需另装）；源码 / pip 安装若要自动识别验证码，
+> 需执行 `pip install ddddocr`，或用 `--auth "cookie: ..."` 复用浏览器会话。
 
 #### Web API 服务（D9/D11）
 

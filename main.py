@@ -101,6 +101,37 @@ def _add_guard_flags(group) -> None:
     )
 
 
+def _add_report_schema_flag(group) -> None:
+    """v2.5 WP-2：报告 JSON/HTML 形状版本（独立函数以保持 build_parser 棘轮不增长）。"""
+    group.add_argument(
+        "--report-schema",
+        choices=["v1", "v2"],
+        default="v2",
+        metavar="SCHEMA",
+        help="报告形状：v2=含 coverage/evidence_v2 新字段（默认）；v1=省略新字段（兼容旧消费者）",
+    )
+
+
+def _add_retry_unknown_flag(group) -> None:
+    """v2.5 WP-3：UNKNOWN 复扫入口（独立函数以保持 build_parser 棘轮不增长）。"""
+    group.add_argument(
+        "--retry-unknown",
+        default=None,
+        metavar="REPORT_JSON|TASK_ID",
+        help="[实验性]UNKNOWN 复扫：只重跑来源中 actionability=auto 的 UNKNOWN 插件（报告 JSON 或任务 id）",
+    )
+
+
+def _add_surface_profile_flag(group) -> None:
+    """v2.5 WP-4：低权账号 profile（JSON）。显式 --surface-account 优先。"""
+    group.add_argument(
+        "--surface-profile",
+        default=None,
+        metavar="FILE",
+        help="低权账号 profile JSON（accounts/targets）；显式 --surface-account 优先",
+    )
+
+
 def build_parser():
     """构建参数解析（-h/-u/-m/-p/-l 向后兼容，新增能力用长参数）"""
     # 禁用 argparse 内置 -h：自建 dest="help" 参数，帮助输出对齐原脚本（print_help）。
@@ -186,6 +217,7 @@ def build_parser():
     _add_guard_flags(group)
 
     group = parser.add_argument_group("扫描模式")
+    _add_retry_unknown_flag(group)
     group.add_argument(
         "--redis-port",
         type=int,
@@ -236,6 +268,7 @@ def build_parser():
         help="docx 合规报告模板（{{target}}/{{total}}/{{vuln_table}} 等占位符，G5）",
     )
     group.add_argument("--no-dedup", action="store_true", default=False, help="关闭结果去重")
+    _add_report_schema_flag(group)
 
     group = parser.add_argument_group("D6 利用链 [实验性]")
     group.add_argument("--chain", default=None, metavar="NAME", help="执行漏洞利用链")
@@ -443,7 +476,7 @@ def build_parser():
     group.add_argument("--logic-endpoints", default=None, metavar="FILE", help="端点列表文件")
     group.add_argument("--logic-concurrency", type=int, default=10, help="竞争条件并发数")
 
-    group = parser.add_argument_group("G1 认证后深度扫描 [实验性]")
+    group = parser.add_argument_group("G1 认证后深度扫描")
     group.add_argument(
         "--auth-surface",
         action="store_true",
@@ -458,6 +491,7 @@ def build_parser():
         help="低权账号（垂直越权对比，可多次指定，取第一个登录成功者）",
     )
     group.add_argument("--surface-output", default=None, metavar="PATH", help="资产清单 JSON 输出路径")
+    _add_surface_profile_flag(group)
 
     group = parser.add_argument_group("D32 CVE 同步 [实验性]")
     group.add_argument("--cve-sync", action="store_true", default=False, help="同步 NVD CVE")
@@ -658,6 +692,12 @@ def main(argv=None):
             print(f"{YELLOW}[!]忽略非法 --redis-port 值：{args.redis_port}（应为 1-65535）{RESET}")
         else:
             settings.REDIS_PORT = parsed_port
+
+    # v2.5 WP-3：--retry-unknown 来源解析（未显式给目标时从报告/任务读取）
+    if getattr(args, "retry_unknown", None):
+        from cli.retry_runner import apply_retry_target
+
+        apply_retry_target(args)
 
     # 检查是否有任何模式被指定
     has_mode = any(

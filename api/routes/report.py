@@ -264,7 +264,14 @@ def rebuild_report(
         "blocked": {"blocked": False},
         "rebuilt": True,
     }
-    builder = ReportBuilder(results=results, target=td.get("target", ""), summary=summary, dedup=True)
+    builder = ReportBuilder(
+        results=results,
+        target=td.get("target", ""),
+        summary=summary,
+        dedup=True,
+        # v2.5：重建报告沿用任务快照里的覆盖度（旧任务无该字段时为 None）
+        coverage=td.get("coverage"),
+    )
     try:
         paths = builder.render_all(os.path.join("reports", "api"), formats=["html", "json", "csv"], stem=task_id)
     except Exception as e:

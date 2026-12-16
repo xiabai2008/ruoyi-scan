@@ -9,6 +9,83 @@
 ### Added
 - 暂无
 
+## [2.5.0] - 2026-12-16
+
+### 主题：覆盖率与证据（Coverage & Evidence）
+
+把「没测到 / 测不了 / 确认不存在」从一句 UNKNOWN 拆成可量化的一等指标：报告里能直接看到
+有效判定率与原因码，安全判定不再缺证据，认证视角有真实会话心跳与 GT v1.2 对照。
+
+### Added
+- **WP-1 覆盖率**：`core/coverage.py` 计算 `total_candidates / determined / effective_rate /
+  by_status / by_reason / actionability / top_reasons`，并提供 `coverage_diff`；
+  报告 JSON/HTML/CSV、API、SARIF run properties、扫描事件与批处理均透传 coverage；
+  CLI 打印有效判定率与 Top3 原因。`effective_rate = (CONFIRMED+SAFE)/候选判定项`。
+- **WP-2 Evidence v2**：`core/evidence.py` + `ScanResult.evidence_v2`（附在 `unknown_reason`
+  之后、`next_action` 之前）；只记录白名单字段、摘要哈希与异常类，不新增 HTTP；
+  `--report-schema=v1|v2`（默认 v2，v1 省略 coverage/evidence_v2）。
+- **WP-3 UNKNOWN 复扫闭环**：`--retry-unknown <report.json|task_id>`，只重跑
+  `UNKNOWN + actionability=auto` 的插件，写 `coverage_diff.json`，证据记录 `retry_count`。
+- **WP-4 认证编排**：`SessionHealth` 只读心跳 + 隔离会话重登；认证来源固定为
+  `--auth > --auth-file > --auth-login`；新增 `--surface-profile` 低权账号配置；
+  显式低权账号优先。认证视角报告（G3）可独立统计 `requires_auth` 插件确定结论率。
+- **GT v1.2**：30 站（R1–R7/R9–R12 + C/A/D + 3 个 Flask 签名靶场）独立 ground truth；
+  `scripts/probe_gt.py` 改为全站独立探测，新增 Druid 默认口令真登录、备份扩展路径、
+  登录墙/401/403 标记、C3 蜜罐诱饵标 safe、Spring Cloud Config 通配识别等修正；
+  `docs/verdict_experiment_v2.5.md` 给出匿名/认证/主口径与 Wilson 95% 区间。
+- **CI 分层门禁**：新增 `Plugin Contract Gate`（evidence/coverage 契约）、
+  `SARIF Schema Gate`（官方 OASIS schema）、`Auth E2E`、`GT v1.2 Gate`
+  （有效判定率 <75%、Precision <80%、Wilson/口径缺失均阻断）；新增
+  `scripts/check_evidence_contract.py`、`scripts/check_sarif_schema.py`、
+  `scripts/check_auth_e2e.py`、`scripts/check_gt_v25.py`。
+- **能力分级**：`report-sarif`、`evidence-v2`、`auth-scan`、`coverage-metrics`
+  升级为 `verified`（已验证能力 9 → **13**）；`unknown-rescan` 仍为 experimental。
+- 测试：coverage/evidence 契约、retry-unknown、auth health/source、GT v1.2 数据与门禁等新增用例。
+
+### Changed
+- 去重聚合 `AggregatedVuln` 增加 evidence_v2，并在去重时合并证据（默认 `dedup=True`
+  不再丢证据）。
+- `core/session.py` 的会话 id 改为随机 12 位 hex，避免并发/重启后撞 id。
+- 签名靶场 `lab/server.py` 的 `/login` 改为真实校验凭据（含低权账号 `scanner_low`）。
+- `data/acceptance_baseline.json` 升至 1.0.10：补登 v2.4.0 已合入的两个真实签名
+  （业务端点SQL 注入（报错差分）、调试/测试端点暴露）；基线 1.0.9 → 1.0.10。
+  对应 `tests/test_acceptance_baseline.py` 改为在所有插件包中查名，并显式登记动态结果名
+  （通用参数注入的 `业务端点…`）。
+- 版本基线与依赖：新增 `jsonschema==4.17.3`（dev），内置官方 SARIF 2.1.0 schema。
+
+### Fixed
+- **默认去重丢失 evidence_v2**：报告默认 `dedup=True` 时 CONFIRMED 的 evidence_v2 曾全部消失。
+- **SARIF 不符合官方 schema**：删除 `result.fixes`（缺 `artifactChanges`，官方 schema 拒收）；
+  修复建议仍保留在 rule help 中。
+- **GT v1.1 口径错误**：Druid 弱口令不能由「页面存在」推断；R9 无默认口令成功应判 safe；
+  R2/R4/R6/R7/R12 真实 success 应判 vulnerable；R7 的 `/index.bak`、`/config.old`
+  为真实匿名可达备份；C3 蜜罐诱饵不能当漏洞；批量未授权插件映射到 actuator 探针。
+- **认证失败被误判安全**：错误口令/登录墙现在保留为 UNKNOWN（auth_wall）而不是 SAFE。
+- **桌面端「为什么是待定 / 带条件重扫」缺数据**：`/api/scan/{id}/results` 的
+  `ScanResultDTO` 漏了 `next_action` / `next_action_flag`，UNKNOWN 详情总是回退到
+  「需人工复核」且「带条件重扫」无法预填条件。DTO 已补齐并由 `tests/test_api_result_fields.py`
+  锁住「to_dict 字段必须全部在 DTO 有位置」。
+- **冻结版桌面/CLI exe 验证码 OCR 缺失**：PyInstaller spec 只带 ddddocr 模块、未收集
+  ONNX 模型，真实若依 R2 的 `--auth-login` 在桌面端必失败（源码 CLI 却成功）。
+  spec 现收集默认旧模型 `common_old.onnx`；构建脚本/发布 workflow 安装并固定
+  `ddddocr==1.6.1`、`onnxruntime==1.31.1`；发布 workflow 校验归档内含模型，并新增
+  `tests/test_packaging_ocr.py` 防止回归。
+- **桌面端「导出 JSON」主题按钮无效**：Tauri 2 WebView 不执行 `<a download>`，点击无保存框/无文件。
+  现改走既有 `save_report` 原生保存命令（`saveTextFile`），浏览器/dev 保留 Blob 回退；
+  已真实落入 30 token 主题 JSON 并可重新导入。
+- **桌面端「项目主页」按钮无效**：`window.open(..., "_blank")` 在 Tauri 2 无响应。新增 Rust
+  `open_external` 命令（仅 http/https），桌面端用系统默认浏览器打开，浏览器环境仍回退 `window.open`；
+  `desktop/tests/export.test.ts` 补测试。
+
+### 实测与边界
+- GT v1.2（candidates-only，GT 可判定条目）：匿名 85.84%、认证视角 90.91%、主口径 90.56%；
+  主口径 Precision 91.80%、Recall 96.55%（Wilson 95% 区间见文档）；G3 requires_auth
+  确定结论率 100%（20/20），auth 视角 Precision 100%、SAFE 误报 0。
+- 本地 nightly 等价验收：vuln/safe/spring 三靶 0 missing、0 unexpected，safe 靶 0 CONFIRMED。
+- 请求数预算：v2.4.0 与 v2.5 在同一签名靶场同参数对拍，匿名/认证均 **0 增长**
+  （匿名 1021→1021，认证 1022→1022）。
+- 本次未修改 82 个检测插件；WP-6～WP-9（P1）按方案 §3.4 裁剪，不纳入 v2.5.0。
+
 ## [2.4.0] - 2026-12-07
 
 ### 主题：用 8 座真实业务靶场（N1–N8）反推并补齐检出能力

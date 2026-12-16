@@ -32,6 +32,33 @@ from lib.output import emit
 
 logger = get_logger(__name__)
 
+# v2.5 WP-4：认证三来源的固定优先级（高 → 低）。
+# 显式 Cookie/Header 是用户现场抓到的会话，优先级高于文件，更高于用口令自动登录；
+# 冲突的 cookie/header 名一律由高优先级来源胜出（不再让登录结果覆盖显式凭据）。
+AUTH_SOURCE_PRIORITY = ("auth", "auth_file", "auth_login")
+
+
+def merge_auth_configs(high: Dict[str, Any], low: Dict[str, Any]) -> Dict[str, Any]:
+    """按优先级合并两份认证配置：high 已有的 cookie/header/type 不被 low 覆盖。
+
+    非冲突键仍会合并（例如显式 Cookie + 文件里的附加 Header），返回新字典，
+    不修改两个入参。
+    """
+    high = high or {}
+    low = low or {}
+    out: Dict[str, Any] = {
+        "cookies": dict(high.get("cookies") or {}),
+        "headers": dict(high.get("headers") or {}),
+        "type": high.get("type"),
+    }
+    for key, value in (low.get("cookies") or {}).items():
+        out["cookies"].setdefault(key, value)
+    for key, value in (low.get("headers") or {}).items():
+        out["headers"].setdefault(key, value)
+    if not out["type"] and low.get("type"):
+        out["type"] = low.get("type")
+    return out
+
 
 def parse_auth_arg(auth_args: List[str]) -> Dict[str, Any]:
     """解析 --auth 参数列表

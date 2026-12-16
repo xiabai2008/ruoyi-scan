@@ -85,8 +85,21 @@ jobs:
           python -m pip install --upgrade pip
           # 依赖固定精确版本（供应链 + 可复现构建）；升级时同步 desktop/engine/build-engine.cmd
           # 安全下限与本地构建脚本保持一致：避免 CI 复用旧传递依赖打出带已知漏洞的引擎
-          pip install pyinstaller==6.22.3 fastapi==0.143.0 "uvicorn[standard]==0.54.0" requests==2.34.2 requests-mock==1.12.1 reportlab==5.0.1 python-docx==1.2.0 openpyxl==3.1.5 pyyaml==6.0.3 "apscheduler>=3.10,<4" "urllib3>=2.8.0" "pillow>=13.0.0" "setuptools>=84.2.1" "certifi>=2026.10.19"
+          pip install pyinstaller==6.22.3 fastapi==0.143.0 "uvicorn[standard]==0.54.0" requests==2.34.2 requests-mock==1.12.1 reportlab==5.0.1 python-docx==1.2.0 openpyxl==3.1.5 pyyaml==6.0.3 "apscheduler>=3.10,<4" ddddocr==1.6.1 onnxruntime==1.31.1 "urllib3>=2.8.0" "pillow>=13.0.0" "setuptools>=84.2.1" "certifi>=2026.10.19"
           pyinstaller desktop/engine/ruoyi-scan-engine.spec --noconfirm --distpath desktop/engine/dist --workpath desktop/engine/build
+
+      # 打包门禁：ddddocr 的 ONNX 模型是包内数据文件，漏收集时 ddddocr 可 import 但识别失败，
+      # 冻结引擎的验证码登录会全站 failed（2026-12-16 桌面手测发现）。只查归档，启动冒烟在下一步。
+      - name: Verify OCR models embedded in engine exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $out = & pyi-archive_viewer -r -b desktop/engine/dist/ruoyi-scan-engine.exe 2>&1
+          $needle = 'common_old.onnx'
+          if (-not ($out | Select-String -SimpleMatch $needle)) {
+            throw "engine exe missing $needle（ddddocr 默认 OCR 模型未打包，冻结引擎将无法验证码登录）"
+          }
+          Write-Host "OCR_MODEL_EMBEDDED_OK"
 
       # 引擎冒烟：onefile 解压 + 启动 API + 文档 200，任何一步失败即终止
       - name: Smoke test engine exe
@@ -141,6 +154,18 @@ jobs:
         run: |
           pip install redis==8.1.0 cryptography==50.0.2
           pyinstaller tools/cli_build/ruoyi-scan.spec --noconfirm --distpath tools/cli_build/dist --workpath tools/cli_build/build
+
+      # 终端版同样要带 OCR 模型，否则 --auth-login 在冻结版里会因验证码识别失败而全 fallback。
+      - name: Verify OCR models embedded in CLI exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $out = & pyi-archive_viewer -r -b tools/cli_build/dist/ruoyi-scan.exe 2>&1
+          $needle = 'common_old.onnx'
+          if (-not ($out | Select-String -SimpleMatch $needle)) {
+            throw "CLI exe missing $needle（ddddocr 默认 OCR 模型未打包，--auth-login 将无法验证码登录）"
+          }
+          Write-Host "CLI_OCR_MODEL_EMBEDDED_OK"
 
       # 隔离目录 + 真扫靶场：证明 exe 自包含（不读工作区的 plugins/data）且 7 格式依赖齐全
       - name: Smoke test CLI exe

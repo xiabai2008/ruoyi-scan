@@ -1,0 +1,4784 @@
+{
+  "schema": "ruoyi-scan-verdict-report-slim",
+  "site": "C2-3",
+  "target": "http://C2-3/",
+  "scan_time": "2026-12-16 18:54:11",
+  "mode": "综合扫描",
+  "results": [
+    {
+      "kind": "vuln",
+      "name": "CVE-2022-22963 Spring Cloud Function 远程代码执行",
+      "severity": "high",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19314/functionRouter",
+      "evidence": "routing-expression 被求值：T(java.lang.Thread).sleep(4000) 使响应延迟 4.01s（基线 0.02s），证明 SpEL 表达式在服务端执行",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/functionRouter"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "vuln",
+      "name": "备份文件泄露",
+      "severity": "medium",
+      "status": "CONFIRMED",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "发现 98 个可访问备份文件: /backup/application.yml.bak, /backup/application.yml, /backup/application.properties.bak, /backup/application-dev.yml, /backup/db.sql；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___8c2053c53c5f4b5b811f5d202f784f40/does-not-exist-8c2053c53c5f4b5b811f5d202f784f40.txt 返回 200 / 51 字节），已启用内容比对",
+      "extra": {
+        "paths": [
+          "/backup/application.yml.bak",
+          "/backup/application.yml",
+          "/backup/application.properties.bak",
+          "/backup/application-dev.yml",
+          "/backup/db.sql",
+          "/backup/backup.sql",
+          "/backup/ry_20210915.sql",
+          "/backup/ry.sql",
+          "/backup/data.sql",
+          "/backup/report_2021.csv",
+          "/backup/export.csv",
+          "/backup/config.zip",
+          "/backup/web.zip",
+          "/backup/www.zip",
+          "/bak/application.yml.bak",
+          "/bak/application.yml",
+          "/bak/application.properties.bak",
+          "/bak/application-dev.yml",
+          "/bak/db.sql",
+          "/bak/backup.sql",
+          "/bak/ry_20210915.sql",
+          "/bak/ry.sql",
+          "/bak/data.sql",
+          "/bak/report_2021.csv",
+          "/bak/export.csv",
+          "/bak/config.zip",
+          "/bak/web.zip",
+          "/bak/www.zip",
+          "/db/application.yml.bak",
+          "/db/application.yml",
+          "/db/application.properties.bak",
+          "/db/application-dev.yml",
+          "/db/db.sql",
+          "/db/backup.sql",
+          "/db/ry_20210915.sql",
+          "/db/ry.sql",
+          "/db/data.sql",
+          "/db/report_2021.csv",
+          "/db/export.csv",
+          "/db/config.zip",
+          "/db/web.zip",
+          "/db/www.zip",
+          "/data/application.yml.bak",
+          "/data/application.yml",
+          "/data/application.properties.bak",
+          "/data/application-dev.yml",
+          "/data/db.sql",
+          "/data/backup.sql",
+          "/data/ry_20210915.sql",
+          "/data/ry.sql",
+          "/data/data.sql",
+          "/data/report_2021.csv",
+          "/data/export.csv",
+          "/data/config.zip",
+          "/data/web.zip",
+          "/data/www.zip",
+          "/sql/application.yml.bak",
+          "/sql/application.yml",
+          "/sql/application.properties.bak",
+          "/sql/application-dev.yml",
+          "/sql/db.sql",
+          "/sql/backup.sql",
+          "/sql/ry_20210915.sql",
+          "/sql/ry.sql",
+          "/sql/data.sql",
+          "/sql/report_2021.csv",
+          "/sql/export.csv",
+          "/sql/config.zip",
+          "/sql/web.zip",
+          "/sql/www.zip",
+          "/dump/application.yml.bak",
+          "/dump/application.yml",
+          "/dump/application.properties.bak",
+          "/dump/application-dev.yml",
+          "/dump/db.sql",
+          "/dump/backup.sql",
+          "/dump/ry_20210915.sql",
+          "/dump/ry.sql",
+          "/dump/data.sql",
+          "/dump/report_2021.csv",
+          "/dump/export.csv",
+          "/dump/config.zip",
+          "/dump/web.zip",
+          "/dump/www.zip",
+          "/legacy/backup/application.yml.bak",
+          "/legacy/backup/application.yml",
+          "/legacy/backup/application.properties.bak",
+          "/legacy/backup/application-dev.yml",
+          "/legacy/backup/db.sql",
+          "/legacy/backup/backup.sql",
+          "/legacy/backup/ry_20210915.sql",
+          "/legacy/backup/ry.sql",
+          "/legacy/backup/data.sql",
+          "/legacy/backup/report_2021.csv",
+          "/legacy/backup/export.csv",
+          "/legacy/backup/config.zip",
+          "/legacy/backup/web.zip",
+          "/legacy/backup/www.zip"
+        ],
+        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___8c2053c53c5f4b5b811f5d202f784f40/does-not-exist-8c2053c53c5f4b5b811f5d202f784f40.txt 返回 200 / 51 字节），已启用内容比对",
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi 代码生成模块 SSTI",
+      "severity": "high",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/tool/gen/edit",
+      "evidence": "代码生成模块响应形态无法定性（HTTP 200），需人工复核",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "rce",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/tool/gen/edit"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot /sys/api 凭据读取越权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/sys/api/selectAllById",
+      "evidence": "未发现可识别的 /sys/api 只读接口（可能已修复/路径不同），无法判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/sys/api/selectAllById"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot AI 应用定义越权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/airag/app/queryById",
+      "evidence": "未发现可识别的 AI 应用接口（可能已修复/路径不同），无法判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/airag/app/queryById"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot AI 提示词模板越权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/airag/prompts/queryById",
+      "evidence": "未发现可识别的提示词接口（可能已修复/路径不同），无法判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/airag/prompts/queryById"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot AI 生成历史越权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/airag/voice/listByUser",
+      "evidence": "未发现可识别的 AI 历史接口（可能已修复/路径不同），无法判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/airag/voice/listByUser"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot 公告附件 ZIP 越权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/sys/annountCement/downLoadFiles",
+      "evidence": "未发现可识别的公告附件接口（404/路径不同），无法判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/sys/annountCement/downLoadFiles"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot 字典关联查询 SQL 注入",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/jeecg-boot/sys/dict/queryTableDataForLinkRecord",
+      "evidence": "基线响应非业务成功 JSON（HTTP 200）：SYS/DICT/QUERYTABLEDATAFORLINKRECORD",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "sqli",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/jeecg-boot/sys/dict/queryTableDataForLinkRecord"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot 导出接口权限缺失",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/sys/sysDepartRole/exportXls",
+      "evidence": "未发现可识别的导出接口（可能已修复/路径不同/被网关拦截），无法判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/sys/sysDepartRole/exportXls"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot 用户组定义越权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/sys/ugroup/queryById",
+      "evidence": "未发现可识别的用户组接口（可能已修复/路径不同），无法判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/sys/ugroup/queryById"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot 部门用户列表越权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/api/getDepartUserList",
+      "evidence": "未发现返回用户列表的 getDepartUserList 响应（可能已修复/路径不同），无法判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/api/getDepartUserList"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot 部门角色列表越权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/sys/sysDepartRole/getDeptRoleList",
+      "evidence": "未发现可识别的 getDeptRoleList 响应（可能已修复/路径不同），无法判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/sys/sysDepartRole/getDeptRoleList"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot 部门负责人信息越权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/sys/sysDepart/getDepartmentHead",
+      "evidence": "未发现可识别的 getDepartmentHead 响应（可能已修复/路径不同），无法判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/sys/sysDepart/getDepartmentHead"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot 默认口令",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "目标未发现登录页，JeecgBoot 默认口令探测未执行（无字典请求）",
+      "extra": {
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "no_login_page"
+    },
+    {
+      "kind": "info",
+      "name": "JimuReport 报表目录未授权枚举",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/jeecg-boot/jmreport/query/report/folder/template?name=&pageNo=1&pageSize=100",
+      "evidence": "候选路径均未返回可识别的报表/模板列表，也未出现明确鉴权拒绝，无法判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/jeecg-boot/jmreport/query/report/folder/template?name=&pageNo=1&pageSize=100"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "Nacos 3.x 管理 API 鉴权绕过",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/nacos/v3/auth/role/list?pageNo=1&pageSize=1",
+      "evidence": "候选 /v3/auth/{user,role}/list 均非 200 分页 JSON，也未出现明确鉴权拒绝，无法判定",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/nacos/v3/auth/role/list?pageNo=1&pageSize=1"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "endpoint_absent"
+    },
+    {
+      "kind": "info",
+      "name": "POST型报错注入（dept）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/system/dept/list",
+      "evidence": "未取得高权会话（主扫描未认证），需登录的结论已在打印前降级为 UNKNOWN。原证据：注入后未出现 MySQL 求值报错特征，且基线与注入响应一致",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "sqli",
+          "requires_auth": true,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/system/dept/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "no_session"
+    },
+    {
+      "kind": "info",
+      "name": "POST型报错注入（role）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/system/role/list",
+      "evidence": "未取得高权会话（主扫描未认证），需登录的结论已在打印前降级为 UNKNOWN。原证据：注入后未出现 MySQL 求值报错特征，且基线与注入响应一致",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "sqli",
+          "requires_auth": true,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/system/role/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "no_session"
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi 注册功能开放（批量赋值前置条件）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/register",
+      "evidence": "注册接口响应无法区分开启/关闭（HTTP 200）：{\"DEPTID\":[\"100\"],\"STATUS\":[\"0\"],\"USERID\":[\"999\"],\"CREATEBY\":[\"ADMIN\"]}",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "config",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/register"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator env 配置覆盖 RCE",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/actuator/env",
+      "evidence": "POST 返回 200 但响应体无 Actuator env 配置特征，无法确认可写入，前 200 字节：{\"NAME\": \"RUOYI.SCAN.ENV_PROBE\", \"VALUE\": \"TRUE\"}",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/actuator/env"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "业务数据越权",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供（数据范围判定必须用低权账号对照）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "no_lowpriv"
+    },
+    {
+      "kind": "brute",
+      "name": "后台默认口令（admin/admin123）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "目标未发现登录页，默认口令探测未执行（无字典请求）",
+      "extra": {
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "no_login_page"
+    },
+    {
+      "kind": "info",
+      "name": "定时任务 RCE（未授权访问）",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/monitor/job/edit",
+      "evidence": "JSON 响应不满足 CONFIRMED 条件（code=None, AjaxResult 形态=False）：",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "rce",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/monitor/job/edit"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "定时任务调用目标未校验",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个具备 monitor:job:edit 权限的普通账号）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "rce",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "no_lowpriv"
+    },
+    {
+      "kind": "info",
+      "name": "爬取攻击面盘点",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "未启用 --crawl/--js-extract 或未发现入口，无攻击面清单可盘点",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "dir",
+      "name": "目录扫描",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "扫描 696 条，命中 551 条；剔除兜底页 145 条（与基线响应等价，非独立路径）；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___6300fba7fcca4ff1bc330a1200e59d24/does-not-exist-6300fba7fcca4ff1bc330a1200e59d24.txt 返回 200 / 51 字节），已启用内容比对",
+      "extra": {
+        "hits": [
+          {
+            "url": "http://127.0.0.1:19314/%20/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/",
+            "code": "200",
+            "length": 109
+          },
+          {
+            "url": "http://127.0.0.1:19314/#/wallboard",
+            "code": "200",
+            "length": 109
+          },
+          {
+            "url": "http://127.0.0.1:19314/%20/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/Swagger/ui/index",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/acl/article?id=66",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/acm",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/admin/swagger-ui.html",
+            "code": "200",
+            "length": 21
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/api.html",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/api/index.html",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/api/swagger-ui.html",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/api/v2/api-docs",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/api/v2/swagger.json",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/archaius",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/archaius/actuator/nacosdiscovery",
+            "code": "200",
+            "length": 32
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/article?id=$%7B7*7%7D",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/article?id=66",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/auditevents",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/auditevents/actuator/intergrationgraph",
+            "code": "200",
+            "length": 38
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/autoconfig",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/beans",
+            "code": "200",
+            "length": 5
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/beans/actuator/jolokia",
+            "code": "200",
+            "length": 22
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/beans1",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/caches",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/caches/actuator/refresh",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/caches/cache",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/channels",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/conditions",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/conditions/actuator/jolokia/list",
+            "code": "200",
+            "length": 32
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/conditions1",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/configprops",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/configprops/actuator/nacos",
+            "code": "200",
+            "length": 26
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/distv2/index.html",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/docs",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/druid/login.html",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/dubbo-provider/distv2/index.html",
+            "code": "200",
+            "length": 32
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/dump",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/env",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/env/actuator/liquibase",
+            "code": "200",
+            "length": 22
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/env/java.home",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/env/spring.jmx.enabled",
+            "code": "200",
+            "length": 22
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/env/system",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/features",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/features/actuator/peripheral/swagger-ui.html",
+            "code": "200",
+            "length": 44
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/flyway",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/gateway",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/h2-console",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/health",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/health/",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/health/actuator/loggers",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/health/nacos",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/heapdump",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/heapdump/actuator/loggers/nacos",
+            "code": "200",
+            "length": 31
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/httptrace",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/httptrace/actuator/mappings",
+            "code": "200",
+            "length": 27
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/hystrix.stream",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/hystrix.stream/*/actuator/swagger",
+            "code": "200",
+            "length": 33
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/info",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/info/actuator/metrics",
+            "code": "200",
+            "length": 21
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/jolokia",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/jolokia/*/actuator/static/swagger.json",
+            "code": "200",
+            "length": 38
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/logfile",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/logfile/actuator/sw/swagger-ui.html",
+            "code": "200",
+            "length": 35
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/loggers",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/loggers/",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/loggers/actuator/metrics/nacos",
+            "code": "200",
+            "length": 30
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/management/heapdump",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/mappings",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/mappings/actuator/monitor/conditions",
+            "code": "200",
+            "length": 36
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/actuator/monitor/env",
+            "code": "200",
+            "length": 28
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/monitor/auditevents",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/monitor/loggers",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/nacos-config/actuator/swagger-resourcesce",
+            "code": "200",
+            "length": 41
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/nacos-discovery/actuator/swagger-ui",
+            "code": "200",
+            "length": 35
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/nacosconfig",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/prometheus/actuator/swagger-dubbo/api-docs",
+            "code": "200",
+            "length": 42
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/refresh/actuator/peripheral/v2/api-docs",
+            "code": "200",
+            "length": 39
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/restart",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/scheduledtasks",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/scheduledtasks/actuator/monitor/mappings",
+            "code": "200",
+            "length": 40
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/sentinel",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/service-registry/actuator/prometheus",
+            "code": "200",
+            "length": 36
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/sessions/",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/sessions/actuator/swagger-ui.html",
+            "code": "200",
+            "length": 33
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/swagger-ui/index.html",
+            "code": "200",
+            "length": 21
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/template/swagger-ui.html",
+            "code": "200",
+            "length": 24
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/threaddump",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/threaddump/actuator/monitor/scheduledtasks",
+            "code": "200",
+            "length": 42
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/trace",
+            "code": "200",
+            "length": 5
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/user/swagger-ui.html",
+            "code": "200",
+            "length": 20
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/index.html",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/api-docs",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/login",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/swagger-resources",
+            "code": "200",
+            "length": 20
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/swagger-ui.html",
+            "code": "200",
+            "length": 18
+          },
+          {
+            "url": "http://127.0.0.1:19314/clients/actuator/system/showOsInfo",
+            "code": "200",
+            "length": 26
+          },
+          {
+            "url": "http://127.0.0.1:19314/clients/all/actuator/tra",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/clients/saveOrUpdate/actuator/trace",
+            "code": "200",
+            "length": 27
+          },
+          {
+            "url": "http://127.0.0.1:19314/distv2/index.html",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/*/actuator/swagger/codes",
+            "code": "200",
+            "length": 24
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/api.html",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/basic.json",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/datasource.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/index.html",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/login.html",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/spring.html",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/sql.html",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/wall.html",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/webapp.html",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/websession.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/weburi.html",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/dubbo-provider/distv2/index.html",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/entity/all",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/env/java.home",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/env/nacos",
+            "code": "200",
+            "length": 5
+          },
+          {
+            "url": "http://127.0.0.1:19314/env/spring",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/env/spring.jmx.enabled",
+            "code": "200",
+            "length": 18
+          },
+          {
+            "url": "http://127.0.0.1:19314/error/actuator/monitor/threaddump",
+            "code": "200",
+            "length": 27
+          },
+          {
+            "url": "http://127.0.0.1:19314/eureka/*/actuator/service-registry",
+            "code": "200",
+            "length": 27
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/auditevents",
+            "code": "200",
+            "length": 20
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/beans",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/conditions",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/configprops",
+            "code": "200",
+            "length": 20
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/env",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/health",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/heapdump",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/httptrace",
+            "code": "200",
+            "length": 18
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/hystrix.stream",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/info",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/jolokia",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/logfile",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/loggers",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/mappings",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/metrics",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/scheduledtasks",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/swagger-ui.html",
+            "code": "200",
+            "length": 24
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/threaddump",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/trace",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/jolokia/exec/org.springframework.cloud.context.environment:name=environmentManager,type=EnvironmentManager/getProperty/spring.datasource.password",
+            "code": "200",
+            "length": 137
+          },
+          {
+            "url": "http://127.0.0.1:19314/jolokia/exec/org.springframework.cloud.context.environment:name=environmentManager,type=EnvironmentManager/getProperty/spring.datasource.url",
+            "code": "200",
+            "length": 132
+          },
+          {
+            "url": "http://127.0.0.1:19314/jolokia/list",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/lastn/actuator/sessions",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/libs/swaggerui",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/log/view?filename=/etc/passwd&base=../../../../../../../../../../",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/log/view?filename=/windows/win.ini&base=../../../../../../../../../../",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/login/admin/swagger-ui.html",
+            "code": "200",
+            "length": 21
+          },
+          {
+            "url": "http://127.0.0.1:19314/manage/log/view?filename=/etc/passwd&base=../../../../../../../../../../",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/manage/log/view?filename=/windows/win.ini&base=../../../../../../../../../../",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/management/heapdump",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/metrics/mem",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/metrics/nacos",
+            "code": "200",
+            "length": 5
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/auditevents",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/beans",
+            "code": "200",
+            "length": 5
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/conditions",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/configprops",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/env",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/health",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/heapdump",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/httptrace",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/hystrix.stream",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/info",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/jolokia",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/loggers",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/mappings",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/metrics",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/scheduledtasks",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/threaddump",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/nacos/v1/cs/configs",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/nacos/v1/cs/configs?dataId=Misplaced",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/nacos/v1/ns/instance",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/nacos/v1/ns/instance?serviceName=springboot2-nacos-discovery",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/nacos/v2/cs/configs",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/nacos/v2/cs/configs?dataId=Misplaced",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/nacos/v2/ns/instance",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/nacos/v2/ns/instance?serviceName=springboot2-nacos-discovery",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/oauth/authorize/actuator/swagger/index.html",
+            "code": "200",
+            "length": 37
+          },
+          {
+            "url": "http://127.0.0.1:19314/oauth/check_token/actuator/swagger/static/index.html",
+            "code": "200",
+            "length": 46
+          },
+          {
+            "url": "http://127.0.0.1:19314/oauth/client/token/api-docs",
+            "code": "200",
+            "length": 21
+          },
+          {
+            "url": "http://127.0.0.1:19314/oauth/confirm_access/actuator/system/",
+            "code": "200",
+            "length": 31
+          },
+          {
+            "url": "http://127.0.0.1:19314/oauth/error/actuator/system/env",
+            "code": "200",
+            "length": 25
+          },
+          {
+            "url": "http://127.0.0.1:19314/oauth/get/token/api.html",
+            "code": "200",
+            "length": 18
+          },
+          {
+            "url": "http://127.0.0.1:19314/oauth/refresh/token/api/doc",
+            "code": "200",
+            "length": 21
+          },
+          {
+            "url": "http://127.0.0.1:19314/oauth/remove/token/api/index.html",
+            "code": "200",
+            "length": 27
+          },
+          {
+            "url": "http://127.0.0.1:19314/oauth/token/actuator/system/mappings",
+            "code": "200",
+            "length": 30
+          },
+          {
+            "url": "http://127.0.0.1:19314/oauth/token/list/api/swagger",
+            "code": "200",
+            "length": 22
+          },
+          {
+            "url": "http://127.0.0.1:19314/oauth/user/token/api/swagger-resources",
+            "code": "200",
+            "length": 32
+          },
+          {
+            "url": "http://127.0.0.1:19314/oauth/userinfo/api/swagger-ui.html",
+            "code": "200",
+            "length": 28
+          },
+          {
+            "url": "http://127.0.0.1:19314/peripheral/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/peripheral/v2/api-docs",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/redis/keysSize/api/swagger/ui",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/redis/memoryInfo/api/swaggerui",
+            "code": "200",
+            "length": 24
+          },
+          {
+            "url": "http://127.0.0.1:19314/services/1",
+            "code": "200",
+            "length": 1
+          },
+          {
+            "url": "http://127.0.0.1:19314/services/api/v2/api-docs",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/services/findAlls/api/v1/api-docs",
+            "code": "200",
+            "length": 24
+          },
+          {
+            "url": "http://127.0.0.1:19314/services/findOnes/api/v1/login",
+            "code": "200",
+            "length": 21
+          },
+          {
+            "url": "http://127.0.0.1:19314/services/granted/api/v1/swagger-resources",
+            "code": "200",
+            "length": 32
+          },
+          {
+            "url": "http://127.0.0.1:19314/services/saveOrUpdate/api/v1/swagger-ui.html",
+            "code": "200",
+            "length": 35
+          },
+          {
+            "url": "http://127.0.0.1:19314/spring-security-oauth-resource/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/spring-security-rest/api/swagger-ui.html",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/static/swagger.json",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/sw/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-dubbo/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-resources/actuator/shutdown",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-resources/configuration/security",
+            "code": "200",
+            "length": 22
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-resources/configuration/security/actuator/spring-security-oauth-resource/swagger-ui.html",
+            "code": "200",
+            "length": 78
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-resources/configuration/ui",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-resources/configuration/ui/actuator/spring-security-rest/api/swagger-ui.html",
+            "code": "200",
+            "length": 66
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-ui.html/api/v2/swagger.json",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-ui/html",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-ui/index.html",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/codes",
+            "code": "200",
+            "length": 5
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/index.html",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/static/index.html",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/ui",
+            "code": "200",
+            "length": 2
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/v1/swagger.json",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/v2/swagger.json",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/system/druid/index.html",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/system/env",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/system/mappings",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/system/showOsInfo",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/system/showProperties",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/template/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/user/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.1/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.2/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.3/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.4/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.5/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.6/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.7/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.8/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.9/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1/agent/self/actuator/system/showProperties",
+            "code": "200",
+            "length": 41
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1/catalog/service/app",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1/catalog/services/actuator/threaddump",
+            "code": "200",
+            "length": 36
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.0/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.1/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.2/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.3/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2/api-docs?group=swagger%E6%8E%A5%E5%8F%A3%E6%96%87%E6%A1%A3",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2/swagger.json",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/v3/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/validata/code",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/webjars/**/actuator/nacosconfig",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/webpage/system/druid/index.html",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/Swagger/ui/index",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/env",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/;/env",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/;/heapdump",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/archaius",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/auditLog",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/auditevent",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/auditevents",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/autoconfig",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/beans",
+            "code": "200",
+            "length": 5
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/caches",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/conditions",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/configprops",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/configurationMetadata",
+            "code": "200",
+            "length": 21
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/dump",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/env",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/env.css",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/events",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/exportRegisteredServices",
+            "code": "200",
+            "length": 24
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/features",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/flowable",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/flyway",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/hd",
+            "code": "200",
+            "length": 2
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/health",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/healthcheck",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/heap.hprof",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/heap.hprof.gz",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/heapdump",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/heapdump.hprof",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/heapdump.hprof.gz",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/httptrace",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/hystrix.stream",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/info",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/integrationgraph",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/jolokia",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/jolokia/list",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/liquibase",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/logfile",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/loggers",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/loggingConfig",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/mappings",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/mappings%20%20%20%20%20%20%20%20%20%20%20%20",
+            "code": "200",
+            "length": 20
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics%20%20%20%20%20%20%20%20%20%20%20%20",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.buffer.count",
+            "code": "200",
+            "length": 24
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.buffer.memory.used",
+            "code": "200",
+            "length": 30
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.classes.loaded",
+            "code": "200",
+            "length": 26
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.classes.unloaded",
+            "code": "200",
+            "length": 28
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.gc.live.data.size",
+            "code": "200",
+            "length": 29
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.gc.max.data.size",
+            "code": "200",
+            "length": 28
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.gc.memory.allocated",
+            "code": "200",
+            "length": 31
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.gc.memory.promoted",
+            "code": "200",
+            "length": 30
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.gc.pause",
+            "code": "200",
+            "length": 20
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.memory.committed",
+            "code": "200",
+            "length": 28
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.memory.max",
+            "code": "200",
+            "length": 22
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.memory.used",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.threads.daemon",
+            "code": "200",
+            "length": 26
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.threads.live",
+            "code": "200",
+            "length": 24
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/jvm.threads.peak",
+            "code": "200",
+            "length": 24
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/process.cpu.usage",
+            "code": "200",
+            "length": 25
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/process.start.time",
+            "code": "200",
+            "length": 26
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/process.uptime",
+            "code": "200",
+            "length": 22
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/system.cpu.count",
+            "code": "200",
+            "length": 24
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/system.cpu.usage",
+            "code": "200",
+            "length": 24
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/tomcat.sessions.active.current",
+            "code": "200",
+            "length": 38
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/tomcat.sessions.active.max",
+            "code": "200",
+            "length": 34
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/tomcat.sessions.created",
+            "code": "200",
+            "length": 31
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/metrics/tomcat.sessions.expired",
+            "code": "200",
+            "length": 31
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/nacosconfig",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/nacosdiscovery",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/prometheus",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/quartz",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/refresh",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/registeredServices",
+            "code": "200",
+            "length": 18
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/releaseAttributes",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/resolveAttributes",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/scheduledtasks",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/service-registry",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/sessions",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/shutdown",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/springWebflow",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/sso",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/ssoSessions",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/startup",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/statistics",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/status",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/threaddump",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/actuator/trace",
+            "code": "200",
+            "length": 5
+          },
+          {
+            "url": "http://127.0.0.1:19314/admin-api/druid/login.html",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/admin/druid/login.html",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/api-docs/swagger.json",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/actuator",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/apidocs",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/blade-1og/ap1/list",
+            "code": "200",
+            "length": 18
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/blade-resource/oss/list",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/doc",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/druid/index.html",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/druid/login.html",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/index.html",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/swagger",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/swagger-ui",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/swagger-ui.html/",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/swagger-ui.json",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/swagger.json",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/swagger/",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/swagger/ui",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/swagger/ui/",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/swaggerui",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/swaggerui/",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v1",
+            "code": "200",
+            "length": 2
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v1/",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v1/api-docs",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v1/apidocs",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v1/swagger",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v1/swagger-ui",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v1/swagger-ui.html",
+            "code": "200",
+            "length": 18
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v1/swagger-ui.json",
+            "code": "200",
+            "length": 18
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v1/swagger.json",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v1/swagger/",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2",
+            "code": "200",
+            "length": 2
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/api-docs",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/apidocs",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/swagger",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/swagger-ui",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/swagger-ui.html",
+            "code": "200",
+            "length": 18
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/swagger-ui.json",
+            "code": "200",
+            "length": 18
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/swagger.json",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/swagger/",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2/test/api-docs",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2;%0A/api-docs",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v2;%252Ftest/api-docs",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/api/v3",
+            "code": "200",
+            "length": 2
+          },
+          {
+            "url": "http://127.0.0.1:19314/apidocs/swagger.json",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/artemis-portal/artemis/env",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/artemis/api",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/artemis/api/env",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/blade-develop/datasource/list",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/blade-user/export-user",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/decision/login",
+            "code": "200",
+            "length": 5
+          },
+          {
+            "url": "http://127.0.0.1:19314/dev-api/druid/index.html",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/dev-api/druid/login.html",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/distv2/index.html",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/index.html",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/login.html",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/druid/websession.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/dubbo-provider/distv2/index.html",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/entity/all",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/env/(name)",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/auditevents",
+            "code": "200",
+            "length": 20
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/beans",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/conditions",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/configprops",
+            "code": "200",
+            "length": 20
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/env",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/health",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/heapdump",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/httptrace",
+            "code": "200",
+            "length": 18
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/hystrix.stream",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/info",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/jolokia",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/logfile",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/loggers",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/mappings",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/metrics",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/scheduledtasks",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/swagger-ui.html",
+            "code": "200",
+            "length": 24
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/threaddump",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/actuator/trace",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/gateway/routes",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/jeecg/swagger",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/jeecg/swagger-ui",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/jeecg/swagger/",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/jolokia/list",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/libs/swaggerui",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/libs/swaggerui/",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/auditevents",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/beans",
+            "code": "200",
+            "length": 5
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/conditions",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/configprops",
+            "code": "200",
+            "length": 11
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/env",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/health",
+            "code": "200",
+            "length": 6
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/heapdump",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/httptrace",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/hystrix.stream",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/info",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/jolokia",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/loggers",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/mappings",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/metrics",
+            "code": "200",
+            "length": 7
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/scheduledtasks",
+            "code": "200",
+            "length": 14
+          },
+          {
+            "url": "http://127.0.0.1:19314/monitor/threaddump",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/portal/conf/config.properties",
+            "code": "200",
+            "length": 22
+          },
+          {
+            "url": "http://127.0.0.1:19314/portal/env",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/portal/env/",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/prod-api/actuator",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/prod-api/druid/index.html",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/prod-api/druid/login.html",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/spring-security-oauth-resource/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/spring-security-rest/api/swagger-ui.html",
+            "code": "200",
+            "length": 19
+          },
+          {
+            "url": "http://127.0.0.1:19314/static/swagger.json",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/sw/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-dubbo/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-resources/configuration/security",
+            "code": "200",
+            "length": 22
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-resources/configuration/security/",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-resources/configuration/ui",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-resources/configuration/ui/",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-ui/html",
+            "code": "200",
+            "length": 4
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-ui/index.html",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger-ui/swagger.json",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/codes",
+            "code": "200",
+            "length": 5
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/doc.json",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/index.html",
+            "code": "200",
+            "length": 10
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/static/index.html",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/ui",
+            "code": "200",
+            "length": 2
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/ui/",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/ui/index",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/v1/swagger.json",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/swagger/v2/swagger.json",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/system/druid/index.html",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/system/druid/webseesion.html",
+            "code": "200",
+            "length": 21
+          },
+          {
+            "url": "http://127.0.0.1:19314/template/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/uc/env",
+            "code": "200",
+            "length": 3
+          },
+          {
+            "url": "http://127.0.0.1:19314/user/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/user/swagger-ui.html/",
+            "code": "200",
+            "length": 16
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.0/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.1/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.1/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.1;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.2/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.2/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.2;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.3/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.3/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.3;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.4/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.4/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.4;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.5/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.5/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.5;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.6/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.6/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.6;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.7/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.7/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.7;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.8/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.8/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.8;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.9/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.9/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.9;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1.x/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1/api-docs/",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1/swagger-resources",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/v1/swagger.json",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.0/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.0/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.0;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.1/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.1/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.1;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.2/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.2/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.2;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.3/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.3/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2.3;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2/api-docs/",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2/swagger-resources",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2/swagger.json",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2/test/api-docs",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v2;%252Ftest/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v3.0/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/v3/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v3/api-docs/",
+            "code": "200",
+            "length": 9
+          },
+          {
+            "url": "http://127.0.0.1:19314/v3/swagger-resources",
+            "code": "200",
+            "length": 17
+          },
+          {
+            "url": "http://127.0.0.1:19314/v3/swagger.json",
+            "code": "200",
+            "length": 12
+          },
+          {
+            "url": "http://127.0.0.1:19314/v3/test/api-docs",
+            "code": "200",
+            "length": 13
+          },
+          {
+            "url": "http://127.0.0.1:19314/v3;%0A/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v3;%252Ftest/api-docs",
+            "code": "200",
+            "length": 8
+          },
+          {
+            "url": "http://127.0.0.1:19314/v4.0/swagger-ui.html",
+            "code": "200",
+            "length": 15
+          },
+          {
+            "url": "http://127.0.0.1:19314/webjars/springfox-swagger-ui/springfox.js",
+            "code": "200",
+            "length": 33
+          },
+          {
+            "url": "http://127.0.0.1:19314/webjars/springfox-swagger-ui/springfox.js?v=2.9.2",
+            "code": "200",
+            "length": 33
+          },
+          {
+            "url": "http://127.0.0.1:19314/webjars/springfox-swagger-ui/swagger-ui-bundle.js",
+            "code": "200",
+            "length": 41
+          },
+          {
+            "url": "http://127.0.0.1:19314/webjars/springfox-swagger-ui/swagger-ui-bundle.js?v=2.9.2",
+            "code": "200",
+            "length": 41
+          },
+          {
+            "url": "http://127.0.0.1:19314/webjars/springfox-swagger-ui/swagger-ui-standalone-preset.js",
+            "code": "200",
+            "length": 52
+          },
+          {
+            "url": "http://127.0.0.1:19314/webjars/springfox-swagger-ui/swagger-ui-standalone-preset.js?v=2.9.2",
+            "code": "200",
+            "length": 52
+          },
+          {
+            "url": "http://127.0.0.1:19314/webpage/system/druid/index.html",
+            "code": "200",
+            "length": 23
+          },
+          {
+            "url": "http://127.0.0.1:19314/webpage/system/druid/websession.html",
+            "code": "200",
+            "length": 28
+          },
+          {
+            "url": "http://127.0.0.1:19314/webroot/decision/login",
+            "code": "200",
+            "length": 14
+          }
+        ],
+        "fail_reasons": {},
+        "soft_removed": 145,
+        "baseline": "站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___6300fba7fcca4ff1bc330a1200e59d24/does-not-exist-6300fba7fcca4ff1bc330a1200e59d24.txt 返回 200 / 51 字节），已启用内容比对",
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "签名接口绕过",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "配置文件可访问但未解析出明文签名密钥（可能已打码），无法验证签名是否可绕过",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "自定义头鉴权绕过",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "未通过 --auth header 提供自定义请求头，缺少可验证的假设。如已知内部头（如 X-Internal-Service），可加 --auth header=\"Name: value\" 重扫",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "insufficient_evidence"
+    },
+    {
+      "kind": "info",
+      "name": "部门树越权访问",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个没有 system:dept:list 权限的普通账号）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "no_lowpriv"
+    },
+    {
+      "kind": "info",
+      "name": "重置密码页数据权限绕过",
+      "severity": "low",
+      "status": "UNKNOWN",
+      "url": "",
+      "evidence": "缺少低权账号，需 --surface-account user:pass 提供，无法判定越权（该验证需要一个持有 system:user:resetPwd 权限、但数据范围不含目标用户的普通账号）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": "no_lowpriv"
+    },
+    {
+      "kind": "info",
+      "name": ".env 配置文件泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/.env",
+      "evidence": "状态码=200 但未命中环境变量关键字",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/.env"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": ".git 源码泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/.git/HEAD",
+      "evidence": "状态码=200, 未检测到 .git 泄露特征",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/.git/HEAD"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "brute",
+      "name": "Nacos 控制台默认口令（RuoYi-Cloud）",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "非 Cloud/Nacos 目标，跳过 Nacos 控制台默认口令探测",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Cloud Nacos 配置泄露",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/nacos/v1/cs/configs?dataId=&group=&pageSize=1",
+      "evidence": "状态码=200，响应未含 Nacos 配置列表特征（pageItems/configs）或明文配置关键字；已知 dataId 兜底探测未命中",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/nacos/v1/cs/configs?dataId=&group=&pageSize=1"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Cloud Config 配置未授权读取",
+      "severity": "high",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/application/default",
+      "evidence": "未发现非空 propertySources",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/application/default"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "CORS 跨域配置不当",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "未反射 Origin, ACAO=(无)",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Gateway 路由表泄露（RuoYi-Cloud）",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/actuator/gateway/routes",
+      "evidence": "HTTP 200 但响应不是 JSON（SPA/HTML/网关兜底页）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/actuator/gateway/routes"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "IDE/SCM 残留文件泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "未发现 IDE/SCM 残留文件；站点存在兜底路由（基线 /__ruoyi_scan_soft404_probe___2fc0bd79a685491ba0a70f6c67501aa3/does-not-exist-2fc0bd79a685491ba0a70f6c67501aa3.txt 返回 200 / 51 字节），已启用内容比对",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi Swagger 未授权访问",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "Swagger/Doc 路径未公开",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "both",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Admin 未授权访问",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "未发现 SBA 未授权端点",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Swagger API 文档泄露",
+      "severity": "medium",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "未发现公开的 Swagger/OpenAPI/Knife4j 文档端点（Druid 由未授权访问插件单独判定）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "both",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22947 Spring Cloud Gateway 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/actuator/gateway/routes/ruoyi-scan-probe-d21a0541",
+      "evidence": "响应未含 Gateway RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/actuator/gateway/routes/ruoyi-scan-probe-d21a0541"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "CVE-2022-22965 Spring4Shell 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "根路径 200 但响应未含 Spring4Shell 特征，且未发现可提交表单",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "brute",
+      "name": "Druid 弱口令爆破",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "",
+      "evidence": "目标未发现登录页，跳过 Druid 弱口令字典（未执行 6×字典组合）",
+      "extra": {
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "recon",
+      "name": "HTTP 方法探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "Allow=GET, HEAD, OPTIONS（信息级发现，TRACE 未回显请求报文）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot jmreport SQL注入",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/jeecg-boot/jmreport/queryFieldBySql",
+      "evidence": "注入后响应未出现数据库求值回显（基线差分无差异）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "sqli",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/jeecg-boot/jmreport/queryFieldBySql"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot jmreport 文件上传",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/jeecg-boot/jmreport/upload",
+      "evidence": "上传接口响应未出现上传成功标记（url/fileName 字段）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "file_upload",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/jeecg-boot/jmreport/upload"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot queryUserByDepId SQL注入",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/jeecg-boot/sys/user/queryUserByDepId?depId=1'%20and%20extractvalue(1,concat(0x7e,user()))--",
+      "evidence": "注入后响应未出现 SQL 报错特征（基线差分无差异）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "sqli",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/jeecg-boot/sys/user/queryUserByDepId?depId=1'%20and%20extractvalue(1,concat(0x7e,user()))--"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot 任意文件读取",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/jeecg-boot/common/download?fileName=../../../../../../etc/passwd",
+      "evidence": "下载接口响应未含系统文件的真实行特征（/etc/passwd 或 win.ini 结构）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "file_read",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/jeecg-boot/common/download?fileName=../../../../../../etc/passwd"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot 字典越权",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/sys/dict/list?current=1&size=10",
+      "evidence": "已探测完候选路径，响应未出现未授权字典分页特征（无 records+total 组合）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/sys/dict/list?current=1&size=10"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot 报表 SSTI",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/jeecg-boot/jmreport/testConnection",
+      "evidence": "注入模板表达式后响应未出现求值结果（基线差分无差异）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "ssti",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/jeecg-boot/jmreport/testConnection"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "JeecgBoot 报表未授权",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/jeecg-boot/jmreport/list?current=1&size=10",
+      "evidence": "报表列表接口响应未返回报表数据（无 records/total 或鉴权拦截）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/jeecg-boot/jmreport/list?current=1&size=10"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "MinIO 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/minio/",
+      "evidence": "探测了 S3 根路径与 /minio/（最后 http://127.0.0.1:19314/minio/ 返回 HTTP 200），未出现匿名 bucket 列表特征",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/minio/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Nacos 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/nacos/v1/auth/users?pageNo=1&pageSize=10",
+      "evidence": "200 但响应非 JSON；服务列表接口：响应非 JSON",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/nacos/v1/auth/users?pageNo=1&pageSize=10"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Redis 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "127.0.0.1:6379",
+      "evidence": "Redis 已启用认证",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "host",
+          "reason": "探测的是本机另一个端口（6379，站点为 19314），属宿主级资产",
+          "probe": "127.0.0.1:6379"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "RocketMQ Dashboard 未授权",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/rocketmq-console-ng/",
+      "evidence": "4 个 dashboard 路径均未命中 RocketMQ 控制台特征（最后探测 http://127.0.0.1:19314/rocketmq-console-ng/）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/rocketmq-console-ng/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Plus 定时任务未授权",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/prod-api/monitor/job/list?pageNum=1&pageSize=10",
+      "evidence": "HTTP 200 / Content-Type=text/plain;charset=utf-8，非未授权业务 JSON",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "unauth",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/prod-api/monitor/job/list?pageNum=1&pageSize=10"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "RuoYi-Plus 认证接口探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/auth/login",
+      "evidence": "HTTP 200 但 Content-Type=text/plain;charset=utf-8，非业务 JSON",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/auth/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "recon",
+      "name": "Shiro 框架指纹（rememberMe）",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/login",
+      "evidence": "未检测到 Shiro rememberMe 特征",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/login"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator /mappings 路由映射泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/actuator/mappings",
+      "evidence": "/actuator/mappings 不可达（HTTP 200），未含 dispatcherServlets 映射",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/actuator/mappings"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator /trace 请求历史泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/actuator/trace",
+      "evidence": "/trace 未含泄露特征（HTTP 200），端点不可达或已修复",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/actuator/trace"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator H2 Console 未授权 JNDI RCE",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/h2-console",
+      "evidence": "H2 Console 不可达或已修复（404/401）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/h2-console"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator Jolokia MLet 链远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/actuator/jolokia/list",
+      "evidence": "响应未含 Jolokia MLet 链特征（端点不可达或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/actuator/jolokia/list"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator Jolokia 远程代码执行",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/actuator/jolokia",
+      "evidence": "响应未含 Jolokia RCE 特征（端点不可达或已修复）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/actuator/jolokia"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator heapdump 敏感信息泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/actuator/heapdump",
+      "evidence": "heapdump 端点不可达或需认证（404/401）",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/actuator/heapdump"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Boot Actuator 未授权访问",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/actuator",
+      "evidence": "/actuator 在各候选前缀下均不可达（404 或非 JSON 响应）；已尝试 10 个前缀",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/actuator"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Spring Data REST 信息泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/api",
+      "evidence": "未发现 Data REST 端点",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/api"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "Thymeleaf/SpEL 模板注入",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/__${7*7}__::.x",
+      "evidence": "所有候选路径均无求值结果 49",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "rce",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/__${7*7}__::.x"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "任意文件上传",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/common/upload",
+      "evidence": "响应未含上传字段：{\"timestamp\":\"2026-12-16T10:54:04.989+00:00\",\"status\":500,\"error\":\"Internal Server Error\",\"path\":\"/common/upload\"}",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "rce",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/common/upload"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "任意文件读取",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/common/download/resource?resource=/profile/../../../../../../../windows/win.ini",
+      "evidence": "已尝试 Linux(/etc/passwd) 与 Windows(win.ini) 载荷，响应均未含真实系统文件特征：Linux（/etc/passwd）: 未见文件特征；Windows（win.ini）: 未见文件特征 | 200 但 响应不含 passwd 格式行；响应不含 win.ini 特征",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "file_read",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/common/download/resource?resource=/profile/../../../../../../../windows/win.ini"
+        },
+        "sources": [],
+        "hit_count": 2,
+        "urls": [
+          "http://127.0.0.1:19314/common/download/resource?resource=../../../windows/win.ini"
+        ]
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "前端 SourceMap 源码泄露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "",
+      "evidence": "首页未发现前端 script 资源，无 sourcemap 暴露面",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "结果未给出探测地址",
+          "probe": ""
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "未授权访问（批量）",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "Spring Actuator env:SAFE(响应非 JSON); Druid 监控:SAFE(无特征关键字 HTTP 200); Swagger UI:SAFE(无特征关键字 HTTP 200); 后台用户列表:SAFE(响应非 JSON)",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "api",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "recon",
+      "name": "目录遍历探测",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "未发现开启目录列表的路径",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "调试/测试端点暴露",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "已探测 10 个调试端点，均未返回调试环境信息",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "info_leak",
+          "requires_auth": false,
+          "anonymous_probe": true
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    },
+    {
+      "kind": "info",
+      "name": "通用参数注入",
+      "severity": "low",
+      "status": "SAFE",
+      "url": "http://127.0.0.1:19314/",
+      "evidence": "已对 12 个带参数入口做单引号与路径穿越差分，均未见注入特征",
+      "extra": {
+        "plugin_capability": {
+          "path_scope": "root",
+          "vuln_type": "sqli",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "attribution": {
+          "scope": "site",
+          "reason": "与目标同源同端口",
+          "probe": "http://127.0.0.1:19314/"
+        },
+        "sources": [],
+        "hit_count": 1
+      },
+      "unknown_reason": ""
+    }
+  ],
+  "coverage": {
+    "schema_version": "1.0",
+    "total_candidates": 77,
+    "executed": 77,
+    "determined": 48,
+    "effective_rate": 0.6233766233766234,
+    "by_status": {
+      "CONFIRMED": 2,
+      "SAFE": 46,
+      "UNKNOWN": 29
+    },
+    "by_reason": {
+      "insufficient_evidence": 9,
+      "no_lowpriv": 4,
+      "no_session": 2,
+      "endpoint_absent": 12,
+      "no_login_page": 2
+    },
+    "by_plugin": {
+      "目录扫描": "UNKNOWN",
+      "Shiro 框架指纹（rememberMe）": "SAFE",
+      "目录遍历探测": "SAFE",
+      "HTTP 方法探测": "SAFE",
+      "爬取攻击面盘点": "UNKNOWN",
+      "CVE-2022-22965 Spring4Shell 远程代码执行": "SAFE",
+      "CVE-2022-22947 Spring Cloud Gateway 远程代码执行": "SAFE",
+      "Spring Boot Actuator env 配置覆盖 RCE": "UNKNOWN",
+      "Spring Boot Actuator Jolokia 远程代码执行": "SAFE",
+      "Spring Boot Actuator Jolokia MLet 链远程代码执行": "SAFE",
+      "CVE-2022-22963 Spring Cloud Function 远程代码执行": "CONFIRMED",
+      "Spring Boot Actuator H2 Console 未授权 JNDI RCE": "SAFE",
+      "Spring Boot Actuator 未授权访问": "SAFE",
+      "Spring Boot Actuator heapdump 敏感信息泄露": "SAFE",
+      "Spring Boot Actuator /mappings 路由映射泄露": "SAFE",
+      "Spring Boot Actuator /trace 请求历史泄露": "SAFE",
+      "Spring Cloud Config 配置未授权读取": "SAFE",
+      "Spring Boot Admin 未授权访问": "SAFE",
+      "Spring Data REST 信息泄露": "SAFE",
+      "Gateway 路由表泄露（RuoYi-Cloud）": "SAFE",
+      "任意文件读取": "SAFE",
+      "定时任务调用目标未校验": "UNKNOWN",
+      "POST型报错注入（role）": "UNKNOWN",
+      "POST型报错注入（dept）": "UNKNOWN",
+      "任意文件上传": "SAFE",
+      "定时任务 RCE（未授权访问）": "UNKNOWN",
+      "Thymeleaf/SpEL 模板注入": "SAFE",
+      "任意文件读取（路径穿越）": "SAFE",
+      "未授权访问（批量）": "SAFE",
+      "Nacos 未授权访问": "SAFE",
+      "RuoYi-Cloud Nacos 配置泄露": "SAFE",
+      "RuoYi 代码生成模块 SSTI": "UNKNOWN",
+      "RuoYi Swagger 未授权访问": "SAFE",
+      "重置密码页数据权限绕过": "UNKNOWN",
+      "部门树越权访问": "UNKNOWN",
+      "RuoYi-Plus 认证接口探测": "SAFE",
+      "RuoYi-Plus 定时任务未授权": "SAFE",
+      "RuoYi 注册功能开放（批量赋值前置条件）": "UNKNOWN",
+      "Nacos 3.x 管理 API 鉴权绕过": "UNKNOWN",
+      "JeecgBoot 报表 SSTI": "SAFE",
+      "JeecgBoot queryUserByDepId SQL注入": "SAFE",
+      "JeecgBoot jmreport SQL注入": "SAFE",
+      "JeecgBoot jmreport 文件上传": "SAFE",
+      "JeecgBoot 任意文件读取": "SAFE",
+      "JimuReport 报表目录未授权枚举": "UNKNOWN",
+      "JeecgBoot 字典关联查询 SQL 注入": "UNKNOWN",
+      "JeecgBoot 报表未授权": "SAFE",
+      "JeecgBoot 字典越权": "SAFE",
+      "JeecgBoot 导出接口权限缺失": "UNKNOWN",
+      "JeecgBoot 部门用户列表越权": "UNKNOWN",
+      "JeecgBoot /sys/api 凭据读取越权": "UNKNOWN",
+      "JeecgBoot AI 应用定义越权": "UNKNOWN",
+      "JeecgBoot AI 提示词模板越权": "UNKNOWN",
+      "JeecgBoot AI 生成历史越权": "UNKNOWN",
+      "JeecgBoot 用户组定义越权": "UNKNOWN",
+      "JeecgBoot 公告附件 ZIP 越权": "UNKNOWN",
+      "JeecgBoot 部门负责人信息越权": "UNKNOWN",
+      "JeecgBoot 部门角色列表越权": "UNKNOWN",
+      "通用参数注入": "SAFE",
+      ".git 源码泄露": "SAFE",
+      ".env 配置文件泄露": "SAFE",
+      "备份文件泄露": "CONFIRMED",
+      "调试/测试端点暴露": "SAFE",
+      "业务数据越权": "UNKNOWN",
+      "自定义头鉴权绕过": "UNKNOWN",
+      "签名接口绕过": "UNKNOWN",
+      "前端 SourceMap 源码泄露": "SAFE",
+      "Redis 未授权访问": "SAFE",
+      "CORS 跨域配置不当": "SAFE",
+      "Swagger API 文档泄露": "SAFE",
+      "IDE/SCM 残留文件泄露": "SAFE",
+      "MinIO 未授权访问": "SAFE",
+      "RocketMQ Dashboard 未授权": "SAFE",
+      "Druid 弱口令爆破": "SAFE",
+      "后台默认口令（admin/admin123）": "UNKNOWN",
+      "Nacos 控制台默认口令（RuoYi-Cloud）": "SAFE",
+      "JeecgBoot 默认口令": "UNKNOWN"
+    },
+    "by_host": {
+      "site": {
+        "CONFIRMED": 2,
+        "SAFE": 45,
+        "UNKNOWN": 29
+      },
+      "host": {
+        "CONFIRMED": 0,
+        "SAFE": 1,
+        "UNKNOWN": 0
+      }
+    },
+    "actionable_unknown": 6,
+    "manual_unknown": 9,
+    "not_applicable_unknown": 14,
+    "request_count": 1217
+  },
+  "meta": {
+    "auth_status": {
+      "admin": "not_attempted",
+      "surface": "not_attempted"
+    }
+  }
+}

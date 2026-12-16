@@ -27,14 +27,16 @@ export const CAPABILITIES: Capability[] = [
   { id: "scan-core", name: "扫描引擎（综合 / 目录 / 漏洞 / 批量模式 + 63 插件）", level: "verified", note: "插件级别的验证深度见 docs/verification-matrix.md（L1/L2/L3）" },
   { id: "report-core", name: "报告 HTML / JSON / CSV", level: "verified", note: "" },
   { id: "report-office", name: "报告 PDF / Word / Excel", level: "verified", note: "依赖 reportlab / python-docx / openpyxl（[report] extra），未装时显式降级" },
-  { id: "report-sarif", name: "SARIF 导出", level: "experimental", note: "未在 CI 对真实平台导入做过验证" },
+  { id: "report-sarif", name: "SARIF 导出", level: "verified", note: "schema 随仓库分发于 schemas/sarif-schema-2.1.0.json；校验脚本 scripts/check_sarif_schema.py" },
+  { id: "evidence-v2", name: "结构化证据 v2 与覆盖度报告块", level: "verified", note: "additive 字段；--report-schema=v1 可省略新键；摘要只存 sha256，不含凭据" },
+  { id: "coverage-metrics", name: "判定覆盖率（有效判定率 / coverage 块）", level: "verified", note: "effective_rate = (CONFIRMED+SAFE) / 候选判定项（GT 可判定、插件实际加载）；GT v1.2 见 docs/verdict_experiment_v2.5.md" },
   { id: "web-api", name: "Web API 服务（FastAPI + WebSocket + 任务编排）", level: "verified", note: "桌面端即消费者的真实用法" },
   { id: "desktop", name: "桌面端（React + Tauri）", level: "verified", note: "" },
   { id: "waf-bypass", name: "WAF 绕过（策略库 / 引擎 / 成功率统计）", level: "verified", note: "" },
   { id: "adversarial-transport", name: "对抗型传输层（指纹伪装 / 隐身浏览器）", level: "experimental", note: "需 pip install 'ruoyi-scan[adversarial]'（拉 playwright/patchright，约 150MB+），刻意不并入 all" },
   { id: "nuclei-templates", name: "nuclei 模板包", level: "verified", note: "nuclei 二进制版本在 CI 内 pin 并校验 SHA256" },
   { id: "oast", name: "OAST 带外验证（Log4j JNDI / 盲 SSRF / 盲 XXE）", level: "verified", note: "回调服务与扫描器同进程，属真实协议交互，非 mock" },
-  { id: "auth-scan", name: "认证扫描（--auth-login / --auth-surface / 越权矩阵）", level: "experimental", note: "无 --auth-login 时越权类插件诚实降级 UNKNOWN（见 signature-e2e 的 allow-safe 名单）" },
+  { id: "auth-scan", name: "认证扫描（--auth-login / --auth-surface / 越权矩阵）", level: "verified", note: "--auth > --auth-file > --auth-login 优先级固定；SessionHealth 在分组边界心跳，重登走隔离会话" },
   { id: "chain-engine", name: "利用链引擎（3 条链 / DAG 编排）", level: "experimental", note: "CI 未对靶场跑过 --chain 端到端" },
   { id: "exploit", name: "真实利用验证（Spring4Shell --exploit）", level: "experimental", note: "默认关闭；非回环/内网目标自动拒绝；会写入一个无害 JSP" },
   { id: "recon", name: "信息收集（主动爬虫 / 被动代理 / 子域名 / JS 端点提取）", level: "experimental", note: "爬虫与 JS 提取的结果会影响攻击面盘点，但没有对靶场的端到端断言" },
@@ -57,11 +59,12 @@ export const CAPABILITIES: Capability[] = [
   { id: "async-engine", name: "异步批量引擎（--async）", level: "experimental", note: "仅 -f 批量模式生效；CI 未对多目标批量跑端到端" },
   { id: "component-detect", name: "组件版本检测（fastjson / Spring / Shiro / Nacos / Log4j）", level: "experimental", note: "指纹判定的准确率直接决定 CVE 匹配质量，值得后续单独立靶场" },
   { id: "siem-export", name: "SIEM 导出（CEF / syslog）", level: "experimental", deprecatedVersion: "3.0", note: "v2.1 只标弃用与实验性，行为不变；v3.0 删除" },
+  { id: "unknown-rescan", name: "UNKNOWN 复扫闭环（--retry-unknown）", level: "experimental", note: "只重跑 actionability=auto 的 UNKNOWN；brute_blocked 等人工项不进入自动复扫集合" },
   { id: "distributed", name: "分布式扫描（Redis Master-Worker）", level: "experimental", deprecatedVersion: "3.0", note: "v2.1 只标弃用与实验性，行为不变；v3.0 删除" },
 ];
 
 export const CAPABILITY_COUNTS: Record<CapabilityLevel, number> = {
-  verified: 9,
-  experimental: 23,
+  verified: 13,
+  experimental: 22,
   "code-only": 2,
 };

@@ -11,7 +11,8 @@ import os
 from argparse import Namespace
 from typing import Any, Dict, List
 
-from common.models import ScanResult
+from common.models import ScanResult, unknown_reason_label
+from core.coverage import top_reasons
 from core.report import ReportBuilder
 from lib.colors import GREEN, RED, RESET, SEPARATOR, YELLOW
 
@@ -84,7 +85,15 @@ def run_cli_report(
             "matched": ["manual"] if req.cms else detected_fingerprint.get("matched", []),
         },
     }
-    builder = ReportBuilder(results=all_results, target=target_normalized, summary=summary, dedup=not args.no_dedup)
+    builder = ReportBuilder(
+        results=all_results,
+        target=target_normalized,
+        summary=summary,
+        dedup=not args.no_dedup,
+        # v2.5 WP-1/2：覆盖度来自编排器同源收口；报告形状默认 v2（additive）
+        coverage=getattr(orch, "last_coverage", None),
+        report_schema=getattr(req, "report_schema", "v2"),
+    )
     paths = builder.render_all(args.report, formats=formats)
     dist = builder.risk_distribution()
     print(SEPARATOR)
@@ -93,6 +102,14 @@ def run_cli_report(
         f"风险分布 高{dist['high']}/中{dist['medium']}/低{dist['low']} "
         f"合计 {dist['total']} 个漏洞{RESET}"
     )
+    cov = getattr(orch, "last_coverage", None)
+    if cov is not None:
+        top_txt = "、".join(f"{unknown_reason_label(code)} {n}" for code, n in top_reasons(cov, 3)) or "无"
+        print(
+            f"{YELLOW}[*]判定覆盖：有效判定率 {cov.effective_rate * 100:.1f}%"
+            f"（确定 {cov.determined}/{cov.total_candidates}，已执行 {cov.executed}）；"
+            f"UNKNOWN 主要原因：{top_txt}{RESET}"
+        )
     dr = builder.dedup_report()
     if dr and not args.no_dedup and dr.merged_groups > 0:
         print(

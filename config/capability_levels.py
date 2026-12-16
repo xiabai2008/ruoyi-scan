@@ -88,9 +88,25 @@ CAPABILITIES: List[Dict[str, Any]] = [
     {
         "id": "report-sarif",
         "name": "SARIF 导出",
-        "level": LEVEL_EXPERIMENTAL,
-        "evidence": "仅 tests/test_diff_notify_sarif_auth.py 单测",
-        "note": "未在 CI 对真实平台导入做过验证",
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `SARIF Schema Gate (official 2.1.0)`：真实靶场扫描 → OASIS SARIF 2.1.0 官方 schema 校验 + 跨运行指纹公式不变",
+        "note": "schema 随仓库分发于 schemas/sarif-schema-2.1.0.json；校验脚本 scripts/check_sarif_schema.py",
+        "flags": [],
+    },
+    {
+        "id": "evidence-v2",
+        "name": "结构化证据 v2 与覆盖度报告块",
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `Plugin Contract Gate (evidence_v2 + coverage)`：真实靶场报告契约（CONFIRMED/SAFE 缺 evidence_v2 即失败）+ tests/test_evidence_*.py",
+        "note": "additive 字段；--report-schema=v1 可省略新键；摘要只存 sha256，不含凭据",
+        "flags": ["report_schema"],
+    },
+    {
+        "id": "coverage-metrics",
+        "name": "判定覆盖率（有效判定率 / coverage 块）",
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `GT v1.2 Gate (effective rate / G3 / Wilson)`：30 站复跑（anon 85.84% / primary 90.56% / auth 90.91%）+ 口径与 Wilson 区间校验；CI `Plugin Contract Gate` 报告 coverage 可复算",
+        "note": "effective_rate = (CONFIRMED+SAFE) / 候选判定项（GT 可判定、插件实际加载）；GT v1.2 见 docs/verdict_experiment_v2.5.md",
         "flags": [],
     },
     {
@@ -147,10 +163,10 @@ CAPABILITIES: List[Dict[str, Any]] = [
     {
         "id": "auth-scan",
         "name": "认证扫描（--auth-login / --auth-surface / 越权矩阵）",
-        "level": LEVEL_EXPERIMENTAL,
-        "evidence": "tests/test_auth_endpoint.py、test_auth_surface.py 单测；签名靶场没有真实登录链与低权账号",
-        "note": "无 --auth-login 时越权类插件诚实降级 UNKNOWN（见 signature-e2e 的 allow-safe 名单）",
-        "flags": ["auth", "auth_file", "auth_login", "auth_surface", "surface_account"],
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `Auth E2E (real login chain + low-priv)`：签名靶场真实登录链（admin:admin123）+ 低权账号（user:user123），--auth-surface 越权矩阵与 requires_auth 插件确定率断言；`desktop-release` 归档校验 ddddocr 默认模型（冻结引擎/CLI exe 可 OCR 登录）",
+        "note": "--auth > --auth-file > --auth-login 优先级固定；SessionHealth 在分组边界心跳，重登走隔离会话",
+        "flags": ["auth", "auth_file", "auth_login", "auth_surface", "surface_account", "surface_profile"],
         "help_group": "G1 认证后深度扫描",
     },
     {
@@ -347,6 +363,14 @@ CAPABILITIES: List[Dict[str, Any]] = [
         "flags": ["siem_export", "siem_output", "siem_syslog", "siem_protocol"],
         "help_group": "D33 SIEM 集成",
         "deprecated": "3.0",
+    },
+    {
+        "id": "unknown-rescan",
+        "name": "UNKNOWN 复扫闭环（--retry-unknown）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_retry_unknown.py 单测；真实靶场「匿名→认证复扫」端到端演示尚未进入 CI",
+        "note": "只重跑 actionability=auto 的 UNKNOWN；brute_blocked 等人工项不进入自动复扫集合",
+        "flags": ["retry_unknown"],
     },
     {
         "id": "distributed",
