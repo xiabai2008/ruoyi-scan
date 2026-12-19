@@ -39,7 +39,7 @@ uvicorn[standard]==0.55.0
 # 1.46.0 与 fastapi 0.165.1 不兼容（get_logger 参数改成 keyword-only，
 # fastapi 仍按位置传参 → TypeError，API 测试全线崩），故锁在 1.45.1。
 # 它是传递依赖，不写在这里就没人能看见这个 pin，浮动约束会把它带偏。
-opentelemetry-api==1.45.1
+opentelemetry-api==1.46.1
 
 # D8 报告格式依赖（PDF/Word/Excel）
 reportlab==5.1.3
@@ -53,5 +53,5 @@ flask==3.1.3
 # ruff format 的输出随版本演进（引号风格/空行规则），版本不一致会让「本地已格式化」
 # 的文件在 CI 的 ruff format --check 上返红。mypy 的报错集合同样随版本漂移。
 # 一致性由 scripts/check_toolchain_pins.py 在 CI 里断言（2026-12-04 起）。
-ruff==0.17.6
+ruff==0.17.7
 mypy==2.4.1
