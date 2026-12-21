@@ -22,6 +22,21 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+
+
+def _force_utf8_stdio() -> None:
+    """Windows CI 默认 cp1252：中文 stderr 会被写成字面 \\uXXXX，测试断言与日志不可读。
+
+    与 export_plugin_list.py 同样的处理：本地（UTF-8 控制台）与 CI（cp1252）输出一致。
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
+
+_force_utf8_stdio()
+
 REQUIRED_KEYS = (
     "schema_version",
     "git_head",
