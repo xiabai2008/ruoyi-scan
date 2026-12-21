@@ -74,6 +74,8 @@ class AIGateway:
         self.breaker_reason = ""
         self._deadline_at: Optional[float] = None
         self.audit_callback: Optional[Any] = None
+        # 单次调用携带的审计附加字段（如知识库检索来源），仅存活于 complete() 期间
+        self._audit_extra: Optional[Dict[str, Any]] = None
 
     @classmethod
     def from_config(cls, ai_config: Any, *, task_id: str = "", feature: str = "") -> "AIGateway":
@@ -118,22 +120,30 @@ class AIGateway:
         prompt_version: str = "",
         input_tokens: int = 0,
         output_tokens: int = 0,
+        knowledge_refs: Optional[List[Dict[str, Any]]] = None,
     ) -> None:
         """记录一次「模型返回成功但本地校验失败」的降级（不重复计入调用数）。"""
-        self._audit(
-            feature=feature or self.cfg.feature,
-            prompt_version=prompt_version,
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            latency_ms=0,
-            cache_hit=False,
-            error=str(error or "invalid_output"),
-            refusal=str(error) == "refused",
-            fallback=True,
-            status="fallback",
-            http_status=None,
-            attempts=0,
+        prev_extra = self._audit_extra
+        self._audit_extra = (
+            {"knowledge_sources": list(knowledge_refs or [])} if knowledge_refs is not None else prev_extra
         )
+        try:
+            self._audit(
+                feature=feature or self.cfg.feature,
+                prompt_version=prompt_version,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                latency_ms=0,
+                cache_hit=False,
+                error=str(error or "invalid_output"),
+                refusal=str(error) == "refused",
+                fallback=True,
+                status="fallback",
+                http_status=None,
+                attempts=0,
+            )
+        finally:
+            self._audit_extra = prev_extra
 
     # ── 审计 ──
     def _audit_path(self) -> Path:
@@ -176,6 +186,7 @@ class AIGateway:
             "status": status,
             "http_status": http_status,
             "attempts": int(attempts),
+            "knowledge_sources": list((self._audit_extra or {}).get("knowledge_sources") or []),
         }
         try:
             path = self._audit_path()
@@ -235,9 +246,12 @@ class AIGateway:
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         deadline_sec: Optional[float] = None,
+        knowledge_refs: Optional[List[Dict[str, Any]]] = None,
     ) -> GatewayResult:
         feature_name = feature or self.cfg.feature
         started = time.monotonic()
+        # 知识库检索来源（只记 id/source/title/score，不记正文），随本次调用写入审计
+        self._audit_extra = {"knowledge_sources": list(knowledge_refs or [])}
         try:
             return self._complete_inner(
                 messages,
@@ -266,6 +280,8 @@ class AIGateway:
                 attempts=0,
             )
             return GatewayResult(ok=False, error="internal_error", status="fallback", latency_ms=latency)
+        finally:
+            self._audit_extra = None
 
     def _pre_checks(
         self,

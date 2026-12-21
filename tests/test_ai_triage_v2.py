@@ -303,6 +303,12 @@ def test_execute_triage_states_and_secrets_redaction(monkeypatch, tmp_path):
         assert "secret123" not in sent and "hunter2" not in sent
         audit = (tmp_path / "audit.jsonl").read_text(encoding="utf-8")
         assert "secret123" not in audit and "hunter2" not in audit
+        audit_rows = [json.loads(line) for line in audit.splitlines() if line.strip()]
+        triage_rows = [row for row in audit_rows if row.get("feature") == "triage"]
+        assert triage_rows
+        for row in triage_rows:
+            refs = row["knowledge_sources"]
+            assert refs and all(ref["source"] == "docs" and ref["id"] and "text" not in ref for ref in refs)
 
     # fallback：非法 schema
     with FakeLLMServer("invalid_schema") as srv:
@@ -364,10 +370,12 @@ def test_cli_run_ai_triage_mode_v2_outputs_and_hint(monkeypatch, tmp_path, capsy
     assert by_plugin["file_read"]["source"] == "rule"
     assert by_plugin["sql_inject"]["source"] == "llm"
     assert "rationale" in by_plugin["sql_inject"] and "reason" in by_plugin["sql_inject"]
-    env = ai_render.read_sidecar(str(out_dir))
+    env = ai_render.read_sidecar(str(out_dir), filename=ai_render.TRIAGE_SIDECAR_FILENAME)
     assert env["feature"] == "triage" and env["status"] == "ready"
     assert validate_envelope(env) == []
     assert env["sections"][0]["type"] == "triage"
+    assert (out_dir / "triage.ai.json").is_file()
+    assert not (out_dir / "report.ai.json").exists()
     assert "AI 未启用" not in capsys.readouterr().out
     # 未配置时：一行普通提示 + 规则回退 + not_configured 信封
     for key in list(os.environ):
@@ -376,9 +384,36 @@ def test_cli_run_ai_triage_mode_v2_outputs_and_hint(monkeypatch, tmp_path, capsy
     out2 = tmp_path / "reports_nc"
     args2 = SimpleNamespace(report=str(out2), _task_id="task-2")
     run_ai_triage_mode(args2, builder=builder)
-    env2 = ai_render.read_sidecar(str(out2))
+    env2 = ai_render.read_sidecar(str(out2), filename=ai_render.TRIAGE_SIDECAR_FILENAME)
     assert env2["status"] == "not_configured"
     assert capsys.readouterr().out.count("AI 未启用，已使用规则/模板模式") == 1
+
+
+def test_triage_and_report_sidecars_do_not_overwrite_each_other(monkeypatch, tmp_path, capsys):
+    """同时跑 report 与 triage 时各写各的侧车文件（report.ai.json / triage.ai.json）。"""
+    import lib.output as output_mod
+
+    monkeypatch.setattr(output_mod, "_quiet", False)
+    out_dir = tmp_path / "reports"
+    out_dir.mkdir()
+    report_env = {
+        "schema_version": "1.0",
+        "feature": "report",
+        "status": "ready",
+        "sections": [{"type": "report", "source": "llm", "markdown": "# 解读"}],
+    }
+    ai_render.write_sidecar(str(out_dir), report_env)
+    _llm_env(tmp_path, monkeypatch, "http://127.0.0.1:1/v1")
+    args = SimpleNamespace(report=str(out_dir), _task_id="task-both")
+    builder = SimpleNamespace(_effective_results=lambda: [_res("sql_inject", "insufficient_evidence")])
+    with FakeLLMServer("ok") as srv:
+        monkeypatch.setenv("RUOYI_AI_BASE_URL", srv.base_url)
+        run_ai_triage_mode(args, builder=builder)
+    assert ai_render.read_sidecar(str(out_dir)) == report_env
+    triage_env = ai_render.read_sidecar(str(out_dir), filename=ai_render.TRIAGE_SIDECAR_FILENAME)
+    assert triage_env["feature"] == "triage"
+    assert sorted(p.name for p in out_dir.glob("*.ai.json")) == ["report.ai.json", "triage.ai.json"]
+    capsys.readouterr()
 
 
 def test_run_ai_triage_mode_without_builder_returns_none(monkeypatch, capsys):

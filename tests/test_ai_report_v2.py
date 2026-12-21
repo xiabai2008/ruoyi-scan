@@ -290,6 +290,12 @@ def test_generate_report_v2_ready_retry_fallback_and_skip(monkeypatch, tmp_path)
         audit = (tmp_path / "audit.jsonl").read_text(encoding="utf-8")
         for secret in ("secret123", "hunter2", "supersecret123"):
             assert secret not in audit
+        report_rows = [json.loads(line) for line in audit.splitlines() if line.strip()]
+        report_rows = [row for row in report_rows if row.get("feature") == "report"]
+        assert report_rows
+        for row in report_rows:
+            refs = row["knowledge_sources"]
+            assert refs and all(ref["id"] and ref["source"] and "text" not in ref for ref in refs)
 
     # 首次编造 CVE -> 修复重试一次成功
     with FakeLLMServer(["fabricated_cve", "ok"]) as srv:

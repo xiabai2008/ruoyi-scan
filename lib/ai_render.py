@@ -17,6 +17,9 @@ from lib.ai_guard import render_markdown_html, sanitize_markdown
 from lib.ai_schemas import build_envelope, normalize_usage
 
 SIDECAR_FILENAME = "report.ai.json"
+# 不同功能各写各的侧车，避免同时跑 triage + report 时后写者覆盖前者（按 feature 分文件）
+TRIAGE_SIDECAR_FILENAME = "triage.ai.json"
+SIDECAR_FILENAMES = {"report": SIDECAR_FILENAME, "triage": TRIAGE_SIDECAR_FILENAME}
 ENHANCED_BANNER = "AI 增强版（AI 生成，仅供参考）"
 
 
@@ -59,19 +62,28 @@ def envelope_from_runtime(
     )
 
 
-def write_sidecar(report_dir: str, envelope: Dict[str, Any], filename: str = SIDECAR_FILENAME) -> str:
-    """把 AIEnvelope 写到报告目录（原子写，不触碰基础报告文件）。"""
+def write_sidecar(
+    report_dir: str,
+    envelope: Dict[str, Any],
+    filename: Optional[str] = None,
+) -> str:
+    """把 AIEnvelope 写到报告目录（原子写，不触碰基础报告文件）。
+
+    filename 缺省时按信封的 feature 选文件：report → report.ai.json、triage → triage.ai.json，
+    未知 feature 退回 report.ai.json（保持旧行为）。
+    """
     out_dir = Path(report_dir or ".")
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / filename
+    target = filename or SIDECAR_FILENAMES.get(str(envelope.get("feature", "") or ""), SIDECAR_FILENAME)
+    path = out_dir / target
     atomic_write_json(path, envelope)
     return str(path)
 
 
-def read_sidecar(report_dir_or_file: str) -> Optional[Dict[str, Any]]:
+def read_sidecar(report_dir_or_file: str, filename: str = SIDECAR_FILENAME) -> Optional[Dict[str, Any]]:
     path = Path(report_dir_or_file)
     if path.is_dir():
-        path = path / SIDECAR_FILENAME
+        path = path / filename
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -247,7 +259,9 @@ def export_enhanced_report(
 
 __all__ = [
     "ENHANCED_BANNER",
+    "SIDECAR_FILENAMES",
     "SIDECAR_FILENAME",
+    "TRIAGE_SIDECAR_FILENAME",
     "envelope_from_runtime",
     "export_enhanced_html",
     "export_enhanced_pdf",

@@ -126,15 +126,18 @@
 
 1. **桌面端一键更新未离线实测**：Tauri updater 端点固定为 GitHub Release `latest.json`，本机离线无法完成
    真实下载安装；已验证清单/签名生成、版本识别与 CLI 冻结版一键自更新。发版后需在联网环境补一次桌面更新实测。
-2. **真实模型质量评测**：已补跑本地 `qwen3.5:9b` 与 DeepSeek `deepseek-chat→deepseek-flash` 真模型评测
-   （triage 276 条 + report 12 条，见 `docs/verification-v2.6.0-live-models.md`）：Report v2 两模型最终
-   10/10 通过引用/数字/Schema 校验、无编造 CVE/URL/漏洞数；Triage v2 整体标签一致率 94.9%/97.1%
-   （仅 LLM 触发样本 83.3%/90.5%），发现 3 个需立刻修的 Schema/提示词缺陷（`<地址>` 占位符、
-   中文标点 URL 边界、`SAFE` 禁用词误伤）与标签边界歧义；CI 仍只跑 mock 门禁，修复后需重跑真模型评测。
-3. **知识库检索来源未写入审计**：检索片段在 prompt 中带 `[source:id]` 来源标识，但 `ai_audit` 当前字段未持久化
-   检索来源列表（审计仍记录模型/prompt 版本/token/错误/降级原因）。
-4. **同时请求 triage + report 的侧车文件**：两者都写 `report.ai.json`，后写者覆盖前者（`unknown_triage.json`
-   与 `report.analysis.<lang>.md` 独立保留；数据库 `ai_analyses` 按 feature 分别存储）。
+2. **真实模型质量评测**：已用提示词 v2.2.0 重跑本地 `qwen3.5:9b` 与 DeepSeek `deepseek-chat→deepseek-flash`
+   真模型评测（triage 276 条 + report 12 条，见 `docs/verification-v2.6.0-live-models.md`）：
+   Triage v2 两模型均 276/276 一致、84 条 LLM 触发样本 84/84 通过 Schema、0 次规则兜底（确定性 192 条
+   仍 100% 且 0 次模型调用）；Report v2 两模型最终 10/10 ready，引用/数字/编造 CVE/编造 URL 全 0 问题，
+   DeepSeek R-03 首轮编造 `ref_id` 被校验拦截并重试修正（重试率 0.1）。上一轮 F1–F5 缺陷（`<地址>` 占位符、
+   中文标点 URL 边界、`SAFE` 禁用词误伤、标签边界、合规语义反转）均已消除。CI 仍只跑 mock 门禁，
+   真模型评测为手动/nightly 记录；评测样本量小（84 条 LLM 触发 / 10 条报告，单轮），不构成统计保证。
+3. **知识库检索来源已写入审计**：`ai_audit` 每条调用记录新增 `knowledge_sources` 字段
+   （`id/source/title/score`，不含正文）；triage/report 的 prompt 实际检索到的来源随调用落盘。
+4. **同时请求 triage + report 的侧车文件已按功能分文件**：report 写 `report.ai.json`、triage 写
+   `triage.ai.json`，互不覆盖（`unknown_triage.json`、`report.analysis.<lang>.md` 与数据库
+   `ai_analyses` 原本就独立保留）。
 5. **默认口令对脱敏影响可读性**：事实包/提示词会按安全策略把 `admin/admin123` 这类默认口令对掩码为 `***/***`，
    因此报告解读中漏洞名可能显示为「后台默认口令（***/***）」；这是防凭据外发的有意行为。
 6. **构建来自 dirty 工作树**：当前安装包 `git_dirty=true`（`git_head=2c02f8e`）。正式发布需提交后重新构建，

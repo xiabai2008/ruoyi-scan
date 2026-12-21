@@ -167,6 +167,7 @@ def _setup_runtime(
         },
         "features": {
             "triage": True,
+            "triage_llm": True,  # 评测脚本显式开启 LLM 分流（产品默认仍为 False，见 D5）
             "report": True,
             "rescan_plan": False,
             "plugin_factory": False,

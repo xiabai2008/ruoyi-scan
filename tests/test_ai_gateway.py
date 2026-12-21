@@ -254,3 +254,15 @@ def test_response_format_unsupported_falls_back(tmp_path):
             requests.post = real_post  # type: ignore[assignment]
         assert res.ok is True
         assert calls["n"] == 2
+
+
+def test_audit_records_knowledge_sources_per_call_and_clears_after(tmp_path):
+    refs = [{"id": "docs:usage.md#1", "source": "docs", "title": "usage", "score": 1.5}]
+    with FakeLLMServer("ok") as srv:
+        gw = _gateway(srv.base_url, tmp_path)
+        assert gw.complete(_messages(), feature="triage", prompt_version="triage-v2.2.0", knowledge_refs=refs).ok
+        assert gw.complete(_messages(), feature="triage", prompt_version="triage-v2.2.0").ok
+    rows = [json.loads(line) for line in (tmp_path / "ai_audit.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert rows[0]["knowledge_sources"] == refs
+    assert rows[1]["knowledge_sources"] == []
+    assert gw._audit_extra is None

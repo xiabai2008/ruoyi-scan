@@ -57,6 +57,17 @@ def test_format_snippets_has_source_ids_and_limit():
     assert len(text) <= 400
 
 
+def test_source_refs_drop_text_and_keep_identifiers():
+    hits = ai_knowledge.search("任意文件读取", top_k=3)
+    refs = ai_knowledge.source_refs(hits)
+    assert len(refs) == len(hits)
+    for ref, hit in zip(refs, hits):
+        assert set(ref) == {"id", "source", "title", "score"}
+        assert ref["id"] == hit["id"] and ref["source"] == hit["source"]
+        assert "text" not in ref
+    assert ai_knowledge.source_refs([]) == []
+
+
 def test_retrieve_helpers_and_errors_do_not_raise():
     fact_pack = {
         "target": "http://127.0.0.1:18080/",

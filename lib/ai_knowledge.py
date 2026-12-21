@@ -349,6 +349,23 @@ def format_snippets(entries: List[Dict[str, Any]], max_chars: int = 1200) -> str
     return "\n".join(parts)
 
 
+def source_refs(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """把检索结果压缩为可落审计的来源标识（id/source/title/score，不含正文）。"""
+    refs: List[Dict[str, Any]] = []
+    for item in entries or []:
+        if not isinstance(item, dict):
+            continue
+        refs.append(
+            {
+                "id": str(item.get("id", "")),
+                "source": str(item.get("source", "")),
+                "title": str(item.get("title", "")),
+                "score": round(float(item.get("score", 0) or 0), 4),
+            }
+        )
+    return refs
+
+
 def retrieve_for_triage(reason: str, plugin: str, top_k: int = 3) -> List[Dict[str, Any]]:
     query = "UNKNOWN 原因码 %s 插件 %s 分流 下一步动作" % (reason, plugin)
     return search(query, top_k=top_k, source="docs")
@@ -381,5 +398,6 @@ __all__ = [
     "retrieve_for_report",
     "retrieve_for_triage",
     "search",
+    "source_refs",
     "tokenize",
 ]

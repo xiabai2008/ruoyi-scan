@@ -94,8 +94,10 @@
 
 1. 真实模型评测（triage/report 的真实标签一致率、拒答率、延迟、成本）未在 CI 执行，仅有 mock 与本地回环假 LLM E2E。
 2. 桌面端 Tauri 自动更新未离线实测（端点固定 GitHub）；已验证清单/签名、版本识别与 CLI 冻结版一键自更新。
-3. 知识库检索来源 ID 仅在 prompt 中携带，未持久化进 `ai_audit`。
-4. 同时启用 triage+report 时 `report.ai.json` 由后者覆盖（各功能独立文件与数据库记录均保留）。
+3. ~~知识库检索来源 ID 仅在 prompt 中携带，未持久化进 `ai_audit`~~ → 已修：`ai_audit` 记录新增
+   `knowledge_sources`（`id/source/title/score`，不含正文），triage/report 调用实际检索到的来源随调用落盘。
+4. ~~同时启用 triage+report 时 `report.ai.json` 由后者覆盖~~ → 已修：按功能分文件，report 写
+   `report.ai.json`、triage 写 `triage.ai.json`（各功能独立文件与数据库记录均保留）。
 5. 当前构建为 dirty 工作树（`git_head=2c02f8e`），正式发布前需提交并重建。
 
 > 真实模型评测（本地 `qwen3.5:9b` + 云端 DeepSeek `deepseek-chat→deepseek-flash`）已完成，

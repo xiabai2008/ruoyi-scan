@@ -258,7 +258,7 @@ def test_cli_triage_v2_sidecar_ready(monkeypatch, tmp_path, capsys):
         builder = _FakeBuilder(_results())
         path = run_ai_triage_mode(args, builder=builder)
         assert path and path.endswith("unknown_triage.json")
-        env = ai_render.read_sidecar(str(out_dir))
+        env = ai_render.read_sidecar(str(out_dir), filename=ai_render.TRIAGE_SIDECAR_FILENAME)
         assert env is not None
         assert env["feature"] == "triage"
         assert env["status"] == "ready"
@@ -284,7 +284,7 @@ def test_cli_triage_fallback_refusal_and_not_configured(monkeypatch, tmp_path, c
         out_dir = tmp_path / "refusal"
         args = _cli_args(out_dir)
         run_ai_triage_mode(args, builder=_FakeBuilder(_results()))
-        env = ai_render.read_sidecar(str(out_dir))
+        env = ai_render.read_sidecar(str(out_dir), filename=ai_render.TRIAGE_SIDECAR_FILENAME)
         assert env["status"] == "fallback"
         assert env["reason"] == "refused"
         assert (out_dir / "unknown_triage.json").is_file()
@@ -296,7 +296,7 @@ def test_cli_triage_fallback_refusal_and_not_configured(monkeypatch, tmp_path, c
     out2 = tmp_path / "unconfigured"
     args2 = _cli_args(out2)
     run_ai_triage_mode(args2, builder=_FakeBuilder(_results()))
-    env2 = ai_render.read_sidecar(str(out2))
+    env2 = ai_render.read_sidecar(str(out2), filename=ai_render.TRIAGE_SIDECAR_FILENAME)
     assert env2["status"] == "not_configured"
     assert env2["reason"] == "not_configured"
     captured = capsys.readouterr().out

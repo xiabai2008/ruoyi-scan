@@ -14,7 +14,7 @@ import copy
 import json
 import os
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from common.logger import get_logger
 from common.models import (
@@ -517,7 +517,7 @@ def _fact_pack_prompt_json(fact_pack: dict, max_chars: int = 24000) -> str:
     return text
 
 
-def _build_v2_prompt(fact_pack: dict, lang: str) -> tuple:
+def _build_v2_prompt(fact_pack: dict, lang: str, kb_sink: Optional[List[Dict[str, Any]]] = None) -> tuple:
     """v2 事实包 prompt：先脱敏、再包进不可信数据区块；返回 (prompt_text, prompt_version)。"""
     from lib import ai_knowledge
     from lib.ai_guard import wrap_untrusted
@@ -526,6 +526,8 @@ def _build_v2_prompt(fact_pack: dict, lang: str) -> tuple:
     try:
         kb_entries = ai_knowledge.retrieve_for_report(fact_pack, top_k=2)
         kb_text = ai_knowledge.format_snippets(kb_entries, max_chars=700)
+        if kb_sink is not None:
+            kb_sink.extend(ai_knowledge.source_refs(kb_entries))
     except Exception:  # noqa: BLE001 - 知识库不可用不阻断报告
         kb_text = ""
     # 先在结构上裁剪/脱敏再序列化，保证送入 prompt 的 JSON 始终合法（不截断半个对象）
@@ -693,12 +695,19 @@ def _parse_report_content(content: str, fact_pack: dict) -> tuple:
     return None, err or "invalid_output"
 
 
-def _call_report_llm(fact_pack: dict, prompt: str, prompt_version: str, gateway: Any) -> tuple:
+def _call_report_llm(
+    fact_pack: dict,
+    prompt: str,
+    prompt_version: str,
+    gateway: Any,
+    knowledge_refs: Optional[List[Dict[str, Any]]] = None,
+) -> tuple:
     """调用模型 + 失败修复重试一次；返回 (parsed_or_None, parse_err, gateway_error)。"""
     result = gateway.complete(
         [{"role": "user", "content": prompt}],
         feature="report",
         prompt_version=prompt_version,
+        knowledge_refs=knowledge_refs,
     )
     if not result.ok:
         return None, result.error or "fallback", result.error or "fallback"
@@ -713,6 +722,7 @@ def _call_report_llm(fact_pack: dict, prompt: str, prompt_version: str, gateway:
         [{"role": "user", "content": repair_prompt}],
         feature="report",
         prompt_version=prompt_version,
+        knowledge_refs=knowledge_refs,
     )
     if retry.ok:
         parsed2, parse_err2 = _parse_report_content(retry.content, fact_pack)
@@ -765,9 +775,12 @@ def _generate_report_v2(
                 env_status, env_reason = "ready", None
                 warnings.append("empty_report")
             else:
-                prompt, prompt_version = _build_v2_prompt(fact_pack, lang)
+                kb_refs: List[Dict[str, Any]] = []
+                prompt, prompt_version = _build_v2_prompt(fact_pack, lang, kb_sink=kb_refs)
                 generated_from["prompt_version"] = prompt_version
-                parsed, parse_err, gateway_error = _call_report_llm(fact_pack, prompt, prompt_version, gateway)
+                parsed, parse_err, gateway_error = _call_report_llm(
+                    fact_pack, prompt, prompt_version, gateway, knowledge_refs=kb_refs
+                )
                 if parsed is not None:
                     structured = parsed
                     structured["generated_from"] = generated_from
@@ -792,7 +805,12 @@ def _generate_report_v2(
                         "compliance_inversion",
                     }
                     if env_reason in local_errors:
-                        gateway.record_fallback(env_reason, feature="report", prompt_version=prompt_version)
+                        gateway.record_fallback(
+                            env_reason,
+                            feature="report",
+                            prompt_version=prompt_version,
+                            knowledge_refs=kb_refs,
+                        )
 
     if source == "llm":
         analysis = _render_v2_markdown(structured, lang, generated_from)

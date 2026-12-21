@@ -14,6 +14,7 @@
 #   needs_manual_review 需人工复核（证据不足或形态未知）
 #
 # LLM 不可用时降级规则分类（evidence 关键字匹配），闭环不依赖外网。
+import contextvars
 import json
 import os
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -30,6 +31,10 @@ V2_DISCLAIMER = "AI 建议，仅供参考；不构成三态判定。最终结论
 DETERMINISTIC_DISCLAIMER = "确定性规则映射，未调用大模型；不构成三态判定。最终结论以三态引擎与人工复核为准。"
 V2_SCHEMA_VERSION = "1.0"
 MAX_AI_GROUPS = 12
+# 当前组 prompt 用到的知识库检索来源（供网关写入 ai_audit.knowledge_sources）
+_KB_REFS: "contextvars.ContextVar[Optional[List[Dict[str, Any]]]]" = contextvars.ContextVar(
+    "triage_kb_refs", default=None
+)
 
 # 原因码 → 确定性分类（§6.2 表；只有 evidence_insufficient 进入 LLM 细分）
 REASON_TO_V2_LABEL: Dict[str, str] = {
@@ -371,7 +376,11 @@ def _load_triage_prompt() -> Tuple[str, str]:
     )
 
 
-def _build_v2_prompt(group: Dict[str, Any], prompt_version: str) -> str:
+def _build_v2_prompt(
+    group: Dict[str, Any],
+    prompt_version: str,
+    kb_sink: Optional[List[Dict[str, Any]]] = None,
+) -> str:
     from common.models import UNKNOWN_REASON_HINTS, unknown_reason_action
     from lib import ai_knowledge
     from lib.ai_guard import redact_payload, redact_text, wrap_untrusted
@@ -402,6 +411,8 @@ def _build_v2_prompt(group: Dict[str, Any], prompt_version: str) -> str:
     try:
         kb_entries = ai_knowledge.retrieve_for_triage(reason, plugin, top_k=2)
         kb_text = ai_knowledge.format_snippets(kb_entries, max_chars=600)
+        if kb_sink is not None:
+            kb_sink.extend(ai_knowledge.source_refs(kb_entries))
     except Exception:  # noqa: BLE001 - 知识库不可用不阻断分流
         kb_text = ""
     action = unknown_reason_action(reason)
@@ -441,7 +452,9 @@ def _llm_classify_group_v2(
     from common.models import unknown_reason_action
     from lib.ai_schemas import extract_json_object
 
-    prompt = _build_v2_prompt(group, prompt_version)
+    kb_refs: List[Dict[str, Any]] = []
+    prompt = _build_v2_prompt(group, prompt_version, kb_sink=kb_refs)
+    token = _KB_REFS.set(kb_refs)
     try:
         raw = llm_fn(prompt)
     except Exception as exc:  # noqa: BLE001 - 预期降级路径
@@ -449,6 +462,8 @@ def _llm_classify_group_v2(
             error_sink.append(str(exc) or "fallback")
         logger.debug("Triage v2 LLM 调用失败，降级规则: %s", exc)
         return None
+    finally:
+        _KB_REFS.reset(token)
     if not isinstance(raw, str) or not raw.strip():
         if error_sink is not None:
             error_sink.append("empty_output")
@@ -602,6 +617,7 @@ def execute_triage(
                     feature="triage",
                     prompt_version=prompt_version,
                     response_format={"type": "json_object"},
+                    knowledge_refs=_KB_REFS.get(),
                 )
                 if not result.ok:
                     raise ValueError(result.error or "fallback")
@@ -707,7 +723,7 @@ def run_ai_triage_mode(args: Any, builder: Any = None) -> Optional[str]:
 
     out_dir = getattr(args, "report", None) or "reports"
     os.makedirs(out_dir, exist_ok=True)
-    ai_render.write_sidecar(out_dir, envelope)
+    ai_render.write_sidecar(out_dir, envelope, filename=ai_render.TRIAGE_SIDECAR_FILENAME)
     try:
         setattr(args, "_ai_last_envelope", envelope)
     except Exception:  # noqa: BLE001
