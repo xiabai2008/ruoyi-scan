@@ -126,6 +126,38 @@ jobs:
         # 「无 affected_versions」只告警（配置类漏洞全版本适用），不阻断 CI。
         run: python scripts/check_plugin_freshness.py
 
+  # ── v2.6 AI 契约门禁（独立 job，阻断 PR）：零配置 / 假 LLM 不变量 / 脱敏 /
+  #    降级矩阵 / 产物一致性 / 报告引用与 XSS / BM25 知识库 / mock 评测 ────────
+  ai-contract-gate:
+    name: AI Contract Gate (zero-config / fake-LLM / eval)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: "requirements*.txt"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: AI contract tests
+        # 全部 mock / 127.0.0.1 回环假 LLM；不访问外网
+        run: >
+          python -m pytest -q --timeout-method=signal
+          tests/test_ai_contract.py tests/test_ai_gateway.py tests/test_ai_guard.py
+          tests/test_ai_schemas.py tests/test_ai_triage_v2.py tests/test_ai_report_v2.py
+          tests/test_ai_api.py tests/test_ai_config.py tests/test_ai_setup.py
+          tests/test_ai_artifacts.py tests/test_ai_zero_config.py
+          tests/test_ai_mode_switch.py tests/test_ai_knowledge.py tests/test_ai_eval.py
+          tests/test_ai_g3.py tests/test_ai_report.py
+      - name: AI contract script（零配置/优先级/降级/产物/引用）
+        run: python scripts/check_ai_contract.py --check
+      - name: AI eval（mock 门禁：triage + report）
+        run: |
+          python scripts/eval_ai.py --suite triage --mock --check
+          python scripts/eval_ai.py --suite report --mock --check
+
   # ── 单元 + 回归：纯 mock，最快，必跑 ─────────────────────────────
   # G2：增加 Windows matrix——国内使用主力环境之一，防编码（GBK）/路径分隔符回归
   unit:

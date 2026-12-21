@@ -1,13 +1,15 @@
 {
   "name": "ruoyi-scan-desktop",
   "private": true,
-  "version": "2.5.0",
+  "version": "2.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "lint": "eslint src",
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
+    "engine:build": "python ../scripts/build_desktop_engine.py",
+    "build:desktop": "npm run engine:build && npm run build",
     "preview": "vite preview",
     "smoke:ui": "node scripts/smoke-ui.mjs",
     "tauri": "tauri",

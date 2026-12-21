@@ -40,43 +40,87 @@ def _has_scan_target(args: Namespace) -> bool:
     return any(getattr(args, k, None) not in (None, "__flag__") for k in _MODE_ARGS)
 
 
+def _dispatch_ai_admin(args: Namespace) -> bool:
+    """v2.6 WP-I：--ai-setup/--ai-status/--ai-doctor 分发（懒加载 lib.ai_setup）。"""
+    if getattr(args, "ai_setup", False):
+        try:
+            from lib.ai_setup import run_ai_setup_mode
+        except ImportError:
+            from lib.colors import RESET, YELLOW
+
+            print(f"{YELLOW}[!]AI 模块不可用（missing_dependency），未修改配置{RESET}")
+            return True
+        code = run_ai_setup_mode(args)
+        if code:
+            sys.exit(code)
+        return True
+    if getattr(args, "ai_status", False):
+        try:
+            from lib.ai_setup import run_ai_status_mode
+        except ImportError:
+            print("AI：未启用（零配置默认）")
+            return True
+        run_ai_status_mode(args)
+        return True
+    if getattr(args, "ai_doctor", False):
+        try:
+            from lib.ai_setup import run_ai_doctor_mode
+        except ImportError:
+            print("[!]AI 模块不可用（missing_dependency）")
+            sys.exit(1)
+        code = run_ai_doctor_mode(args)
+        if code:
+            sys.exit(code)
+        return True
+    return False
+
+
+def _dispatch_pure_tools(args: Namespace) -> bool:
+    """纯工具模式（不涉及扫描）：命中任一分支执行后返回 True。"""
+    if args.diff_only:
+        run_diff_only_mode(args.diff_only[0], args.diff_only[1])
+        return True
+    if args.template_list:
+        run_template_list_mode()
+        return True
+    if args.plugin_init:
+        run_plugin_init_mode(args)
+        return True
+    if args.plugin_check:
+        run_plugin_check_mode(args)
+        return True
+    if args.plugin_list:
+        run_plugin_list_mode()
+        return True
+    if args.ci_init:
+        run_ci_init_mode(args)
+        return True
+    if args.wiki:
+        run_wiki_mode(args)
+        return True
+    if args.oast_server:
+        from lib.oast import run_oast_mode
+
+        run_oast_mode(args)
+        return True
+    if args.cve_sync or args.cve_id or getattr(args, "cve_offline", None) is not None:
+        from lib.cve_sync import run_cve_sync_mode
+
+        run_cve_sync_mode(args)
+        return True
+    return False
+
+
 def dispatch(args: Namespace) -> None:
     """根据 CLI args 分发到对应模式执行器
 
     Args:
         args: argparse 解析后的 Namespace
     """
+    if _dispatch_ai_admin(args):
+        return
     # ── 纯工具模式（不涉及扫描）──
-    if args.diff_only:
-        run_diff_only_mode(args.diff_only[0], args.diff_only[1])
-        return
-    if args.template_list:
-        run_template_list_mode()
-        return
-    if args.plugin_init:
-        run_plugin_init_mode(args)
-        return
-    if args.plugin_check:
-        run_plugin_check_mode(args)
-        return
-    if args.plugin_list:
-        run_plugin_list_mode()
-        return
-    if args.ci_init:
-        run_ci_init_mode(args)
-        return
-    if args.wiki:
-        run_wiki_mode(args)
-        return
-    if args.oast_server:
-        from lib.oast import run_oast_mode
-
-        run_oast_mode(args)
-        return
-    if args.cve_sync or args.cve_id or getattr(args, "cve_offline", None) is not None:
-        from lib.cve_sync import run_cve_sync_mode
-
-        run_cve_sync_mode(args)
+    if _dispatch_pure_tools(args):
         return
     # E4：nuclei 模板校验（不扫描）
     if args.nuclei_validate:
@@ -105,7 +149,7 @@ def dispatch(args: Namespace) -> None:
         sys.exit(run_ai_validate_mode(args))
     # G3：--ai-triage 仅在扫描模式中联动处理（runner 内），独立调用无意义。
     # 用 _has_scan_target 而非真值判断：裸 -u 的值为 "__flag__"，不构成可执行的扫描目标
-    if args.ai_triage and not _has_scan_target(args) and not args.file:
+    if (args.ai_triage or getattr(args, "ai_triage_llm", False)) and not _has_scan_target(args) and not args.file:
         from lib.colors import RED, RESET
 
         print(f"{RED}[!]--ai-triage 需配合扫描模式使用（如 -u <url> --ai-triage）{RESET}")

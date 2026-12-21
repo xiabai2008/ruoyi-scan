@@ -1937,12 +1937,25 @@ python -m venv .venv
 |------|------|
 | `--ai <desc>` | AI 生成插件（LLM 优先，无 Key 降级规则模板） |
 | `--ai-validate [path]` | 生成即验证（签名靶场三态；无参=生成后自动验证） |
-| `--ai-triage` | UNKNOWN 智能降噪（聚类分流，LLM 可选） |
+| `--ai-triage` | UNKNOWN 分流 v2（确定性映射 + 7 类标签 + 证据引用；未配置时规则回退） |
+| `--ai-report [zh\|en]` | 事实包驱动的 AI 报告解读（引用/数字校验；未配置时模板回退） |
+| `--ai-embed` / `--embed` | 生成独立增强版报告 `report.ai.html/pdf`（不覆盖基础报告） |
+| `--ai-setup` | 一键配置 AI（TTY 向导 / `--preset ollama\|lmstudio\|vllm\|openai-compatible --non-interactive`） |
+| `--ai-status` / `--ai-doctor` | 查看生效配置与来源（不联网） / 连通性诊断 |
+| `--ai-disabled` / `--no-ai` | 强制关闭 AI（kill switch；`RUOYI_AI_DISABLED=1` 等效） |
+| `--ai-provider-profile <local\|fast\|strong>` | 模型档位预设（默认 local） |
+| `--ai-data-level <metadata\|redacted\|full>` | 发往模型的数据级别（默认 redacted；full 仅本地回环） |
+| `--ai-budget-tokens N` / `--ai-max-calls N` / `--ai-timeout SEC` | 预算与超时硬限制 |
+| `--ai-cache-dir DIR` / `--ai-audit-log PATH` | 响应缓存 / 审计 JSONL 路径 |
 | `--ai-name <name>` | AI 插件名称（默认取描述） |
-| `--ai-api-key <key>` | LLM API Key（环境变量 `RUOYI_AI_API_KEY`） |
-| `--ai-model <model>` | LLM 模型名（默认 gpt-4o-mini） |
+| `--ai-api-key <key>` | 兼容保留；推荐 `RUOYI_AI_API_KEY` 或 `--ai-setup` 写 0600 密钥文件 |
+| `--ai-model <model>` | LLM 模型名（未配置时使用配置/预设默认） |
 | `--ai-retries <n>` | AI 自验证最大重试轮数 |
-| `--ai-report [zh\|en]` | 报告生成后 AI 生成漏洞分析摘要（无 Key 降级模板） |
+
+> AI 是可选插头：不配置任何大模型、不传 AI 旗标时，扫描/报告/API/桌面与 v2.5.0 行为一致
+> （零 AI 请求、无警告、不导入 AI 模块）。配置优先级：内置默认 < `~/.ruoyi-scan/ai.json`
+> < 项目 `.ruoyi-scan/ai.json` < `RUOYI_AI_*` 环境变量 < CLI 旗标；`--ai-disabled` 永远最高。
+> 显式请求但未配置/失败/超预算时静默回退规则或模板，不改变三态判定与退出码。
 
 ### CVE 同步（D32）
 

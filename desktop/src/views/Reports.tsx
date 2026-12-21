@@ -3,6 +3,7 @@
  * 报告由引擎在扫描完成时生成；「最近导出」只是本次会话的下载记录（不落库，不假装持久化）。
  */
 import { useEffect, useMemo, useState } from "react";
+import { AiReportPanel } from "../components/AiReportPanel";
 import { Icon } from "../components/icons";
 import { CmdButton, EmptyState, FmtTag, Modal, PageHead, Panel, Sev, Stamp } from "../components/pop";
 import { useApp } from "../state/AppCtx";
@@ -353,45 +354,48 @@ export function Reports() {
           ) : null}
         </div>
 
-        <Panel title="最近导出" en="HISTORY">
-          {exports.length === 0 ? (
-            <EmptyState icon="download" title="还没有导出记录" text="选一个任务，点「生成并下载」" />
-          ) : (
-            exports.map((e, i) => (
-              <div className="exp" key={e.id + e.fmt + i}>
-                <div className="exp-main">
-                  <b>
-                    #{e.id.slice(0, 8)}
-                    <FmtTag t={e.fmt.toUpperCase()} />
-                  </b>
-                  <small>
-                    {shortTarget(e.target)} · {e.at} · {e.path}
-                  </small>
+        <div className="stack">
+          {currentTaskId ? <AiReportPanel taskId={currentTaskId} /> : null}
+          <Panel title="最近导出" en="HISTORY">
+            {exports.length === 0 ? (
+              <EmptyState icon="download" title="还没有导出记录" text="选一个任务，点「生成并下载」" />
+            ) : (
+              exports.map((e, i) => (
+                <div className="exp" key={e.id + e.fmt + i}>
+                  <div className="exp-main">
+                    <b>
+                      #{e.id.slice(0, 8)}
+                      <FmtTag t={e.fmt.toUpperCase()} />
+                    </b>
+                    <small>
+                      {shortTarget(e.target)} · {e.at} · {e.path}
+                    </small>
+                  </div>
+                  <div className="acts">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-icon"
+                      aria-label={"在文件管理器中定位 " + e.fmt.toUpperCase() + " 报告"}
+                      title="在文件管理器中定位"
+                      onClick={() => void revealPath(e.path)}
+                    >
+                      <Icon n="target" s={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-icon"
+                      aria-label={"删除 #" + e.id.slice(0, 8) + " 的 " + e.fmt.toUpperCase() + " 记录"}
+                      title="删除这条记录（不删文件）"
+                      onClick={() => setExports((prev) => prev.filter((_, idx) => idx !== i))}
+                    >
+                      <Icon n="trash" s={14} />
+                    </button>
+                  </div>
                 </div>
-                <div className="acts">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-icon"
-                    aria-label={"在文件管理器中定位 " + e.fmt.toUpperCase() + " 报告"}
-                    title="在文件管理器中定位"
-                    onClick={() => void revealPath(e.path)}
-                  >
-                    <Icon n="target" s={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-icon"
-                    aria-label={"删除 #" + e.id.slice(0, 8) + " 的 " + e.fmt.toUpperCase() + " 记录"}
-                    title="删除这条记录（不删文件）"
-                    onClick={() => setExports((prev) => prev.filter((_, idx) => idx !== i))}
-                  >
-                    <Icon n="trash" s={14} />
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </Panel>
+              ))
+            )}
+          </Panel>
+        </div>
       </div>
 
       {batchOpen ? (

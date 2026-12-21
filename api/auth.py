@@ -55,6 +55,7 @@ _ADMIN_PATHS = (
     "/api/plugin",  # 插件管理（单数前缀，兼容旧调用）
     "/api/plugins",  # 插件管理（真实路由为复数）
     "/api/schedule",  # 定时任务管理（创建/删除）
+    "/api/ai/mode",  # v2.6：AI 模式意图切换（admin/本地）
 )
 
 
@@ -165,6 +166,7 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
         if not self.api_key:
             client_host = request.client.host if request.client else ""
             if client_host in ("127.0.0.1", "::1", "localhost", "testclient"):
+                request.state.api_scope = "admin"
                 return await call_next(request)
             return JSONResponse(
                 status_code=401,
@@ -189,4 +191,5 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
                 status_code=403,
                 content={"detail": "权限不足：需要 %s 权限（当前 %s）" % (required, scope)},
             )
+        request.state.api_scope = scope
         return await call_next(request)

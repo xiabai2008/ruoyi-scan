@@ -33,12 +33,76 @@ const REPO_ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
 // 编译期嵌入的引擎字节流（build.rs 复制 engine/dist/ruoyi-scan-engine.exe 到 OUT_DIR）
 static EMBEDDED_ENGINE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/embedded_engine.bin"));
+// 与引擎同一次构建生成的 build_info.json（build.rs 门禁校验后写入 OUT_DIR）
+static EMBEDDED_BUILD_INFO: &str = include_str!(concat!(env!("OUT_DIR"), "/embedded_build_info.json"));
 
 struct BackendChild(Mutex<Option<Child>>);
 
 fn port_open(port: u16) -> bool {
     let addr: SocketAddr = format!("127.0.0.1:{}", port).parse().unwrap();
     TcpStream::connect_timeout(&addr, Duration::from_millis(300)).is_ok()
+}
+
+fn parse_version(raw: &str) -> Option<(u64, u64, u64)> {
+    let core = raw.trim().trim_start_matches('v').split('-').next()?;
+    let mut parts = core.split('.');
+    let major = parts.next()?.parse::<u64>().ok()?;
+    let minor = parts.next().unwrap_or("0").parse::<u64>().unwrap_or(0);
+    let patch = parts.next().unwrap_or("0").parse::<u64>().unwrap_or(0);
+    Some((major, minor, patch))
+}
+
+fn engine_version_warning(engine_version: &str, shell_version: &str) -> Option<String> {
+    match (parse_version(engine_version), parse_version(shell_version)) {
+        (Some(engine), Some(shell)) if engine < shell => Some(format!(
+            "嵌入引擎版本 {} 低于桌面壳版本 {}，请重新构建引擎/安装包以避免功能缺失",
+            engine_version, shell_version
+        )),
+        _ => None,
+    }
+}
+
+/// 追加写入启动诊断日志（release GUI 壳 stderr 不可见，落盘便于发布验证/现场排障）
+fn append_startup_log(line: &str) {
+    use std::io::Write;
+    let dir = engine_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("startup.log"))
+    {
+        let _ = writeln!(file, "{}", line);
+    }
+}
+
+fn report_embedded_build_info() {
+    let Ok(info) = serde_json::from_str::<serde_json::Value>(EMBEDDED_BUILD_INFO) else {
+        return;
+    };
+    if info.get("dev_mode").and_then(|v| v.as_bool()).unwrap_or(false) {
+        return;
+    }
+    let engine_version = info.get("engine_version").and_then(|v| v.as_str()).unwrap_or("");
+    let shell_version = env!("CARGO_PKG_VERSION");
+    let git_head = info.get("git_head").and_then(|v| v.as_str()).unwrap_or("");
+    let build_time = info.get("engine_build_time").and_then(|v| v.as_str()).unwrap_or("");
+    let sha256 = info.get("engine_sha256").and_then(|v| v.as_str()).unwrap_or("");
+    let line = format!(
+        "[ruoyi-scan-desktop] 嵌入引擎构建信息：engine_version={} shell_version={} git={} build_time={} sha256={}",
+        engine_version,
+        shell_version,
+        &git_head[..git_head.len().min(12)],
+        build_time,
+        sha256
+    );
+    eprintln!("{}", line);
+    append_startup_log(&line);
+    if let Some(warning) = engine_version_warning(engine_version, shell_version) {
+        let warn_line = format!("[ruoyi-scan-desktop] 警告：{}", warning);
+        eprintln!("{}", warn_line);
+        append_startup_log(&warn_line);
+    }
 }
 
 /// 廉价采样校验和（FNV-1a，约每 4KB 取 1 字节）：
@@ -403,6 +467,7 @@ fn reveal_path(path: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    report_embedded_build_info();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -435,4 +500,23 @@ pub fn run() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::engine_version_warning;
+
+    #[test]
+    fn warns_when_embedded_engine_is_older_than_shell() {
+        let warning = engine_version_warning("2.4.0", "2.5.0").expect("应产生版本过低警告");
+        assert!(warning.contains("嵌入引擎版本 2.4.0 低于桌面壳版本 2.5.0"), "{warning}");
+    }
+
+    #[test]
+    fn no_warning_when_versions_match_or_engine_is_newer() {
+        assert!(engine_version_warning("2.5.0", "2.5.0").is_none());
+        assert!(engine_version_warning("2.6.0", "2.5.0").is_none());
+        assert!(engine_version_warning("2.5.1", "2.5.0").is_none());
+        assert!(engine_version_warning("2.5.0-rc1", "2.5.0").is_none());
+    }
 }

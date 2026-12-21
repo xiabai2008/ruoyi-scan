@@ -25,7 +25,6 @@ LEGACY_LONG_FUNCTIONS = {
     "core/report_docx.py:render_docx": 238,
     "core/report_pdf.py:render_pdf": 206,
     "lib/vuln_wiki.py:render_wiki_html": 228,
-    "cli/dispatcher.py:dispatch": 172,
     "cli/runner.py:_cli_event_handler": 194,
     "cli/runner.py:run_mode": 219,
     "cli/runner.py:run_mode_batch": 153,

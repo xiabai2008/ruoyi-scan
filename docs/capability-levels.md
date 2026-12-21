@@ -15,7 +15,7 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 
 | 级别 | 判定标准 | 能力数 |
 |---|---|---:|
-| 已验证 | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 13 |
+| 已验证 | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 14 |
 | 实验性 | 只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭 | 22 |
 | 仅代码 | 仓库内无任何自动化测试引用，只有实现与入口 | 2 |
 
@@ -49,8 +49,9 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 | 插件模板仓库更新（Ed25519 验签） | 仅代码<br>[仅代码] | 仓库内无任何测试引用 --plugin-update / verify_signature | 强制验签需要 cryptography 与可信公钥，从未端到端跑通 | `--plugin-update URL` |
 | 在线更新（--check-update / --self-update） | 仅代码<br>[仅代码] | 仓库内无任何测试引用 update 流程 | 依赖 GitHub Release 清单与 pip/单文件 exe 分支，未验证 | `--check-update`<br>`--self-update`<br>`--update-url URL` |
 | AI 插件生成 / 生成即验证 | 实验性<br>[实验性] | tests/test_ai_g3.py 用 mock LLM 覆盖生成、重试与验证分支 | 需 LLM API Key（RUOYI_AI_API_KEY）；真实模型输出质量未评估 | `--ai DESC`<br>`--ai-validate PLUGIN.py`<br>`--ai-name NAME`<br>`--ai-model MODEL`<br>`--ai-retries <ai-retries>` |
-| AI 降噪（UNKNOWN 聚类分流） | 实验性<br>[实验性] | tests/test_ai_g3.py 的 triage 分支；无真实 LLM 端到端 | 有使用迹象但无端到端验收；LLM 不可用时降级为规则分流 | `--ai-triage` |
-| AI 报告解读（zh/en 摘要） | 实验性<br>[实验性] | tests/test_ai_report.py 单测（mock LLM） | — | `--ai-report zh|en` |
+| AI 降噪（UNKNOWN 分流 v2：7 类标签 + 证据引用） | 已验证 | tests/test_ai_triage_v2.py + tests/test_ai_artifacts.py + scripts/eval_ai.py --suite triage --mock --check + CI ai-contract-gate（127.0.0.1 假 LLM E2E） | 可选增强：原因码确定性映射优先，仅 evidence_insufficient 组调用 LLM 细分；未配置/失败静默回退规则；不写三态判定 | `--ai-triage` |
+| AI 报告解读（v2 事实包 + 引用校验 + 增强导出） | 实验性<br>[实验性] | tests/test_ai_report_v2.py + tests/test_ai_report.py + scripts/eval_ai.py --suite report --mock --check + CI ai-contract-gate | 可选增强；未配置时规则/模板回退并输出 report.ai.json(not_configured)；增强版独立文件不覆盖基础报告；真实模型质量待 nightly 评测 | `--ai-report zh|en`<br>`--ai-embed` |
+| AI 可选开关与底座（--ai-setup / --ai-status / --ai-doctor / 侧车信封） | 实验性<br>[实验性] | tests/test_ai_config.py、test_ai_gateway.py、test_ai_guard.py、test_ai_artifacts.py、test_ai_zero_config.py、test_ai_setup.py 全 mock/本地回环 | 可选增强：零配置默认关闭且零输出；未启用时为规则/模板模式；--ai-disabled/RUOYI_AI_DISABLED=1 强制关闭 | `--ai-setup`<br>`--ai-status`<br>`--ai-doctor`<br>`--ai-config PATH`<br>`--ai-provider-profile PROFILE`<br>`--ai-data-level LEVEL`<br>`--ai-budget-tokens N`<br>`--ai-max-calls N`<br>`--ai-timeout SEC`<br>`--ai-cache-dir DIR`<br>`--ai-audit-log PATH`<br>`--ai-base-url URL`<br>`--ai-disabled`<br>`--ai-verbose`<br>`--ai-strict`<br>`--ai-embed`<br>`--preset NAME`<br>`--non-interactive`<br>`--from-env`<br>`--disable` |
 | CI/CD 集成（--ci / --ci-init） | 实验性<br>[实验性] | tests/test_plugin_sdk_ci_wiki.py 单测覆盖配置模板生成 | 未在真实流水线里跑过生成的配置 | `--ci`<br>`--ci-init PLATFORM`<br>`--severity-threshold <severity-threshold>` |
 | 漏洞知识库生成（--wiki） | 实验性<br>[实验性] | tests/test_plugin_sdk_ci_wiki.py 单测 | — | `--wiki`<br>`--wiki-output PATH` |
 | 业务逻辑检测（竞争条件 / 越权流） | 实验性<br>[实验性] | tests/test_oast_logic_cve_siem.py 单测 | 需要业务端点清单（--logic-endpoints），CI 无真实业务目标 | `--logic-scan`<br>`--logic-endpoints FILE` |

@@ -132,6 +132,155 @@ def _add_surface_profile_flag(group) -> None:
     )
 
 
+def _add_ai_optional_flags(parser) -> None:
+    """v2.6 WP-I：AI 增强（可选）配置/开关/引导旗标。独立函数保持 build_parser 棘轮不增长。"""
+    group = parser.add_argument_group("E7 AI 插件生成 [实验性]")
+    group.add_argument("--ai", default=None, metavar="DESC", help="AI 生成插件（漏洞描述）")
+    group.add_argument(
+        "--ai-triage",
+        action="store_true",
+        default=False,
+        help="UNKNOWN 分流 v2：默认仅确定性规则映射（不调用模型）；显式 --ai-triage-llm 才启用 LLM 细分",
+    )
+    group.add_argument(
+        "--ai-triage-llm",
+        action="store_true",
+        default=False,
+        help="[实验性]配合 --ai-triage 显式开启 LLM 分流细分（默认关闭；产物标注「AI 建议，仅供参考」）",
+    )
+    group.add_argument(
+        "--ai-validate",
+        nargs="?",
+        const=True,
+        default=None,
+        metavar="PLUGIN.py",
+        help="G3 生成即验证：无参=生成后自动靶场验证；带路径=对已有插件独立验证",
+    )
+    group.add_argument("--ai-name", default=None, metavar="NAME", help="AI 插件名称（默认取描述）")
+    group.add_argument(
+        "--ai-api-key",
+        default=None,
+        metavar="KEY",
+        help="LLM API Key（不推荐：推荐环境变量 RUOYI_AI_API_KEY 或 --ai-setup 写入 0600 密钥文件）",
+    )
+    group.add_argument(
+        "--ai-model",
+        "--model",
+        dest="ai_model",
+        default=None,
+        metavar="MODEL",
+        help="LLM 模型名（--ai / --ai-setup 预设使用）",
+    )
+    group.add_argument("--ai-retries", type=int, default=3, help="AI 自验证最大重试轮数")
+
+    group = parser.add_argument_group("E8 AI 报告解读 [实验性]")
+    group.add_argument(
+        "--ai-report", default=None, nargs="?", const="zh", metavar="zh|en", help="AI 生成漏洞分析摘要（报告生成后）"
+    )
+    group = parser.add_argument_group("AI 增强（可选，未配置时使用规则/模板）")
+    group.add_argument(
+        "--ai-setup",
+        action="store_true",
+        default=False,
+        help="[实验性]一键引导配置 AI（交互向导 / --preset 非交互；写入 ~/.ruoyi-scan/ai.json）",
+    )
+    group.add_argument(
+        "--ai-status", action="store_true", default=False, help="[实验性]查看 AI 生效配置与来源（不联网）"
+    )
+    group.add_argument(
+        "--ai-doctor",
+        action="store_true",
+        default=False,
+        help="[实验性]诊断 AI 配置/连通性（唯一会主动联网的诊断命令）",
+    )
+    group.add_argument("--ai-config", default=None, metavar="PATH", help="[实验性]显式配置文件（替换用户/项目配置层）")
+    group.add_argument(
+        "--ai-provider-profile",
+        choices=["local", "fast", "strong"],
+        default=None,
+        metavar="PROFILE",
+        help="[实验性]模型档位预设：local/fast/strong（默认 local）",
+    )
+    group.add_argument(
+        "--ai-data-level",
+        choices=["metadata", "redacted", "full"],
+        default=None,
+        metavar="LEVEL",
+        help="[实验性]发往 LLM 的数据级别（默认 redacted；full 仅本地回环且显式）",
+    )
+    group.add_argument(
+        "--ai-budget-tokens", type=int, default=None, metavar="N", help="[实验性]单次运行 token 预算上限"
+    )
+    group.add_argument("--ai-max-calls", type=int, default=None, metavar="N", help="[实验性]单次运行最大 LLM 调用数")
+    group.add_argument("--ai-timeout", type=float, default=None, metavar="SEC", help="[实验性]LLM 单请求超时秒数")
+    group.add_argument("--ai-cache-dir", default=None, metavar="DIR", help="[实验性]AI 缓存目录（同输入零成本复用）")
+    group.add_argument(
+        "--ai-audit-log", default=None, metavar="PATH", help="[实验性]AI 审计 JSONL 路径（默认 data/ai_audit.jsonl）"
+    )
+    group.add_argument(
+        "--ai-base-url",
+        "--base-url",
+        dest="ai_base_url",
+        default=None,
+        metavar="URL",
+        help="[实验性]覆盖当前 profile 的 LLM base_url（OpenAI 兼容 /v1）",
+    )
+    group.add_argument(
+        "--ai-disabled",
+        "--no-ai",
+        dest="ai_disabled",
+        action="store_true",
+        default=False,
+        help="[实验性]强制关闭 AI（kill switch，优先于一切配置与功能旗标）",
+    )
+    group.add_argument(
+        "--ai-verbose", action="store_true", default=False, help="[实验性]显式 AI 请求时额外打印一行回退原因"
+    )
+    group.add_argument(
+        "--ai-strict",
+        action="store_true",
+        default=False,
+        help="[实验性]CI 用：显式 AI 请求降级且无可用内容时返回非零退出码",
+    )
+    group.add_argument(
+        "--ai-embed",
+        "--embed",
+        dest="ai_embed",
+        action="store_true",
+        default=False,
+        help="[实验性]显式生成独立增强版报告 report.ai.html/pdf（不覆盖基础报告）",
+    )
+    group.add_argument(
+        "--preset",
+        dest="ai_preset",
+        choices=["ollama", "lmstudio", "vllm", "openai-compatible"],
+        default=None,
+        metavar="NAME",
+        help="[实验性]--ai-setup 非交互预设：ollama/lmstudio/vllm/openai-compatible",
+    )
+    group.add_argument(
+        "--non-interactive",
+        dest="ai_non_interactive",
+        action="store_true",
+        default=False,
+        help="[实验性]--ai-setup 非交互模式（CI/管道不挂起）",
+    )
+    group.add_argument(
+        "--from-env",
+        dest="ai_from_env",
+        action="store_true",
+        default=False,
+        help="[实验性]--ai-setup：写入 api_key_env 引用而不是复制密钥",
+    )
+    group.add_argument(
+        "--disable",
+        dest="ai_setup_disable",
+        action="store_true",
+        default=False,
+        help="[实验性]--ai-setup --disable：持久化关闭 AI（保留配置）",
+    )
+
+
 def build_parser():
     """构建参数解析（-h/-u/-m/-p/-l 向后兼容，新增能力用长参数）"""
     # 禁用 argparse 内置 -h：自建 dest="help" 参数，帮助输出对齐原脚本（print_help）。
@@ -392,32 +541,6 @@ def build_parser():
         help="覆盖更新清单地址（默认 GitHub Release latest/version.json）",
     )
 
-    group = parser.add_argument_group("E7 AI 插件生成 [实验性]")
-    group.add_argument("--ai", default=None, metavar="DESC", help="AI 生成插件（漏洞描述）")
-    group.add_argument(
-        "--ai-triage",
-        action="store_true",
-        default=False,
-        help="[实验性]G3 UNKNOWN 智能降噪：扫描后对无法判定结果聚类分流（LLM 可选）",
-    )
-    group.add_argument(
-        "--ai-validate",
-        nargs="?",
-        const=True,
-        default=None,
-        metavar="PLUGIN.py",
-        help="G3 生成即验证：无参=生成后自动靶场验证；带路径=对已有插件独立验证",
-    )
-    group.add_argument("--ai-name", default=None, metavar="NAME", help="AI 插件名称（默认取描述）")
-    group.add_argument("--ai-api-key", default=None, metavar="KEY", help="LLM API Key（环境变量 RUOYI_AI_API_KEY）")
-    group.add_argument("--ai-model", default=None, metavar="MODEL", help="LLM 模型名（默认 gpt-4o-mini）")
-    group.add_argument("--ai-retries", type=int, default=3, help="AI 自验证最大重试轮数")
-
-    group = parser.add_argument_group("E8 AI 报告解读 [实验性]")
-    group.add_argument(
-        "--ai-report", default=None, nargs="?", const="zh", metavar="zh|en", help="AI 生成漏洞分析摘要（报告生成后）"
-    )
-
     group = parser.add_argument_group("D28 CI/CD 集成 [实验性]")
     group.add_argument("--ci", action="store_true", default=False, help="CI 模式")
     group.add_argument("--severity-threshold", default="high", choices=["low", "medium", "high"], help="CI 阈值")
@@ -522,6 +645,7 @@ def build_parser():
     group.add_argument("--distributed-rate", type=int, default=0, help="P3: 分布式全局限速（每秒请求数，0 不限速）")
     group.add_argument("--worker-max-tasks", type=int, default=0, help="Worker 最大任务数")
     group.add_argument("--distributed-timeout", type=int, default=600, help="分布式超时")
+    _add_ai_optional_flags(parser)
 
     return parser
 
@@ -630,6 +754,8 @@ def main(argv=None):
     force_utf8_stdio()
     parser = build_parser()
     args = parser.parse_args(argv)
+    if getattr(args, "ai_triage_llm", False):
+        args.ai_triage = True
 
     # 这里解析一次「用户显式指定了哪些参数」，往下传给配置文件/模板合并逻辑。
     # 不要在那边自己扫 sys.argv：pytest 等宿主塞进来的参数会被误认成用户指定
@@ -722,6 +848,7 @@ def main(argv=None):
             args.ai,
             args.ai_validate is not None,
             args.ai_triage,
+            args.ai_setup or args.ai_status or args.ai_doctor,
             args.ci_init,
             args.wiki,
             args.oast_server,

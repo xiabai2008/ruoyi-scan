@@ -828,3 +828,112 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
 .sq.s { background: var(--green); }
 .sq.u { background: repeating-linear-gradient(45deg, var(--amber) 0 2px, var(--amber-2) 2px 4px); }
 .sq.b { background: var(--blue); }
+
+/* v2.6 WP-I：AI 增强模式三态开关与卡片 */
+.ai-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--shadow-c);
+}
+.ai-switch .ai-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+  flex: none;
+}
+.ai-switch[data-ai-state="on"] {
+  background: var(--green-tint);
+  border-color: var(--green);
+  color: var(--text);
+}
+.ai-switch[data-ai-state="on"] .ai-dot { background: var(--green); }
+.ai-switch[data-ai-state="on_degraded"] {
+  background: var(--amber-tint);
+  border-color: var(--amber);
+  color: var(--text);
+}
+.ai-switch[data-ai-state="on_degraded"] .ai-dot { background: var(--amber); }
+.ai-switch[disabled] { opacity: 0.6; cursor: progress; }
+.ai-state-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.ai-state-pill i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+.ai-state-pill[data-ai-state="on"] {
+  background: var(--green-tint);
+  border-color: var(--green);
+  color: var(--text);
+}
+.ai-state-pill[data-ai-state="on"] i { background: var(--green); }
+.ai-state-pill[data-ai-state="on_degraded"] {
+  background: var(--amber-tint);
+  border-color: var(--amber);
+  color: var(--text);
+}
+.ai-state-pill[data-ai-state="on_degraded"] i { background: var(--amber); }
+
+/* v2.6 WP-B/WP-C：AI 侧车分析面板（Reports / ResultDetail） */
+.ai-panel {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border: 2px dashed var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.ai-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.ai-md {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ai-sub {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.ai-line {
+  padding: 3px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ai-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 11.5px;
+  font-weight: 600;
+}

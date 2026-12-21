@@ -57,7 +57,7 @@ def _load_prompt_template() -> str:
 
 
 def _llm_complete(messages: List[Dict[str, str]], model: str, api_key: str, base_url: str) -> str:
-    """调用 OpenAI 兼容 Chat Completions API
+    """调用 OpenAI 兼容 Chat Completions API（v2.6：委托统一网关，保留同名兼容壳）
 
     Args:
         messages: [{role, content}, ...]
@@ -69,34 +69,35 @@ def _llm_complete(messages: List[Dict[str, str]], model: str, api_key: str, base
         模型输出文本
 
     Raises:
-        ValueError: API 调用失败
+        ValueError: API 调用失败（旧调用方依赖该契约做降级）
     """
-    import requests
-
-    # rstrip("/") 容错：兼容用户配置 base_url 末尾带斜杠的情况
-    url = base_url.rstrip("/") + "/chat/completions"
-    parts = urlsplit(url)
+    # 先做协议校验：非 http/https 在旧实现里直接 ValueError 且不发起请求
+    parts = urlsplit(str(base_url or "").rstrip("/") + "/chat/completions")
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError("LLM base_url 仅支持 http/https")
-    headers = {"Authorization": "Bearer %s" % api_key, "Content-Type": "application/json"}
-    payload = {
-        "model": model,
-        "messages": messages,
-        # 低温采样：压低生成随机性，保证代码风格稳定可复现
-        "temperature": 0.2,
-    }
-    try:
-        resp = requests.post(url, headers=headers, json=payload, timeout=AI_TIMEOUT)
-        resp.raise_for_status()
-        data = resp.json()
-        content = data["choices"][0]["message"]["content"]
-        return str(content).strip()
-    except requests.RequestException as e:
-        # 网络/HTTP 错误属预期失败，转 ValueError 供上层降级
-        raise ValueError("LLM 调用失败: %s" % e) from e
-    except (KeyError, IndexError, TypeError, ValueError) as e:
-        # 响应结构与 OpenAI 兼容格式不符：同样降级，但用 from e 保留原始 traceback
-        raise ValueError("LLM 调用失败: %s" % e) from e
+
+    from lib.ai_gateway import AIGateway, GatewayConfig
+
+    gateway = AIGateway(
+        GatewayConfig(
+            base_url=base_url,
+            model=model,
+            api_key=api_key,
+            provider="openai-compatible",
+            profile="local" if api_key == "" else "fast",
+            data_level="redacted",
+            budget_tokens=500000,
+            max_calls=50,
+            timeout_sec=float(AI_TIMEOUT),
+            connect_timeout_sec=min(5.0, float(AI_TIMEOUT)),
+            deadline_sec=0.0,
+            feature="plugin_generate",
+        )
+    )
+    result = gateway.complete(messages, feature="plugin_generate", prompt_version="generator-v1.0.0")
+    if not result.ok:
+        raise ValueError("LLM 调用失败: %s" % (result.error or "unknown"))
+    return str(result.content).strip()
 
 
 # === 规则降级模式 ===
@@ -251,6 +252,14 @@ def generate_ai_plugin(
                 break
             # 清洗 markdown 代码块
             source = _clean_code(source)
+            # v2.6 WP-A：生成代码静态安全策略——命中危险 API/导入/dunder 即拒绝落盘
+            from lib.ai_guard import check_generated_plugin_ast
+
+            ast_ok, ast_errors = check_generated_plugin_ast(source)
+            if not ast_ok:
+                errors = ["AST 安全策略拒绝: %s" % e for e in ast_errors]
+                source = None
+                continue
             # 写临时文件验证：首轮不覆盖已有插件（防误伤同名手写插件），重试轮允许覆盖本会话产物
             filepath = _write_source(name, category, source, output_dir, overwrite=attempt > 0)
             ok, errors, _warnings = check_plugin(filepath)
@@ -264,6 +273,11 @@ def generate_ai_plugin(
     # 规则模式落盘（生成带 TODO 骨架，验证应通过——TODO 不阻塞 check）
     # 直接写入 _rule_fallback 的结果：保留关键词匹配出的 severity/CVSS/合规与探测建议 TODO
     source = _rule_fallback(description, name, category)
+    from lib.ai_guard import check_generated_plugin_ast
+
+    rule_ok, rule_errors = check_generated_plugin_ast(source)
+    if not rule_ok:
+        raise ValueError("生成插件未通过静态安全策略: %s" % "; ".join(rule_errors))
     filepath = _write_source(name, category, source, output_dir, overwrite=False)
     return filepath, True, []
 
@@ -323,16 +337,24 @@ def run_ai_generate_mode(args: Any) -> None:
     Args:
         args: argparse Namespace（含 ai/ai_name/ai_api_key/ai_model/framework 等）
     """
+    from lib.ai_config import resolve_ai_config
     from lib.colors import GREEN, RED, RESET, YELLOW
 
     description = args.ai
     name = getattr(args, "ai_name", "") or description
     category = getattr(args, "framework", "ruoyi")
-    api_key = getattr(args, "ai_api_key", "") or AI_API_KEY
+    cfg = resolve_ai_config(args)
+    usable = cfg.configured and not cfg.hard_disabled
+    api_key = cfg.api_key if usable else ""
+    base_url = cfg.base_url if usable else AI_BASE_URL
+    model = (cfg.model if usable else "") or getattr(args, "ai_model", "") or AI_MODEL
 
-    if not api_key:
+    used_llm = bool(api_key) or base_url != AI_BASE_URL
+    if not used_llm:
         emit(f"{YELLOW}[*]未配置 LLM API Key，使用规则模板模式（生成骨架，需人工补全）{RESET}")
-        emit(f"{YELLOW}[*]配置方式: 环境变量 RUOYI_AI_API_KEY / RUOYI_AI_BASE_URL / RUOYI_AI_MODEL{RESET}")
+        emit(
+            f"{YELLOW}[*]配置方式: python main.py --ai-setup --preset ollama --model qwen2.5:7b --non-interactive{RESET}"
+        )
     else:
         emit(f"{YELLOW}[*]AI 生成中（%s）...{RESET}" % description)
 
@@ -342,6 +364,8 @@ def run_ai_generate_mode(args: Any) -> None:
             name,
             category=category,
             api_key=api_key,
+            model=model,
+            base_url=base_url,
             max_retries=getattr(args, "ai_retries", 3),
         )
     except FileExistsError as e:

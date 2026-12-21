@@ -5,6 +5,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "../components/icons";
+import { AiSettingsCard } from "../components/AiSettingsCard";
 import { CmdButton, OptRow, PageHead, Panel } from "../components/pop";
 import {
   ACCENTS, CUSTOM_DRAFT_FIELDS, THEME_META, THEME_ORDER, THEMES,
@@ -31,13 +32,14 @@ import {
   type CapabilityLevel,
 } from "../data/capabilities";
 
-type TabId = "look" | "theme" | "mei" | "engine" | "keys" | "about";
+type TabId = "look" | "theme" | "mei" | "engine" | "ai" | "keys" | "about";
 
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: "look", label: "外观", icon: "sun" },
   { id: "theme", label: "主题与强调色", icon: "bolt" },
   { id: "mei", label: "操作员 · 枚依", icon: "eye" },
   { id: "engine", label: "引擎与更新", icon: "scan" },
+  { id: "ai", label: "AI 辅助（可选）", icon: "bolt" },
   { id: "keys", label: "快捷键", icon: "cmd" },
   { id: "about", label: "关于", icon: "info" },
 ];
@@ -857,6 +859,8 @@ export function Settings() {
               </Panel>
             </>
           ) : null}
+
+          {tab === "ai" ? <AiSettingsCard /> : null}
 
           {tab === "keys" ? (
             <Panel title="快捷键" en="KEYS">

@@ -2959,11 +2959,13 @@ dependencies = [
 
 [[package]]
 name = "ruoyi-scan-desktop"
-version = "2.5.0"
+version = "2.6.0"
 dependencies = [
  "base64 0.23.1",
+ "hex",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

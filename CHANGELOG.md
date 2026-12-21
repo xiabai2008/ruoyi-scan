@@ -9,6 +9,54 @@
 ### Added
 - 暂无
 
+## [2.6.0] - 2026-12-20
+
+### 主题：AI 增强层（AI-Augmented Verdict）—— 可选开关 + 底座 + 读得准 + 门禁
+
+在确定性引擎之上增加一层可审计、可降级、可度量的 AI 增强层；三态判定权不下放，
+AI 默认关闭、零配置零输出干扰，核心扫描结果/7 格式报告/API DTO 零 AI 字段。
+
+### Added
+- **WP-I 可选开关与零配置形态**：`lib/ai_config.py` 五层配置优先级（内置默认 < 用户配置
+  `~/.ruoyi-scan/ai.json` < 项目 `.ruoyi-scan/ai.json` < `RUOYI_AI_*` 环境变量 < CLI）、
+  来源溯源、`--ai-disabled`/`RUOYI_AI_DISABLED=1` kill switch、损坏配置按未配置处理；
+  `lib/ai_setup.py` 提供 `--ai-setup`（TTY 向导 / `--preset` 非交互）、`--ai-status`（不联网）、
+  `--ai-doctor`；`lib/ai_bootstrap.py` 懒加载边界；`lib/ai_render.py` 统一 `AIEnvelope v1`
+  侧车 `report.ai.json` 与独立增强导出 `report.ai.html/pdf`（不覆盖基础报告）。
+- **WP-A 底座**：`lib/ai_gateway.py` 统一 OpenAI 兼容客户端（超时/退避重试/熔断/预算/
+  缓存/审计 `ai_audit.jsonl` 与 SQLite `ai_audit` 表）；`lib/ai_guard.py` 脱敏/不可信数据
+  包装/拒答检测/Markdown 清洗/AST 策略；`lib/ai_schemas.py` 轻量 Schema 校验；
+  `prompts/ai/*.md` 版本化提示词；`lib/ai_knowledge.py` 纯 Python BM25 本地知识库。
+- **WP-B Triage v2**：按 `(unknown_reason, plugin)` 聚类，确定性映射覆盖 14 种原因码，
+  仅 `evidence_insufficient/no_evidence/unclassified` 组调用 LLM 细分；固定 7 类标签、
+  证据引用校验、建议动作白名单、`AIEnvelope` 侧车 + `unknown_triage.json` 兼容输出；
+  API `POST /api/scan/{id}/ai/triage|analyze`；桌面端结果详情 UNKNOWN 侧车解释面板。
+- **WP-C Report v2**：确定性事实包 `build_fact_pack` + 引用/数字/CVE/URL 校验（失败修复
+  重试一次再降级模板）+ 结构化输出；侧车 `report.ai.json` 与 `report.analysis.<lang>.md`；
+  `--ai-report zh|en --embed` / `POST /api/scan/{id}/ai/export` 生成独立增强版；
+  桌面端 Reports 页「AI 分析（可选）」面板与导出按钮。
+- **API/存储**：独立 `ai_analyses`（含 model/prompt_version，旧库幂等迁移）与 `ai_audit`
+  表；`GET /api/ai/status`、`POST /api/ai/mode`、`POST /api/ai/preflight`、
+  `POST /api/scan/{id}/ai/fallback`、`GET /api/scan/{id}/ai/analysis`、`/ai/analyze`、
+  `/ai/export`；不接收 Key、不改变核心 scan/report DTO。
+- **评测与门禁**：`data/ai_eval/triage_v1.jsonl`（276 条，覆盖 14 原因码）、
+  `data/ai_eval/report_facts_v1.jsonl`（12 条）、`scripts/eval_ai.py`（`--suite triage|report --mock --check`）、
+  `scripts/check_ai_contract.py --check`、CI 独立 job `ai-contract-gate`；
+  能力分级 `ai-triage` 升级为 `verified`（已验证 13 → 14）。
+- **桌面端与打包**：LiveScan 顶部「AI 增强模式」三态开关 + Settings 可选卡片；
+  `scripts/build_desktop_engine.py` 生成引擎 + `build_info.json`；`build.rs` 编译期门禁
+  （SHA256/大小/git HEAD/版本/资源副本）；`scripts/verify_desktop_build_info.py` 发布门禁；
+  `build_info.json` 随安装包分发并校验壳/引擎同一次构建。
+
+### Changed
+- 版本统一升至 2.6.0（壳、引擎、安装包、`build_info.json`、pyproject/CHANGELOG）。
+- `--ai-api-key` 帮助标注不推荐（推荐环境变量或 `--ai-setup` 写 0600 密钥文件）。
+- 桌面端 `Reports` / `ResultDetail` 在 AI 未启用时隐藏 AI 面板；仅保留低显著度灰态入口。
+
+### Fixed
+- 脱敏正则对序列化 JSON 的二次处理会吃掉引号/逗号导致 prompt JSON 损坏：
+  改为先结构级脱敏再序列化，并收紧 URL token 正则边界。
+
 ## [2.5.0] - 2026-12-16
 
 ### 主题：覆盖率与证据（Coverage & Evidence）

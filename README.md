@@ -285,7 +285,7 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 ## 项目定位
 
 - **作者**：XIABAI
-- **版本**：2.5.0
+- **版本**：2.6.0
 - **仓库**：https://github.com/xiabai2008/Ruoyi-Scan
 - **技术栈**：Python 3.8+ / requests / FastAPI / Docker
 - **许可**：MIT License
@@ -309,8 +309,8 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 | 漏洞利用链 | DAG 拓扑编排 + 条件分支 + 3 条内置链 |
 | nuclei 模板兼容 | 直接执行 nuclei-templates YAML 模板（`--nuclei`，http 协议子集 + 安全白名单） |
 | 插件模板仓库 | 导出/manifest/Ed25519 强制验签/`--plugin-update` 社区分发闭环 |
-| AI POC 生成 | `--ai` 自然语言生成插件（LLM 自验证回灌，无 Key 降级规则模板）+ `--ai-validate` 生成即验证 / `--ai-triage` UNKNOWN 智能降噪 |
-| AI 报告解读 | `--ai-report zh\|en` 自动生成漏洞分析与修复优先级 |
+| AI POC 生成 | `--ai` 自然语言生成插件（LLM 自验证回灌，无 Key 降级规则模板）+ `--ai-validate` 生成即验证 |
+| AI 增强（可选，默认关闭） | 零配置不发起任何 AI 请求、无警告、不改变扫描/报告契约；`--ai-setup` 一键启用（本地 Ollama/兼容端点）、`--ai-status`/`--ai-doctor` 诊断；`--ai-triage` 按原因码分流 v2（7 类标签 + 证据引用）、`--ai-report zh\|en` 事实包解读（引用/数字校验）+ `--ai-embed` 独立增强版；未配置/失败静默回退规则/模板 |
 | 批量扫描 | `-f targets.txt` 多目标 + 批量汇总报告 |
 | 报告输出 | HTML（SVG 图表）/ JSON / CSV / PDF / Word / Excel / SARIF + 版本对照表 + docx 模板引擎 + 整改复测（`--remediation`） |
 | Web API | FastAPI REST + WebSocket 实时推送 + OpenAPI 交互文档（`/docs`）+ 权限分级（read/scan/admin）+ 定时扫描 |
@@ -383,7 +383,7 @@ ruoyi-scan -p http://target:8080/
 - **已有 Python、想离线装包**：下载最新 `.whl`，然后：
 
   ```bash
-  pip install ruoyi_scan-2.5.0-py3-none-any.whl
+  pip install ruoyi_scan-2.6.0-py3-none-any.whl
   ```
 
 ### 方式三：源码安装
@@ -665,12 +665,20 @@ docker compose down
 |------|------|
 | `--ai <desc>` | AI 生成插件（LLM 优先，无 Key 降级规则模板） |
 | `--ai-validate [path]` | 生成即验证（签名靶场三态；无参=生成后自动验证） |
-| `--ai-triage` | UNKNOWN 智能降噪（聚类分流，LLM 可选） |
+| `--ai-triage` | UNKNOWN 分流 v2（确定性映射 + 7 类标签 + 证据引用；未配置时规则回退） |
+| `--ai-report [zh\|en]` | 事实包驱动的 AI 报告解读（引用/数字校验；未配置时模板回退） |
+| `--ai-embed` / `--embed` | 生成独立增强版报告 `report.ai.html/pdf`（不覆盖基础报告） |
+| `--ai-setup` | 一键配置 AI（TTY 向导 / `--preset ollama\|lmstudio\|vllm\|openai-compatible --non-interactive`） |
+| `--ai-status` / `--ai-doctor` | 查看生效配置与来源（不联网） / 连通性诊断 |
+| `--ai-disabled` / `--no-ai` | 强制关闭 AI（kill switch；`RUOYI_AI_DISABLED=1` 等效） |
+| `--ai-provider-profile <local\|fast\|strong>` | 模型档位预设（默认 local） |
+| `--ai-data-level <metadata\|redacted\|full>` | 发往模型的数据级别（默认 redacted；full 仅本地回环） |
+| `--ai-budget-tokens N` / `--ai-max-calls N` / `--ai-timeout SEC` | 预算与超时硬限制 |
+| `--ai-cache-dir DIR` / `--ai-audit-log PATH` | 响应缓存 / 审计 JSONL 路径 |
 | `--ai-name <name>` | AI 插件名称（默认取描述） |
-| `--ai-api-key <key>` | LLM API Key（环境变量 `RUOYI_AI_API_KEY`） |
-| `--ai-model <model>` | LLM 模型名（默认 gpt-4o-mini） |
+| `--ai-api-key <key>` | 兼容保留；推荐 `RUOYI_AI_API_KEY` 或 `--ai-setup` 写 0600 密钥文件 |
+| `--ai-model <model>` | LLM 模型名（未配置时使用配置/预设默认） |
 | `--ai-retries <n>` | AI 自验证最大重试轮数 |
-| `--ai-report [zh\|en]` | 报告生成后 AI 生成漏洞分析摘要（无 Key 降级模板） |
 
 #### CVE 同步（D32）
 

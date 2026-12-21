@@ -143,6 +143,100 @@ export interface MetricsSnapshot {
   storageTasks: number | null;
 }
 
+/* ---------- v2.6 WP-I：AI 可选能力状态 ---------- */
+
+export type AiOrchestratorState = "off" | "on" | "on_degraded";
+
+export interface AiOrchestratorStatus {
+  state: AiOrchestratorState;
+  intent: boolean;
+  enabled: boolean;
+  configured: boolean;
+  effective_mode: string;
+  reason: string | null;
+  last_check: number | null;
+  last_check_ok?: boolean;
+  model?: string;
+  tool_calling?: boolean | null;
+  budget?: Record<string, number>;
+  steps?: unknown;
+}
+
+export interface AiStatus {
+  enabled: boolean;
+  configured: boolean;
+  reason: string | null;
+  status?: string;
+  provider: string;
+  profile: string;
+  base_url: string;
+  model: string;
+  data_level: string;
+  key_configured: boolean;
+  key_source?: string;
+  budget_tokens: number;
+  max_calls: number;
+  timeout_sec: number;
+  features: Record<string, boolean>;
+  hard_disabled?: boolean;
+  kill_switch?: boolean;
+  warnings?: string[];
+  parse_errors?: Array<Record<string, string>>;
+  orchestrator: AiOrchestratorStatus;
+}
+
+export interface AiPreflightResult {
+  ok: boolean;
+  reason?: string;
+  detail?: string;
+  latency_ms?: number;
+  model?: string;
+  status?: AiStatus;
+}
+
+/** v2.6 WP-B/WP-C：统一 AI 侧车信封（AIEnvelope v1） */
+export interface AiEnvelopeSection {
+  type?: string;
+  source?: string;
+  markdown?: string;
+  lang?: string;
+  summary?: Record<string, unknown>;
+  groups?: Array<Record<string, unknown>>;
+  key_findings?: Array<Record<string, unknown>>;
+  remediation_plan?: Array<Record<string, unknown>>;
+  compliance_gap?: string;
+  limitations?: string;
+  generated_from?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface AiEnvelope {
+  schema_version: string;
+  feature: string;
+  task_id: string;
+  status: string;
+  enabled: boolean;
+  reason: string | null;
+  provider: string;
+  model: string;
+  profile: string;
+  prompt_version: string;
+  data_level: string;
+  generated_at: number;
+  usage: Record<string, number>;
+  sections: AiEnvelopeSection[];
+  warnings: string[];
+  disclaimer: string;
+}
+
+export interface AiExportResult {
+  task_id: string;
+  filename: string;
+  html: string;
+  written_path: string;
+  base_report_untouched: boolean;
+}
+
 /* ---------- API 客户端 ---------- */
 
 /** localStorage 不可用（SSR / 沙箱 webview）时的会话内兜底，避免所有 API 调用在读取配置时直接抛错 */
@@ -305,6 +399,32 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ job_id: jobId }),
     }, 8_000),
+
+  /* v2.6 WP-I：AI 可选能力（状态/开关意图/连通性预检；不经过此接口传 Key） */
+  aiStatus: () => http<AiStatus>("/api/ai/status", undefined, 8_000),
+  aiSetMode: (body: { enabled?: boolean; orchestrator?: boolean }) =>
+    http<AiStatus>("/api/ai/mode", { method: "POST", body: JSON.stringify(body) }, 10_000),
+  aiPreflight: () => http<AiPreflightResult>("/api/ai/preflight", { method: "POST" }, 45_000),
+
+  /* v2.6 WP-B/WP-C：AI 侧车读取/触发/增强导出（只读旁路，不改核心报告） */
+  aiGetAnalysis: (taskId: string, feature?: string) =>
+    http<AiEnvelope>(
+      `/api/scan/${encodeURIComponent(taskId)}/ai/analysis${feature ? `?feature=${encodeURIComponent(feature)}` : ""}`,
+      undefined,
+      15_000,
+    ),
+  aiAnalyze: (taskId: string, body: { feature?: string; lang?: string; force?: boolean }) =>
+    http<AiEnvelope>(
+      `/api/scan/${encodeURIComponent(taskId)}/ai/analyze`,
+      { method: "POST", body: JSON.stringify(body) },
+      90_000,
+    ),
+  aiExport: (taskId: string) =>
+    http<AiExportResult>(
+      `/api/scan/${encodeURIComponent(taskId)}/ai/export`,
+      { method: "POST", body: JSON.stringify({}) },
+      60_000,
+    ),
 };
 
 /* ---------- Prometheus 指标解析 ---------- */

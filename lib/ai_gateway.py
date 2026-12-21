@@ -1,0 +1,642 @@
+"""WP-A 统一 AI 网关：OpenAI 兼容 /chat/completions，超时重试、预算、缓存、审计。
+
+约束：
+- 仅依赖标准库 + requests；
+- 永远不把未捕获异常抛到扫描主流程，失败通过 GatewayResult 返回并记账；
+- 审计只记统计与错误类型，不存 prompt/响应原文与任何凭据。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
+
+from lib.ai_guard import detect_refusal
+from lib.ai_schemas import estimate_tokens
+
+MAX_RETRIES = 2
+_BACKOFF_BASE = 0.2
+
+
+@dataclass
+class GatewayConfig:
+    base_url: str = ""
+    model: str = ""
+    api_key: str = ""
+    provider: str = "openai-compatible"
+    profile: str = "local"
+    data_level: str = "redacted"
+    budget_tokens: int = 60000
+    max_calls: int = 20
+    timeout_sec: float = 60.0
+    connect_timeout_sec: float = 5.0
+    deadline_sec: float = 20.0
+    reasoning_effort: Optional[str] = None
+    cache_dir: Optional[str] = None
+    audit_log: Optional[str] = None
+    verbose: bool = False
+    task_id: str = ""
+    feature: str = ""
+    temperature: float = 0.2
+
+
+@dataclass
+class GatewayResult:
+    ok: bool
+    content: str = ""
+    error: str = ""
+    status: str = "ready"
+    refusal: bool = False
+    cache_hit: bool = False
+    latency_ms: int = 0
+    attempts: int = 0
+    http_status: Optional[int] = None
+    finish_reason: str = ""
+    usage: Dict[str, Any] = field(default_factory=dict)
+
+
+class AIGateway:
+    """统一 LLM 客户端（一次运行一个实例，跨功能共享预算与熔断状态）。"""
+
+    def __init__(self, config: GatewayConfig):
+        self.cfg = config
+        self.calls = 0
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.completed = 0
+        self.consecutive_network_failures = 0
+        self.breaker_reason = ""
+        self._deadline_at: Optional[float] = None
+        self.audit_callback: Optional[Any] = None
+
+    @classmethod
+    def from_config(cls, ai_config: Any, *, task_id: str = "", feature: str = "") -> "AIGateway":
+        opts = (
+            ai_config.gateway_options(task_id=task_id, feature=feature) if hasattr(ai_config, "gateway_options") else {}
+        )
+        return cls(
+            GatewayConfig(
+                base_url=str(opts.get("base_url", "")),
+                model=str(opts.get("model", "")),
+                api_key=str(opts.get("api_key", "")),
+                provider=str(opts.get("provider", "openai-compatible")),
+                profile=str(opts.get("profile", "local")),
+                data_level=str(opts.get("data_level", "redacted")),
+                budget_tokens=int(opts.get("budget_tokens", 60000)),
+                max_calls=int(opts.get("max_calls", 20)),
+                timeout_sec=float(opts.get("timeout_sec", 60.0)),
+                connect_timeout_sec=float(opts.get("connect_timeout_sec", 5.0)),
+                deadline_sec=float(opts.get("deadline_sec", 20.0)),
+                reasoning_effort=(str(opts["reasoning_effort"]) if opts.get("reasoning_effort") else None),
+                cache_dir=opts.get("cache_dir"),
+                audit_log=opts.get("audit_log"),
+                verbose=bool(opts.get("verbose", False)),
+                task_id=task_id,
+                feature=feature,
+            )
+        )
+
+    def total_usage(self) -> Dict[str, Any]:
+        return {
+            "calls": int(self.calls),
+            "input_tokens": int(self.input_tokens),
+            "output_tokens": int(self.output_tokens),
+            "estimated_cost": 0.0,
+        }
+
+    def record_fallback(
+        self,
+        error: str,
+        *,
+        feature: Optional[str] = None,
+        prompt_version: str = "",
+        input_tokens: int = 0,
+        output_tokens: int = 0,
+    ) -> None:
+        """记录一次「模型返回成功但本地校验失败」的降级（不重复计入调用数）。"""
+        self._audit(
+            feature=feature or self.cfg.feature,
+            prompt_version=prompt_version,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            latency_ms=0,
+            cache_hit=False,
+            error=str(error or "invalid_output"),
+            refusal=str(error) == "refused",
+            fallback=True,
+            status="fallback",
+            http_status=None,
+            attempts=0,
+        )
+
+    # ── 审计 ──
+    def _audit_path(self) -> Path:
+        if self.cfg.audit_log:
+            return Path(os.path.expanduser(self.cfg.audit_log))
+        return Path("data") / "ai_audit.jsonl"
+
+    def _audit(
+        self,
+        *,
+        feature: str,
+        prompt_version: str,
+        input_tokens: int,
+        output_tokens: int,
+        latency_ms: int,
+        cache_hit: bool,
+        error: str,
+        refusal: bool,
+        fallback: bool,
+        status: str,
+        http_status: Optional[int],
+        attempts: int,
+    ) -> None:
+        record = {
+            "ts": time.time(),
+            "task_id": self.cfg.task_id,
+            "feature": feature or self.cfg.feature,
+            "provider": self.cfg.provider,
+            "profile": self.cfg.profile,
+            "model": self.cfg.model,
+            "prompt_version": prompt_version,
+            "data_level": self.cfg.data_level,
+            "input_tokens": int(input_tokens),
+            "output_tokens": int(output_tokens),
+            "latency_ms": int(latency_ms),
+            "cache_hit": bool(cache_hit),
+            "error": error,
+            "refusal": bool(refusal),
+            "fallback": bool(fallback),
+            "status": status,
+            "http_status": http_status,
+            "attempts": int(attempts),
+        }
+        try:
+            path = self._audit_path()
+            if path.parent and not path.parent.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+        if self.audit_callback is not None:
+            try:
+                self.audit_callback(record)
+            except Exception:  # noqa: BLE001
+                pass
+
+    # ── 缓存 ──
+    def _cache_key(self, messages: List[Dict[str, Any]], prompt_version: str, model: str) -> str:
+        payload = {
+            "prompt_version": prompt_version,
+            "model": model,
+            "data_level": self.cfg.data_level,
+            "messages": messages,
+        }
+        raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def _cache_read(self, key: str) -> Optional[Dict[str, Any]]:
+        if not self.cfg.cache_dir:
+            return None
+        path = Path(os.path.expanduser(self.cfg.cache_dir)) / (key + ".json")
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) and isinstance(data.get("content"), str) else None
+
+    def _cache_write(self, key: str, content: str) -> None:
+        if not self.cfg.cache_dir or not content:
+            return
+        try:
+            directory = Path(os.path.expanduser(self.cfg.cache_dir))
+            directory.mkdir(parents=True, exist_ok=True)
+            tmp = directory / (key + ".tmp")
+            tmp.write_text(json.dumps({"content": content}, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, directory / (key + ".json"))
+        except OSError:
+            pass
+
+    # ── 主调用 ──
+    def complete(
+        self,
+        messages: List[Dict[str, Any]],
+        *,
+        feature: Optional[str] = None,
+        prompt_version: str = "",
+        response_format: Optional[Dict[str, Any]] = None,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
+        deadline_sec: Optional[float] = None,
+    ) -> GatewayResult:
+        feature_name = feature or self.cfg.feature
+        started = time.monotonic()
+        try:
+            return self._complete_inner(
+                messages,
+                feature=feature_name,
+                prompt_version=prompt_version,
+                response_format=response_format,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                deadline_sec=deadline_sec,
+                started=started,
+            )
+        except Exception:  # noqa: BLE001
+            latency = int((time.monotonic() - started) * 1000)
+            self._audit(
+                feature=feature_name,
+                prompt_version=prompt_version,
+                input_tokens=0,
+                output_tokens=0,
+                latency_ms=latency,
+                cache_hit=False,
+                error="internal_error",
+                refusal=False,
+                fallback=True,
+                status="fallback",
+                http_status=None,
+                attempts=0,
+            )
+            return GatewayResult(ok=False, error="internal_error", status="fallback", latency_ms=latency)
+
+    def _pre_checks(
+        self,
+        messages: List[Dict[str, Any]],
+        *,
+        feature: str,
+        prompt_version: str,
+        started: float,
+        model: str,
+    ) -> Tuple[Optional[GatewayResult], str, int]:
+        if self.breaker_reason:
+            return (
+                self._fail(
+                    error=self.breaker_reason,
+                    feature=feature,
+                    prompt_version=prompt_version,
+                    started=started,
+                    attempts=0,
+                ),
+                "",
+                0,
+            )
+        cache_key = self._cache_key(messages, prompt_version, model)
+        cached = self._cache_read(cache_key)
+        if cached is not None:
+            latency = int((time.monotonic() - started) * 1000)
+            self._audit(
+                feature=feature,
+                prompt_version=prompt_version,
+                input_tokens=0,
+                output_tokens=0,
+                latency_ms=latency,
+                cache_hit=True,
+                error="",
+                refusal=False,
+                fallback=False,
+                status="ready",
+                http_status=None,
+                attempts=0,
+            )
+            return (
+                GatewayResult(
+                    ok=True,
+                    content=str(cached.get("content", "")),
+                    cache_hit=True,
+                    latency_ms=latency,
+                    attempts=0,
+                    usage=self.total_usage(),
+                ),
+                cache_key,
+                0,
+            )
+        prompt_est = sum(estimate_tokens(m.get("content", "")) + 4 for m in messages)
+        if self.cfg.max_calls > 0 and self.calls >= self.cfg.max_calls:
+            return (
+                self._fail(
+                    error="budget_exhausted",
+                    feature=feature,
+                    prompt_version=prompt_version,
+                    started=started,
+                    attempts=0,
+                    status="budget_exhausted",
+                    input_tokens=prompt_est,
+                ),
+                cache_key,
+                prompt_est,
+            )
+        if (
+            self.cfg.budget_tokens > 0
+            and (self.input_tokens + self.output_tokens + prompt_est) > self.cfg.budget_tokens
+        ):
+            return (
+                self._fail(
+                    error="budget_exhausted",
+                    feature=feature,
+                    prompt_version=prompt_version,
+                    started=started,
+                    attempts=0,
+                    status="budget_exhausted",
+                    input_tokens=prompt_est,
+                ),
+                cache_key,
+                prompt_est,
+            )
+        return None, cache_key, prompt_est
+
+    def _build_request(
+        self,
+        messages: List[Dict[str, Any]],
+        response_format: Optional[Dict[str, Any]],
+        max_tokens: Optional[int],
+        temperature: Optional[float],
+    ) -> Tuple[Dict[str, Any], Dict[str, str]]:
+        payload: Dict[str, Any] = {
+            "model": self.cfg.model,
+            "messages": messages,
+            "temperature": self.cfg.temperature if temperature is None else temperature,
+        }
+        if response_format is not None:
+            payload["response_format"] = response_format
+        if max_tokens is not None:
+            payload["max_tokens"] = int(max_tokens)
+        if self.cfg.reasoning_effort:
+            payload["reasoning_effort"] = str(self.cfg.reasoning_effort)
+        headers = {"Content-Type": "application/json"}
+        if self.cfg.api_key:
+            headers["Authorization"] = "Bearer %s" % self.cfg.api_key
+        return payload, headers
+
+    def _post_once(self, url: str, headers: Dict[str, str], payload: Dict[str, Any]) -> Tuple[Any, Optional[Exception]]:
+        import requests
+
+        timeout_tuple: Tuple[float, float] = (self.cfg.connect_timeout_sec, self.cfg.timeout_sec)
+        if self._deadline_at is not None:
+            remaining = max(0.1, self._deadline_at - time.monotonic())
+            timeout_tuple = (
+                min(self.cfg.connect_timeout_sec, remaining),
+                min(self.cfg.timeout_sec, remaining),
+            )
+        try:
+            resp = requests.post(url, headers=headers, json=payload, timeout=timeout_tuple)
+            return resp, None
+        except Exception as exc:  # noqa: BLE001
+            return None, exc
+
+    def _classify_response(self, resp: Any, payload: Dict[str, Any], json_mode_active: bool) -> Tuple[str, str, bool]:
+        """返回 (action, error, drop_json_mode)。action: success/retry/fail/drop_json。"""
+        code = resp.status_code
+        if code == 400 and json_mode_active:
+            return "drop_json", "", True
+        if code in (401, 403):
+            return "fail", "auth_error", False
+        if code == 404:
+            return "fail", "model_not_found", False
+        if code == 429:
+            return "retry", "rate_limited", False
+        if code >= 500:
+            return "retry", "server_error", False
+        if code >= 400:
+            return "fail", "http_error", False
+        return "success", "", False
+
+    def _parse_success(
+        self, resp: Any, prompt_est: int, fallback_model: str
+    ) -> Tuple[Optional[Tuple[str, str, int, int]], str, str]:
+        try:
+            data = resp.json()
+        except ValueError:
+            return None, "invalid_output", ""
+        if not isinstance(data, dict):
+            return None, "invalid_output", ""
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            return None, "invalid_output", ""
+        choice = choices[0]
+        message = choice.get("message")
+        if not isinstance(message, dict):
+            return None, "invalid_output", ""
+        content_raw = message.get("content", "")
+        content = "" if content_raw is None else str(content_raw)
+        finish_reason = str(choice.get("finish_reason", "") or "")
+        usage_raw = data.get("usage")
+        usage: Dict[str, Any] = usage_raw if isinstance(usage_raw, dict) else {}
+        in_tok = usage.get("prompt_tokens")
+        out_tok = usage.get("completion_tokens")
+        if not isinstance(in_tok, int) or in_tok < 0:
+            in_tok = prompt_est
+        if not isinstance(out_tok, int) or out_tok < 0:
+            out_tok = estimate_tokens(content)
+        _ = fallback_model
+        return (content, finish_reason, in_tok, out_tok), "", finish_reason
+
+    def _complete_inner(
+        self,
+        messages: List[Dict[str, Any]],
+        *,
+        feature: str,
+        prompt_version: str,
+        response_format: Optional[Dict[str, Any]],
+        max_tokens: Optional[int],
+        temperature: Optional[float],
+        deadline_sec: Optional[float],
+        started: float,
+    ) -> GatewayResult:
+        early, cache_key, prompt_est = self._pre_checks(
+            messages, feature=feature, prompt_version=prompt_version, started=started, model=self.cfg.model
+        )
+        if early is not None:
+            return early
+        base_url = str(self.cfg.base_url or "").strip()
+        url = base_url.rstrip("/") + "/chat/completions"
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            return self._fail(
+                error="invalid_config",
+                feature=feature,
+                prompt_version=prompt_version,
+                started=started,
+                attempts=0,
+            )
+        deadline_total = self.cfg.deadline_sec if deadline_sec is None else float(deadline_sec)
+        self._deadline_at = (started + deadline_total) if deadline_total and deadline_total > 0 else None
+        payload, headers = self._build_request(messages, response_format, max_tokens, temperature)
+        json_mode_active = response_format is not None
+        attempts = 0
+        last_error = "network_error"
+        last_http: Optional[int] = None
+        last_finish = ""
+
+        while attempts <= MAX_RETRIES:
+            if self._deadline_exceeded():
+                last_error = "timeout"
+                break
+            attempts += 1
+            self.calls += 1
+            resp, exc = self._post_once(url, headers, payload)
+            if exc is not None:
+                last_error = "timeout" if "Timeout" in type(exc).__name__ else "network_error"
+                self.consecutive_network_failures += 1
+                if self.consecutive_network_failures >= 2:
+                    self.breaker_reason = "network_error"
+                if attempts <= MAX_RETRIES and not self._deadline_exceeded():
+                    self._sleep_backoff(attempts, None)
+                    continue
+                break
+            last_http = resp.status_code
+            action, err, _drop = self._classify_response(resp, payload, json_mode_active)
+            if action == "drop_json":
+                json_mode_active = False
+                payload.pop("response_format", None)
+                attempts -= 1
+                continue
+            if action == "retry":
+                last_error = err
+                if attempts <= MAX_RETRIES and not self._deadline_exceeded():
+                    retry_after = self._retry_after(resp) if err == "rate_limited" else None
+                    self._sleep_backoff(attempts, retry_after)
+                    continue
+                break
+            if action == "fail":
+                last_error = err
+                if err in ("auth_error", "model_not_found"):
+                    self.breaker_reason = err
+                break
+            parsed, parse_err, last_finish = self._parse_success(resp, prompt_est, self.cfg.model)
+            if parsed is None:
+                last_error = parse_err
+                break
+            content, last_finish, in_tok, out_tok = parsed
+            self.consecutive_network_failures = 0
+            self.input_tokens += in_tok
+            self.output_tokens += out_tok
+            self.completed += 1
+            self._cache_write(cache_key, content)
+            if detect_refusal(content, last_finish):
+                return self._fail(
+                    error="refused",
+                    feature=feature,
+                    prompt_version=prompt_version,
+                    started=started,
+                    attempts=attempts,
+                    refusal=True,
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    http_status=resp.status_code,
+                    finish_reason=last_finish,
+                )
+            latency = int((time.monotonic() - started) * 1000)
+            self._audit(
+                feature=feature,
+                prompt_version=prompt_version,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                latency_ms=latency,
+                cache_hit=False,
+                error="",
+                refusal=False,
+                fallback=False,
+                status="ready",
+                http_status=resp.status_code,
+                attempts=attempts,
+            )
+            return GatewayResult(
+                ok=True,
+                content=content,
+                status="ready",
+                latency_ms=latency,
+                attempts=attempts,
+                http_status=resp.status_code,
+                finish_reason=last_finish,
+                usage=self.total_usage(),
+            )
+        return self._fail(
+            error=last_error,
+            feature=feature,
+            prompt_version=prompt_version,
+            started=started,
+            attempts=attempts,
+            http_status=last_http,
+            finish_reason=last_finish,
+        )
+
+    # ── 内部工具 ──
+    def _deadline_exceeded(self) -> bool:
+        return self._deadline_at is not None and time.monotonic() >= self._deadline_at
+
+    def _retry_after(self, resp: Any) -> Optional[float]:
+        try:
+            raw = resp.headers.get("Retry-After")
+        except Exception:  # noqa: BLE001
+            return None
+        if not raw:
+            return None
+        try:
+            return max(0.0, min(float(raw), 5.0))
+        except (TypeError, ValueError):
+            return None
+
+    def _sleep_backoff(self, attempt: int, retry_after: Optional[float]) -> None:
+        delay = retry_after if retry_after is not None else _BACKOFF_BASE * (2 ** (attempt - 1))
+        delay = min(delay, 2.0)
+        if self._deadline_at is not None:
+            remaining = self._deadline_at - time.monotonic()
+            if remaining <= 0:
+                return
+            delay = min(delay, remaining)
+        if delay > 0:
+            time.sleep(delay)
+
+    def _fail(
+        self,
+        *,
+        error: str,
+        feature: str,
+        prompt_version: str,
+        started: float,
+        attempts: int,
+        status: Optional[str] = None,
+        refusal: bool = False,
+        input_tokens: int = 0,
+        output_tokens: int = 0,
+        http_status: Optional[int] = None,
+        finish_reason: str = "",
+    ) -> GatewayResult:
+        latency = int((time.monotonic() - started) * 1000)
+        final_status = status or ("budget_exhausted" if error == "budget_exhausted" else "fallback")
+        self._audit(
+            feature=feature,
+            prompt_version=prompt_version,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            latency_ms=latency,
+            cache_hit=False,
+            error=error,
+            refusal=refusal,
+            fallback=True,
+            status=final_status,
+            http_status=http_status,
+            attempts=attempts,
+        )
+        return GatewayResult(
+            ok=False,
+            error=error,
+            status=final_status,
+            refusal=refusal,
+            latency_ms=latency,
+            attempts=attempts,
+            http_status=http_status,
+            finish_reason=finish_reason,
+            usage=self.total_usage(),
+        )
+
+
+__all__ = ["AIGateway", "GatewayConfig", "GatewayResult", "MAX_RETRIES"]

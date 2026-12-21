@@ -50,8 +50,9 @@ export const CAPABILITIES: Capability[] = [
   { id: "plugin-update", name: "插件模板仓库更新（Ed25519 验签）", level: "code-only", note: "强制验签需要 cryptography 与可信公钥，从未端到端跑通" },
   { id: "self-update", name: "在线更新（--check-update / --self-update）", level: "code-only", note: "依赖 GitHub Release 清单与 pip/单文件 exe 分支，未验证" },
   { id: "ai-generate", name: "AI 插件生成 / 生成即验证", level: "experimental", note: "需 LLM API Key（RUOYI_AI_API_KEY）；真实模型输出质量未评估" },
-  { id: "ai-triage", name: "AI 降噪（UNKNOWN 聚类分流）", level: "experimental", note: "有使用迹象但无端到端验收；LLM 不可用时降级为规则分流" },
-  { id: "ai-report", name: "AI 报告解读（zh/en 摘要）", level: "experimental", note: "" },
+  { id: "ai-triage", name: "AI 降噪（UNKNOWN 分流 v2：7 类标签 + 证据引用）", level: "verified", note: "可选增强：原因码确定性映射优先，仅 evidence_insufficient 组调用 LLM 细分；未配置/失败静默回退规则；不写三态判定" },
+  { id: "ai-report", name: "AI 报告解读（v2 事实包 + 引用校验 + 增强导出）", level: "experimental", note: "可选增强；未配置时规则/模板回退并输出 report.ai.json(not_configured)；增强版独立文件不覆盖基础报告；真实模型质量待 nightly 评测" },
+  { id: "ai-optional", name: "AI 可选开关与底座（--ai-setup / --ai-status / --ai-doctor / 侧车信封）", level: "experimental", note: "可选增强：零配置默认关闭且零输出；未启用时为规则/模板模式；--ai-disabled/RUOYI_AI_DISABLED=1 强制关闭" },
   { id: "ci-integration", name: "CI/CD 集成（--ci / --ci-init）", level: "experimental", note: "未在真实流水线里跑过生成的配置" },
   { id: "wiki", name: "漏洞知识库生成（--wiki）", level: "experimental", note: "" },
   { id: "logic-scan", name: "业务逻辑检测（竞争条件 / 越权流）", level: "experimental", note: "需要业务端点清单（--logic-endpoints），CI 无真实业务目标" },
@@ -64,7 +65,7 @@ export const CAPABILITIES: Capability[] = [
 ];
 
 export const CAPABILITY_COUNTS: Record<CapabilityLevel, number> = {
-  verified: 13,
+  verified: 14,
   experimental: 22,
   "code-only": 2,
 };

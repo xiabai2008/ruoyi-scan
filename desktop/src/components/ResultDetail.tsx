@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { hasCve, sevToUi, type ScanResultItem } from "../services/backend";
+import { AiTriagePanel } from "./AiTriagePanel";
 import { Icon } from "./icons";
 import { Drawer, FmtTag, Sec, Sev, Stamp, copyText } from "./pop";
 import { hostOf } from "../views/util";
@@ -20,7 +21,15 @@ export function siteRootOf(url: string): string {
  * 结果详情抽屉：安全工具的证据比名称重要。
  * 展示判定依据 / 复现命令 / 触发路径 / 修复建议 / 评级合规 / 原始 extra，并支持一键复制。
  */
-export function ResultDetail({ item, onClose }: { item: ScanResultItem; onClose: () => void }) {
+export function ResultDetail({
+  item,
+  onClose,
+  taskId = "",
+}: {
+  item: ScanResultItem;
+  onClose: () => void;
+  taskId?: string;
+}) {
   const [copied, setCopied] = useState("");
   const { openDialog } = useApp();
 
@@ -85,6 +94,8 @@ export function ResultDetail({ item, onClose }: { item: ScanResultItem; onClose:
           ) : null}
         </div>
       ) : null}
+
+      {item.status === "UNKNOWN" && taskId ? <AiTriagePanel taskId={taskId} item={item} /> : null}
 
       {/* 小标题是 uppercase 样式：这里只放 host（大小写无关），完整路径在下面的「触发路径」里原样给出 */}
       <Sec title="判定依据" right={item.url ? <span className="mono">{hostOf(item.url)}</span> : undefined}>

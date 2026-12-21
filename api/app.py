@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api import metrics
 from api.auth import ApiKeyMiddleware, get_api_key_from_env
-from api.routes import plugin, report, scan, system
+from api.routes import ai, plugin, report, scan, system
 from api.ws.handler import scan_ws
 from common.logger import get_logger
 from core.orchestrator import ScanOrchestrator
@@ -126,6 +126,8 @@ def create_app(
     app.include_router(report.router, prefix="/api")
     app.include_router(plugin.router, prefix="/api")
     app.include_router(system.router, prefix="/api")
+    # v2.6 WP-I：AI 可选能力独立路由（不改核心 scan/report 响应契约）
+    app.include_router(ai.router, prefix="/api")
     # E9：定时扫描任务路由
     app.include_router(scan.schedule_router, prefix="/api")
     # D16：Prometheus 指标端点

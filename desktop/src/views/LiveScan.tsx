@@ -4,6 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../components/icons";
+import { AiModeSwitch } from "../components/AiModeSwitch";
 import { MeiBoard } from "../components/MeiBoard";
 import { ResultDetail } from "../components/ResultDetail";
 import { Banner, EmptyState, PageHead, Panel, Sev, Stamp, StatusPill, cssVars } from "../components/pop";
@@ -150,6 +151,7 @@ export function LiveScan() {
             : "还没有任务 —— 点右上角「新建扫描」开始"
         }
       >
+        <AiModeSwitch />
         {running ? (
           <button type="button" className="btn btn-danger" onClick={stop}>
             <Icon n="stop" s={16} />
@@ -377,7 +379,7 @@ export function LiveScan() {
         </>
       )}
 
-      {detail ? <ResultDetail item={detail} onClose={() => setDetail(null)} /> : null}
+      {detail ? <ResultDetail item={detail} taskId={active?.task_id ?? ""} onClose={() => setDetail(null)} /> : null}
     </>
   );
 }

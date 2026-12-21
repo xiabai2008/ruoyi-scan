@@ -13,6 +13,9 @@ __pycache__/
 # 同时覆盖 SQLite 侧车文件（WAL/回滚日志：<db>-wal / <db>-shm / <db>-journal）
 data/*.db
 data/*.db-*
+# v2.6 WP-I：AI 本地配置（项目级 .ruoyi-scan/ai.json 不放 Key）与审计日志不入库
+.ruoyi-scan/
+data/ai_audit.jsonl
 # 保留 data 目录但排除 db 文件（用 .gitkeep 占位）
 !data/.gitkeep
 
@@ -85,6 +88,7 @@ scripts/scan_with_auth.py
 desktop/engine/.venv-build/
 desktop/engine/build/
 desktop/engine/dist/
+desktop/src-tauri/resources/build_info.json
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
 desktop/dist/
@@ -143,6 +147,9 @@ docs/images/desktop-newsan.png
 docs/images/desktop-settings.png
 docs/images/desktop-vulndb.png
 scripts/doc_shots.py
+
+# 本地凭据文件（禁止入库；请勿把 key 放在仓库工作树内）
+deepseek_API.txt
 
 # IDE 本地配置
 .vscode/

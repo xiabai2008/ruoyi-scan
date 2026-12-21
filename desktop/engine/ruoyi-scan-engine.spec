@@ -2,8 +2,8 @@
 # Ruoyi-Scan 引擎打包 spec（PyInstaller onefile）
 #
 # 产物：desktop/engine/dist/ruoyi-scan-engine.exe
-#   - 内嵌 Python 3.11 + fastapi/uvicorn + 全部 4 个插件包（ruoyi/spring/common/jeecgboot）
-#   - data/（爆破字典）随包分发
+#   - 内嵌 Python 3.11/3.12 + fastapi/uvicorn + 全部 4 个插件包（ruoyi/spring/common/jeecgboot）
+#   - data/（爆破字典）与 prompts/（AI 提示词）随包分发
 #
 # 关键设计：
 #   1. plugins/ 用 datas 拷为源码目录而非 PYZ：
@@ -42,6 +42,9 @@ a = Analysis(
         (os.path.join(REPO, "chains"), "chains"),
         # 爆破字典等数据文件（settings.BASE_DIR/data）
         (os.path.join(REPO, "data"), "data"),
+        # 爆破字典等数据文件（settings.BASE_DIR/data）
+        # prompts/：v2.6 M1 AI 提示词（lib/ai_prompts.py 从磁盘加载，固化进包避免丢文件）
+        (os.path.join(REPO, "prompts"), "prompts"),
         # assets（若被 lib/ 或报告模板引用则一并带上，缺失不致命）
         (os.path.join(REPO, "assets"), "assets"),
     ]
@@ -76,6 +79,22 @@ a = Analysis(
         "api.routes.report",
         "api.routes.plugin",
         "api.routes.system",
+        "api.routes.ai",
+        # v2.6 M1 AI 底座：均通过 ai_bootstrap 的 importlib 动态加载，PyInstaller 静态分析发现不了
+        "config.ai_settings",
+        "lib.ai_bootstrap",
+        "lib.ai_config",
+        "lib.ai_gateway",
+        "lib.ai_guard",
+        "lib.ai_knowledge",
+        "lib.ai_prompts",
+        "lib.ai_render",
+        "lib.ai_schemas",
+        "lib.ai_setup",
+        "lib.ai_triage",
+        "lib.ai_report",
+        "lib.ai_generator",
+        "lib.ai_validate",
         "api.ws",
         "api.metrics",
         "api.auth",

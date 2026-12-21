@@ -100,6 +100,49 @@ class Storage:
                         created_at REAL
                     )
                 """)
+                # v2.6 WP-I：AI 侧车独立表（不改 findings / 核心报告契约）
+                # 旧库（v2.5 及 M1 早期）自动迁移：CREATE IF NOT EXISTS + 缺列 ALTER。
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS ai_analyses (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        task_id TEXT NOT NULL,
+                        feature TEXT NOT NULL,
+                        envelope_json TEXT NOT NULL,
+                        model TEXT DEFAULT '',
+                        prompt_version TEXT DEFAULT '',
+                        created_at REAL
+                    )
+                """)
+                existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(ai_analyses)").fetchall()}
+                if "model" not in existing_cols:
+                    conn.execute("ALTER TABLE ai_analyses ADD COLUMN model TEXT DEFAULT ''")
+                if "prompt_version" not in existing_cols:
+                    conn.execute("ALTER TABLE ai_analyses ADD COLUMN prompt_version TEXT DEFAULT ''")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_ai_analyses_task ON ai_analyses(task_id)")
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS ai_audit (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        ts REAL,
+                        task_id TEXT,
+                        feature TEXT,
+                        provider TEXT,
+                        profile TEXT,
+                        model TEXT,
+                        prompt_version TEXT,
+                        data_level TEXT,
+                        input_tokens INTEGER DEFAULT 0,
+                        output_tokens INTEGER DEFAULT 0,
+                        latency_ms INTEGER DEFAULT 0,
+                        cache_hit INTEGER DEFAULT 0,
+                        error TEXT DEFAULT '',
+                        refusal INTEGER DEFAULT 0,
+                        fallback INTEGER DEFAULT 0,
+                        status TEXT DEFAULT '',
+                        http_status INTEGER,
+                        attempts INTEGER DEFAULT 0
+                    )
+                """)
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_ai_audit_task ON ai_audit(task_id)")
                 conn.commit()
             finally:
                 conn.close()
@@ -263,6 +306,168 @@ class Storage:
                         continue
                     if isinstance(item, dict):
                         out.append(item)
+                return out
+            finally:
+                conn.close()
+
+    # ── v2.6 WP-I：AI 侧车独立存储（ai_analyses / ai_audit）──
+
+    def save_ai_analysis(self, task_id: str, feature: str, envelope: Dict[str, Any]) -> None:
+        """保存/更新任务的 AI 侧车信封（同任务同功能覆盖，独立于 findings）。"""
+        payload = json.dumps(envelope, ensure_ascii=False, default=str)
+        model = str(envelope.get("model", "") or "")
+        prompt_version = str(envelope.get("prompt_version", "") or "")
+        now = time.time()
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute(
+                    "DELETE FROM ai_analyses WHERE task_id = ? AND feature = ?",
+                    (task_id, feature),
+                )
+                conn.execute(
+                    "INSERT INTO ai_analyses (task_id, feature, envelope_json, model, prompt_version, created_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (task_id, feature, payload, model, prompt_version, now),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+    def get_ai_analysis(self, task_id: str, feature: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """读取任务 AI 侧车信封；feature 为空时取最近一条。"""
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.row_factory = sqlite3.Row
+                if feature:
+                    row = conn.execute(
+                        "SELECT envelope_json FROM ai_analyses WHERE task_id = ? AND feature = ? "
+                        "ORDER BY id DESC LIMIT 1",
+                        (task_id, feature),
+                    ).fetchone()
+                else:
+                    row = conn.execute(
+                        "SELECT envelope_json FROM ai_analyses WHERE task_id = ? ORDER BY id DESC LIMIT 1",
+                        (task_id,),
+                    ).fetchone()
+                if not row:
+                    return None
+                try:
+                    data = json.loads(row["envelope_json"]) if row["envelope_json"] else None
+                except (TypeError, ValueError):
+                    return None
+                return data if isinstance(data, dict) else None
+            finally:
+                conn.close()
+
+    def list_ai_analyses(self, task_id: str) -> List[Dict[str, Any]]:
+        """列出任务的全部 AI 侧车信封（按写入时间正序）。"""
+        with self._lock:
+            conn = self._connect()
+            try:
+                rows = conn.execute(
+                    "SELECT envelope_json FROM ai_analyses WHERE task_id = ? ORDER BY id ASC",
+                    (task_id,),
+                ).fetchall()
+                out: List[Dict[str, Any]] = []
+                for (payload,) in rows:
+                    try:
+                        item = json.loads(payload) if payload else None
+                    except (TypeError, ValueError):
+                        continue
+                    if isinstance(item, dict):
+                        out.append(item)
+                return out
+            finally:
+                conn.close()
+
+    def save_ai_audit(self, record: Dict[str, Any]) -> None:
+        """写入一条 AI 审计记录（仅统计/状态字段，不存 prompt 原文与凭据）。"""
+        ts = float(record.get("ts", time.time()))
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO ai_audit (
+                        ts, task_id, feature, provider, profile, model, prompt_version, data_level,
+                        input_tokens, output_tokens, latency_ms, cache_hit, error, refusal, fallback,
+                        status, http_status, attempts
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        ts,
+                        str(record.get("task_id", "") or ""),
+                        str(record.get("feature", "") or ""),
+                        str(record.get("provider", "") or ""),
+                        str(record.get("profile", "") or ""),
+                        str(record.get("model", "") or ""),
+                        str(record.get("prompt_version", "") or ""),
+                        str(record.get("data_level", "") or ""),
+                        int(record.get("input_tokens", 0) or 0),
+                        int(record.get("output_tokens", 0) or 0),
+                        int(record.get("latency_ms", 0) or 0),
+                        1 if record.get("cache_hit") else 0,
+                        str(record.get("error", "") or ""),
+                        1 if record.get("refusal") else 0,
+                        1 if record.get("fallback") else 0,
+                        str(record.get("status", "") or ""),
+                        record.get("http_status"),
+                        int(record.get("attempts", 0) or 0),
+                    ),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+    def list_ai_audit(
+        self, task_id: Optional[str] = None, feature: Optional[str] = None, limit: int = 100
+    ) -> List[Dict[str, Any]]:
+        """按时间倒序读取 AI 审计记录（过滤字段均可选）。"""
+        clauses = []
+        params: List[Any] = []
+        if task_id:
+            clauses.append("task_id = ?")
+            params.append(task_id)
+        if feature:
+            clauses.append("feature = ?")
+            params.append(feature)
+        where_sql = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        params.append(max(1, min(int(limit), 1000)))
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.row_factory = sqlite3.Row
+                rows = conn.execute(
+                    "SELECT * FROM ai_audit" + where_sql + " ORDER BY ts DESC, id DESC LIMIT ?",
+                    tuple(params),
+                ).fetchall()
+                out: List[Dict[str, Any]] = []
+                for r in rows:
+                    out.append(
+                        {
+                            "id": r["id"],
+                            "ts": r["ts"],
+                            "task_id": r["task_id"],
+                            "feature": r["feature"],
+                            "provider": r["provider"],
+                            "profile": r["profile"],
+                            "model": r["model"],
+                            "prompt_version": r["prompt_version"],
+                            "data_level": r["data_level"],
+                            "input_tokens": r["input_tokens"],
+                            "output_tokens": r["output_tokens"],
+                            "latency_ms": r["latency_ms"],
+                            "cache_hit": bool(r["cache_hit"]),
+                            "error": r["error"],
+                            "refusal": bool(r["refusal"]),
+                            "fallback": bool(r["fallback"]),
+                            "status": r["status"],
+                            "http_status": r["http_status"],
+                            "attempts": r["attempts"],
+                        }
+                    )
                 return out
             finally:
                 conn.close()
