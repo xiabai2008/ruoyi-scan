@@ -82,4 +82,13 @@
   Tauri 壳/NSIS 模板/updater 配置与 2.6.0 完全一致；如需可按 `docs/release-checklist-v2.6.0.md` 第 6 节复跑）。
 - 真实模型（Ollama / DeepSeek）未在本轮重跑；BUG-03 的预设配置落盘与默认 deadline 由单测覆盖，
   BUG-01/02/04/05 由真实 CLI + 假 LLM 服务与本地签名靶场冒烟覆盖。
-- 未 push / 未创建 tag / 未创建 GitHub Release（待用户确认后再发布）。
+
+## 7. 正式发布记录（2026-12-22）
+
+- [x] push `main`（`427cd45..07b857f`）与 annotated tag `v2.6.1`（tag 对象 `abcaf18` → 提交 `07b857f`）
+- [x] `Ruoyi-Scan CI`（run `50978346498`）→ `success`（含此前修复的 Windows CI UTF-8 build-info gate）
+- [x] `Release`（run `50978346501`）→ `success`：等待 CI 绿灯后构建 wheel/sdist/checksums/nuclei 模板包并上传 GitHub Release，PyPI 发布成功（`https://pypi.org/pypi/ruoyi-scan/2.6.1/json` HTTP 200）
+- [x] `Desktop Release`（run `50978346561`）→ `success`：CI 重建引擎/CLI/NSIS 安装包/便携版并上传 Release（CI 安装包 sha256 `52c16404…`，与本机构建 `0e14b89d…` 哈希不同但代码一致）
+- [x] Release：`https://github.com/xiabai2008/ruoyi-scan/releases/tag/v2.6.1`（非草稿/非预发布，正文为 `release-notes/v2.6.1.md`，14 个资产）
+- [x] 下载资产复验：`checksums-desktop.txt` 9/9 一致、`checksums.txt` 3/3 一致；`latest.json` version=2.6.1、签名与 `.sig` 一致；`version.json` version/tag 正确；wheel 安装后版本 2.6.1；公开 `latest.json` HTTP 200
+- [x] 汇总证据：`artifacts/v261_publish_record.json`
