@@ -19,7 +19,9 @@ DEFAULT_BUDGET_TOKENS = 60000
 DEFAULT_MAX_CALLS = 20
 DEFAULT_TIMEOUT_SEC = 60.0
 DEFAULT_CONNECT_TIMEOUT_SEC = 5.0
-DEFAULT_DEADLINE_SEC = 20.0
+# 单次模型调用的总预算：20s 对本地思考型模型 / 长输出云端模型过于激进（实测 deepseek-reasoner
+# 已逼近 20s），v2.6.1 起默认放宽到 120s；预设仍可按端点单独声明。
+DEFAULT_DEADLINE_SEC = 120.0
 # 推理型模型（如 qwen3.5 / qwen3 thinking）可选关闭或降低思考预算；空字符串=不传该参数
 DEFAULT_REASONING_EFFORT = ""
 REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high")
@@ -69,18 +71,32 @@ PRESETS = {
         "default_model": "",
         "needs_key": False,
         "profile": "local",
+        # 与 ollama 预设对齐：本地思考型模型默认关闭思考并放宽超时/总预算
+        "reasoning_effort": "none",
+        "timeout_sec": 120.0,
+        "deadline_sec": 120.0,
+        "hint": "本地思考型模型已默认 reasoning_effort=none、timeout/deadline=120s；可按需调整",
     },
     "vllm": {
         "base_url": "",
         "default_model": "",
         "needs_key": False,
         "profile": "local",
+        # 自建/内网 vLLM 常跑思考型模型：同样默认关闭思考并放宽超时/总预算
+        "reasoning_effort": "none",
+        "timeout_sec": 120.0,
+        "deadline_sec": 120.0,
+        "hint": "本地思考型模型已默认 reasoning_effort=none、timeout/deadline=120s；可按需调整",
     },
     "openai-compatible": {
         "base_url": "",
         "default_model": "",
         "needs_key": True,
         "profile": "fast",
+        # 不写 reasoning_effort：部分云端兼容端点会拒绝未知字段；仅放宽超时/总预算
+        "timeout_sec": 120.0,
+        "deadline_sec": 120.0,
+        "hint": "已默认 timeout/deadline=120s 以适配思考型/长输出模型；思考型模型可另设 reasoning_effort=none",
     },
 }
 

@@ -9,6 +9,44 @@
 ### Added
 - 暂无
 
+## [2.6.1] - 2026-12-22
+
+### 主题：AI 增强层终端反馈与预设超时修复（用户体验实测报告 BUG-01..05）
+
+针对 v2.6.0 真实模型（Ollama / DeepSeek）端到端实测报告中的 5 个体验缺陷做定点修复，
+不改变三态判定、核心报告与零配置默认形态。
+
+### Fixed
+- **BUG-01（高）降级时不再打印绿色成功行**：`--ai-report` 与 `--ai-embed` 的输出改为依据
+  `AIEnvelope.status`：`ready` 才打印「AI 分析已生成 / AI 增强版报告已生成」；降级/未配置/
+  禁用/超时/鉴权失败等输出黄色 `[!]AI 分析不可用（status=…，reason=…），已回退规则/模板模式：<路径>`，
+  增强版提示使用模板/规则内容；`--ai-strict` 也先显示降级再以退出码 3 结束（新增覆盖 `disabled`）。
+  `--ai-triage` 在 AI 降级时同样以黄色说明「使用确定性规则映射」，不再误报为 AI 产物。
+- **BUG-02（中）模板降级原因按真实 reason 渲染；`--ai-verbose` 生效**：
+  `report.analysis.<lang>.md` 顶部与末尾说明由 `status/reason` 生成（如
+  `AI 不可用：模型调用超时，reason=timeout；已回退模板模式`），不再固定写「未配置 LLM API Key」；
+  `--ai-verbose` 在降级时额外打印一行 `[i]AI 回退详情：status=… reason=… warnings=… model=… provider=…`
+  （report / triage / embed 均生效，按 (feature,status,reason) 去重，不输出 Key）。
+- **BUG-03（高）非 ollama 预设补齐超时/思考参数，默认 deadline 放宽到 120s**：
+  `lmstudio` / `vllm` 预设新增 `reasoning_effort=none`、`timeout_sec=120`、`deadline_sec=120`；
+  `openai-compatible` 预设新增 `timeout_sec=120`、`deadline_sec=120`（不强制发送 `reasoning_effort`，
+  避免部分云端兼容端点拒绝未知字段）并附预设提示；`DEFAULT_DEADLINE_SEC` 与网关默认值由 20s 提高到 120s，
+  手写配置未声明 deadline 时不再必然超时。既有用户手工调优值仍按 F5 规则保留。
+- **BUG-04（中低）显式 `--ai-config` 错误可见**：显式传入的配置文件不存在/JSON 损坏/校验失败时，
+  终端输出 `[!]AI 配置加载失败：<路径>（config_not_found|invalid_json|…），已按未配置处理`，
+  不再静默伪装成「未启用」；`--ai-report` / `--ai-triage` / `--ai-embed` 均生效。
+- **BUG-05（低）kill switch 提示语义修正**：`--ai-disabled` / `RUOYI_AI_DISABLED` 触发时提示
+  「AI 已被强制关闭（--ai-disabled / RUOYI_AI_DISABLED），本次使用规则/模板模式」；配置关闭、
+  功能未启用、配置无效、缺少 Key 也各自给出对应文案，不再一律引导 `--ai-setup`。
+
+### Added
+- `lib/ai_feedback.py`：AI 降级/回退终端反馈文案与状态映射（CLI / triage / report 共用）。
+- `tests/test_ai_feedback_v261.py`：覆盖 BUG-01..05 的 10 条回归用例（真实 CLI 后处理路径 +
+  假 LLM 服务 + 四种预设配置落盘）。
+
+### Changed
+- 版本统一升至 2.6.1（壳、引擎、安装包、`build_info.json`、pyproject/CHANGELOG）。
+
 ## [2.6.0] - 2026-12-20
 
 ### 主题：AI 增强层（AI-Augmented Verdict）—— 可选开关 + 底座 + 读得准 + 门禁

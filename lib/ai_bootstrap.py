@@ -18,6 +18,7 @@ from lib.ai_config import AIConfig, resolve_ai_config
 _AI_MODULE_NAMES = (
     "bootstrap",
     "config",
+    "feedback",
     "gateway",
     "guard",
     "schemas",

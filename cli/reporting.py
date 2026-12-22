@@ -211,7 +211,6 @@ def _run_report_postprocess(args: Namespace, builder: ReportBuilder) -> None:
                     task_id=str(getattr(args, "_task_id", "") or ""),
                     envelope_out=envelope_holder,
                 )
-                print(f"{GREEN}[*]AI 分析已生成：{analysis_path}{RESET}")
                 if envelope_holder:
                     setattr(args, "_ai_last_envelope", envelope_holder)
             except Exception as e:
@@ -219,6 +218,9 @@ def _run_report_postprocess(args: Namespace, builder: ReportBuilder) -> None:
                 from common.logger import get_logger
 
                 get_logger(__name__).debug("AI 报告解读异常，已忽略: %s", e)
+                analysis_path = ""
+            # v2.6.1 BUG-01：成功/降级提示必须依据信封 status，降级时不得打印绿色「已生成」
+            _emit_report_ai_outcome(args, envelope_holder or None, analysis_path)
 
     # v2.6 WP-I：显式增强导出（独立文件 report.ai.html/pdf，永不覆盖基础报告）
     if getattr(args, "ai_embed", False):
@@ -241,11 +243,30 @@ def _emit_ai_unavailable_hint(args: Namespace) -> None:
     emit(NOT_CONFIGURED_HINT)
 
 
+def _emit_report_ai_outcome(args: Namespace, envelope: Any, analysis_path: str) -> None:
+    """按 AIEnvelope.status 输出分析结果提示（v2.6.1 BUG-01/02）。"""
+    from lib.ai_feedback import emit_verbose_fallback
+
+    status = str((envelope or {}).get("status") or "") if isinstance(envelope, dict) else ""
+    reason = str((envelope or {}).get("reason") or "-") if isinstance(envelope, dict) else "-"
+    if status == "ready":
+        print(f"{GREEN}[*]AI 分析已生成：{analysis_path}{RESET}")
+        return
+    if not analysis_path:
+        print(f"{YELLOW}[!]AI 分析未生成（status={status or 'unknown'}，reason={reason}），已回退规则/模板模式{RESET}")
+    else:
+        print(
+            f"{YELLOW}[!]AI 分析不可用（status={status or 'unknown'}，reason={reason}），"
+            f"已回退规则/模板模式：{analysis_path}{RESET}"
+        )
+    emit_verbose_fallback(args, envelope, feature="report")
+
+
 def _export_ai_enhanced(args: Namespace) -> None:
     from pathlib import Path
 
     from lib import ai_bootstrap, ai_render
-    from lib.colors import GREEN, RESET
+    from lib.ai_feedback import emit_verbose_fallback
 
     out_dir = getattr(args, "report", None)
     if not out_dir:
@@ -253,6 +274,9 @@ def _export_ai_enhanced(args: Namespace) -> None:
     envelope = ai_render.read_sidecar(out_dir)
     if envelope is None:
         runtime = ai_bootstrap.resolve_runtime(args, feature="report", explicit=True)
+        from lib.ai_feedback import emit_config_warnings
+
+        emit_config_warnings(args, getattr(runtime, "config", None))
         envelope = ai_render.envelope_from_runtime(
             runtime,
             feature="report",
@@ -267,8 +291,18 @@ def _export_ai_enhanced(args: Namespace) -> None:
         if len(candidates) == 1:
             stem = candidates[0].stem
     paths = ai_render.export_enhanced_report(out_dir, envelope, stem=stem)
+    status = str(envelope.get("status") or "")
+    reason = str(envelope.get("reason") or "-")
     for p in paths.values():
-        print(f"{GREEN}[*]AI 增强版报告已生成：{p}{RESET}")
+        if status == "ready":
+            print(f"{GREEN}[*]AI 增强版报告已生成：{p}{RESET}")
+        else:
+            print(
+                f"{YELLOW}[!]AI 不可用（status={status or 'unknown'}，reason={reason}），"
+                f"增强版报告使用模板/规则内容：{p}{RESET}"
+            )
+    if status != "ready":
+        emit_verbose_fallback(args, envelope, feature="report")
 
 
 def _maybe_ai_strict_exit(args: Namespace) -> None:
@@ -292,8 +326,9 @@ def _maybe_ai_strict_exit(args: Namespace) -> None:
     if not isinstance(envelope, dict):
         return
     status = str(envelope.get("status", ""))
-    if status in ("fallback", "unavailable", "budget_exhausted", "not_configured"):
+    if status in ("fallback", "unavailable", "budget_exhausted", "not_configured", "disabled"):
         import sys
 
-        print(f"[!]--ai-strict：AI 请求降级（status={status}），返回非零退出码")
+        reason = envelope.get("reason") or "-"
+        print(f"[!]--ai-strict：AI 请求降级（status={status}，reason={reason}），返回非零退出码")
         sys.exit(3)

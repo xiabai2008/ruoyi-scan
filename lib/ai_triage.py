@@ -233,19 +233,11 @@ def _llm_classify_group(
     return cleaned["label"], cleaned["reason"]
 
 
-def _emit_fallback_hint(args: Any, status: str) -> None:
-    """显式 AI 请求但未启用/未配置/缺包时，至多一行普通提示（非警告）。"""
-    if status == "ready":
-        return
-    if getattr(args, "_ai_hint_shown", False):
-        return
-    try:
-        setattr(args, "_ai_hint_shown", True)
-    except Exception:  # noqa: BLE001
-        pass
-    from config.ai_settings import NOT_CONFIGURED_HINT
+def _emit_fallback_hint(args: Any, runtime: Any) -> None:
+    """显式 AI 请求但未启用/未配置/缺包时，至多一行提示（按 status/reason 区分文案）。"""
+    from lib.ai_feedback import emit_runtime_hint
 
-    emit(NOT_CONFIGURED_HINT)
+    emit_runtime_hint(args, runtime)
 
 
 # ── v2.6 WP-B Triage v2 ────────────────────────────────────────────────
@@ -717,9 +709,12 @@ def run_ai_triage_mode(args: Any, builder: Any = None) -> Optional[str]:
 
     results = builder._effective_results()
     runtime = ai_bootstrap.resolve_runtime(args, feature="triage", explicit=True)
-    _emit_fallback_hint(args, runtime.status)
+    _emit_fallback_hint(args, runtime)
     task_id = str(getattr(args, "_task_id", "") or "")
     report, envelope, _errors, _version = execute_triage(results, runtime, task_id=task_id)
+    from lib.ai_feedback import emit_verbose_fallback
+
+    emit_verbose_fallback(args, envelope, feature="triage")
 
     out_dir = getattr(args, "report", None) or "reports"
     os.makedirs(out_dir, exist_ok=True)
@@ -746,6 +741,13 @@ def run_ai_triage_mode(args: Any, builder: Any = None) -> Optional[str]:
         action = (g.get("suggested_action") or {}).get("action", "")
         extra = (" · 建议: %s" % action) if action else ""
         emit(f"    [{g['label']}] {g['plugin']} × {g['count']} · {g.get('unknown_reason') or 'unclassified'}{extra}")
-    emit(f"{GREEN}[*]分流报告已生成: {out_path}{RESET}")
+    env_status = str(envelope.get("status") or "")
+    if env_status in ("ready", "partial"):
+        emit(f"{GREEN}[*]分流报告已生成: {out_path}{RESET}")
+    else:
+        emit(
+            f"{YELLOW}[!]分流报告已生成（AI 不可用：status={env_status or 'unknown'}，"
+            f"reason={envelope.get('reason') or '-'}；使用确定性规则映射）: {out_path}{RESET}"
+        )
     emit(f"{YELLOW}[!]{report['disclaimer']}{RESET}")
     return out_path

@@ -36,7 +36,7 @@ class GatewayConfig:
     max_calls: int = 20
     timeout_sec: float = 60.0
     connect_timeout_sec: float = 5.0
-    deadline_sec: float = 20.0
+    deadline_sec: float = 120.0
     reasoning_effort: Optional[str] = None
     cache_dir: Optional[str] = None
     audit_log: Optional[str] = None
@@ -94,7 +94,7 @@ class AIGateway:
                 max_calls=int(opts.get("max_calls", 20)),
                 timeout_sec=float(opts.get("timeout_sec", 60.0)),
                 connect_timeout_sec=float(opts.get("connect_timeout_sec", 5.0)),
-                deadline_sec=float(opts.get("deadline_sec", 20.0)),
+                deadline_sec=float(opts.get("deadline_sec", 120.0)),
                 reasoning_effort=(str(opts["reasoning_effort"]) if opts.get("reasoning_effort") else None),
                 cache_dir=opts.get("cache_dir"),
                 audit_log=opts.get("audit_log"),
