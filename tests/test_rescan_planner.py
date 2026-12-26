@@ -9,15 +9,16 @@ from pathlib import Path
 import pytest
 
 from cli.plan_runner import run_rescan_plan_mode
-from cli.retry_runner import apply_retry_target, select_retry_plugins
+from cli.retry_runner import apply_retry_target, emit_retry_report, select_retry_plugins
 from common.models import (
     ALL_UNKNOWN_REASONS,
     STATUS_CONFIRMED,
     STATUS_SAFE,
     STATUS_UNKNOWN,
+    ScanResult,
     unknown_reason_action,
 )
-from core.coverage import ACTION_AUTO, actionability
+from core.coverage import ACTION_AUTO, actionability, build_coverage
 from lib import rescan_planner
 from main import build_parser
 
@@ -238,6 +239,95 @@ def test_with_ai_plan_without_step_keeps_existing_execution_set(tmp_path, monkey
     out = capsys.readouterr().out
     assert "UNKNOWN 复扫计划" in out
     assert "只重跑 2 个插件" in out
+
+
+def test_plan_step_subset_coverage_diff_is_na_not_misleading_drop(tmp_path, monkeypatch, capsys):
+    _isolate_ai(monkeypatch, tmp_path)
+    report = _write_report(
+        tmp_path,
+        [
+            _row("Good", STATUS_CONFIRMED),
+            _row("A", STATUS_UNKNOWN, "auth_wall"),
+            _row("C", STATUS_UNKNOWN, "budget_exceeded"),
+        ],
+    )
+    out_dir = tmp_path / "out"
+    args = build_parser().parse_args(
+        [
+            "--retry-unknown",
+            report,
+            "--plan-step",
+            "time_budget",
+            "--report",
+            str(out_dir),
+            "--ai-disabled",
+        ]
+    )
+    info = apply_retry_target(args)
+    assert info["plugins"] == ["C"]
+    assert info["plan_step"] == "time_budget"
+    capsys.readouterr()  # 清掉计划文本，只看复扫结果输出
+
+    # 来源全量 1/3 已判定；子集复扫把 C 从 UNKNOWN 变成 CONFIRMED。
+    # 旧口径会显示 33.3% → 0.0%（未重跑插件被算作丢失），新口径必须标 N/A。
+    new_results = [
+        ScanResult(kind="vuln", name="C", status=STATUS_CONFIRMED, url="http://target.test/x", evidence="命中")
+    ]
+    new_cov = build_coverage(new_results, candidates=["C"], request_count=1)
+    payload = emit_retry_report(new_results, new_cov, args)
+    diff = payload["coverage_diff"]
+    assert diff["scope"] == "subset"
+    assert diff["comparison"] == "N/A"
+    assert diff["before_effective_rate"] is None
+    assert diff["after_effective_rate"] is None
+    assert diff["plan_step"] == "time_budget"
+    assert diff["subset_plugins"] == ["C"]
+    assert diff["subset_before_effective_rate"] == 0.0
+    assert diff["subset_after_effective_rate"] == 1.0
+    assert diff["determined_delta"] == 1
+    assert diff["source_effective_rate"] == pytest.approx(1 / 3)
+    assert diff["still_unknown"] == 0
+    out = capsys.readouterr().out
+    assert "全局有效判定率 N/A" in out
+    assert "子集复扫，未重跑插件不计作丢失" in out
+    assert "33.3% → 0.0%" not in out
+    saved = json.loads((out_dir / "coverage_diff.json").read_text(encoding="utf-8"))
+    assert saved["coverage_diff"]["comparison"] == "N/A"
+    assert saved["coverage_diff"]["subset_plugins"] == ["C"]
+
+
+def test_plan_step_subset_still_unknown_counts_subset_only(tmp_path, monkeypatch, capsys):
+    _isolate_ai(monkeypatch, tmp_path)
+    report = _write_report(
+        tmp_path,
+        [
+            _row("Good", STATUS_CONFIRMED),
+            _row("A", STATUS_UNKNOWN, "auth_wall"),
+            _row("C", STATUS_UNKNOWN, "budget_exceeded"),
+        ],
+    )
+    args = build_parser().parse_args(["--retry-unknown", report, "--plan-step", "time_budget", "--ai-disabled"])
+    apply_retry_target(args)
+    capsys.readouterr()
+    still_c = [
+        ScanResult(
+            kind="info",
+            name="C",
+            status=STATUS_UNKNOWN,
+            url="http://target.test/y",
+            evidence="预算不足",
+            unknown_reason="budget_exceeded",
+        )
+    ]
+    new_cov = build_coverage(still_c, candidates=["C"], request_count=0)
+    payload = emit_retry_report(still_c, new_cov, args)
+    diff = payload["coverage_diff"]
+    assert diff["comparison"] == "N/A"
+    assert diff["before_effective_rate"] is None
+    assert diff["after_effective_rate"] is None
+    assert diff["determined_delta"] == 0
+    assert diff["still_unknown"] == 1
+    assert payload["still_unknown"][0]["name"] == "C"
 
 
 def test_plan_step_invalid_exits_2(tmp_path, monkeypatch, capsys):

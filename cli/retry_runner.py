@@ -258,7 +258,38 @@ def emit_retry_report(
     if after is None:
         names = [str(getattr(r, "name", "") or "") for r in results]
         after = build_coverage(results, candidates=names)
-    diff = coverage_diff(before, after)
+    # v2.7：--plan-step 只重跑计划步骤子集时，after 只覆盖本次子集插件；
+    # 直接拿来源全量覆盖率对比会把未重跑插件算成「丢失」（如 65.5% → 0%）。
+    # 子集场景不给出全局有效判定率（N/A），只报告本次重跑子集的判定率变化；
+    # 全量复扫（未带 plan_step）保持原有算法与输出结构不变。
+    plan_step_id = str(info.get("plan_step") or "")
+    subset_mode = bool(plan_step_id)
+    if subset_mode:
+        subset_plugins = [str(name) for name in (info.get("plugins") or [])]
+        before_subset = build_coverage(
+            rows_to_scan_results(info.get("results") or []),
+            candidates=subset_plugins,
+            request_count=int(info.get("request_count", 0) or 0),
+        )
+        subset_diff = coverage_diff(before_subset, after)
+        diff: Dict[str, Any] = {
+            "before_effective_rate": None,
+            "after_effective_rate": None,
+            "determined_delta": subset_diff["determined_delta"],
+            "executed_delta": subset_diff["executed_delta"],
+            "unknown_delta": subset_diff["unknown_delta"],
+            "reason_delta": subset_diff["reason_delta"],
+            "still_unknown": subset_diff["still_unknown"],
+            "scope": "subset",
+            "comparison": "N/A",
+            "plan_step": plan_step_id,
+            "subset_plugins": subset_plugins,
+            "subset_before_effective_rate": subset_diff["before_effective_rate"],
+            "subset_after_effective_rate": subset_diff["after_effective_rate"],
+            "source_effective_rate": before.effective_rate,
+        }
+    else:
+        diff = coverage_diff(before, after)
     still: List[Dict[str, str]] = []
     for r in results:
         if getattr(r, "status", "") != STATUS_UNKNOWN:
@@ -278,11 +309,21 @@ def emit_retry_report(
         "still_unknown": still,
     }
     print(SEPARATOR)
-    print(
-        f"{YELLOW}[*]复扫结果（attempt {payload['attempt']}）：有效判定率 "
-        f"{diff['before_effective_rate'] * 100:.1f}% → {diff['after_effective_rate'] * 100:.1f}%，"
-        f"确定结论 {diff['determined_delta']:+d}{RESET}"
-    )
+    if subset_mode:
+        print(
+            f"{YELLOW}[*]复扫结果（attempt {payload['attempt']}，计划步骤 {plan_step_id}，"
+            f"仅重跑子集 {len(info.get('plugins') or [])} 个插件）：全局有效判定率 N/A"
+            f"（子集复扫，未重跑插件不计作丢失；来源全量 {before.effective_rate * 100:.1f}% 不变）；"
+            f"本次子集有效判定率 {diff['subset_before_effective_rate'] * 100:.1f}% → "
+            f"{diff['subset_after_effective_rate'] * 100:.1f}%，"
+            f"确定结论 {diff['determined_delta']:+d}{RESET}"
+        )
+    else:
+        print(
+            f"{YELLOW}[*]复扫结果（attempt {payload['attempt']}）：有效判定率 "
+            f"{diff['before_effective_rate'] * 100:.1f}% → {diff['after_effective_rate'] * 100:.1f}%，"
+            f"确定结论 {diff['determined_delta']:+d}{RESET}"
+        )
     if still:
         print(f"{YELLOW}[*]仍 UNKNOWN {len(still)} 条（需人工复核或继续补条件）：{RESET}")
         for item in still[:20]:

@@ -35,8 +35,12 @@
 
 ### Fixed
 - **重跑 `--ai-setup` 不再覆盖用户设置**：`features` 中所有已显式设置的布尔项（含手工开启的
-  `triage_llm` 与已关闭的 `triage/report/rescan_plan`）保持原值；`profiles[profile]` 合并既有字段，
-  不再丢失 `api_key_env` / `api_key_file` 引用（显式 `--from-env` / `--ai-api-key` 才会替换旧引用）。
+  `triage_llm` 与已关闭的 `triage/report/rescan_plan`）保持原值；同端点重跑时 `profiles[profile]`
+  保留既有 `api_key_env` / `api_key_file` 引用（显式 `--from-env` / `--ai-api-key` 才会替换旧引用）。
+- **`--ai-setup` 更换端点不再沿用旧凭据引用**：同一 profile 的 `base_url` 变更且未给出新凭据源时，
+  清除旧的 `api_key_env` / `api_key_file` 并明确提示，避免旧凭据被发往新端点；不再影响同端点重跑。
+- **`--plan-step` 子集复扫的 `coverage_diff` 不再误导**：只重跑计划步骤子集时，全局有效判定率标注为
+  `N/A`（未重跑插件不计作丢失），改为报告本次子集的判定率变化；全量复扫既有算法与输出结构保持不变。
 - **侧车不互相覆盖**：`report.ai.json` / `triage.ai.json` / `rescan_plan.ai.json` 按功能分文件；
   其他未知 feature 写 `<feature>.ai.json`，永不回落覆盖 `report.ai.json`。
 - **知识库来源 ID 写入 `ai_audit` SQLite 表**：新增 `knowledge_sources` 列（旧库自动 `ALTER TABLE`
@@ -44,7 +48,9 @@
 - **思考型模型 token 记账与预算预检**：`output_tokens` 计入 `reasoning_content/reasoning/thinking`
   文本与 `reasoning_tokens` 元数据，`finish_reason=length` 时按 `max_tokens` 计；调用前按
   「已累计 + prompt 估算 + 本次输出预留（max_tokens 或 1024）」判断预算，避免低估后多放一个响应。
-- 新增 `tests/test_v27_tails.py` 覆盖上述四项回归。
+- 新增 `tests/test_v27_tails.py` 覆盖上述四项回归，并补充换端点/同端点 `--ai-setup` 与
+  triage 降级审计写入 SQLite `ai_audit`（带知识库来源 ID、不含正文）的回归断言；
+  `tests/test_rescan_planner.py` 覆盖子集复扫 `coverage_diff` 的 `N/A` 口径。
 
 ## [2.6.1] - 2026-12-22
 

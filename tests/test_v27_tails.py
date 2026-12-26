@@ -10,6 +10,8 @@ import sqlite3
 import sys
 from types import SimpleNamespace
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cli.reporting import _run_report_postprocess
@@ -63,7 +65,7 @@ def test_rerun_setup_preserves_triage_llm_and_profile_key_env(monkeypatch, tmp_p
                 "profile": "local",
                 "profiles": {
                     "local": {
-                        "base_url": "http://127.0.0.1:8000/v1",
+                        "base_url": "http://127.0.0.1:11434/v1",
                         "model": "old-model",
                         "api_key_env": "CUSTOM_AI_KEY",
                     },
@@ -91,6 +93,115 @@ def test_rerun_setup_preserves_triage_llm_and_profile_key_env(monkeypatch, tmp_p
     cfg = resolve_ai_config(None, dict(os.environ), cwd=str(tmp_path), home=str(tmp_path))
     assert cfg.features["triage_llm"] is True
     assert cfg.profiles["local"]["api_key_env"] == "CUSTOM_AI_KEY"
+
+
+@pytest.mark.parametrize("old_field", ["api_key_env", "api_key_file"])
+def test_setup_endpoint_change_clears_old_credential_reference(monkeypatch, tmp_path, capsys, old_field):
+    import lib.output as output_mod
+
+    monkeypatch.setattr(output_mod, "_quiet", False)
+    cfg_path = _isolate(monkeypatch, tmp_path)
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    old_profile = {"base_url": "https://old.example.com/v1", "model": "old-model"}
+    if old_field == "api_key_env":
+        old_profile["api_key_env"] = "OLD_AI_KEY"
+    else:
+        old_profile["api_key_file"] = "/tmp/old-ai.key"
+    cfg_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "enabled": True,
+                "profile": "fast",
+                "profiles": {"fast": old_profile},
+                "features": {"triage_llm": True, "orchestrator": True},
+            }
+        ),
+        encoding="utf-8",
+    )
+    args = _parse(
+        [
+            "--ai-setup",
+            "--preset",
+            "openai-compatible",
+            "--base-url",
+            "https://new.example.com/v1",
+            "--model",
+            "new-model",
+            "--non-interactive",
+        ]
+    )
+    assert ai_setup.run_ai_setup_mode(args) == 0
+    out = capsys.readouterr().out
+    text = cfg_path.read_text(encoding="utf-8")
+    data = json.loads(text)
+    profile = data["profiles"]["fast"]
+    assert profile["base_url"] == "https://new.example.com/v1"
+    assert profile["model"] == "new-model"
+    # 换端点且未给新凭据源：旧引用清除，不写进新 profile
+    assert "api_key_env" not in profile
+    assert "api_key_file" not in profile
+    assert "OLD_AI_KEY" not in text
+    assert "/tmp/old-ai.key" not in text
+    # 同 profile 的其它开关仍保留
+    assert data["features"]["triage_llm"] is True
+    assert data["features"]["orchestrator"] is True
+    # 明确提示：旧凭据不会带到新端点
+    assert "端点已变更" in out
+    assert "旧凭据引用" in out
+    assert "不会沿用到新端点" in out
+    assert "OLD_AI_KEY" not in out
+    assert "/tmp/old-ai.key" not in out
+
+
+def test_rerun_setup_same_endpoint_preserves_key_file_and_features(monkeypatch, tmp_path, capsys):
+    import lib.output as output_mod
+
+    monkeypatch.setattr(output_mod, "_quiet", False)
+    cfg_path = _isolate(monkeypatch, tmp_path)
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "enabled": True,
+                "profile": "fast",
+                "profiles": {
+                    "fast": {
+                        "base_url": "https://api.example.com/v1",
+                        "model": "old-model",
+                        "api_key_file": "/tmp/existing-ai.key",
+                    }
+                },
+                "features": {"triage_llm": True, "orchestrator": True},
+            }
+        ),
+        encoding="utf-8",
+    )
+    args = _parse(
+        [
+            "--ai-setup",
+            "--preset",
+            "openai-compatible",
+            "--base-url",
+            "https://api.example.com/v1/",
+            "--model",
+            "new-model",
+            "--non-interactive",
+        ]
+    )
+    assert ai_setup.run_ai_setup_mode(args) == 0
+    out = capsys.readouterr().out
+    data = json.loads(cfg_path.read_text(encoding="utf-8"))
+    profile = data["profiles"]["fast"]
+    assert profile["base_url"] == "https://api.example.com/v1/"
+    assert profile["model"] == "new-model"
+    # 同一端点（规范化后一致）重跑：既有凭据引用与开关保留
+    assert profile["api_key_file"] == "/tmp/existing-ai.key"
+    assert "api_key_env" not in profile
+    assert data["features"]["triage_llm"] is True
+    assert data["features"]["orchestrator"] is True
+    assert "端点已变更" not in out
 
 
 def test_rerun_setup_explicit_key_source_replaces_old_reference(monkeypatch, tmp_path):
@@ -347,6 +458,59 @@ def test_triage_audit_callback_writes_knowledge_source_ids_to_sqlite(monkeypatch
     refs = rows[0]["knowledge_sources"]
     assert refs and all(ref.get("id") and ref.get("source") == "docs" for ref in refs)
     assert all("text" not in ref for ref in refs)
+
+
+def test_triage_fallback_audit_sqlite_keeps_knowledge_source_ids_without_body(monkeypatch, tmp_path):
+    _isolate(monkeypatch, tmp_path)
+    storage = Storage(str(tmp_path / "tasks.db"))
+    with FakeLLMServer("invalid_schema") as srv:
+        monkeypatch.setenv("RUOYI_AI_ENABLED", "1")
+        monkeypatch.setenv("RUOYI_AI_BASE_URL", srv.base_url)
+        monkeypatch.setenv("RUOYI_AI_MODEL", "mock-model")
+        monkeypatch.setenv("RUOYI_AI_PROFILE", "local")
+        monkeypatch.setenv("RUOYI_AI_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
+        monkeypatch.setenv("RUOYI_AI_TRIAGE_LLM", "1")
+        runtime = ai_bootstrap.resolve_runtime(
+            None, feature="triage", explicit=True, cwd=str(tmp_path), home=str(tmp_path)
+        )
+        assert runtime.status == "ready"
+        runtime.audit_callback = storage.save_ai_audit
+        results = [
+            ScanResult(
+                kind="info",
+                name="任意文件读取",
+                status=STATUS_UNKNOWN,
+                url="http://127.0.0.1:18080/common/download/resource",
+                evidence="响应形态未知",
+                unknown_reason="insufficient_evidence",
+            )
+        ]
+        _report, envelope, errors, _version = execute_triage(results, runtime, task_id="triage-fallback-kb")
+        assert envelope["status"] == "fallback"
+        assert envelope["reason"] == "invalid_output"
+        assert errors
+
+    from lib import ai_knowledge
+
+    entries = ai_knowledge.retrieve_for_triage("insufficient_evidence", "任意文件读取", top_k=2)
+    bodies = [" ".join(str(entry.get("text", "")).split()) for entry in entries if entry.get("text")]
+    assert bodies
+
+    rows = storage.list_ai_audit(task_id="triage-fallback-kb", feature="triage")
+    assert rows
+    fallback_rows = [row for row in rows if row.get("fallback")]
+    assert fallback_rows
+    assert any(row.get("error") == "invalid_output" for row in fallback_rows)
+    for row in fallback_rows:
+        refs = row["knowledge_sources"]
+        assert refs
+        assert all(ref.get("id") and ref.get("source") == "docs" for ref in refs)
+        # 只存来源标识（id/source/title/score），不含正文
+        assert all(set(ref).issubset({"id", "source", "title", "score"}) for ref in refs)
+        serialized = json.dumps(row, ensure_ascii=False)
+        assert "响应形态未知" not in serialized
+        for body in bodies:
+            assert body not in serialized
 
 
 # ── 尾巴 4：思考型模型 token 估算与预算预留 ─────────────────────────────

@@ -10,7 +10,7 @@ import getpass
 import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from config.ai_settings import (
     DEFAULT_BUDGET_TOKENS,
@@ -69,6 +69,39 @@ def _profile_for(base_url: str) -> str:
     return "local" if is_loopback_url(base_url) else "fast"
 
 
+def _normalize_base_url(value: Any) -> str:
+    return str(value or "").strip().rstrip("/")
+
+
+def _key_reference_fields(profile: Any) -> List[str]:
+    """返回 profile 中已配置的凭据引用字段名（不含明文 Key）。"""
+    if not isinstance(profile, dict):
+        return []
+    fields: List[str] = []
+    if profile.get("api_key_env"):
+        fields.append("api_key_env")
+    if profile.get("api_key_file"):
+        fields.append("api_key_file")
+    return fields
+
+
+def _endpoint_changed(existing_profile: Any, base_url: str) -> bool:
+    """判断本次 base_url 是否与既有同 profile 的端点不同。
+
+    旧 profile 没有记录 base_url 但带着凭据引用时，无法证明是同一端点，
+    按「端点已变更」处理，避免把旧凭据带到无法确认的新端点。
+    """
+    if not isinstance(existing_profile, dict):
+        return False
+    new_url = _normalize_base_url(base_url)
+    if not new_url:
+        return False
+    old_url = _normalize_base_url(existing_profile.get("base_url"))
+    if not old_url:
+        return bool(_key_reference_fields(existing_profile))
+    return old_url != new_url
+
+
 # F5：preset 声明的运行期参数（reasoning_effort / timeout_sec / deadline_sec）。
 # 内置默认值 = 用户「没有显式调过」的判据：只有仍等于内置默认的槽位才接受 preset 值，
 # 用户手工改过的非默认值一律保留（重复 --ai-setup 不得覆盖用户调优）。
@@ -118,6 +151,7 @@ def _build_setup_config(
     key_file: Optional[str] = None,
     key_env: Optional[str] = None,
     preset: Optional[Mapping[str, Any]] = None,
+    notices: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     raw = load_user_config_raw()
     data: Dict[str, Any] = dict(raw) if isinstance(raw, dict) else {}
@@ -132,16 +166,39 @@ def _build_setup_config(
     data.setdefault("timeout_sec", DEFAULT_TIMEOUT_SEC)
     profiles = dict(data.get("profiles") or {})
     existing_profile = profiles.get(profile)
+    endpoint_changed = _endpoint_changed(existing_profile, base_url)
+    old_key_fields = _key_reference_fields(existing_profile)
     pconf: Dict[str, Any] = dict(existing_profile) if isinstance(existing_profile, dict) else {}
     pconf["base_url"] = base_url
     pconf["model"] = model
-    # 重复执行 --ai-setup 时不得丢失既有凭据引用；本次显式给出的凭据源替换旧引用
+    # 重复执行 --ai-setup 时不得丢失既有凭据引用；本次显式给出的凭据源替换旧引用。
+    # 端点变更且未显式给出新凭据源时，旧 profile 的凭据引用绝不能沿用到新端点。
     if key_file:
         pconf["api_key_file"] = key_file
         pconf.pop("api_key_env", None)
     elif key_env:
         pconf["api_key_env"] = key_env
         pconf.pop("api_key_file", None)
+    elif endpoint_changed:
+        pconf.pop("api_key_env", None)
+        pconf.pop("api_key_file", None)
+    if endpoint_changed and old_key_fields and notices is not None:
+        old_url = (
+            _normalize_base_url(existing_profile.get("base_url") if isinstance(existing_profile, dict) else "")
+            or "<未记录>"
+        )
+        new_url = _normalize_base_url(base_url)
+        new_fields = _key_reference_fields(pconf)
+        if new_fields:
+            follow = "当前凭据源字段：%s（请确认新 Key 已按该来源设置）" % " / ".join(new_fields)
+        else:
+            follow = (
+                "当前未配置凭据源；如新端点需要 Key，请设置 RUOYI_AI_API_KEY 或使用 --from-env / --ai-api-key 重新配置"
+            )
+        notices.append(
+            "[!] 检测到端点已变更（%s → %s）：旧凭据引用（%s）不会沿用到新端点，已从该 profile 清除；%s"
+            % (old_url, new_url, " / ".join(old_key_fields), follow)
+        )
     profiles[profile] = pconf
     data["profiles"] = profiles
     existing_features = data.get("features") if isinstance(data.get("features"), dict) else {}
@@ -250,13 +307,20 @@ def _non_interactive_setup(args: Any) -> int:
             key_env = "RUOYI_AI_API_KEY"
             has_key = True
         else:
-            # 未检测到 Key：新配置写入默认 env 引用；已有配置则保留既有 api_key_env/api_key_file
+            # 未检测到 Key：新配置写入默认 env 引用；同端点重跑保留既有引用；
+            # 端点变更时不沿用旧引用（由 _build_setup_config 清除并给出提示）
             existing_profiles = load_user_config_raw().get("profiles")
             existing = existing_profiles.get(profile) if isinstance(existing_profiles, dict) else None
-            has_existing_key = isinstance(existing, dict) and bool(
-                existing.get("api_key_env") or existing.get("api_key_file")
+            endpoint_changed = _endpoint_changed(existing, base_url)
+            has_existing_key = (
+                not endpoint_changed
+                and isinstance(existing, dict)
+                and bool(existing.get("api_key_env") or existing.get("api_key_file"))
             )
-            key_env = None if has_existing_key else "RUOYI_AI_API_KEY"
+            if has_existing_key or (endpoint_changed and _key_reference_fields(existing)):
+                key_env = None
+            else:
+                key_env = "RUOYI_AI_API_KEY"
             has_key = False
     if _arg(args, "ai_data_level"):
         data_level = str(_arg(args, "ai_data_level"))
@@ -266,6 +330,7 @@ def _non_interactive_setup(args: Any) -> int:
         emit("[!] data_level=full 仅允许本地回环端点，已回退 redacted")
         data_level = "redacted"
 
+    notices: List[str] = []
     data = _build_setup_config(
         profile=profile,
         base_url=base_url,
@@ -274,9 +339,12 @@ def _non_interactive_setup(args: Any) -> int:
         key_file=key_file,
         key_env=key_env,
         preset=preset,
+        notices=notices,
     )
     path = _write_setup_config(data)
     _print_setup_done(path, profile, base_url, model, has_key, preset=preset, data=data)
+    for note in notices:
+        emit(note)
     if preset.get("needs_key") and not has_key:
         emit("[!] 未检测到 Key：配置已写入但 AI 仍未配置完成；请设置 RUOYI_AI_API_KEY 或重新运行 --ai-setup")
     return 0
@@ -316,9 +384,14 @@ def _interactive_setup() -> int:
         except (EOFError, KeyboardInterrupt):
             emit("已取消，未修改配置。")
             return 0
-        data = _build_setup_config(profile="local", base_url=base_url, model=model, preset=PRESETS["ollama"])
+        notices: List[str] = []
+        data = _build_setup_config(
+            profile="local", base_url=base_url, model=model, preset=PRESETS["ollama"], notices=notices
+        )
         path = _write_setup_config(data)
         _print_setup_done(path, "local", base_url, model, False, preset=PRESETS["ollama"], data=data)
+        for note in notices:
+            emit(note)
         return 0
     if choice == "2":
         try:
@@ -344,9 +417,14 @@ def _interactive_setup() -> int:
         elif not is_loopback_url(base_url):
             key_env = "RUOYI_AI_API_KEY"
         profile = _profile_for(base_url)
-        data = _build_setup_config(profile=profile, base_url=base_url, model=model, key_file=key_file, key_env=key_env)
+        notices = []
+        data = _build_setup_config(
+            profile=profile, base_url=base_url, model=model, key_file=key_file, key_env=key_env, notices=notices
+        )
         path = _write_setup_config(data)
         _print_setup_done(path, profile, base_url, model, has_key)
+        for note in notices:
+            emit(note)
         return 0
     emit("无效选项，未修改配置。")
     return 2

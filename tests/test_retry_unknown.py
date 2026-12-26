@@ -202,6 +202,8 @@ def test_emit_retry_report_diff_and_sidecar(tmp_path):
     assert diff["after_effective_rate"] == 0.5
     assert diff["determined_delta"] == 1
     assert diff["still_unknown"] == 1
+    # 全量复扫（非 plan-step 子集）输出结构保持不变
+    assert "scope" not in diff and "comparison" not in diff
     # brute_blocked 在复扫后仍 UNKNOWN，且给出人工处理提示（不自动再跑）
     assert payload["still_unknown"] == [{"name": "插件B", "unknown_reason": "brute_blocked", "next_action_flag": ""}]
     sidecar = out_dir / "coverage_diff.json"
