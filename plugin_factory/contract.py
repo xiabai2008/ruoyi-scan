@@ -102,6 +102,12 @@ def validate_spec(spec: Any) -> List[str]:
                             errors.append(f"lab_case.modes.{mode}.routes[{idx}] 缺 path/method")
         if not str(lab_case.get("truth_provenance", "") or "").strip():
             errors.append("lab_case.truth_provenance 不能为空（真值必须可追溯）")
+        truth_evidence = lab_case.get("truth_evidence")
+        if truth_evidence is not None:
+            if not isinstance(truth_evidence, dict):
+                errors.append("lab_case.truth_evidence 必须是对象（含 manifest 路径）")
+            elif not str(truth_evidence.get("manifest", "") or "").strip():
+                errors.append("lab_case.truth_evidence.manifest 不能为空")
     else:
         errors.append("spec.lab_case 必须是对象")
     return errors

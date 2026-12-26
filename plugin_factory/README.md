@@ -1,209 +1,263 @@
-# 插件工厂可行性验证（最小闭环）
+# 插件工厂可行性验证（独立真值 + 真实复核 + 晋升演练）
 
-> 本轮目的：拿一个真实漏洞验证「草稿生成 → 自动验证 → 人工审核闸门 → 执行边界」是否成立，
-> 不是做完整产品。所有产物在隔离目录 `plugin_factory/`，不改现有 82 个插件、不改 main、
-> 只做本地分支提交（不 push、不打 tag、不发布）。
+> 本轮目的：消掉上一轮「真值自证」风险，把「靶场自洽」与「真实目标已验证」拆成两个状态，
+> 并在仓库临时副本里完整走通一次晋升链路。所有产物仍在隔离目录 `plugin_factory/`，
+> 真实仓库 82 个既有插件与 `plugins/` 零改动、真实草稿 `review.json` 仍为 `pending`；
+> 只做本地分支提交（不 push、不合并 main、不打 tag、不发布）。
 
 ## 0. 结论（TL;DR）
 
-- **最小闭环成立**：CVE-2025-46175 走通模板草稿 → 隔离验证 → 拒绝/隔离入库演练，
-  3 轮重复验证稳定（vuln = CONFIRMED、safe = SAFE，无沙箱拦截事件），
-  现有门禁全绿（插件数 82、清单、新鲜度、能力矩阵等均未变）。
-- **但「方向可行」有条件**：本轮 lab_case 真值来自公开咨询 + 同族插件模式，**尚未在真实
-  RuoYi 4.8.0 二进制上复核**；自动验证的「一致」只证明草稿插件符合这份草稿真值，
-  不能等同于「真实目标可复现」。人工审核必须复核真值来源，否则最大的坑仍在。
-- **不建议立刻做完整产品**；建议先补「真值独立确认 + 真实版复核 + 离线 CVE 收录 +
-  多模板/晋升流程」，再决定是否扩成正式功能。
+- **独立真值已落地**：`lab_case.json` 绑定 `plugin_factory/truth_evidence/cve_2025_46175/manifest.json`，
+  用 SHA256 锁定 **NVD 公告 + 修复提交补丁 diff + 4.8.0/修复版源码快照 + 真实目标双向响应抓包**；
+  `validate` 输出 `lab_consistent`（靶场自洽）与 `real_target_verified`（真实目标已验证）两个独立状态；
+  `review` 闸门强制复核独立证据清单与哈希，**缺独立证据、证据被篡改、清单路径穿越均拒绝批准**。
+- **真实复核做到 Tier C（真实软件双向验证）**：本机下载官方 RuoYi v4.8.0 源码，使用 JDK 8 +
+  独立 MySQL 8 编译运行漏洞版（`127.0.0.1:18102`）；修复版运行官方修复提交 `f935b278` 提交点的
+  `SysUserController.java`（`127.0.0.1:18103`，探测角色补授 `system:user:edit` 以建立对照组）。
+  漏洞版「直接 HTTP 抓包 + 草稿插件沙箱判定」均 **CONFIRMED**（`/system/user/authRole/1` 渲染出
+  `loginName=admin`）；修复版均 **SAFE**（返回 HTTP 200 错误页，含「没有权限访问用户数据！」）。
+  复核过程中发现并修正了草稿原先两处想当然的真值：真实表单 id 是 `form-user-add`（不是
+  `form-user-authRole`），且 4.8.0 的 `authRole` GET 并没有 `@RequiresPermissions`（仅登录态保护）。
+- **晋升链路已在临时副本完整走通**：批准 → 补录离线 CVE 库（CVE-2025-46175）→ 注册 `plugin_list` →
+  更新插件清单、SSOT 计数、文档、测试断言与验证矩阵 → 副本内提交 → 全量门禁（含全量 pytest 覆盖率、
+  ruff、mypy strict、仓库门禁、AI 契约、桌面端 lint/test/build）全绿。副本路径、提交号与逐步结果见第 3.6 节
+  与 `plugin_factory/evidence/15_promotion_rehearsal.json`；**真实仓库未执行批准动作**。
+- **`lib/ai_validate.py` 直写 plugins/ 已收口**：AI 生成插件的默认落盘位置与通过结论全部改为
+  `plugin_factory/staging/ai/` 隔离暂存区，任何结论都不再返回/写入 `plugins/`；正式入库必须走
+  `plugin_factory` 审核闸门。原有三态验证与降级行为保留，测试同步更新。
+- **仍不建议直接投入完整产品**：模板仍只覆盖 `authz_scope_check` 一类；AI 真实模型调用仍未跑；
+  沙箱是 AST + 子进程 + audit hook 的工具链级隔离（非 OS 级）；真实复核是本地自建官方实例，不是外部
+  真实客户目标；修复版采用提交点整文件（含版本间权限注解），细节见 §3.3 局限。
 
 ## 1. 选了哪个漏洞与理由
 
 **CVE-2025-46175（RuoYi ≤ 4.8.0，SysUserController.authRole 缺少 checkUserDataScope）**
 
-- 真实公开漏洞：NVD 描述为「RuoYi v4.8.0 Incorrect Access Control，authRole 方法缺少
-  checkUserDataScope 权限校验」，修复提交 `f935b2782f4237cdbcc13bdce76703e82c42f4fe`。
-- 确定性本地复现、不依赖外网：登录低权账号 → `POST /system/user/list` 取可见用户 →
-  对照可见用户与不可见用户（userId=1）的 `GET /system/user/authRole/{userId}`。
-  vuln 返回渲染出目标登录名的表单，safe 返回「没有权限访问用户数据」。
+- 独立来源真值：
+  - NVD：`CVE-2025-46175` 描述为「Ruoyi v4.8.0 Incorrect Access Control，SysUserController.authRole
+    方法缺少 checkUserDataScope 权限校验」，CVSS 3.1 7.5 HIGH（NVD 向量标 `PR:N`，实务上该端点仍受
+    Shiro 登录态保护，需已认证低权账号，按项目既有 CVE-2025-46174 口径实测为 `PR:L`）；
+  - 修复提交：官方提交 `f935b2782f4237cdbcc13bdce76703e82c42f4fe` 的实际补丁 diff 只在 `authRole`
+    方法里 `selectUserById` 之前增加一行 `userService.checkUserDataScope(userId);`；
+  - 源码复核：v4.8.0 的 `authRole` GET 方法未标注 `@RequiresPermissions`（仅 Shiro authc 登录态），
+    方法体里没有 `checkUserDataScope`；
+  - 真实响应：见 §3.3。
+- 确定性本地复现、不依赖外网：登录低权账号 → `POST /system/user/list` 取可见用户 → 对照可见用户与
+  不可见用户（userId=1）的 `GET /system/user/authRole/{userId}`。vuln 返回渲染出目标登录名的表单，
+  safe 返回「没有权限访问用户数据」。
 - 只读：只发登录 + 列表 + GET 页面请求，不写角色/不改密码、不做破坏性利用。
-- **当前 82 个插件未覆盖**：已有插件覆盖同族 CVE-2025-46174（resetPwd），
-  没有 CVE-2025-46175/authRole。
-- 本地靶场可承载：复用仓库 lab 的登录链路与低权账号 `scanner_low`，新增声明式
-  lab_case 路由即可，不改 `lab/server.py`。
-
-未选其它候选的原因：
-- CVE-2026-134925（role view 反射 XSS）：公开细节不足（端点/参数未披露完整），容易编造；
-- CVE-2023-49371（`/system/dept/edit` SQLi）：命中写接口，容易产生副作用且与已有 SQLi 插件重叠；
-- CVE-2024-57436（系统监控 sessionId）：NVD CVSS 3.1 PR:H 与 GHSA 4.0 PR:N 公开口径冲突，
-  匿名探测在真实目标上可能恒 SAFE。
+- 当前 82 个插件未覆盖：已有同族插件覆盖 CVE-2025-46174（resetPwd），没有 authRole。
 
 ## 2. 目录与脚本
 
 | 路径 | 作用 |
 |---|---|
-| `plugin_factory/specs/cve_2025_46175.json` | 结构化漏洞假设 + lab_case 草稿 + 真值来源 |
+| `plugin_factory/specs/cve_2025_46175.json` | 结构化漏洞假设 + lab_case 草稿 + 真实页面标记 + 真值证据引用 |
 | `plugin_factory/specs/plain_description.txt` | 纯自然语言输入（演示兜底） |
-| `plugin_factory/templates.py` | 确定性插件模板 / lab_case 模板 / 兜底骨架 |
+| `plugin_factory/templates.py` | 确定性插件模板 / lab_case 模板 / 兜底骨架（输出已符合 ruff format） |
 | `plugin_factory/ai_assist.py` | 可选 AI（仅环境变量启用；不读任何 key 文件；失败降级） |
-| `plugin_factory/contract.py` | spec 契约 + `lib.plugin_sdk.check_plugin` + 哈希 |
+| `plugin_factory/contract.py` | spec 契约 + `lib.plugin_sdk.check_plugin` + 哈希（CRLF 归一化） |
+| `plugin_factory/truth.py` | **独立真值证据校验**：清单/文件哈希/独立来源/真实目标已验证状态判定 |
+| `plugin_factory/truth_evidence/cve_2025_46175/` | 独立证据原件与 manifest（NVD/补丁/源码快照/真实双向抓包） |
 | `plugin_factory/sandbox.py` / `sandbox_runner.py` | AST 白名单 + 独立子进程 + audit hook |
 | `plugin_factory/lab_runner.py` | 运行 lab 并叠加草稿 lab_case 路由（声明式，不执行草稿代码） |
-| `plugin_factory/validate.py` | vuln/safe 多次验证 + 真值对照 + 稳定性判断 |
-| `plugin_factory/review.py` | 审核闸门：拒绝/批准/哈希/稳定性/不可覆盖/路径穿越 |
+| `plugin_factory/validate.py` | vuln/safe 多次验证 + 真值对照 + 独立证据状态 + 稳定性判断 |
+| `plugin_factory/real_verify.py` | **真实目标复核**（仅回环地址）：真实抓包 + 沙箱插件判定，产出 `real_response` 证据 |
+| `plugin_factory/review.py` | 审核闸门：拒绝/批准/哈希/稳定性/独立证据强制核对/不可覆盖/路径穿越 |
 | `plugin_factory/drafting.py` | 草稿落盘（隔离目录） |
-| `scripts/plugin_factory.py` | CLI：draft / validate / audit / boundary-probe / review / selftest |
+| `plugin_factory/promotion.py` | **晋升演练编排器**：临时副本内完整晋升 + 全量门禁 |
+| `scripts/plugin_factory.py` | CLI：draft / validate / truth / real-verify / audit / boundary-probe / review / selftest / rehearse-promotion |
 | `plugin_factory/drafts/cve_2025_46175/` | 已验证草稿（pending，未入库） |
 | `plugin_factory/drafts/template_fallback_demo/` | AI 不可用兜底草稿（需人工补全） |
 | `plugin_factory/evidence/` | 每条命令的实际输出（可复跑） |
-| `tests/test_plugin_factory.py` | 12 个自动化测试（草稿/兜底/AI/沙箱/闸门） |
+| `tests/test_plugin_factory.py` | 自动化测试（草稿/兜底/AI/沙箱/独立证据/闸门） |
 
-## 3. 四件事的实际结果
+## 3. 实际结果
 
 ### 3.1 草稿生成（确定性模板 + 契约校验 + AI 降级）
 
 复跑：`python scripts/plugin_factory.py draft --spec plugin_factory/specs/cve_2025_46175.json --force`
 
-实际输出（`evidence/01_draft.json` 摘要）：
-- `contract_ok: true`、`contract_errors: []`、`contract_warnings: []`
-- `ast_ok: true`、`needs_human_completion: []`、`lab_case_incomplete: false`
-- 生成文件：`plugin.py`（PluginBase 子类 + 三态 ScanResult）、`lab_case.json`
-  （vuln 期望 CONFIRMED / safe 期望 SAFE，含真值来源）、`spec.json`、`draft_report.json`、`review.json(pending)`
+- `contract_ok: true`、`ast_ok: true`、`needs_human_completion: []`、`lab_case_incomplete: false`；
+- 生成文件：`plugin.py`（PluginBase 子类 + 三态 ScanResult）、`lab_case.json`（含
+  `truth_evidence.manifest` 引用与兜底状态说明）、`spec.json`、`draft_report.json`、`review.json(pending)`；
+- 模板已按真实页面修正：`FORM_MARKER = 'id="form-user-add"'`，生成产物直接通过
+  `ruff check` 与 `ruff format --check`（避免「草稿自洽但入库格式门禁失败」）。
 
 AI 不可用兜底复跑：
 `python scripts/plugin_factory.py draft --spec plugin_factory/specs/plain_description.txt --draft-id template_fallback_demo --ai --force`
+- `generation.mode = "template_fallback"`、`ai_status = "unavailable"`（未配置 `RUOYI_AI_MODEL`）；
+- `needs_human_completion` 非空；`validate template_fallback_demo` 退出码 1，`verdict = inconsistent`，
+  兜底草稿不会被自动放行（证据见 `evidence/05_fallback_draft.json`、`06_fallback_validate.txt`）。
 
-实际输出（`evidence/05_fallback_draft.json`）：
-- `generation.mode = "template_fallback"`、`ai_used = false`、`ai_status = "unavailable"`
-  （未配置 `RUOYI_AI_MODEL`）
-- `needs_human_completion` 非空（3 项：实现探测/补 lab_case/补真值来源）
-- `contract_ok: true`，但 `check_plugin` 告警「含 4 个 TODO 标记」
-- 对它跑验证：`validate template_fallback_demo` 退出码 1，`verdict = inconsistent`，
-  issues 明确列出待人工补全项（`evidence/06_fallback_validate.txt`）——兜底草稿不会被自动放行。
+### 3.2 独立真值与自动验证（两个状态严格分开）
 
-AI 可用路径：`ai_assist` 只从环境变量启用（不读取任何 key 文件），
-输出经 schema 校验后仍强制走模板渲染；单元测试用 mock 覆盖了「AI 返回结构化字段 →
-template+ai、契约/AST 通过，但 lab_case 真值仍标记需人工补全」；本机未配置 AI，未真实联网调用。
+复跑：`python scripts/plugin_factory.py truth cve_2025_46175` 与 `validate cve_2025_46175 --runs 3`
 
-### 3.2 自动验证（vuln 应报 / safe 不误报 / 稳定性 / 真值对照）
+- 独立证据清单：`plugin_factory/truth_evidence/cve_2025_46175/manifest.json`（所有文件哈希锁定）：
+  - `advisory`：NVD API 2.0 原始响应（`nvd_cve_2025_46175.json`）；
+  - `fix_diff`：RuoYi 修复提交 `f935b278` 的实际补丁（`ruoyi_fix_f935b278.patch`，仅 1 行插入）；
+  - `source_snapshot`：v4.8.0 与修复提交点 `SysUserController.java` 源码快照 +
+    `GlobalExceptionHandler_v4.8.0.java`（解释修复版错误页形态）；
+  - `real_response`：真实目标双向响应抓包（`real_target_verification.json`，见 §3.3）。
+- 状态分离（`validation.json` / `review.json` / `status` 均可见）：
+  - `lab_consistent: true`（靶场自洽，3 轮重复验证一致：vuln=CONFIRMED、safe=SAFE、无沙箱拦截）；
+  - `real_target_verified: true`（存在真实响应双向证据且 `verified=true`）；
+  - `truth_verification.verification_level = real_target_verified`；
+  - 若只有公告/补丁而无真实抓包：`real_target_verified=false`、`verification_level=independent_evidence_only`
+    （仍可记录靶场自洽，但不能声称「真实目标已验证」）；
+  - 若没有任何独立来源证据：`independent_evidence.ok=false`，`review_blockers` 非空，审核拒绝批准。
+- 3 轮逐轮结果与上一轮一致：每轮独立靶场子进程 + 独立沙箱子进程，vuln CONFIRMED / safe SAFE。
+- **注意**：真实复核发现原草稿表单标记错误，已按真实页面修正为 `form-user-add` 并重跑验证；
+  这也是「靶场自洽 ≠ 真实目标已验证」的实证。
 
-复跑：`python scripts/plugin_factory.py validate cve_2025_46175 --runs 3`
+### 3.3 真实复核（Tier C：真实 RuoYi 4.8.0 双向验证）
 
-实际结果（`evidence/02_validate.json`）：
-- `verdict: "consistent"`、`stable: true`、`truth_consistent: true`、`issues: []`
-- 3 轮逐轮结果完全一致：
+复跑命令（仅 127.0.0.1；本机需 JDK 8 + MySQL 8，证据在 `truth_evidence/.../real_target_verification.json`）：
 
-| 轮次 | vuln 靶场 | safe 靶场 | safe 误报 | 沙箱拦截事件 |
-|---|---|---|---|---|
-| 1 | CONFIRMED（低权 scanner_low 越权渲染 userId=1，泄露登录名 admin） | SAFE（被拒：没有权限访问用户数据） | 否 | 无 |
-| 2 | CONFIRMED | SAFE | 否 | 无 |
-| 3 | CONFIRMED | SAFE | 否 | 无 |
+```bash
+python scripts/plugin_factory.py real-verify cve_2025_46175   --vulnerable-target http://127.0.0.1:18102/ --fixed-target http://127.0.0.1:18103/
+```
 
-- 每轮都是独立靶场子进程 + 独立沙箱插件子进程（不是同进程跑 3 次）。
-- 对照的真值：`vuln expected=CONFIRMED`、`safe expected=SAFE`，来自草稿 `lab_case.json`；
-  `truth_provenance` 写明来源与「尚未在真实 RuoYi 4.8.0 二进制上复核，需人工审核确认」。
-- **诚实限制**：本轮草稿插件与 lab_case 由同一任务/同一作者产出，验证只能证明
-  「插件与草稿真值自洽」，不能独立证明「真实漏洞可复现」。这是当前最大卡点，
-  必须在人工审核/后续真实版复核中解决。
+| 项 | 漏洞版 | 修复版 |
+|---|---|---|
+| 目标 | `http://127.0.0.1:18102/` | `http://127.0.0.1:18103/` |
+| 构建 | 官方 tag `v4.8.0` 源码，JDK 8 + 独立 MySQL 8（库 `ry_matrix_480`） | v4.8.0 源码 + 官方修复提交 `f935b278` 提交点 `SysUserController.java` |
+| 登录账号 | 探测专用低权账号 `scanner_low`（数据范围仅部门 105） | 同左，另补授 `system:user:edit` 以建立对照组 |
+| `/system/user/authRole/1` 真实响应 | HTTP 200 HTML，`id="form-user-add"`，`loginName="admin"` | HTTP 200 错误页，含「没有权限访问用户数据！」；对照组 userId=2 正常渲染 `loginName="ry"` |
+| 直接 HTTP 抓包结论 | **CONFIRMED** | **SAFE** |
+| 草稿插件沙箱判定 | **CONFIRMED** | **SAFE** |
+| 证据 | `real_target_verification.json`（`verified: true`，body 摘要与哈希，不含 Cookie/口令） | 同左 |
 
-### 3.3 人工审核闸门（默认隔离、显式动作、不可绕过检查）
+复核带来的三处修正/发现：
+1. 真实页面表单 id 是 `form-user-add`；原草稿假设 `form-user-authRole` 会在真实目标上漏报（UNKNOWN）；
+2. v4.8.0 的 `authRole` GET 没有 `@RequiresPermissions`（原描述写「持有 system:user:authRole 权限」
+   不准确），真实条件是「任意已登录低权账号」；
+3. 修复提交点的整文件相对 v4.8.0 还包含版本间加入的 `@RequiresPermissions` 注解；若只把补丁单行
+   `checkUserDataScope` 打到 4.8.0，官方 `DataScopeAspect` 会因 `PermissionContextHolder` 为空
+   把非超管全部拒绝（插件保守判 UNKNOWN 而非 SAFE）。因此修复版采用官方修复提交点文件，并给探测
+   角色补授 `system:user:edit` 以验证「对照组可用 + 越权目标被拒」。
+
+诚实局限：
+- 仅在本地回环地址自建官方实例上验证，不是外部真实客户/公网目标；
+- 使用本地独立测试库与专用低权账号，登录链使用项目自带验证码 OCR；
+- 抓包只保留状态码、关键标记、响应摘要与 body 哈希，不保存完整会话 Cookie 与账号口令；
+- 修复版变体（提交点整文件 vs 单行补丁）行为差异已如实记录，未把「单行补丁版」冒充成完整修复版。
+
+### 3.4 人工审核闸门（独立证据强制核对）
 
 - 隔离加载审计：`python scripts/plugin_factory.py audit`（`evidence/03_audit.json`）
   - `plugin_count_runtime: 82`（未变），2 个草稿 `under_plugins_dir: false`、
-    `present_in_scanner_runtime: false`，`drafts_loaded_by_scanner: false`。
-  - `python main.py --plugin-list` 中检索 `authRole|CVE-2025-46175`：`contains_draft=False`
-    （`evidence/10_scanner_plugin_list_check.txt`）。
-- 拒绝路径实测：
-  - 不带 `--confirm`：`exit=1`，`[REFUSED] 审核闸门拒绝: 缺少 --confirm 显式确认，拒绝入库`
-    （`evidence/07_review_refusal_without_confirm.txt`）
-  - `draft_id="../escape"`：`非法 draft_id（拒绝路径穿越/空值）`
-  - 验证后篡改 `plugin.py`：`草稿内容在验证后被修改（plugin_sha256 不匹配），拒绝批准`
-  - 重复轮数不足 3 轮、目标插件文件已存在、草稿已被 reject 后再次 approve：均拒绝（测试覆盖）
-- 隔离入库演练：`python scripts/plugin_factory.py selftest`（`evidence/08_selftest.json`）
-  - 在临时 `drafts_root`/`dest_root` 演练批准成功，目标落在
-    `plugins/ruoyi/cve_2025_46175_authrole_scope.py`，`repo_plugins_untouched: true`
-  - 批准只复制插件文件，不自动注册 `plugin_list`；返回 followups（补 `plugin_list` 登记、
-    更新清单/文档、补验证证据、真实目标复核真值、**离线 CVE 库未收录 CVE-2025-46175 需补录**）。
-- 真实仓库中的草稿 `review.json` 仍为 `pending`（`evidence/12_status.json`）；没有改动 `plugins/`。
+    `present_in_scanner_runtime: false`，`drafts_loaded_by_scanner: false`；
+  - `python main.py --plugin-list` 中检索 `authRole|CVE-2025-46175`：`contains_draft=False`。
+- 批准前置条件（代码强制，`review.py`）：
+  - 显式 `--confirm`、非空 `--reviewer/--reason`、`validation` 为 `consistent`、≥3 轮稳定、
+    `truth_consistent`、plugin/lab_case/spec 哈希未变、AST/契约通过、无待人工补全项；
+  - **独立真值证据**：验证记录里必须有 `truth_verification.independent_evidence.ok=true`，且审核时
+    重新校验 manifest 文件哈希与条目一致；缺独立证据、清单被篡改、路径穿越、manifest 不一致均拒绝；
+  - 批准记录明确写出 `lab_consistent`、`real_target_verified`、`verification_level`、证据来源清单。
+- 拒绝路径实测（`evidence/07_review_refusal_without_confirm.txt`、`08_selftest.json`）：
+  - 不带 `--confirm`：`exit=1`，`[REFUSED] 审核闸门拒绝: 缺少 --confirm 显式确认，拒绝入库`；
+  - `draft_id="../escape"`：`非法 draft_id（拒绝路径穿越/空值）`；
+  - 验证后篡改 `plugin.py`：`草稿内容在验证后被修改（plugin_sha256 不匹配），拒绝批准`；
+  - 去掉 `lab_case.truth_evidence` 的草稿：靶场验证仍可 `consistent`（lab_consistent=true），但
+    `real_target_verified=false`、`independent_evidence.ok=false`，审核拒绝并提示「缺少独立真值证据」；
+  - 重复轮数不足、目标已存在、已 reject 再 approve、证据哈希不匹配均拒绝（测试覆盖）。
+- 隔离入库与真实状态：`selftest` 在临时 `dest_root` 演练批准成功（目标
+  `plugins/ruoyi/cve_2025_46175_authrole_scope.py`，`repo_plugins_untouched: true`）；
+  **真实仓库中草稿 `review.json` 仍为 `pending`**（`evidence/12_status.json`）。
 
-### 3.4 执行边界（实际做到的限制 + 诚实缺口）
+### 3.5 执行边界（实际做到的限制 + 诚实缺口）
 
-草稿插件运行时实际限制（`plugin_factory/sandbox.py` + `sandbox_runner.py`）：
-1. **AST 白名单**：只允许 `plugins.base` / `common.models` / `core.http` / `core.login_chain` /
-   `core.lowpriv` / `lib.colors` / `lib.output` / `config` / `json` / `re` / `__future__`；
-   禁止 `open/eval/exec/compile/__import__/getattr/...`、危险属性、dunder 名称、相对导入。
-2. **独立子进程**：`python -I -B -X utf8`，最小环境变量（不带代理/API Key），单次超时 20s 强杀；
-   不让插件进程直接继承扫描器进程状态。
-3. **Python audit hook**（加载草稿前安装）：
-   - 写文件（任何写/创建/追加/删除/重命名/chmod）→ 拒绝；
-   - 读取 Python 标准库/第三方库目录、仓库受控代码目录（core/common/plugins/lib/config/chains）
-     之外的文件 → 拒绝（受控目录允许只读是为了 login_chain 等仓库模块懒加载）；
-   - DNS / 非回环 / 非当前靶场端口的网络连接 → 拒绝（只允许 `127.0.0.1:<lab_port>`）；
-   - 子进程/命令执行（`subprocess.Popen`、`os.system`、`os.exec*`、`os.spawn*`、`os.fork`）→ 拒绝。
-4. **靶场用例声明式加载**：`lab_case.json` 只是响应路由 JSON，由受控 `lab_runner.py` 叠加到
-   本地 lab Flask app；不执行草稿生成的 lab 代码。
+（沿用上一轮实现：AST 白名单 + 独立子进程 `python -I -B` + Python audit hook + 只允许
+`127.0.0.1:<lab_port>` 网络；越界探针 6 类尝试全部 `blocked: true`，见 `evidence/04_boundary_probe.json`；
+不是内核级沙箱，Windows 无内存上限，只读允许范围含标准库/依赖库/仓库受控代码目录。）
 
-越界探针实测：`python scripts/plugin_factory.py boundary-probe`（`evidence/04_boundary_probe.json`）
-- AST 层检出 9 条违规（禁止导入 os/socket/subprocess、open、`__name__`、`.connect` 等）；
-- 绕过 AST 直接在运行时执行探针，6 类尝试全部 `blocked: true`（PermissionError）：
-  `file_write`、`file_read_outside_stdlib`、`network_dns`、`network_connect_external`、
-  `process_exec`、`os_remove`；`file_created: false`。
+### 3.6 晋升演练（临时副本内完整走通，真实仓库 plugins/ 不变）
 
-**没做到/局限（必须写清）**：
-- 不是内核级强沙箱：没有 OS 级文件/网络/进程隔离（未用容器/AppContainer/Job Object/独立低权用户），
-  只是「AST 白名单 + 子进程 + Python audit hook」纵深；Windows 下也没有内存上限（只有超时强杀）。
-- audit hook 是 CPython 层防护；虽然 AST 禁止 ctypes/dunder/危险导入，但若未来允许执行任意原生代码，
-  仍需容器/VM/AppContainer 等 OS 级沙箱。
-- 为了 login_chain 懒加载，只读允许了标准库/依赖库与仓库受控代码目录；不是「全盘禁读」；
-  真正敏感路径（仓库外文件、.env、密钥文件等）不在允许范围，写/命令/外网连接全部拒绝。
-- 代价：评测脚本必须清楚区分「AST 拒绝」与「运行时拦截」；`boundary-probe` 故意带 `skip_ast=True`
-  只为验证第二层，正常 `validate` 路径永远走 AST 检查。
+演练器：`python scripts/plugin_factory.py rehearse-promotion`（证据：
+`plugin_factory/evidence/15_promotion_rehearsal.json`；副本路径、逐步结果与全量门禁结果写在同一 JSON）。
+演练只操作当前工作树的临时副本（位于 `.gitignore` 忽略的 `lab/version_matrix/out/promotion_rehearsal_*`），
+真实仓库没有批准草稿、没有改 `plugins/`、真实草稿 `review.json` 仍为 `pending`。
+
+步骤与结果（以副本内实际输出为准）：
+
+最终运行副本：`lab/version_matrix/out/promotion_rehearsal_20261226_235043`（gitignored），
+副本内基线提交 `df0639f` → 晋升提交 `4fe1b33`；`result.ok=true`、`all_gates_green=true`、
+`failed_gates=[]`、31 项门禁全部 exit=0、真实仓库校验 `real_plugins_unchanged=true`、
+`real_draft_review_status=pending`。
+
+| 步骤 | 做了什么 | 结果 |
+|---|---|---|
+| 1 复制与基线 | 复制工作树（排除 `.git`/虚拟环境/构建产物/敏感文件名）并 `git init` 基线提交 | ok，基线 `df0639f` |
+| 2 审核批准 | 副本内走 `review --approve --confirm`，校验独立证据/真实复核/哈希/3 轮稳定 | exit=0，`status=approved`，目标 `plugins/ruoyi/cve_2025_46175_authrole_scope.py`；`lab_consistent=true`、`real_target_verified=true`、`verification_level=real_target_verified`，证据 manifest 哈希与工作树一致 |
+| 3 注册 plugin_list | 副本 `plugins/ruoyi/__init__.py` 登记 `Cve202546175AuthRoleScopePlugin` | ok（import + plugin_list 各 1 行） |
+| 4 补录离线 CVE 库 | 副本 `data/component_cve_map.json` 加入 CVE-2025-46175，执行 `build_offline_cve.py --merge` | exit=0，离线库条目 `{id: CVE-2025-46175, component: ruoyi, cvss: 7.5, severity: HIGH, published: 2025-11-26, source: NVD}` |
+| 5 更新插件清单 | 副本执行 `export_plugin_list.py` | exit=0，清单变成「共 83 个插件」并含 CVE-2025-46175 索引 |
+| 6 更新 SSOT/文档/矩阵/测试 | 计数与分项、验收基线登记、测试断言、晋升测试、`verification_matrix.py` L3 映射与文档生成 | ok（矩阵新增 L3 行；需同步的旧数量断言/基线已一并更新） |
+| 7 副本提交 | 副本内本地提交晋升改动 | ok，晋升提交 `4fe1b33` |
+| 8 全量门禁 | ruff check/format、mypy strict、17 项仓库静态门禁与 AI 契约/评测、全量 pytest+覆盖率棘轮、回归、桌面端 lint/test/build | 31 项全部 exit=0（含全量 pytest exit=0、6 项覆盖率棘轮、桌面端三件套） |
+
+> 说明：演练首次运行暴露了 3 个真实晋升缺口并已修复：①模板生成的插件不符合 `ruff format --check`
+> （已修正模板引号/空行/折行）；②新增插件未登记 `data/acceptance_baseline.json`（已加晋升步骤登记到
+> `allowed_confirmed`）；③插件工厂两个测试断言耦合「插件尚未入库/离线库尚无该 CVE」状态（已改成
+> 与晋升状态无关的断言）。最终运行全绿。
+
+### 3.7 `lib/ai_validate.py` 直写 plugins/ 收口
+
+- 收口前：`decide_install_path(pass)` 直接返回 `plugins/<category>/<file>.py`，
+  `validate_generated_source` 直接写入该路径，`--ai` 默认也直接写入 `plugins/<category>/`——等于绕过审核闸门。
+- 收口后：
+  - `decide_install_path` 对 pass/unverified 只返回 `plugin_factory/staging/ai/<category>/` 与
+    `plugin_factory/staging/ai/_quarantine/`（永不返回 `plugins/` 路径，并做路径包含校验）；
+  - `validate_generated_source` 只写隔离暂存区，返回 `requires_review=true`、
+    `review_gate="plugin_factory.review"`、`direct_plugins_install_blocked=true`；
+  - `ai_generator._write_source` 默认目录改为 `staging_output_dir(category)`，`--ai` 生成即进入暂存区；
+    `--ai-validate` 通过后仍留在暂存区并提示必须人工复核 + 走审核闸门；unverified 进 `_quarantine`；
+    fail 删除；
+  - `.gitignore` 忽略 `plugin_factory/staging/`；
+  - 保留原有三态验证、分类白名单（`known_categories`）、降级行为与 CLI 参数，不破坏既有功能；
+  - 测试：`tests/test_ai_g3.py` 的落盘纪律断言改为只允许暂存区；新增
+    `validate_generated_source` 不写 plugins/ 与 `_write_source` 默认暂存区的回归测试。
 
 ## 4. 哪些成立 / 哪些不成立 / 卡点
 
 **成立**：
-- 结构化模板能稳定产出符合仓库契约的插件草稿与对应 lab_case 草稿（contract/AST 零错误）；
-- AI 不可用时有明确模板兜底与待人工补全标记，且兜底稿无法通过验证/审批；
-- 本地靶场 vuln/safe 双模式可复跑、3 轮稳定且与草稿真值一致，安全侧零误报；
-- 草稿默认隔离、扫描器不加载（82 插件不变，--plugin-list 无草稿）；
-- 审核闸门有显式确认、路径/哈希/轮数/覆盖/状态检查，演练批准可落地但真实草稿保持 pending；
-- 沙箱对写文件/外网/DNS/进程执行/库外读文件有实际拦截，不只是文档声明；
-- 新增文件不破坏现有门禁（11 项仓库门禁全部 exit=0，见 `evidence/11_existing_gates.txt`）。
+- 独立真值证据清单（NVD + 补丁 diff + 源码快照 + 真实双向抓包）哈希锁定，审核闸门强制核对，
+  缺独立证据不可批准；「靶场自洽」与「真实目标已验证」在 validate/review/status 中明确分开；
+- 真实 RuoYi 4.8.0 双向验证：漏洞版直接抓包与草稿插件均 CONFIRMED，修复版均 SAFE；
+- 晋升演练在临时副本完整跑通（批准 → 补录离线 CVE → 注册 plugin_list → 更新清单/SSOT/文档/矩阵 →
+  全量门禁全绿），真实仓库 plugins/ 不变、真实草稿仍 pending；
+- `lib/ai_validate.py` / `lib/ai_generator.py` 不再直接写 `plugins/`，改为隔离暂存区 + 审核闸门；
+- 模板产物格式符合 ruff format；既有 82 插件与默认行为未被破坏。
 
 **不成立 / 尚未验证（卡点）**：
-1. **真值独立性不足**：lab_case 真值是本轮按公开咨询 + 同族 CVE 模式编写的，未用真实 RuoYi 4.8.0
-   响应/源码/补丁双向验证；验证通过只代表「插件 ↔ 草稿靶场」自洽。这是方向最大的风险。
-2. **AI 真实调用未跑**：只验证了「未配置降级」与 mock 的结构化输出路径；没有真实模型调用证据。
-3. **模板覆盖单一**：只有 `authz_scope_check` 一类；SQLi/SSTI/文件读取/未授权等类别仍需各自模板，
-   不能从 1 个样例推出全类可行。
-4. **晋升流程未闭环到真实 plugins/**：离线 CVE 库缺 CVE-2025-46175（`check_plugin_freshness`
-   会红）、`plugin_list` 登记、插件清单/SSOT 文档、verification_matrix/GT 证据均未做；本轮刻意不改 plugins/。
-5. **闸门是工具链级而非密码学强制**：有仓库写权限的人仍可手工伪造 validation.json 或复制文件；
-   `lib/ai_validate.py` 原有路径仍会直接把 pass 写入 plugins/（本轮按要求不改现有代码），
-   正式化时必须统一收口。
-6. **沙箱非 OS 级强隔离**：Windows 无内存限制；只读允许范围偏宽（受控代码目录），
-   对原生级绕过不做保证。
+1. **模板覆盖仍单一**：只有 `authz_scope_check` 一类；SQLi/SSTI/文件读取/未授权等类别需各自模板与独立真值。
+2. **AI 真实调用未跑**：仍只有「未配置降级」与 mock 结构化输出证据。
+3. **沙箱非 OS 级强隔离**：Windows 无内存限制；只读允许范围偏宽（受控代码目录）；不保证原生级绕过。
+4. **审核闸门是工具链级**：有仓库写权限的人仍可手工复制文件或伪造证据，但清单哈希/路径/状态检查已
+   把绕过门槛抬高；正式产品化仍需仓库分支保护/签名/CI 强制。
+5. **真实复核范围**：本地自建官方实例 + 测试账号，不是外部真实客户目标；修复版使用提交点文件并补授
+   `system:user:edit`（细节与单行补丁差异见 §3.3）。
+6. **离线 CVE 库与真实晋升只在副本演练**：真实仓库的离线库、plugin_list、文档矩阵尚未改动，
+   等用户审核批准真实草稿后再按演练步骤落地。
 
 ## 5. 判断：是否值得继续做完整插件工厂
 
-**有条件值得，但先做窄验证，不建议直接投入做完整产品。**
+**建议继续，但按窄步骤扩展，不直接做完整产品。**
 
-建议的最小下一步扩展（按优先级）：
-1. **把真值从「草稿」升级为「人工确认的独立证据」**：为 lab_case 增加来源材料（NVD/补丁 diff/
-   真实响应抓包/真实版本复核命令），在审核环节强制核对；把「lab 一致」与「真实目标已验证」
-   分成两个明确状态，禁止用前者冒充后者。
-2. **用真实 RuoYi 4.8.0 做一次 Tier B 复核**（或至少抓取真实 authRole 响应）验证本漏洞真值与
-   safe 响应形态；同时补齐离线 CVE 库条目，走一次真实的「approve → 注册 plugin_list → 清单/文档/
-   门禁/验收全绿」晋升，验证审批后的完整工程链路。
-3. **再扩 2–3 个不同类别的模板**（只读未授权、报错 SQLi、文件读取），每个都配独立真值来源，
-   才能判断模板化能否覆盖常见新 CVE。
-4. 正式化前统一收口 `lib/ai_validate.py` 的直接入 plugins/ 路径，并在审核通过后仍要求显式注册
-   （保持「判定权在引擎、人工是最后闸门」）。
-
-如果时间紧（例如毕设交付优先），建议把本原型保留为实验性可行性证据，不进入主发布链路。
+推荐顺序：
+1. 先让用户人工审核真实草稿（证据已齐：独立真值 + 真实 RuoYi 4.8.0 双向复核），决定是否按副本演练
+   结果正式入库；正式入库时复用 `rehearse-promotion` 的步骤清单；
+2. 扩 2–3 个不同类别模板（只读未授权、报错 SQLi、文件读取），每个都配独立真值证据与真实版本复核；
+3. 补一次 AI 真实模型调用评测（只做结构化槽位，仍不信任 AI 决定真值/模板）；
+4. 正式化前考虑把审核闸门接入 CI/分支保护，并继续收窄沙箱权限（OS 级隔离可选）。
 
 ## 6. 复跑命令清单
 
-@@```bash
+```bash
 python scripts/plugin_factory.py draft --spec plugin_factory/specs/cve_2025_46175.json --force
+python scripts/plugin_factory.py truth cve_2025_46175
 python scripts/plugin_factory.py validate cve_2025_46175 --runs 3
 python scripts/plugin_factory.py audit
 python scripts/plugin_factory.py boundary-probe
@@ -211,8 +265,14 @@ python scripts/plugin_factory.py draft --spec plugin_factory/specs/plain_descrip
 python scripts/plugin_factory.py validate template_fallback_demo --runs 1   # 预期 exit 1 (inconsistent)
 python scripts/plugin_factory.py review cve_2025_46175 --approve --reviewer reviewer-a --reason "lab consistent"  # 预期拒绝：缺 --confirm
 python scripts/plugin_factory.py selftest
-python -m pytest tests/test_plugin_factory.py -q
-@@```
+python scripts/plugin_factory.py rehearse-promotion   # 临时副本完整晋升 + 全量门禁（真实仓库不变）
+python -m pytest tests/test_plugin_factory.py tests/test_ai_g3.py tests/test_ai_generator.py -q
+```
 
-证据目录：`plugin_factory/evidence/`（01–12）。注意：不要对 `plugin_factory/drafts/`
-跑 `ruff format`（草稿是待审核产物，格式化会改变验证哈希；如误改需重新 validate）。
+真实复核需要本机 JDK 8 + MySQL 8（或使用 `lab/version_matrix/run_matrix.py` 启动独立 MySQL），
+命令见 §3.3；所有扫描/复核目标仅使用 `127.0.0.1`。
+
+证据目录：`plugin_factory/evidence/`（01–17，其中 13 独立真值、15 晋升演练、16 AI 收口、17 工作树门禁）；
+独立证据原件在 `plugin_factory/truth_evidence/cve_2025_46175/`。
+注意：不要对 `plugin_factory/drafts/` 跑 `ruff format`（草稿是待审核产物，格式化会改变验证哈希；
+如误改需重新 validate；模板已保证生成的插件本身符合格式门禁）。

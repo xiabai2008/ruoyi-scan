@@ -62,7 +62,16 @@ def cmd_validate(args) -> int:
         print(f"[FAIL] validate 失败: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
     _dump(result)
-    return 0 if result.get("verdict") == "consistent" else 1
+    evidence_ok = bool(((result.get("truth_verification") or {}).get("independent_evidence") or {}).get("ok"))
+    return 0 if result.get("verdict") == "consistent" and evidence_ok else 1
+
+
+def cmd_rehearse_promotion(args) -> int:
+    from plugin_factory.promotion import rehearse_promotion
+
+    result = rehearse_promotion(dest_root=Path(args.dest_root) if args.dest_root else None, draft_id=args.draft_id)
+    _dump(result)
+    return 0 if result.get("ok") else 1
 
 
 def cmd_status(_args) -> int:
@@ -70,6 +79,66 @@ def cmd_status(_args) -> int:
 
     _dump({"drafts": list_drafts()})
     return 0
+
+
+def cmd_truth(args) -> int:
+    from plugin_factory import truth
+    from plugin_factory.drafting import DRAFTS_ROOT
+    from plugin_factory.review import ReviewError, _draft_dir
+
+    try:
+        draft_dir = _draft_dir(args.draft_id, None if not args.drafts_root else Path(args.drafts_root))
+        lab_case_path = draft_dir / "lab_case.json"
+        lab_case = json.loads(lab_case_path.read_text(encoding="utf-8"))
+    except (ReviewError, OSError, ValueError) as exc:
+        print(f"[FAIL] truth 检查失败: {exc}", file=sys.stderr)
+        return 1
+    result = truth.verify_lab_case_evidence(lab_case)
+    result["draft_id"] = args.draft_id
+    result["drafts_root"] = str(DRAFTS_ROOT)
+    _dump(result)
+    return 0 if result.get("ok") else 1
+
+
+def cmd_real_verify(args) -> int:
+    from plugin_factory.drafting import DRAFTS_ROOT
+    from plugin_factory.real_verify import build_real_verification
+
+    draft_dir = DRAFTS_ROOT / args.draft_id
+    plugin_path = draft_dir / "plugin.py"
+    if not plugin_path.is_file():
+        print(f"[FAIL] 草稿插件不存在: {plugin_path}", file=sys.stderr)
+        return 1
+    surface_account = args.surface_account
+    if not surface_account:
+        spec_path = draft_dir / "spec.json"
+        try:
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+            surface_account = str((spec.get("validation") or {}).get("surface_account", "") or "")
+        except (OSError, ValueError):
+            surface_account = ""
+    cve = ""
+    try:
+        cve = str(json.loads((draft_dir / "spec.json").read_text(encoding="utf-8")).get("cve", "") or "")
+    except (OSError, ValueError):
+        cve = ""
+    try:
+        result = build_real_verification(
+            draft_id=args.draft_id,
+            cve=cve,
+            plugin_path=plugin_path,
+            surface_account=surface_account,
+            vulnerable_target=args.vulnerable_target,
+            vulnerable_version=args.vulnerable_version,
+            fixed_target=args.fixed_target,
+            fixed_version=args.fixed_version,
+            out_path=Path(args.out) if args.out else None,
+        )
+    except Exception as exc:  # noqa: BLE001 - CLI 需要可读失败
+        print(f"[FAIL] real-verify 失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    _dump(result)
+    return 0 if result.get("verified") else 1
 
 
 def cmd_audit(_args) -> int:
@@ -195,6 +264,28 @@ def cmd_selftest(_args) -> int:
         except review.ReviewError as exc:
             refused["tampered_after_validation"] = str(exc)
 
+        spec_no_evidence = json.loads(
+            (REPO / "plugin_factory" / "specs" / "cve_2025_46175.json").read_text(encoding="utf-8")
+        )
+        spec_no_evidence["lab_case"].pop("truth_evidence", None)
+        spec_no_path = tmp / "spec_no_evidence.json"
+        spec_no_path.write_text(json.dumps(spec_no_evidence, ensure_ascii=False), encoding="utf-8")
+        no_ev_drafts = tmp / "no_evidence_drafts"
+        drafting.create_draft(spec_no_path, draft_id="no_evidence_selftest", drafts_root=no_ev_drafts)
+        validate.validate_draft("no_evidence_selftest", runs=3, drafts_root=no_ev_drafts)
+        try:
+            review.approve_draft(
+                "no_evidence_selftest",
+                reviewer="tester",
+                reason="lab only, no independent evidence",
+                confirm=True,
+                dest_root=tmp / "no_evidence_staging",
+                drafts_root=no_ev_drafts,
+            )
+            refused["missing_independent_evidence"] = "not-triggered"
+        except review.ReviewError as exc:
+            refused["missing_independent_evidence"] = str(exc)
+
         staging = tmp / "staging_repo"
         approved = review.approve_draft(
             "cve_2025_46175",
@@ -211,6 +302,10 @@ def cmd_selftest(_args) -> int:
             "exists": Path(approved["target"]).is_file(),
             "followups": approved["followups"],
             "status": approved["status"],
+            "lab_consistent": approved.get("lab_consistent"),
+            "real_target_verified": approved.get("real_target_verified"),
+            "verification_level": approved.get("verification_level"),
+            "truth_verification": approved.get("truth_verification"),
         }
         results["repo_plugins_untouched"] = not (
             REPO / "plugins" / "ruoyi" / "cve_2025_46175_authrole_scope.py"
@@ -242,7 +337,10 @@ def cmd_selftest(_args) -> int:
     ok = (
         results["refusals"].get("missing_confirm")
         and "验证后被修改" in str(results["refusals"].get("tampered_after_validation"))
+        and "独立真值证据" in str(results["refusals"].get("missing_independent_evidence"))
         and results["staging_approval"]["exists"]
+        and results["staging_approval"]["lab_consistent"] is True
+        and results["staging_approval"]["real_target_verified"] is True
         and results["repo_plugins_untouched"]
         and results["fallback"]["mode"] == "template_fallback"
         and results["fallback_validation_verdict"] == "inconsistent"
@@ -294,6 +392,30 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_status = sub.add_parser("status", help="列出草稿与审核/验证状态")
     p_status.set_defaults(func=cmd_status)
+
+    p_truth = sub.add_parser("truth", help="校验草稿的独立真值证据清单（哈希/来源/真实目标状态）")
+    p_truth.add_argument("draft_id")
+    p_truth.add_argument("--drafts-root", default=None)
+    p_truth.set_defaults(func=cmd_truth)
+
+    p_rehearse = sub.add_parser(
+        "rehearse-promotion", help="在临时仓库副本里完整演练一次晋升并跑全量门禁（真实仓库 plugins/ 不变）"
+    )
+    p_rehearse.add_argument("--draft-id", default="cve_2025_46175")
+    p_rehearse.add_argument("--dest-root", default=None, help="副本父目录（默认 lab/version_matrix/out）")
+    p_rehearse.set_defaults(func=cmd_rehearse_promotion)
+
+    p_real = sub.add_parser("real-verify", help="在本地真实目标上复核（仅回环地址），产出真实响应抓包证据")
+    p_real.add_argument("draft_id")
+    p_real.add_argument("--vulnerable-target", default=None, help="漏洞版本地回环地址，如 http://127.0.0.1:18102/")
+    p_real.add_argument("--vulnerable-version", default="4.8.0")
+    p_real.add_argument("--fixed-target", default=None, help="修复版本地回环地址，如 http://127.0.0.1:18103/")
+    p_real.add_argument("--fixed-version", default="4.8.0+fix(f935b278)")
+    p_real.add_argument(
+        "--surface-account", default="", help="低权账号 user:pass（默认取 spec.validation.surface_account）"
+    )
+    p_real.add_argument("--out", default=None, help="输出真实证据 JSON 路径")
+    p_real.set_defaults(func=cmd_real_verify)
 
     p_audit = sub.add_parser("audit", help="确认草稿未被扫描器加载/插件数未变")
     p_audit.set_defaults(func=cmd_audit)

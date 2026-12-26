@@ -1,0 +1,26 @@
+From f935b2782f4237cdbcc13bdce76703e82c42f4fe Mon Sep 17 00:00:00 2001
+From: RuoYi <yzz_ivy@163.com>
+Date: Wed, 16 Apr 2025 11:55:51 +0800
+Subject: [PATCH] =?UTF-8?q?=E8=BF=9B=E5=85=A5=E6=8E=88=E6=9D=83=E8=A7=92?=
+ =?UTF-8?q?=E8=89=B2=E9=A1=B5=E6=A0=A1=E9=AA=8C=E6=95=B0=E6=8D=AE=E6=9D=83?=
+ =?UTF-8?q?=E9=99=90?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .../java/com/ruoyi/web/controller/system/SysUserController.java  | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysUserController.java b/ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysUserController.java
+index 93edc9c5fa..d5a306bad1 100644
+--- a/ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysUserController.java
++++ b/ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysUserController.java
+@@ -247,6 +247,7 @@ public AjaxResult resetPwdSave(SysUser user)
+     @GetMapping("/authRole/{userId}")
+     public String authRole(@PathVariable("userId") Long userId, ModelMap mmap)
+     {
++        userService.checkUserDataScope(userId);
+         SysUser user = userService.selectUserById(userId);
+         // 获取用户所属的角色列表
+         List<SysRole> roles = roleService.selectRolesByUserId(userId);

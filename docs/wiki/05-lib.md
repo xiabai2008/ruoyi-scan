@@ -416,7 +416,8 @@ nuclei-templates YAML 子集兼容：
 | `ai_triage.py` | `cluster_unknowns()`、`triage_unknowns()` | 按插件名/特征聚类 |
 | `ai_report.py` | `generate_analysis()`、`run_ai_report_mode()` | 固定模板摘要 |
 
-AI 生成插件必须经过靶场验证（`ai_validate`）才允许落盘入库，
+AI 生成插件必须经过靶场验证（`ai_validate`），且结果一律写入 `plugin_factory/staging/ai/` 隔离暂存区，
+不会直接写入 `plugins/`；正式入库还必须走插件工厂审核闸门（独立真值证据 + 人工确认），
 避免把 LLM 幻觉直接变成 POC。
 
 ---

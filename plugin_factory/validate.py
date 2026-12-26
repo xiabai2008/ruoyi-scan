@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from plugin_factory import contract, sandbox
+from plugin_factory import contract, sandbox, truth
 from plugin_factory.drafting import DRAFTS_ROOT, REPO_ROOT
 
 LAB_RUNNER = Path(__file__).resolve().parent / "lab_runner.py"
@@ -170,6 +170,7 @@ def validate_draft(
     if expected["safe"] == "CONFIRMED":
         issues.append("真值口径要求 safe 不得期望 CONFIRMED")
 
+    evidence_check = truth.verify_lab_case_evidence(lab_case)
     validation: Dict[str, Any] = {
         "schema": 1,
         "draft_id": draft_id,
@@ -187,7 +188,17 @@ def validate_draft(
         "verdict": "inconsistent",
         "stable": False,
         "truth_consistent": False,
-        "note": "自动验证只证明与 lab_case 真值一致；不证明真实目标可复现，真值需人工审核",
+        # 两个状态严格分开：靶场自洽 != 真实目标已验证
+        "lab_consistent": False,
+        "real_target_verified": bool(evidence_check.get("real_target_verified")),
+        "truth_verification": {
+            "lab_consistent": False,
+            "real_target_verified": bool(evidence_check.get("real_target_verified")),
+            "verification_level": str(evidence_check.get("verification_level", "none")),
+            "independent_evidence": evidence_check,
+            "review_blockers": [],
+        },
+        "note": "自动验证只证明与 lab_case 真值一致（靶场自洽）；不证明真实目标可复现，真值需人工审核独立证据",
     }
 
     surface_account = ""
@@ -236,6 +247,20 @@ def validate_draft(
                 issues.append("safe 靶场出现 CONFIRMED 误报")
     else:
         validation["verdict"] = "inconsistent"
+
+    lab_consistent = validation["verdict"] == "consistent"
+    validation["lab_consistent"] = lab_consistent
+    validation["truth_verification"]["lab_consistent"] = lab_consistent
+    blockers = validation["truth_verification"]["review_blockers"]
+    if not evidence_check.get("ok"):
+        blockers.append(
+            "缺少独立真值证据（补丁 diff / 公告 / 真实响应抓包），审核闸门将拒绝批准："
+            + "; ".join(evidence_check.get("reasons") or [])
+        )
+    if not validation["real_target_verified"]:
+        validation["truth_verification"]["real_target_verified_note"] = (
+            "尚未在真实目标上完成双向验证：当前只有独立来源证据 + 靶场自洽，不能声称真实目标已验证"
+        )
 
     out_path = draft_dir / "validation.json"
     out_path.write_text(json.dumps(validation, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

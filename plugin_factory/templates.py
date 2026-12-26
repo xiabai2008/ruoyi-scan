@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Dict, List
 
@@ -28,8 +29,11 @@ REQUIRED_SPEC_KEYS = (
 
 
 def _q(value: Any) -> str:
-    """把任意字符串渲染为安全的 Python 字面量（保留中文可读性）。"""
-    return repr(str(value if value is not None else ""))
+    """把任意字符串渲染为 ruff-format 风格的 Python 字面量（保留中文可读性）。"""
+    text = str(value if value is not None else "")
+    if '"' in text and "'" not in text:
+        return repr(text)
+    return json.dumps(text, ensure_ascii=False)
 
 
 def _clean_id(raw: str) -> str:
@@ -49,7 +53,9 @@ def render_authz_plugin(spec: Dict[str, Any]) -> str:
     class_name = str(spec.get("class_name") or derive_class_name(spec["id"]))
     replacements = {
         "@@NAME@@": _q(spec["name"]),
+        "@@NAME_BARE@@": str(spec["name"]).replace('"""', ""),
         "@@CVE@@": _q(spec["cve"]),
+        "@@CVE_BARE@@": str(spec["cve"]).replace('"""', ""),
         "@@CVE_PUBLISHED@@": _q(spec.get("cve_published", "")),
         "@@SOURCE@@": _q(spec.get("source", "")),
         "@@SEVERITY@@": _q(spec["severity"]),
@@ -66,7 +72,7 @@ def render_authz_plugin(spec: Dict[str, Any]) -> str:
         "@@TARGET_USER_ID@@": str(int(probe.get("target_user_id", 1))),
         "@@ENDPOINT_TEMPLATE@@": _q(probe.get("endpoint_template", "/system/user/authRole/{userId}")),
         "@@LIST_PATH@@": _q(probe.get("visible_list_path", "/system/user/list")),
-        "@@FORM_MARKER@@": _q(probe.get("form_marker", 'id="form-user-authRole"')),
+        "@@FORM_MARKER@@": _q(probe.get("form_marker", 'id="form-user-add"')),
         "@@DENIED_MARKER@@": _q(probe.get("denied_marker", "没有权限访问用户数据")),
         "__PLUGIN_SLUG__": _clean_id(spec["id"]),
     }
@@ -78,8 +84,6 @@ def render_authz_plugin(spec: Dict[str, Any]) -> str:
 
 def render_lab_case(spec: Dict[str, Any]) -> Dict[str, Any]:
     """返回草稿靶场用例（深拷贝语义：JSON round-trip）。"""
-    import json
-
     lab_case = spec.get("lab_case")
     if not isinstance(lab_case, dict):
         raise ValueError("spec.lab_case 缺失或不是对象")
@@ -132,11 +136,12 @@ def fallback_completion_items(description: str) -> List[str]:
 
 
 _AUTHZ_PLUGIN_TEMPLATE = '''# -*- coding: utf-8 -*-
-"""@@NAME@@（@@CVE@@）—— plugin_factory 模板草稿（未审核，不进入 plugins/）。
+"""@@NAME_BARE@@（@@CVE_BARE@@）—— plugin_factory 模板草稿（未审核，不进入 plugins/）。
 
 判定权在引擎：本插件只返回三态 ScanResult，模型与模板不直接决定最终报告。
 只读探测：登录低权账号后 GET 角色分配页，不与改角色/改密码等写接口交互。
 """
+
 from __future__ import annotations
 
 import re
@@ -157,7 +162,7 @@ LOGIN_NAME_VALUE_RE = re.compile(r'value="([^"]*)"')
 
 
 class @@CLASS_NAME@@(PluginBase):
-    """@@NAME@@ 检测插件（plugin_factory 草稿）"""
+    """@@NAME_BARE@@ 检测插件（plugin_factory 草稿）"""
 
     name = @@NAME@@
     cve = @@CVE@@
@@ -279,10 +284,7 @@ class @@CLASS_NAME@@(PluginBase):
                 name=self.name,
                 status=STATUS_SAFE,
                 url=test_url,
-                evidence=(
-                    f"低权账号 {low_user} 访问不可见用户 userId={target_id} 的角色分配页被拒："
-                    f"{PERM_DENIED_MARKER}"
-                ),
+                evidence=f"低权账号 {low_user} 访问不可见用户 userId={target_id} 的角色分配页被拒：{PERM_DENIED_MARKER}",
                 extra={
                     "method": "GET",
                     "path": self._ENDPOINT_TEMPLATE,

@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""'角色分配页数据权限绕过（authRole）'（'CVE-2025-46175'）—— plugin_factory 模板草稿（未审核，不进入 plugins/）。
+"""角色分配页数据权限绕过（authRole）（CVE-2025-46175）—— plugin_factory 模板草稿（未审核，不进入 plugins/）。
 
 判定权在引擎：本插件只返回三态 ScanResult，模型与模板不直接决定最终报告。
 只读探测：登录低权账号后 GET 角色分配页，不与改角色/改密码等写接口交互。
 """
+
 from __future__ import annotations
 
 import re
@@ -17,37 +18,37 @@ from lib.colors import no, ok
 from lib.output import emit
 from plugins.base import PluginBase
 
-PERM_DENIED_MARKER = '没有权限访问用户数据'
-FORM_MARKER = 'id="form-user-authRole"'
+PERM_DENIED_MARKER = "没有权限访问用户数据"
+FORM_MARKER = 'id="form-user-add"'
 LOGIN_NAME_TAG_RE = re.compile(r'<input[^>]*name="loginName"[^>]*>', re.IGNORECASE)
 LOGIN_NAME_VALUE_RE = re.compile(r'value="([^"]*)"')
 
 
 class Cve202546175AuthRoleScopePlugin(PluginBase):
-    """'角色分配页数据权限绕过（authRole）' 检测插件（plugin_factory 草稿）"""
+    """角色分配页数据权限绕过（authRole） 检测插件（plugin_factory 草稿）"""
 
-    name = '角色分配页数据权限绕过（authRole）'
-    cve = 'CVE-2025-46175'
-    cve_published = '2025-11-26'
-    source = 'NVD'
-    severity = 'high'
-    category = 'vuln'
-    description = 'RuoYi <=4.8.0 的 GET /system/user/authRole/{userId} 缺少 checkUserDataScope 数据权限校验，持有 system:user:authRole 权限的普通账号可越权进入不可见用户的角色分配页并读取其登录名'
-    fix = '升级到包含修复提交 f935b278 的 RuoYi 版本；或在 SysUserController.authRole 中、selectUserById 之前补 userService.checkUserDataScope(userId)'
-    fix_detail = '【升级方案】升级 RuoYi 至包含 fix commit f935b2782f4237cdbcc13bdce76703e82c42f4fe 的版本\n【代码修复】SysUserController.authRole(GET) 在查询用户前调用 userService.checkUserDataScope(userId);\n【配置加固】收窄普通角色的数据范围（sys_role.data_scope），仅授予必需部门\n【WAF 规则】对 /system/user/authRole/ 路径的 userId 访问做越权审计与告警\n【合规】等保2.0 8.1.3 访问控制；OWASP A01:2021 失效的访问控制'
-    reproduce = '# 1. 用「持有 system:user:authRole 权限但数据范围受限」的普通账号登录，取会话\ncurl -c c.txt -X POST \'http://target/login\' -H \'Content-Type: application/json\' -d \'{"username":"lowpriv","password":"***"}\'\n# 2. 请求不可见用户（示例 userId=1 为超管）的角色分配页\ncurl -b c.txt -i \'http://target/system/user/authRole/1\'\n# 预期（漏洞版）：页面渲染出目标用户登录名（admin）与角色分配表单\n# 预期（修复版）：页面提示「没有权限访问用户数据」'
-    affected_versions = '<=4.8.0'
-    cvss_vector = 'CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N'
-    compliance = '等保2.0:8.1.3;OWASP:A01:2021'
-    vuln_type = 'auth'
+    name = "角色分配页数据权限绕过（authRole）"
+    cve = "CVE-2025-46175"
+    cve_published = "2025-11-26"
+    source = "NVD"
+    severity = "high"
+    category = "vuln"
+    description = "RuoYi <=4.8.0 的 GET /system/user/authRole/{userId} 在 SysUserController.authRole 中缺少 checkUserDataScope 数据权限校验（方法未标注 @RequiresPermissions，仅受登录态保护），任意已登录低权账号可越权进入不可见用户的角色分配页并读取其登录名"
+    fix = "升级到包含修复提交 f935b278 的 RuoYi 版本；或在 SysUserController.authRole 中、selectUserById 之前补 userService.checkUserDataScope(userId)"
+    fix_detail = "【升级方案】升级 RuoYi 至包含 fix commit f935b2782f4237cdbcc13bdce76703e82c42f4fe 的版本\n【代码修复】SysUserController.authRole(GET) 在查询用户前调用 userService.checkUserDataScope(userId);\n【配置加固】收窄普通角色的数据范围（sys_role.data_scope），仅授予必需部门\n【WAF 规则】对 /system/user/authRole/ 路径的 userId 访问做越权审计与告警\n【合规】等保2.0 8.1.3 访问控制；OWASP A01:2021 失效的访问控制"
+    reproduce = "# 1. 用数据范围受限的普通低权账号登录，取会话（authRole GET 无 @RequiresPermissions，仅需登录态）\ncurl -c c.txt -X POST 'http://target/login' -H 'Content-Type: application/json' -d '{\"username\":\"lowpriv\",\"password\":\"***\"}'\n# 2. 请求不可见用户（示例 userId=1 为超管）的角色分配页\ncurl -b c.txt -i 'http://target/system/user/authRole/1'\n# 预期（漏洞版）：页面渲染出目标用户登录名（admin）与角色分配表单\n# 预期（修复版）：页面提示「没有权限访问用户数据」"
+    affected_versions = "<=4.8.0"
+    cvss_vector = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"
+    compliance = "等保2.0:8.1.3;OWASP:A01:2021"
+    vuln_type = "auth"
     requires_auth = False
     anonymous_probe = False
     path_scope = "api"
     supports_waf_bypass = False
 
     _TARGET_USER_ID = 1
-    _ENDPOINT_TEMPLATE = '/system/user/authRole/{userId}'
-    _LIST_PATH = '/system/user/list'
+    _ENDPOINT_TEMPLATE = "/system/user/authRole/{userId}"
+    _LIST_PATH = "/system/user/list"
     _LIST_PAGE_SIZE = 100
 
     def verify(self, target, session):
@@ -146,10 +147,7 @@ class Cve202546175AuthRoleScopePlugin(PluginBase):
                 name=self.name,
                 status=STATUS_SAFE,
                 url=test_url,
-                evidence=(
-                    f"低权账号 {low_user} 访问不可见用户 userId={target_id} 的角色分配页被拒："
-                    f"{PERM_DENIED_MARKER}"
-                ),
+                evidence=f"低权账号 {low_user} 访问不可见用户 userId={target_id} 的角色分配页被拒：{PERM_DENIED_MARKER}",
                 extra={
                     "method": "GET",
                     "path": self._ENDPOINT_TEMPLATE,

@@ -7,6 +7,10 @@
       "needs_human_completion": [],
       "review_status": "pending",
       "validation_verdict": "consistent",
+      "lab_consistent": true,
+      "real_target_verified": true,
+      "verification_level": "real_target_verified",
+      "independent_evidence_ok": true,
       "stable": true,
       "runs": 3,
       "cve": [
@@ -25,6 +29,10 @@
       ],
       "review_status": "pending",
       "validation_verdict": "inconsistent",
+      "lab_consistent": false,
+      "real_target_verified": false,
+      "verification_level": "none",
+      "independent_evidence_ok": false,
       "stable": false,
       "runs": 0,
       "cve": [

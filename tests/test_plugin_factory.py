@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from plugin_factory import ai_assist, contract, drafting, review, sandbox, validate
+from plugin_factory import ai_assist, contract, drafting, review, sandbox, truth, validate
 from plugin_factory.drafting import REPO_ROOT
 
 SPEC_PATH = REPO_ROOT / "plugin_factory" / "specs" / "cve_2025_46175.json"
@@ -40,8 +40,9 @@ class TestDraftGeneration:
 
         packages = discover_plugin_packages()
         assert all(pkg != "plugin_factory.drafts.cve_2025_46175" for pkg in packages)
-        assert not (REPO_ROOT / "plugins" / "ruoyi" / "cve_2025_46175_authrole_scope.py").exists()
+        assert all(not pkg.startswith("plugin_factory") for pkg in packages)
         assert Path(result["draft_dir"]).is_relative_to(drafts_root)
+        assert not Path(result["draft_dir"]).is_relative_to(REPO_ROOT / "plugins")
 
     def test_fallback_when_ai_unavailable(self, tmp_path, monkeypatch):
         for key in ("RUOYI_AI_MODEL", "RUOYI_AI_BASE_URL", "RUOYI_AI_API_KEY"):
@@ -129,6 +130,14 @@ class TestValidationAndReviewGate:
         assert validation["verdict"] == "consistent"
         assert validation["stable"] is True
         assert validation["truth_consistent"] is True
+        assert validation["lab_consistent"] is True
+        assert validation["real_target_verified"] is True
+        tv = validation["truth_verification"]
+        assert tv["lab_consistent"] is True
+        assert tv["real_target_verified"] is True
+        assert tv["verification_level"] == "real_target_verified"
+        assert tv["independent_evidence"]["ok"] is True
+        assert {"fix_diff", "advisory", "real_response"} <= set(tv["independent_evidence"]["kinds"])
         assert len(validation["runs"]) == 3
         for item in validation["runs"]:
             assert item["vuln"]["status"] == "CONFIRMED"
@@ -156,9 +165,93 @@ class TestValidationAndReviewGate:
         assert target.parent.name == "ruoyi"
         assert target.name == "cve_2025_46175_authrole_scope.py"
         assert approved["status"] == "approved"
-        assert any("CVE-2025-46175" in item for item in approved["followups"])
+        assert approved["lab_consistent"] is True
+        assert approved["real_target_verified"] is True
+        assert approved["verification_level"] == "real_target_verified"
+        assert approved["truth_verification"]["independent_evidence"]["manifest_sha256"]
+        assert any("plugin_list" in item for item in approved["followups"])
         review_state = json.loads((drafts_root / "cve_2025_46175" / "review.json").read_text(encoding="utf-8"))
         assert review_state["status"] == "approved"
+
+    def test_approve_rejects_draft_without_independent_evidence(self, tmp_path):
+        spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
+        spec["lab_case"].pop("truth_evidence")
+        spec_path = tmp_path / "spec_no_evidence.json"
+        spec_path.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+        drafts_root = tmp_path / "drafts"
+        drafting.create_draft(spec_path, draft_id="no_evidence", drafts_root=drafts_root)
+        validation = validate.validate_draft("no_evidence", runs=3, drafts_root=drafts_root)
+        # 靶场仍然自洽，但缺独立证据 -> 不能批准
+        assert validation["verdict"] == "consistent"
+        assert validation["lab_consistent"] is True
+        assert validation["real_target_verified"] is False
+        assert validation["truth_verification"]["independent_evidence"]["ok"] is False
+        assert validation["truth_verification"]["review_blockers"]
+        with pytest.raises(review.ReviewError, match="独立真值证据"):
+            review.approve_draft(
+                "no_evidence",
+                reviewer="tester",
+                reason="lab only",
+                confirm=True,
+                dest_root=tmp_path / "staging",
+                drafts_root=drafts_root,
+            )
+
+    def test_truth_evidence_hash_and_status_separation(self, tmp_path):
+        evidence_dir = tmp_path / "plugin_factory" / "truth_evidence" / "demo"
+        evidence_dir.mkdir(parents=True)
+        (evidence_dir / "advisory.txt").write_text("NVD description\n", encoding="utf-8")
+        (evidence_dir / "only_source.txt").write_text("source snapshot\n", encoding="utf-8")
+        manifest = {
+            "schema": 1,
+            "draft_id": "demo",
+            "cve": "CVE-DEMO-1",
+            "evidence": [
+                {
+                    "id": "advisory",
+                    "kind": "advisory",
+                    "source": "NVD",
+                    "file": "advisory.txt",
+                    "sha256": contract.sha256_file(evidence_dir / "advisory.txt"),
+                }
+            ],
+        }
+        manifest_path = evidence_dir / "manifest.json"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        ref = "plugin_factory/truth_evidence/demo/manifest.json"
+        result = truth.verify_manifest(ref, repo_root=tmp_path)
+        assert result["ok"] is True
+        assert result["real_target_verified"] is False
+        assert result["verification_level"] == "independent_evidence_only"
+
+        # 只有 source_snapshot（辅助证据）不能作为独立证据
+        manifest["evidence"] = [
+            {
+                "id": "snap",
+                "kind": "source_snapshot",
+                "source": "raw source",
+                "file": "only_source.txt",
+                "sha256": contract.sha256_file(evidence_dir / "only_source.txt"),
+            }
+        ]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        assert truth.verify_manifest(ref, repo_root=tmp_path)["ok"] is False
+
+        # 证据被篡改 -> 哈希不匹配
+        manifest["evidence"] = [
+            {
+                "id": "advisory",
+                "kind": "advisory",
+                "source": "NVD",
+                "file": "advisory.txt",
+                "sha256": contract.sha256_file(evidence_dir / "advisory.txt"),
+            }
+        ]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        (evidence_dir / "advisory.txt").write_text("tampered\n", encoding="utf-8")
+        assert truth.verify_manifest(ref, repo_root=tmp_path)["ok"] is False
+        # 路径穿越/目录外清单拒绝
+        assert truth.verify_manifest("../escape/manifest.json", repo_root=tmp_path)["ok"] is False
 
     def test_approve_rejects_tampered_draft(self, tmp_path):
         drafts_root, result = _create(tmp_path)

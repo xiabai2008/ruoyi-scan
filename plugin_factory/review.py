@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from plugin_factory import contract, sandbox
+from plugin_factory import contract, sandbox, truth
 from plugin_factory.drafting import DRAFTS_ROOT, REPO_ROOT
 from plugin_factory.validate import REQUIRED_RUNS_FOR_STABILITY
 
@@ -94,6 +94,18 @@ def list_drafts(drafts_root: Optional[Path] = None) -> List[Dict[str, Any]]:
                 "needs_human_completion": report.get("needs_human_completion") or [],
                 "review_status": review.get("status", "pending"),
                 "validation_verdict": validation.get("verdict", "not_validated"),
+                "lab_consistent": validation.get("lab_consistent", validation.get("verdict") == "consistent"),
+                "real_target_verified": bool(
+                    (validation.get("truth_verification") or {}).get(
+                        "real_target_verified", validation.get("real_target_verified", False)
+                    )
+                ),
+                "verification_level": (validation.get("truth_verification") or {}).get(
+                    "verification_level", validation.get("verification_level", "")
+                ),
+                "independent_evidence_ok": bool(
+                    ((validation.get("truth_verification") or {}).get("independent_evidence") or {}).get("ok", False)
+                ),
                 "stable": validation.get("stable", None),
                 "runs": len(validation.get("runs") or []),
                 "cve": ((report.get("target") or {}).get("framework", ""), report.get("draft_id", child.name)),
@@ -158,6 +170,26 @@ def approve_draft(
         if str(validation.get(key, "")) != value:
             raise ReviewError(f"草稿内容在验证后被修改（{key} 不匹配），拒绝批准；请重新运行 validate")
 
+    # 独立真值证据强制核对：缺独立证据、或验证后证据被改动的草稿一律拒绝批准。
+    lab_case = _read_json(lab_case_path, "lab_case.json")
+    fresh_truth = truth.verify_lab_case_evidence(lab_case)
+    tv = validation.get("truth_verification") if isinstance(validation.get("truth_verification"), dict) else {}
+    cached_evidence = (tv.get("independent_evidence") or {}) if isinstance(tv, dict) else {}
+    if not cached_evidence.get("ok"):
+        raise ReviewError(
+            "验证记录缺独立真值证据核对（请用新版 validate 重跑），拒绝批准："
+            + "; ".join(fresh_truth.get("reasons") or [])
+        )
+    if not fresh_truth.get("ok"):
+        raise ReviewError(
+            "缺少独立真值证据（需补丁 diff / 公告 / 真实响应抓包来源），拒绝批准："
+            + "; ".join(fresh_truth.get("reasons") or [])
+        )
+    if str(cached_evidence.get("manifest_sha256", "")) != str(fresh_truth.get("manifest_sha256", "")):
+        raise ReviewError("独立真值证据在验证后被修改（manifest 哈希不匹配），拒绝批准；请重新运行 validate")
+    if list(cached_evidence.get("kinds") or []) != list(fresh_truth.get("kinds") or []):
+        raise ReviewError("独立真值证据条目与验证记录不一致，拒绝批准；请重新运行 validate")
+
     source = plugin_path.read_text(encoding="utf-8")
     ast_violations = sandbox.ast_policy_check(source, str(plugin_path))
     if ast_violations:
@@ -207,6 +239,12 @@ def approve_draft(
         followups.append(
             f"离线 CVE 库未收录 {cve}：晋升前需补录 data/cve_offline.json 并重建，否则 check_plugin_freshness 会失败"
         )
+    real_target_verified = bool(fresh_truth.get("real_target_verified"))
+    verification_level = str(fresh_truth.get("verification_level", "none"))
+    if real_target_verified:
+        followups.append("真实目标双向验证证据已随清单哈希锁定；入库后仍须同步测试与验证矩阵")
+    else:
+        followups.append("尚未在真实目标上双向验证：当前只有独立来源证据 + 靶场自洽，不能对外声称「真实目标已验证」")
 
     snapshot = {
         "plugin_sha256": current_hashes["plugin_sha256"],
@@ -225,7 +263,23 @@ def approve_draft(
         "hashes": snapshot,
         "validation_verdict": validation.get("verdict"),
         "validation_runs": len(runs),
+        # 两个状态分开记录：靶场自洽 与 真实目标已验证
+        "lab_consistent": True,
+        "real_target_verified": real_target_verified,
+        "verification_level": verification_level,
         "truth_provenance": validation.get("truth_provenance", ""),
+        "truth_verification": {
+            "lab_consistent": True,
+            "real_target_verified": real_target_verified,
+            "verification_level": verification_level,
+            "independent_evidence": {
+                "manifest": fresh_truth.get("manifest", ""),
+                "manifest_sha256": fresh_truth.get("manifest_sha256", ""),
+                "kinds": fresh_truth.get("kinds", []),
+                "independent_source_count": fresh_truth.get("independent_source_count", 0),
+                "sources": fresh_truth.get("sources", []),
+            },
+        },
         "followups": followups,
     }
     (draft_dir / "review.json").write_text(json.dumps(approved, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

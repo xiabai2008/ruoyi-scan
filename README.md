@@ -664,7 +664,7 @@ docker compose down
 | 参数 | 说明 |
 |------|------|
 | `--ai <desc>` | AI 生成插件（LLM 优先，无 Key 降级规则模板） |
-| `--ai-validate [path]` | 生成即验证（签名靶场三态；无参=生成后自动验证） |
+| `--ai-validate [path]` | 生成即验证（签名靶场三态；通过后只进隔离暂存区，入库须审核闸门） |
 | `--ai-triage` | UNKNOWN 分流 v2（确定性映射 + 7 类标签 + 证据引用；未配置时规则回退） |
 | `--ai-report [zh\|en]` | 事实包驱动的 AI 报告解读（引用/数字校验；未配置时模板回退） |
 | `--ai-embed` / `--embed` | 生成独立增强版报告 `report.ai.html/pdf`（不覆盖基础报告） |

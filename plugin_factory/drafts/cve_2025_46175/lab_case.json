@@ -2,7 +2,10 @@
   "schema": 1,
   "id": "lab_cve_2025_46175_authrole",
   "description": "本地草稿靶场：vuln 模式复现 authRole 缺少数据权限校验（低权账号可见自身、但能渲染 admin 的角色分配页）；safe 模式模拟已修复版本（同一低权账号登录仍可用，目标端点返回无权限访问）",
-  "truth_provenance": "NVD CVE-2025-46175 描述 + RuoYi 修复提交 f935b2782f4237cdbcc13bdce76703e82c42f4fe + 仓库既有 CVE-2025-46174 差分判定模式（lab/server.py resetPwd 签名）；尚未在真实 RuoYi 4.8.0 二进制上复核，需人工审核确认",
+  "truth_provenance": "独立真值证据清单 plugin_factory/truth_evidence/cve_2025_46175/manifest.json：NVD CVE-2025-46175 描述 + RuoYi 修复提交 f935b2782f4237cdbcc13bdce76703e82c42f4fe 补丁 diff + 4.8.0/修复版源码快照；真实目标双向验证见 real_target_verification.json。注意：靶场自洽与真实目标已验证是两个独立状态。",
+  "truth_evidence": {
+    "manifest": "plugin_factory/truth_evidence/cve_2025_46175/manifest.json"
+  },
   "modes": {
     "vuln": {
       "expected_status": "CONFIRMED",
@@ -57,14 +60,14 @@
           "path": "/system/user/authRole/1",
           "status": 200,
           "content_type": "text/html; charset=utf-8",
-          "body": "<!doctype html><html><body><form id=\"form-user-authRole\"><input name=\"userId\" value=\"1\"/><input name=\"loginName\" value=\"admin\"/></form></body></html>"
+          "body": "<!doctype html><html><body><form id=\"form-user-add\"><input name=\"userId\" value=\"1\"/><input name=\"loginName\" value=\"admin\"/></form></body></html>"
         },
         {
           "method": "GET",
           "path": "/system/user/authRole/2",
           "status": 200,
           "content_type": "text/html; charset=utf-8",
-          "body": "<!doctype html><html><body><form id=\"form-user-authRole\"><input name=\"userId\" value=\"2\"/><input name=\"loginName\" value=\"scanner_low\"/></form></body></html>"
+          "body": "<!doctype html><html><body><form id=\"form-user-add\"><input name=\"userId\" value=\"2\"/><input name=\"loginName\" value=\"scanner_low\"/></form></body></html>"
         }
       ]
     },
@@ -128,7 +131,7 @@
           "path": "/system/user/authRole/2",
           "status": 200,
           "content_type": "text/html; charset=utf-8",
-          "body": "<!doctype html><html><body><form id=\"form-user-authRole\"><input name=\"userId\" value=\"2\"/><input name=\"loginName\" value=\"scanner_low\"/></form></body></html>"
+          "body": "<!doctype html><html><body><form id=\"form-user-add\"><input name=\"userId\" value=\"2\"/><input name=\"loginName\" value=\"scanner_low\"/></form></body></html>"
         }
       ]
     }
