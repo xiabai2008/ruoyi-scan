@@ -291,6 +291,25 @@ class FakeLLMServer:
                         return
                     self._send_json_content("OK")
                     return
+                if mode in ("thinking", "thinking_meta"):
+                    # 思考型模型：服务端报告的 completion_tokens 很小（只计可见内容），
+                    # 真实消耗在 reasoning 文本 / reasoning_tokens 元数据里。
+                    reasoning = "thinking step " * 90  # 约 1260 字符 ≈ 315 token
+                    message: Dict[str, Any] = {"role": "assistant", "content": "OK"}
+                    usage: Dict[str, Any] = {"prompt_tokens": 12, "completion_tokens": 8, "total_tokens": 20}
+                    if mode == "thinking":
+                        message["reasoning_content"] = reasoning
+                    else:
+                        usage["completion_tokens_details"] = {"reasoning_tokens": 300}
+                    data = {
+                        "id": "chatcmpl-mock",
+                        "object": "chat.completion",
+                        "model": "mock-model",
+                        "choices": [{"index": 0, "message": message, "finish_reason": "stop"}],
+                        "usage": usage,
+                    }
+                    self._send(200, json.dumps(data, ensure_ascii=False).encode("utf-8"))
+                    return
                 self._send_json_content(server_ref._content_for(payload))
 
             def _send_json_content(self, content: str) -> None:

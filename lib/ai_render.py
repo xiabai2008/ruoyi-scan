@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -19,7 +20,26 @@ from lib.ai_schemas import build_envelope, normalize_usage
 SIDECAR_FILENAME = "report.ai.json"
 # 不同功能各写各的侧车，避免同时跑 triage + report 时后写者覆盖前者（按 feature 分文件）
 TRIAGE_SIDECAR_FILENAME = "triage.ai.json"
-SIDECAR_FILENAMES = {"report": SIDECAR_FILENAME, "triage": TRIAGE_SIDECAR_FILENAME}
+RESCAN_PLAN_SIDECAR_FILENAME = "rescan_plan.ai.json"
+SIDECAR_FILENAMES = {
+    "report": SIDECAR_FILENAME,
+    "triage": TRIAGE_SIDECAR_FILENAME,
+    "rescan_plan": RESCAN_PLAN_SIDECAR_FILENAME,
+}
+_SAFE_FEATURE_RE = re.compile(r"[^A-Za-z0-9_-]+")
+
+
+def sidecar_filename_for(envelope: Dict[str, Any]) -> str:
+    """按信封 feature 决定侧车文件名；非 report 功能绝不写 report.ai.json（防同跑覆盖）。"""
+    feature = str(envelope.get("feature", "") or "").strip().lower()
+    if feature in SIDECAR_FILENAMES:
+        return SIDECAR_FILENAMES[feature]
+    if feature:
+        safe = _SAFE_FEATURE_RE.sub("_", feature).strip("_") or "unnamed"
+        return "%s.ai.json" % safe
+    return SIDECAR_FILENAME
+
+
 ENHANCED_BANNER = "AI 增强版（AI 生成，仅供参考）"
 
 
@@ -69,12 +89,12 @@ def write_sidecar(
 ) -> str:
     """把 AIEnvelope 写到报告目录（原子写，不触碰基础报告文件）。
 
-    filename 缺省时按信封的 feature 选文件：report → report.ai.json、triage → triage.ai.json，
-    未知 feature 退回 report.ai.json（保持旧行为）。
+    filename 缺省时按信封的 feature 选文件：report → report.ai.json、triage → triage.ai.json、
+    rescan_plan → rescan_plan.ai.json；其他 feature 写 <feature>.ai.json，绝不回落覆盖 report.ai.json。
     """
     out_dir = Path(report_dir or ".")
     out_dir.mkdir(parents=True, exist_ok=True)
-    target = filename or SIDECAR_FILENAMES.get(str(envelope.get("feature", "") or ""), SIDECAR_FILENAME)
+    target = filename or sidecar_filename_for(envelope)
     path = out_dir / target
     atomic_write_json(path, envelope)
     return str(path)
@@ -259,9 +279,11 @@ def export_enhanced_report(
 
 __all__ = [
     "ENHANCED_BANNER",
+    "RESCAN_PLAN_SIDECAR_FILENAME",
     "SIDECAR_FILENAMES",
     "SIDECAR_FILENAME",
     "TRIAGE_SIDECAR_FILENAME",
+    "sidecar_filename_for",
     "envelope_from_runtime",
     "export_enhanced_html",
     "export_enhanced_pdf",

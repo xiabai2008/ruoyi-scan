@@ -22,6 +22,9 @@ from lib.ai_schemas import estimate_tokens
 
 MAX_RETRIES = 2
 _BACKOFF_BASE = 0.2
+# 调用前为本次响应预留的输出预算（调用方未设 max_tokens 时的保守值）：
+# 只按「已累计 + prompt 估算」判断会让剩余预算不足的调用被放行（多放一个响应）。
+DEFAULT_OUTPUT_RESERVE_TOKENS = 1024
 
 
 @dataclass
@@ -291,6 +294,7 @@ class AIGateway:
         prompt_version: str,
         started: float,
         model: str,
+        max_tokens: Optional[int] = None,
     ) -> Tuple[Optional[GatewayResult], str, int]:
         if self.breaker_reason:
             return (
@@ -349,9 +353,12 @@ class AIGateway:
                 cache_key,
                 prompt_est,
             )
+        output_reserve = (
+            int(max_tokens) if isinstance(max_tokens, int) and max_tokens > 0 else DEFAULT_OUTPUT_RESERVE_TOKENS
+        )
         if (
             self.cfg.budget_tokens > 0
-            and (self.input_tokens + self.output_tokens + prompt_est) > self.cfg.budget_tokens
+            and (self.input_tokens + self.output_tokens + prompt_est + output_reserve) > self.cfg.budget_tokens
         ):
             return (
                 self._fail(
@@ -424,8 +431,47 @@ class AIGateway:
             return "fail", "http_error", False
         return "success", "", False
 
+    @staticmethod
+    def _estimate_output_tokens(
+        usage: Dict[str, Any],
+        message: Dict[str, Any],
+        content: str,
+        finish_reason: str,
+        max_tokens: Optional[int],
+    ) -> int:
+        """估算本次输出 token，覆盖思考型模型（reasoning 文本/元数据不丢）。"""
+        content_est = estimate_tokens(content)
+        reasoning_parts: List[str] = []
+        for key in ("reasoning_content", "reasoning", "thinking"):
+            value = message.get(key)
+            if isinstance(value, str) and value.strip():
+                reasoning_parts.append(value)
+        reasoning_est = estimate_tokens("\n".join(reasoning_parts)) if reasoning_parts else 0
+        reasoning_meta = 0
+        for key in ("reasoning_tokens", "thinking_tokens"):
+            value = usage.get(key)
+            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                reasoning_meta = max(reasoning_meta, value)
+        for detail_key in ("completion_tokens_details", "output_tokens_details"):
+            details = usage.get(detail_key)
+            if isinstance(details, dict):
+                value = details.get("reasoning_tokens")
+                if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                    reasoning_meta = max(reasoning_meta, value)
+        reported = usage.get("completion_tokens")
+        reported_out = reported if isinstance(reported, int) and not isinstance(reported, bool) and reported >= 0 else 0
+        out_tok = max(reported_out, content_est, content_est + reasoning_est, reasoning_meta + content_est)
+        if finish_reason == "length" and isinstance(max_tokens, int) and max_tokens > 0:
+            # 被 max_tokens 截断时输出至少消耗了该上限（思考型模型常见：可见内容为空但 reasoning 已耗尽）
+            out_tok = max(out_tok, int(max_tokens))
+        return int(out_tok)
+
     def _parse_success(
-        self, resp: Any, prompt_est: int, fallback_model: str
+        self,
+        resp: Any,
+        prompt_est: int,
+        fallback_model: str,
+        max_tokens: Optional[int] = None,
     ) -> Tuple[Optional[Tuple[str, str, int, int]], str, str]:
         try:
             data = resp.json()
@@ -446,11 +492,9 @@ class AIGateway:
         usage_raw = data.get("usage")
         usage: Dict[str, Any] = usage_raw if isinstance(usage_raw, dict) else {}
         in_tok = usage.get("prompt_tokens")
-        out_tok = usage.get("completion_tokens")
-        if not isinstance(in_tok, int) or in_tok < 0:
+        if not isinstance(in_tok, int) or isinstance(in_tok, bool) or in_tok < 0:
             in_tok = prompt_est
-        if not isinstance(out_tok, int) or out_tok < 0:
-            out_tok = estimate_tokens(content)
+        out_tok = self._estimate_output_tokens(usage, message, content, finish_reason, max_tokens)
         _ = fallback_model
         return (content, finish_reason, in_tok, out_tok), "", finish_reason
 
@@ -467,7 +511,12 @@ class AIGateway:
         started: float,
     ) -> GatewayResult:
         early, cache_key, prompt_est = self._pre_checks(
-            messages, feature=feature, prompt_version=prompt_version, started=started, model=self.cfg.model
+            messages,
+            feature=feature,
+            prompt_version=prompt_version,
+            started=started,
+            model=self.cfg.model,
+            max_tokens=max_tokens,
         )
         if early is not None:
             return early
@@ -526,7 +575,7 @@ class AIGateway:
                 if err in ("auth_error", "model_not_found"):
                     self.breaker_reason = err
                 break
-            parsed, parse_err, last_finish = self._parse_success(resp, prompt_est, self.cfg.model)
+            parsed, parse_err, last_finish = self._parse_success(resp, prompt_est, self.cfg.model, max_tokens)
             if parsed is None:
                 last_error = parse_err
                 break

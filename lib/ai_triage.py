@@ -599,17 +599,21 @@ def execute_triage(
     triage_llm_opt_in = bool((cfg_features.get("triage_llm", False) if isinstance(cfg_features, dict) else False))
     llm_opt_in = bool(triage_llm_opt_in or llm_fn_override is not None)
     llm_fn: Optional[Callable[[str], str]] = llm_fn_override
+    kb_refs_seen: List[Dict[str, Any]] = []
     if llm_fn is None and runtime_status == "ready" and llm_opt_in:
         gateway = runtime.make_gateway(task_id=task_id)
         if gateway is not None:
 
             def _gateway_llm(prompt: str) -> str:
+                refs = _KB_REFS.get()
+                if refs:
+                    kb_refs_seen[:] = list(refs)
                 result = gateway.complete(
                     [{"role": "user", "content": prompt}],
                     feature="triage",
                     prompt_version=prompt_version,
                     response_format={"type": "json_object"},
-                    knowledge_refs=_KB_REFS.get(),
+                    knowledge_refs=refs,
                 )
                 if not result.ok:
                     raise ValueError(result.error or "fallback")
@@ -659,7 +663,12 @@ def execute_triage(
         if gateway is not None and env_status in ("fallback", "partial") and errors:
             local = next((e for e in errors if e in local_errors), "")
             if local:
-                gateway.record_fallback(local, feature="triage", prompt_version=prompt_version)
+                gateway.record_fallback(
+                    local,
+                    feature="triage",
+                    prompt_version=prompt_version,
+                    knowledge_refs=kb_refs_seen or None,
+                )
 
     envelope = ai_render.envelope_from_runtime(
         runtime,

@@ -429,7 +429,7 @@ def build_parser():
         "--remediation",
         default=None,
         metavar="BASELINE_JSON",
-        help="[实验性]整改复测：与基线对比出整改验证报告（复测扫描后执行）",
+        help="整改复测：与基线对比出整改验证报告（复测扫描后执行）",
     )
     group.add_argument(
         "--report-template",
@@ -499,12 +499,12 @@ def build_parser():
     group = parser.add_argument_group("D27 YAML 配置 [实验性]")
     group.add_argument("--config", default=None, metavar="PATH", help="YAML 配置文件")
 
-    group = parser.add_argument_group("D20 差异对比 [实验性]")
+    group = parser.add_argument_group("D20 差异对比")
     group.add_argument("--diff", default=None, metavar="OLD_REPORT", help="与历史报告对比")
     group.add_argument("--diff-only", nargs=2, metavar=("OLD", "NEW"), help="仅对比两个 JSON 报告")
     group.add_argument("--save-baseline", action="store_true", default=False, help="保存基线")
 
-    group = parser.add_argument_group("D21 通知 [实验性]")
+    group = parser.add_argument_group("D21 通知")
     group.add_argument("--notify", action="append", default=None, metavar="TYPE=TARGET", help="扫描完成通知")
 
     group = parser.add_argument_group("D26 认证扫描")

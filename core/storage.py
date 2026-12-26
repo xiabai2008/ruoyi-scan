@@ -139,9 +139,13 @@ class Storage:
                         fallback INTEGER DEFAULT 0,
                         status TEXT DEFAULT '',
                         http_status INTEGER,
-                        attempts INTEGER DEFAULT 0
+                        attempts INTEGER DEFAULT 0,
+                        knowledge_sources TEXT DEFAULT '[]'
                     )
                 """)
+                audit_cols = {row[1] for row in conn.execute("PRAGMA table_info(ai_audit)").fetchall()}
+                if "knowledge_sources" not in audit_cols:
+                    conn.execute("ALTER TABLE ai_audit ADD COLUMN knowledge_sources TEXT DEFAULT '[]'")
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_ai_audit_task ON ai_audit(task_id)")
                 conn.commit()
             finally:
@@ -385,6 +389,9 @@ class Storage:
     def save_ai_audit(self, record: Dict[str, Any]) -> None:
         """写入一条 AI 审计记录（仅统计/状态字段，不存 prompt 原文与凭据）。"""
         ts = float(record.get("ts", time.time()))
+        refs = record.get("knowledge_sources")
+        refs_list = list(refs) if isinstance(refs, list) else []
+        knowledge_sources = json.dumps(refs_list, ensure_ascii=False, default=str)
         with self._lock:
             conn = self._connect()
             try:
@@ -393,8 +400,8 @@ class Storage:
                     INSERT INTO ai_audit (
                         ts, task_id, feature, provider, profile, model, prompt_version, data_level,
                         input_tokens, output_tokens, latency_ms, cache_hit, error, refusal, fallback,
-                        status, http_status, attempts
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        status, http_status, attempts, knowledge_sources
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         ts,
@@ -415,6 +422,7 @@ class Storage:
                         str(record.get("status", "") or ""),
                         record.get("http_status"),
                         int(record.get("attempts", 0) or 0),
+                        knowledge_sources,
                     ),
                 )
                 conn.commit()
@@ -445,6 +453,11 @@ class Storage:
                 ).fetchall()
                 out: List[Dict[str, Any]] = []
                 for r in rows:
+                    try:
+                        refs_raw = json.loads(r["knowledge_sources"]) if r["knowledge_sources"] else []
+                    except (TypeError, ValueError):
+                        refs_raw = []
+                    refs_list: List[Any] = refs_raw if isinstance(refs_raw, list) else []
                     out.append(
                         {
                             "id": r["id"],
@@ -466,6 +479,7 @@ class Storage:
                             "status": r["status"],
                             "http_status": r["http_status"],
                             "attempts": r["attempts"],
+                            "knowledge_sources": refs_list,
                         }
                     )
                 return out

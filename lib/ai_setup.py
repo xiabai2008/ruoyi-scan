@@ -20,6 +20,7 @@ from config.ai_settings import (
     DEFAULT_MAX_CALLS,
     DEFAULT_REASONING_EFFORT,
     DEFAULT_TIMEOUT_SEC,
+    FEATURE_KEYS,
     PRESETS,
     SETUP_DEFAULT_FEATURES,
 )
@@ -130,19 +131,25 @@ def _build_setup_config(
     data.setdefault("max_calls", DEFAULT_MAX_CALLS)
     data.setdefault("timeout_sec", DEFAULT_TIMEOUT_SEC)
     profiles = dict(data.get("profiles") or {})
-    pconf: Dict[str, str] = {"base_url": base_url, "model": model}
+    existing_profile = profiles.get(profile)
+    pconf: Dict[str, Any] = dict(existing_profile) if isinstance(existing_profile, dict) else {}
+    pconf["base_url"] = base_url
+    pconf["model"] = model
+    # 重复执行 --ai-setup 时不得丢失既有凭据引用；本次显式给出的凭据源替换旧引用
     if key_file:
         pconf["api_key_file"] = key_file
-    if key_env:
+        pconf.pop("api_key_env", None)
+    elif key_env:
         pconf["api_key_env"] = key_env
+        pconf.pop("api_key_file", None)
     profiles[profile] = pconf
     data["profiles"] = profiles
     existing_features = data.get("features") if isinstance(data.get("features"), dict) else {}
     features = dict(DEFAULT_FEATURES)
     for name, val in SETUP_DEFAULT_FEATURES.items():
         features[name] = val
-    # 已显式设置过的保守功能保留原意图（重复执行幂等）
-    for name in ("plugin_factory", "probe_hypothesis", "orchestrator"):
+    # 已显式设置过的功能保留原意图（含手工开启的 triage_llm；重复执行幂等）
+    for name in FEATURE_KEYS:
         if isinstance(existing_features.get(name), bool):
             features[name] = existing_features[name]
     data["features"] = features
@@ -243,7 +250,13 @@ def _non_interactive_setup(args: Any) -> int:
             key_env = "RUOYI_AI_API_KEY"
             has_key = True
         else:
-            key_env = "RUOYI_AI_API_KEY"
+            # 未检测到 Key：新配置写入默认 env 引用；已有配置则保留既有 api_key_env/api_key_file
+            existing_profiles = load_user_config_raw().get("profiles")
+            existing = existing_profiles.get(profile) if isinstance(existing_profiles, dict) else None
+            has_existing_key = isinstance(existing, dict) and bool(
+                existing.get("api_key_env") or existing.get("api_key_file")
+            )
+            key_env = None if has_existing_key else "RUOYI_AI_API_KEY"
             has_key = False
     if _arg(args, "ai_data_level"):
         data_level = str(_arg(args, "ai_data_level"))

@@ -42,9 +42,9 @@ export const CAPABILITIES: Capability[] = [
   { id: "recon", name: "信息收集（主动爬虫 / 被动代理 / 子域名 / JS 端点提取）", level: "experimental", note: "爬虫与 JS 提取的结果会影响攻击面盘点，但没有对靶场的端到端断言" },
   { id: "scan-templates", name: "扫描模板（--template / --template-list）", level: "experimental", note: "" },
   { id: "yaml-config", name: "YAML 配置合并", level: "experimental", note: "优先级链（CLI > 模板 > YAML > 默认）有测试，但无端到端场景" },
-  { id: "report-diff", name: "差异对比 / 基线保存", level: "experimental", note: "" },
-  { id: "remediation", name: "整改复测（--remediation）", level: "experimental", note: "真实复测要两次扫描同一目标，CI 未覆盖" },
-  { id: "notify", name: "扫描完成通知集成", level: "experimental", note: "有使用迹象但无端到端验收，故不升「已验证」；v2.1 只做标注，不改行为" },
+  { id: "report-diff", name: "差异对比 / 基线保存", level: "verified", note: "指纹按 name+非易变 URL；仅 CONFIRMED 参与差异（SAFE/UNKNOWN 不计入）" },
+  { id: "remediation", name: "整改复测（--remediation）", level: "verified", note: "复测需对同一目标先后扫两次（基线→整改后）；输出 remediation.json 与 docx（未装 python-docx 时仅 JSON）" },
+  { id: "notify", name: "扫描完成通知集成", level: "verified", note: "Webhook 默认拒绝 localhost/内网字面量，内网端点需 RUOYI_SCAN_ALLOW_PRIVATE_WEBHOOKS=1 显式放开（CI 对回环接收器显式开启）；邮件需 SMTP_HOST/SMTP_USER/SMTP_PASS 环境变量" },
   { id: "schedule", name: "定时扫描（cron / every）", level: "experimental", note: "未装 apscheduler 时降级为每 5 分钟，UI/API 会提示" },
   { id: "plugin-sdk", name: "插件 SDK（init / check / list / path / export / manifest）", level: "verified", note: "框架接入漏登记会直接卡 CI（v1.6 教训固化）" },
   { id: "plugin-update", name: "插件模板仓库更新（Ed25519 验签）", level: "code-only", note: "强制验签需要 cryptography 与可信公钥，从未端到端跑通" },
@@ -66,7 +66,7 @@ export const CAPABILITIES: Capability[] = [
 ];
 
 export const CAPABILITY_COUNTS: Record<CapabilityLevel, number> = {
-  verified: 14,
-  experimental: 23,
+  verified: 17,
+  experimental: 20,
   "code-only": 2,
 };

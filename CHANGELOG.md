@@ -27,6 +27,24 @@
 - `--ai-strict` 的显式 AI 请求清单纳入 `--ai-rescan-plan` / `--with-ai-plan` / `--plan-step`。
 - `config/capability_levels.py` 登记 `rescan-planner`（实验性）并同步生成
   `docs/capability-levels.md` 与 `desktop/src/data/capabilities.ts`。
+- **三项常用实验性能力升级为「已验证」（14/23/2 → 17/20/2）**：`report-diff`（差异对比 / 基线保存）、
+  `remediation`（整改复测）、`notify`（扫描完成通知集成）。新增 CI 专用 job
+  `Workflow E2E Gate (diff / remediation / notify)` 与 `scripts/check_workflow_e2e.py`：
+  真实本地签名靶场两次扫描（vuln → 同端口 safe）+ 本地回环 webhook/钉钉/企业微信/飞书 HTTP 接收器
+  + 本地 STARTTLS/AUTH SMTP，全部只访问 127.0.0.1；docs / --help / 桌面端三处同步。
+
+### Fixed
+- **重跑 `--ai-setup` 不再覆盖用户设置**：`features` 中所有已显式设置的布尔项（含手工开启的
+  `triage_llm` 与已关闭的 `triage/report/rescan_plan`）保持原值；`profiles[profile]` 合并既有字段，
+  不再丢失 `api_key_env` / `api_key_file` 引用（显式 `--from-env` / `--ai-api-key` 才会替换旧引用）。
+- **侧车不互相覆盖**：`report.ai.json` / `triage.ai.json` / `rescan_plan.ai.json` 按功能分文件；
+  其他未知 feature 写 `<feature>.ai.json`，永不回落覆盖 `report.ai.json`。
+- **知识库来源 ID 写入 `ai_audit` SQLite 表**：新增 `knowledge_sources` 列（旧库自动 `ALTER TABLE`
+  迁移），`save_ai_audit` 序列化、`list_ai_audit` 还原；triage 降级审计行也携带来源引用。
+- **思考型模型 token 记账与预算预检**：`output_tokens` 计入 `reasoning_content/reasoning/thinking`
+  文本与 `reasoning_tokens` 元数据，`finish_reason=length` 时按 `max_tokens` 计；调用前按
+  「已累计 + prompt 估算 + 本次输出预留（max_tokens 或 1024）」判断预算，避免低估后多放一个响应。
+- 新增 `tests/test_v27_tails.py` 覆盖上述四项回归。
 
 ## [2.6.1] - 2026-12-22
 

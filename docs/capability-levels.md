@@ -15,8 +15,8 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 
 | 级别 | 判定标准 | 能力数 |
 |---|---|---:|
-| 已验证 | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 14 |
-| 实验性 | 只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭 | 23 |
+| 已验证 | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 17 |
+| 实验性 | 只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭 | 20 |
 | 仅代码 | 仓库内无任何自动化测试引用，只有实现与入口 | 2 |
 
 ## 能力清单
@@ -41,9 +41,9 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 | 信息收集（主动爬虫 / 被动代理 / 子域名 / JS 端点提取） | 实验性<br>[实验性] | 仅有单测（被动模式只断言 run_passive_mode 可调用，未跑真实代理流量） | 爬虫与 JS 提取的结果会影响攻击面盘点，但没有对靶场的端到端断言 | `--crawl`<br>`--passive`<br>`--subdomain`<br>`--js-extract` |
 | 扫描模板（--template / --template-list） | 实验性<br>[实验性] | tests/test_scan_profiles_config.py 单测 | — | `--template <template>`<br>`--template-list` |
 | YAML 配置合并 | 实验性<br>[实验性] | tests/test_scan_profiles_config.py 单测；需 [yaml] extra | 优先级链（CLI > 模板 > YAML > 默认）有测试，但无端到端场景 | `--config PATH` |
-| 差异对比 / 基线保存 | 实验性<br>[实验性] | tests/test_diff_notify_sarif_auth.py 单测 | — | `--diff OLD_REPORT`<br>`--diff-only ('OLD', 'NEW')`<br>`--save-baseline` |
-| 整改复测（--remediation） | 实验性<br>[实验性] | tests/test_remediation.py 单测 | 真实复测要两次扫描同一目标，CI 未覆盖 | `--remediation BASELINE_JSON` |
-| 扫描完成通知集成 | 实验性<br>[实验性] | tests/test_diff_notify_sarif_auth.py 用 mock 覆盖渠道组装；无真实 webhook/邮件/IM 投递验证 | 有使用迹象但无端到端验收，故不升「已验证」；v2.1 只做标注，不改行为 | `--notify TYPE=TARGET` |
+| 差异对比 / 基线保存 | 已验证 | CI `Workflow E2E Gate (diff / remediation / notify)`：真实签名靶场两次扫描（vuln→safe）用 --save-baseline / --diff / --diff-only 产出 diff_report.json+html，断言 fixed=基线 CONFIRMED / new=0 / persisted=0 | 指纹按 name+非易变 URL；仅 CONFIRMED 参与差异（SAFE/UNKNOWN 不计入） | `--diff OLD_REPORT`<br>`--diff-only ('OLD', 'NEW')`<br>`--save-baseline` |
+| 整改复测（--remediation） | 已验证 | CI `Workflow E2E Gate (diff / remediation / notify)`：真实签名靶场基线（vuln）→ 同端口整改复测（safe），断言 remediation.json closed=基线 CONFIRMED/open=0/new=0/整改率 100% 并生成 remediation.docx | 复测需对同一目标先后扫两次（基线→整改后）；输出 remediation.json 与 docx（未装 python-docx 时仅 JSON） | `--remediation BASELINE_JSON` |
+| 扫描完成通知集成 | 已验证 | CI `Workflow E2E Gate (diff / remediation / notify)`：真实扫描触发本地回环 webhook/钉钉/企业微信/飞书 HTTP 接收器 + 本地 STARTTLS/AUTH SMTP，5 渠道均真实投递并校验消息内容/收件人/认证用户 | Webhook 默认拒绝 localhost/内网字面量，内网端点需 RUOYI_SCAN_ALLOW_PRIVATE_WEBHOOKS=1 显式放开（CI 对回环接收器显式开启）；邮件需 SMTP_HOST/SMTP_USER/SMTP_PASS 环境变量 | `--notify TYPE=TARGET` |
 | 定时扫描（cron / every） | 实验性<br>[实验性] | tests/test_schedule_api.py 覆盖 API 与表达式解析；CI 未真的等一次定时触发 | 未装 apscheduler 时降级为每 5 分钟，UI/API 会提示 | `--schedule CRON`<br>`--schedule-target URL` |
 | 插件 SDK（init / check / list / path / export / manifest） | 已验证 | CI `插件清单与插件源码一致`、`框架注册完整性`、`SSOT` 三道门禁 + tests/test_plugin_sdk_ci_wiki.py | 框架接入漏登记会直接卡 CI（v1.6 教训固化） | `--plugin-init NAME`<br>`--plugin-check PATH`<br>`--plugin-list`<br>`--plugin-path DIR/FILE`<br>`--plugin-export DIR` |
 | 插件模板仓库更新（Ed25519 验签） | 仅代码<br>[仅代码] | 仓库内无任何测试引用 --plugin-update / verify_signature | 强制验签需要 cryptography 与可信公钥，从未端到端跑通 | `--plugin-update URL` |
