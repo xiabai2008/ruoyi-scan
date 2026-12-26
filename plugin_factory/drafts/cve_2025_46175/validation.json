@@ -1,0 +1,198 @@
+{
+  "schema": 1,
+  "draft_id": "cve_2025_46175",
+  "validated_at": "2026-12-26T15:05:33.749103+00:00",
+  "runs_planned": 3,
+  "plugin_sha256": "9be5f627e3cec65874a285531486f5a7c4093c4e0acca17f17eddf8aae1e4bf9",
+  "lab_case_sha256": "cbfc561384e8f42694931a7bf9fa0bb2ec892555172c6193d43b6196a1fbfc30",
+  "spec_sha256": "ce00cb0b2a973b1e447dd1a6c9753be800ffd6efc5d4044c8824a15bf0ba913a",
+  "expected": {
+    "vuln": "CONFIRMED",
+    "safe": "SAFE"
+  },
+  "truth_provenance": "NVD CVE-2025-46175 描述 + RuoYi 修复提交 f935b2782f4237cdbcc13bdce76703e82c42f4fe + 仓库既有 CVE-2025-46174 差分判定模式（lab/server.py resetPwd 签名）；尚未在真实 RuoYi 4.8.0 二进制上复核，需人工审核确认",
+  "contract": {
+    "ok": true,
+    "errors": [],
+    "warnings": []
+  },
+  "ast_policy": {
+    "ok": true,
+    "violations": []
+  },
+  "issues": [],
+  "runs": [
+    {
+      "run": 1,
+      "vuln": {
+        "status": "CONFIRMED",
+        "name": "角色分配页数据权限绕过（authRole）",
+        "url": "http://127.0.0.1:35903/system/user/authRole/1",
+        "evidence": "低权账号 scanner_low（可见用户 [2]）越权渲染不可见用户 userId=1 的角色分配页，泄露登录名 admin",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "角色分配页数据权限绕过（authRole）",
+          "cve": "CVE-2025-46175",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": "<=4.8.0",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 280,
+        "ast_violations": [],
+        "mode": "vuln",
+        "target": "http://127.0.0.1:35903/"
+      },
+      "safe": {
+        "status": "SAFE",
+        "name": "角色分配页数据权限绕过（authRole）",
+        "url": "http://127.0.0.1:35928/system/user/authRole/1",
+        "evidence": "低权账号 scanner_low 访问不可见用户 userId=1 的角色分配页被拒：没有权限访问用户数据",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "角色分配页数据权限绕过（authRole）",
+          "cve": "CVE-2025-46175",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": "<=4.8.0",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 264,
+        "ast_violations": [],
+        "mode": "safe",
+        "target": "http://127.0.0.1:35928/"
+      },
+      "vuln_match": true,
+      "safe_match": true,
+      "safe_no_false_positive": true
+    },
+    {
+      "run": 2,
+      "vuln": {
+        "status": "CONFIRMED",
+        "name": "角色分配页数据权限绕过（authRole）",
+        "url": "http://127.0.0.1:35951/system/user/authRole/1",
+        "evidence": "低权账号 scanner_low（可见用户 [2]）越权渲染不可见用户 userId=1 的角色分配页，泄露登录名 admin",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "角色分配页数据权限绕过（authRole）",
+          "cve": "CVE-2025-46175",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": "<=4.8.0",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 264,
+        "ast_violations": [],
+        "mode": "vuln",
+        "target": "http://127.0.0.1:35951/"
+      },
+      "safe": {
+        "status": "SAFE",
+        "name": "角色分配页数据权限绕过（authRole）",
+        "url": "http://127.0.0.1:35970/system/user/authRole/1",
+        "evidence": "低权账号 scanner_low 访问不可见用户 userId=1 的角色分配页被拒：没有权限访问用户数据",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "角色分配页数据权限绕过（authRole）",
+          "cve": "CVE-2025-46175",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": "<=4.8.0",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 282,
+        "ast_violations": [],
+        "mode": "safe",
+        "target": "http://127.0.0.1:35970/"
+      },
+      "vuln_match": true,
+      "safe_match": true,
+      "safe_no_false_positive": true
+    },
+    {
+      "run": 3,
+      "vuln": {
+        "status": "CONFIRMED",
+        "name": "角色分配页数据权限绕过（authRole）",
+        "url": "http://127.0.0.1:35989/system/user/authRole/1",
+        "evidence": "低权账号 scanner_low（可见用户 [2]）越权渲染不可见用户 userId=1 的角色分配页，泄露登录名 admin",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "角色分配页数据权限绕过（authRole）",
+          "cve": "CVE-2025-46175",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": "<=4.8.0",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 281,
+        "ast_violations": [],
+        "mode": "vuln",
+        "target": "http://127.0.0.1:35989/"
+      },
+      "safe": {
+        "status": "SAFE",
+        "name": "角色分配页数据权限绕过（authRole）",
+        "url": "http://127.0.0.1:36012/system/user/authRole/1",
+        "evidence": "低权账号 scanner_low 访问不可见用户 userId=1 的角色分配页被拒：没有权限访问用户数据",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "角色分配页数据权限绕过（authRole）",
+          "cve": "CVE-2025-46175",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": "<=4.8.0",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
+          "vuln_type": "auth",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 297,
+        "ast_violations": [],
+        "mode": "safe",
+        "target": "http://127.0.0.1:36012/"
+      },
+      "vuln_match": true,
+      "safe_match": true,
+      "safe_no_false_positive": true
+    }
+  ],
+  "verdict": "consistent",
+  "stable": true,
+  "truth_consistent": true,
+  "note": "自动验证只证明与 lab_case 真值一致；不证明真实目标可复现，真值需人工审核"
+}

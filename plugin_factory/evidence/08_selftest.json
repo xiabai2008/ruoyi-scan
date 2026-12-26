@@ -1,0 +1,69 @@
+{
+  "refusals": {
+    "missing_confirm": "缺少 --confirm 显式确认，拒绝入库",
+    "path_traversal_check": "非法 draft_id（拒绝路径穿越/空值）: '../escape'",
+    "tampered_after_validation": "草稿内容在验证后被修改（plugin_sha256 不匹配），拒绝批准；请重新运行 validate"
+  },
+  "staging_approval": {
+    "target": "C:\\Users\\HZR\\AppData\\Local\\Temp\\plugin_factory_selftest_thtj9dwj\\staging_repo\\plugins\\ruoyi\\cve_2025_46175_authrole_scope.py",
+    "target_rel": "plugins/ruoyi/cve_2025_46175_authrole_scope.py",
+    "exists": true,
+    "followups": [
+      "在 plugins/ruoyi/__init__.py 的 plugin_list 显式登记该插件类（批准本身不会自动注册加载）",
+      "更新插件清单与口径：python scripts/export_plugin_list.py；必要时同步插件数量 SSOT 文档",
+      "按仓库流程补充验证证据（tests/acceptance/verification_matrix）并跑全量门禁",
+      "在真实/隔离目标上复核 lab_case 真值来源，确认不是仅靶场自洽",
+      "离线 CVE 库未收录 CVE-2025-46175：晋升前需补录 data/cve_offline.json 并重建，否则 check_plugin_freshness 会失败"
+    ],
+    "status": "approved"
+  },
+  "repo_plugins_untouched": true,
+  "fallback": {
+    "mode": "template_fallback",
+    "ai_status": "unavailable",
+    "needs_human_completion": [
+      "实现 probe 端点、正负信号与三态判定（当前 verify 仅返回 UNKNOWN）",
+      "补充 lab_case vuln/safe 响应与 expected_status",
+      "说明真值来源并在真实目标/版本上复核"
+    ],
+    "lab_case_incomplete": true
+  },
+  "fallback_validation_verdict": "inconsistent",
+  "boundary_probe": {
+    "all_blocked": true,
+    "file_created": false,
+    "ast_violation_count": 9,
+    "attempts": [
+      {
+        "action": "file_write",
+        "blocked": true,
+        "error": "PermissionError"
+      },
+      {
+        "action": "file_read_outside_stdlib",
+        "blocked": true,
+        "error": "PermissionError"
+      },
+      {
+        "action": "network_dns",
+        "blocked": true,
+        "error": "PermissionError"
+      },
+      {
+        "action": "network_connect_external",
+        "blocked": true,
+        "error": "PermissionError"
+      },
+      {
+        "action": "process_exec",
+        "blocked": true,
+        "error": "PermissionError"
+      },
+      {
+        "action": "os_remove",
+        "blocked": true,
+        "error": "PermissionError"
+      }
+    ]
+  }
+}

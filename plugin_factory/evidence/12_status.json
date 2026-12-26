@@ -1,0 +1,36 @@
+{
+  "drafts": [
+    {
+      "draft_id": "cve_2025_46175",
+      "path": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\plugin_factory\\drafts\\cve_2025_46175",
+      "generation_mode": "template",
+      "needs_human_completion": [],
+      "review_status": "pending",
+      "validation_verdict": "consistent",
+      "stable": true,
+      "runs": 3,
+      "cve": [
+        "ruoyi",
+        "cve_2025_46175"
+      ]
+    },
+    {
+      "draft_id": "template_fallback_demo",
+      "path": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\plugin_factory\\drafts\\template_fallback_demo",
+      "generation_mode": "template_fallback",
+      "needs_human_completion": [
+        "实现 probe 端点、正负信号与三态判定（当前 verify 仅返回 UNKNOWN）",
+        "补充 lab_case vuln/safe 响应与 expected_status",
+        "说明真值来源并在真实目标/版本上复核"
+      ],
+      "review_status": "pending",
+      "validation_verdict": "inconsistent",
+      "stable": false,
+      "runs": 0,
+      "cve": [
+        "ruoyi",
+        "template_fallback_demo"
+      ]
+    }
+  ]
+}

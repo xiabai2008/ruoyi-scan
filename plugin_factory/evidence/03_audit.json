@@ -1,0 +1,22 @@
+{
+  "plugin_count_runtime": 82,
+  "drafts_root": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\plugin_factory\\drafts",
+  "drafts": [
+    {
+      "draft_id": "cve_2025_46175",
+      "draft_plugin_name": "角色分配页数据权限绕过（authRole）",
+      "draft_cve": "CVE-2025-46175",
+      "under_plugins_dir": false,
+      "present_in_scanner_runtime": false
+    },
+    {
+      "draft_id": "template_fallback_demo",
+      "draft_plugin_name": "",
+      "draft_cve": "",
+      "under_plugins_dir": false,
+      "present_in_scanner_runtime": false
+    }
+  ],
+  "drafts_loaded_by_scanner": false,
+  "loaded_draft_ids": []
+}

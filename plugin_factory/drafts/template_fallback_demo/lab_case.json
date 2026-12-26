@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "lab_template_fallback_demo",
+  "incomplete": true,
+  "description": "模板兜底草稿：缺少 vuln/safe 双模式响应与真值，需人工补全后再验证",
+  "truth_provenance": "",
+  "modes": {
+    "vuln": {
+      "expected_status": "",
+      "routes": []
+    },
+    "safe": {
+      "expected_status": "",
+      "routes": []
+    }
+  },
+  "needs_human_completion": [
+    "补充 vuln 模式响应路由与 expected_status",
+    "补充 safe 模式响应路由与 expected_status",
+    "说明真值来源（NVD/GHSA/补丁/真实响应）"
+  ]
+}

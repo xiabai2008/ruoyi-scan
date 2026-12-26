@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "draft_id": "cve_2025_46175",
+  "status": "draft",
+  "generation": {
+    "mode": "template",
+    "ai_used": false,
+    "ai_status": "not_requested",
+    "ai_detail": {
+      "status": "not_requested"
+    },
+    "fallback": false,
+    "template_version": "v1"
+  },
+  "needs_human_completion": [],
+  "contract": {
+    "ok": true,
+    "errors": [],
+    "warnings": []
+  },
+  "ast_policy": {
+    "ok": true,
+    "violations": []
+  },
+  "files": {
+    "plugin.py": "9be5f627e3cec65874a285531486f5a7c4093c4e0acca17f17eddf8aae1e4bf9",
+    "lab_case.json": "cbfc561384e8f42694931a7bf9fa0bb2ec892555172c6193d43b6196a1fbfc30",
+    "spec.json": "ce00cb0b2a973b1e447dd1a6c9753be800ffd6efc5d4044c8824a15bf0ba913a"
+  },
+  "target": {
+    "framework": "ruoyi",
+    "module_filename": "cve_2025_46175_authrole_scope.py",
+    "class_name": "Cve202546175AuthRoleScopePlugin"
+  },
+  "lab_case_incomplete": false,
+  "notes": [
+    "草稿位于 plugin_factory/drafts/，不进入 plugins/，扫描器不会加载",
+    "自动验证只能证明与 lab_case 真值一致；真值本身需人工审核（不得把靶场能报等同于真实可复现）"
+  ]
+}

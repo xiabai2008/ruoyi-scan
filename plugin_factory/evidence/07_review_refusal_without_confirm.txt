@@ -1,0 +1,5 @@
+exit_code=1
+[REFUSED] 审核闸门拒绝: 缺少 --confirm 显式确认，拒绝入库
+
+
+Command exited with code 1

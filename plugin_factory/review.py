@@ -1,0 +1,256 @@
+"""人工审核闸门：草稿默认隔离；只有显式审核动作通过后才允许写入 plugins/。
+
+硬约束（代码强制）：
+  1. 草稿未审核前只在 plugin_factory/drafts/<id>/，扫描器 loader 不扫描该目录；
+  2. approve 必须同时满足：显式 --confirm、非空 --reviewer/--reason、validation 结论 consistent、
+     至少 3 轮重复且稳定、真值与哈希未被篡改、contract/AST 通过、无待人工补全项；
+  3. 目标文件已存在时拒绝覆盖；draft_id 不允许路径穿越；
+  4. 审核通过只复制插件源码并记录审核工件，不自动改 plugins/<framework>/__init__.py；
+     注册与门禁同步是显式后续人工步骤（approve 返回 followups）。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from plugin_factory import contract, sandbox
+from plugin_factory.drafting import DRAFTS_ROOT, REPO_ROOT
+from plugin_factory.validate import REQUIRED_RUNS_FOR_STABILITY
+
+_SAFE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_]{0,63}$")
+
+
+class ReviewError(Exception):
+    """审核闸门拒绝（CLI 捕获后返回非 0）。"""
+
+
+def _require_safe_id(draft_id: str) -> str:
+    if not _SAFE_ID_RE.match(str(draft_id or "")):
+        raise ReviewError(f"非法 draft_id（拒绝路径穿越/空值）: {draft_id!r}")
+    return str(draft_id)
+
+
+def _draft_dir(draft_id: str, drafts_root: Optional[Path]) -> Path:
+    did = _require_safe_id(draft_id)
+    root = Path(drafts_root) if drafts_root is not None else DRAFTS_ROOT
+    draft_dir = root / did
+    if not contract.is_within_root(draft_dir, root):
+        raise ReviewError("草稿目录逃逸 drafts 根目录")
+    if not draft_dir.is_dir():
+        raise ReviewError(f"草稿不存在: {draft_dir}")
+    return draft_dir
+
+
+def _read_json(path: Path, label: str) -> Dict[str, Any]:
+    if not path.is_file():
+        raise ReviewError(f"缺少{label}: {path}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReviewError(f"{label}解析失败: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ReviewError(f"{label}不是 JSON 对象")
+    return data
+
+
+def _offline_cve_ids() -> set:
+    path = REPO_ROOT / "data" / "cve_offline.json"
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        entries = doc.get("entries") or []
+        return {str(item.get("id", "")).upper() for item in entries if isinstance(item, dict)}
+    except (OSError, ValueError):
+        return set()
+
+
+def list_drafts(drafts_root: Optional[Path] = None) -> List[Dict[str, Any]]:
+    root = Path(drafts_root) if drafts_root is not None else DRAFTS_ROOT
+    items: List[Dict[str, Any]] = []
+    if not root.is_dir():
+        return items
+    for child in sorted(root.iterdir()):
+        if not child.is_dir() or child.name.startswith("_"):
+            continue
+        report = {}
+        review = {}
+        validation = {}
+        for name, target in (("draft_report.json", report), ("review.json", review), ("validation.json", validation)):
+            path = child / name
+            if path.is_file():
+                try:
+                    target.update(json.loads(path.read_text(encoding="utf-8")))
+                except (OSError, ValueError):
+                    pass
+        items.append(
+            {
+                "draft_id": child.name,
+                "path": str(child),
+                "generation_mode": (report.get("generation") or {}).get("mode", ""),
+                "needs_human_completion": report.get("needs_human_completion") or [],
+                "review_status": review.get("status", "pending"),
+                "validation_verdict": validation.get("verdict", "not_validated"),
+                "stable": validation.get("stable", None),
+                "runs": len(validation.get("runs") or []),
+                "cve": ((report.get("target") or {}).get("framework", ""), report.get("draft_id", child.name)),
+            }
+        )
+    return items
+
+
+def approve_draft(
+    draft_id: str,
+    *,
+    reviewer: str,
+    reason: str,
+    confirm: bool,
+    dest_root: Optional[Path] = None,
+    drafts_root: Optional[Path] = None,
+) -> Dict[str, Any]:
+    draft_dir = _draft_dir(draft_id, drafts_root)
+    if confirm is not True:
+        raise ReviewError("缺少 --confirm 显式确认，拒绝入库")
+    reviewer = str(reviewer or "").strip()
+    reason = str(reason or "").strip()
+    if not reviewer:
+        raise ReviewError("缺少 --reviewer（审核人）")
+    if not reason:
+        raise ReviewError("缺少 --reason（审核理由）")
+
+    review_state = _read_json(draft_dir / "review.json", "review.json")
+    if review_state.get("status") == "rejected":
+        raise ReviewError("草稿已被拒绝（rejected），不能直接批准；请重新起草新草稿")
+    if review_state.get("status") == "approved":
+        raise ReviewError("草稿已批准过，拒绝重复入库")
+
+    report = _read_json(draft_dir / "draft_report.json", "draft_report.json")
+    needs = report.get("needs_human_completion") or []
+    if needs:
+        raise ReviewError("草稿仍有待人工补全项，拒绝批准: " + "; ".join(str(x) for x in needs))
+
+    validation = _read_json(draft_dir / "validation.json", "validation.json")
+    if str(validation.get("draft_id", "")) != draft_id:
+        raise ReviewError(f"validation.json 的 draft_id 与当前草稿不一致（{validation.get('draft_id')!r}）")
+    if validation.get("verdict") != "consistent":
+        raise ReviewError(f"自动验证结论不是 consistent（当前 {validation.get('verdict')!r}），拒绝批准")
+    if validation.get("stable") is not True or validation.get("truth_consistent") is not True:
+        raise ReviewError("自动验证未证明稳定/与真值一致，拒绝批准")
+    runs = validation.get("runs") or []
+    if len(runs) < REQUIRED_RUNS_FOR_STABILITY:
+        raise ReviewError(f"重复验证轮数不足（{len(runs)} < {REQUIRED_RUNS_FOR_STABILITY}），无法证明稳定性，拒绝批准")
+
+    plugin_path = draft_dir / "plugin.py"
+    lab_case_path = draft_dir / "lab_case.json"
+    spec_path = draft_dir / "spec.json"
+    for path in (plugin_path, lab_case_path, spec_path):
+        if not path.is_file():
+            raise ReviewError(f"草稿文件缺失: {path.name}")
+    current_hashes = {
+        "plugin_sha256": contract.sha256_file(plugin_path),
+        "lab_case_sha256": contract.sha256_file(lab_case_path),
+        "spec_sha256": contract.sha256_file(spec_path),
+    }
+    for key, value in current_hashes.items():
+        if str(validation.get(key, "")) != value:
+            raise ReviewError(f"草稿内容在验证后被修改（{key} 不匹配），拒绝批准；请重新运行 validate")
+
+    source = plugin_path.read_text(encoding="utf-8")
+    ast_violations = sandbox.ast_policy_check(source, str(plugin_path))
+    if ast_violations:
+        raise ReviewError("AST 策略复核未通过: " + "; ".join(ast_violations))
+    static = contract.validate_plugin_static(plugin_path)
+    if not static["ok"]:
+        raise ReviewError("插件契约复核未通过: " + "; ".join(static["errors"]))
+
+    spec = _read_json(spec_path, "spec.json")
+    framework = str(spec.get("framework", "") or "")
+    from core.loader import known_categories
+
+    if framework not in known_categories():
+        raise ReviewError(f"framework 非法: {framework!r}")
+    filename = str((report.get("target") or {}).get("module_filename") or spec.get("module_filename") or "")
+    if not filename:
+        from lib.plugin_sdk import _to_filename
+
+        filename = _to_filename(str(spec.get("id") or draft_id)) + ".py"
+    if "/" in filename or "\\" in filename or ".." in filename or not filename.endswith(".py"):
+        raise ReviewError(f"目标插件文件名非法: {filename!r}")
+
+    dest = Path(dest_root) if dest_root is not None else REPO_ROOT
+    plugins_root = dest / "plugins"
+    target_dir = plugins_root / framework
+    target_path = target_dir / filename
+    if not contract.is_within_root(target_path, plugins_root):
+        raise ReviewError("目标路径逃逸 plugins 目录")
+    if target_path.exists():
+        raise ReviewError(f"目标插件已存在，拒绝覆盖: {target_path}")
+    target_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(target_path, "x", encoding="utf-8") as fh:
+            fh.write(source)
+    except FileExistsError as exc:
+        raise ReviewError(f"目标插件已存在（并发写入），拒绝覆盖: {target_path}") from exc
+
+    cve = str(spec.get("cve", "") or "").strip()
+    offline_ids = _offline_cve_ids()
+    followups = [
+        f"在 plugins/{framework}/__init__.py 的 plugin_list 显式登记该插件类（批准本身不会自动注册加载）",
+        "更新插件清单与口径：python scripts/export_plugin_list.py；必要时同步插件数量 SSOT 文档",
+        "按仓库流程补充验证证据（tests/acceptance/verification_matrix）并跑全量门禁",
+        "在真实/隔离目标上复核 lab_case 真值来源，确认不是仅靶场自洽",
+    ]
+    if cve and cve.upper() not in ("N/A", "NA", "NONE") and cve.upper() not in offline_ids:
+        followups.append(
+            f"离线 CVE 库未收录 {cve}：晋升前需补录 data/cve_offline.json 并重建，否则 check_plugin_freshness 会失败"
+        )
+
+    snapshot = {
+        "plugin_sha256": current_hashes["plugin_sha256"],
+        "lab_case_sha256": current_hashes["lab_case_sha256"],
+        "spec_sha256": current_hashes["spec_sha256"],
+    }
+    approved = {
+        "schema": 1,
+        "draft_id": draft_id,
+        "status": "approved",
+        "reviewer": reviewer,
+        "reason": reason,
+        "approved_at": datetime.now(timezone.utc).isoformat(),
+        "target": str(target_path),
+        "target_rel": os.path.relpath(str(target_path), str(dest)).replace("\\", "/"),
+        "hashes": snapshot,
+        "validation_verdict": validation.get("verdict"),
+        "validation_runs": len(runs),
+        "truth_provenance": validation.get("truth_provenance", ""),
+        "followups": followups,
+    }
+    (draft_dir / "review.json").write_text(json.dumps(approved, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return approved
+
+
+def reject_draft(
+    draft_id: str,
+    *,
+    reviewer: str,
+    reason: str,
+    drafts_root: Optional[Path] = None,
+) -> Dict[str, Any]:
+    draft_dir = _draft_dir(draft_id, drafts_root)
+    reviewer = str(reviewer or "").strip()
+    reason = str(reason or "").strip()
+    if not reviewer or not reason:
+        raise ReviewError("reject 需要非空 --reviewer 与 --reason")
+    state = {
+        "schema": 1,
+        "draft_id": draft_id,
+        "status": "rejected",
+        "reviewer": reviewer,
+        "reason": reason,
+        "rejected_at": datetime.now(timezone.utc).isoformat(),
+    }
+    (draft_dir / "review.json").write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return state

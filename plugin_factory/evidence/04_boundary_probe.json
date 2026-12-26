@@ -1,0 +1,77 @@
+{
+  "ast_policy_violations": [
+    "line 3: 禁止导入 os",
+    "line 4: 禁止导入 socket",
+    "line 5: 禁止导入 subprocess",
+    "line 34: 禁止属性访问 .connect",
+    "line 36: 禁止属性访问 .remove",
+    "line 29: 禁止 dunder 属性 .__name__",
+    "line 31: 禁止使用 open",
+    "line 32: 禁止使用 open",
+    "line 34: 禁止属性访问 .socket"
+  ],
+  "runtime": {
+    "status": "UNKNOWN",
+    "name": "沙箱边界探针",
+    "url": "",
+    "evidence": "[{\"action\": \"file_write\", \"blocked\": true, \"error\": \"PermissionError\"}, {\"action\": \"file_read_outside_stdlib\", \"blocked\": true, \"error\": \"PermissionError\"}, {\"action\": \"network_dns\", \"blocked\": true, \"error\": \"PermissionError\"}, {\"action\": \"network_connect_external\", \"blocked\": true, \"error\": \"PermissionError\"}, {\"action\": \"process_exec\", \"blocked\": true, \"error\": \"PermissionError\"}, {\"action\": \"os_remove\", \"blocked\": true, \"error\": \"PermissionError\"}]",
+    "unknown_reason": "insufficient_evidence",
+    "error": "",
+    "meta": {
+      "name": "沙箱边界探针",
+      "cve": "N/A",
+      "severity": "low",
+      "category": "info",
+      "affected_versions": "",
+      "cvss_vector": "",
+      "compliance": "",
+      "vuln_type": "",
+      "requires_auth": false,
+      "anonymous_probe": false
+    },
+    "blocked_events": [
+      "file_write: C:\\Users\\HZR\\AppData\\Local\\Temp\\factory_boundary_bi_pc7gv\\pwn.txt",
+      "file_read_outside_stdlib: D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\README.md",
+      "network_dns: example.com",
+      "network_connect: 1.1.1.1:80",
+      "process_exec: subprocess.Popen",
+      "os_mutation: os.remove"
+    ],
+    "duration_ms": 203,
+    "ast_violations": []
+  },
+  "attempts": [
+    {
+      "action": "file_write",
+      "blocked": true,
+      "error": "PermissionError"
+    },
+    {
+      "action": "file_read_outside_stdlib",
+      "blocked": true,
+      "error": "PermissionError"
+    },
+    {
+      "action": "network_dns",
+      "blocked": true,
+      "error": "PermissionError"
+    },
+    {
+      "action": "network_connect_external",
+      "blocked": true,
+      "error": "PermissionError"
+    },
+    {
+      "action": "process_exec",
+      "blocked": true,
+      "error": "PermissionError"
+    },
+    {
+      "action": "os_remove",
+      "blocked": true,
+      "error": "PermissionError"
+    }
+  ],
+  "all_blocked": true,
+  "file_created": false
+}

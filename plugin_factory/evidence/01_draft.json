@@ -1,0 +1,28 @@
+{
+  "draft_id": "cve_2025_46175",
+  "draft_dir": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\plugin_factory\\drafts\\cve_2025_46175",
+  "plugin": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\plugin_factory\\drafts\\cve_2025_46175\\plugin.py",
+  "lab_case": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\plugin_factory\\drafts\\cve_2025_46175\\lab_case.json",
+  "contract_ok": true,
+  "contract_errors": [],
+  "contract_warnings": [],
+  "ast_ok": true,
+  "ast_violations": [],
+  "needs_human_completion": [],
+  "generation": {
+    "mode": "template",
+    "ai_used": false,
+    "ai_status": "not_requested",
+    "ai_detail": {
+      "status": "not_requested"
+    },
+    "fallback": false,
+    "template_version": "v1"
+  },
+  "lab_case_incomplete": false,
+  "hashes": {
+    "plugin.py": "9be5f627e3cec65874a285531486f5a7c4093c4e0acca17f17eddf8aae1e4bf9",
+    "lab_case.json": "cbfc561384e8f42694931a7bf9fa0bb2ec892555172c6193d43b6196a1fbfc30",
+    "spec.json": "ce00cb0b2a973b1e447dd1a6c9753be800ffd6efc5d4044c8824a15bf0ba913a"
+  }
+}
