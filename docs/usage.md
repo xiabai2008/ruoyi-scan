@@ -1938,6 +1938,7 @@ python -m venv .venv
 | `--ai <desc>` | AI 生成插件（LLM 优先，无 Key 降级规则模板） |
 | `--ai-validate [path]` | 生成即验证（签名靶场三态；无参=生成后自动验证） |
 | `--ai-triage` | UNKNOWN 分流 v2（确定性映射 + 7 类标签 + 证据引用；未配置时规则回退） |
+| `--ai-rescan-plan <report.json\|task_id>` | UNKNOWN 复扫规划：按预期收益排序生成 `rescan_plan.json`（只出计划不扫描；AI 仅补说明，未配置/失败回退规则计划） |
 | `--ai-report [zh\|en]` | 事实包驱动的 AI 报告解读（引用/数字校验；未配置时模板回退） |
 | `--ai-embed` / `--embed` | 生成独立增强版报告 `report.ai.html/pdf`（不覆盖基础报告） |
 | `--ai-setup` | 一键配置 AI（TTY 向导 / `--preset ollama\|lmstudio\|vllm\|openai-compatible --non-interactive`） |

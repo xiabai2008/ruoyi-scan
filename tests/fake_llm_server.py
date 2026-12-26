@@ -74,6 +74,20 @@ class FakeLLMServer:
             return []
         return re.findall(r"result:\d+", m.group(1))
 
+    @staticmethod
+    def _extract_step_ids(prompt: str) -> List[str]:
+        import re
+
+        m = re.search(r"可用 step_id：(.+)", prompt)
+        if not m:
+            return []
+        return [x.strip() for x in m.group(1).split(",") if x.strip() and x.strip() != "（无）"]
+
+    def _plan_content(self, prompt: str) -> str:
+        step_ids = self._extract_step_ids(prompt)
+        rationale = {sid: "mock 复扫说明：%s 补齐条件后可转化多个 UNKNOWN，建议优先处理" % sid for sid in step_ids[:5]}
+        return json.dumps({"summary": "mock 复扫计划概览", "rationale": rationale}, ensure_ascii=False)
+
     def _triage_content(self, prompt: str) -> str:
         refs = self._extract_refs(prompt)
         return json.dumps(
@@ -141,6 +155,8 @@ class FakeLLMServer:
             return "OK"
         messages = payload.get("messages") or []
         joined = "\n".join(str(m.get("content", "")) for m in messages if isinstance(m, dict))
+        if "复扫计划" in joined or "step_id" in joined:
+            return self._plan_content(joined)
         if "key_findings" in joined or "事实包" in joined or "narrative" in joined:
             return self._report_content(joined)
         if "label" in joined or "分流" in joined or "标签" in joined:

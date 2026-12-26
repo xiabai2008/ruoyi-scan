@@ -178,7 +178,42 @@ def apply_retry_target(args: Any) -> Optional[Dict[str, Any]]:
         print(f"{RED}[!]无法读取复扫来源：{e}{RESET}")
         sys.exit(2)
 
+    # v2.7 WP-D：复扫计划联动（--with-ai-plan / --plan-step）——计划只出建议，
+    # 执行集合仍由 select_retry_plugins 白名单决定；AI 不参与执行参数。
+    plan: Optional[Dict[str, Any]] = None
+    want_plan = bool(getattr(args, "with_ai_plan", False) or getattr(args, "plan_step", None))
+    if want_plan:
+        from cli.plan_runner import build_plan_for_source, write_plan_outputs
+        from lib import rescan_planner
+
+        plan, envelope = build_plan_for_source(info, args, source=source)
+        print(rescan_planner.render_plan_text(plan))
+        setattr(args, "_rescan_plan", plan)
+        if isinstance(envelope, dict):
+            setattr(args, "_rescan_plan_envelope", envelope)
+            setattr(args, "_ai_last_envelope", envelope)
+        report_dir = getattr(args, "report", None)
+        if report_dir:
+            plan_path, _env_path = write_plan_outputs(report_dir, plan, envelope)
+            print(f"{GREEN}[*]复扫计划已写入：{plan_path}{RESET}")
+
     plugins = select_retry_plugins(info.get("results") or [])
+    plan_step_selector = getattr(args, "plan_step", None)
+    if plan_step_selector not in (None, ""):
+        from lib import rescan_planner
+
+        try:
+            step = rescan_planner.select_plan_step(plan or {}, str(plan_step_selector))
+        except ValueError as e:
+            print(f"{RED}[!]{e}{RESET}")
+            sys.exit(2)
+        step_plugins = {str(name) for name in (step.get("plugins") or [])}
+        plugins = [name for name in plugins if name in step_plugins]
+        if not plugins:
+            print(f"{RED}[!]复扫计划步骤 {step.get('step_id', '')} 没有可自动复扫的插件{RESET}")
+            sys.exit(2)
+        info["plan_step"] = str(step.get("step_id", ""))
+
     if not plugins:
         print(
             f"{YELLOW}[*]复扫来源中没有可自动复扫的 UNKNOWN（仅 actionability=auto 可复扫，"
@@ -201,8 +236,9 @@ def apply_retry_target(args: Any) -> Optional[Dict[str, Any]]:
         setattr(args, mode, target)
 
     args._retry_info = info
+    plan_step_txt = f"，计划步骤 {info['plan_step']}" if info.get("plan_step") else ""
     print(
-        f"{YELLOW}[*]UNKNOWN 复扫（attempt {info['attempt']}）：来源 {source}，"
+        f"{YELLOW}[*]UNKNOWN 复扫（attempt {info['attempt']}{plan_step_txt}）：来源 {source}，"
         f"只重跑 {len(plugins)} 个插件（{', '.join(plugins[:5])}{' 等' if len(plugins) > 5 else ''}）{RESET}"
     )
     return info

@@ -313,6 +313,9 @@ def _maybe_ai_strict_exit(args: Namespace) -> None:
         or getattr(args, "ai_triage_llm", False)
         or getattr(args, "ai_report", None)
         or getattr(args, "ai_embed", False)
+        or getattr(args, "ai_rescan_plan", None)
+        or getattr(args, "with_ai_plan", False)
+        or getattr(args, "plan_step", None)
     )
     if not explicit:
         return

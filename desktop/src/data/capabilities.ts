@@ -60,12 +60,13 @@ export const CAPABILITIES: Capability[] = [
   { id: "async-engine", name: "异步批量引擎（--async）", level: "experimental", note: "仅 -f 批量模式生效；CI 未对多目标批量跑端到端" },
   { id: "component-detect", name: "组件版本检测（fastjson / Spring / Shiro / Nacos / Log4j）", level: "experimental", note: "指纹判定的准确率直接决定 CVE 匹配质量，值得后续单独立靶场" },
   { id: "siem-export", name: "SIEM 导出（CEF / syslog）", level: "experimental", deprecatedVersion: "3.0", note: "v2.1 只标弃用与实验性，行为不变；v3.0 删除" },
-  { id: "unknown-rescan", name: "UNKNOWN 复扫闭环（--retry-unknown）", level: "experimental", note: "只重跑 actionability=auto 的 UNKNOWN；brute_blocked 等人工项不进入自动复扫集合" },
+  { id: "unknown-rescan", name: "UNKNOWN 复扫闭环（--retry-unknown）", level: "experimental", note: "只重跑 actionability=auto 的 UNKNOWN；brute_blocked 等人工项不进入自动复扫集合；可配合复扫规划器按步骤执行" },
+  { id: "rescan-planner", name: "UNKNOWN 复扫规划器（--ai-rescan-plan / --retry-unknown --with-ai-plan）", level: "experimental", note: "规则排序为权威（预期收益降序→补齐成本升序）；AI 仅补说明、不改顺序/插件/参数，关闭或失败回退确定性计划；只出计划不自动执行，不自动添加凭据或绕过参数" },
   { id: "distributed", name: "分布式扫描（Redis Master-Worker）", level: "experimental", deprecatedVersion: "3.0", note: "v2.1 只标弃用与实验性，行为不变；v3.0 删除" },
 ];
 
 export const CAPABILITY_COUNTS: Record<CapabilityLevel, number> = {
   verified: 14,
-  experimental: 22,
+  experimental: 23,
   "code-only": 2,
 };

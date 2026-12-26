@@ -45,6 +45,9 @@ TRIAGE_AI_ELIGIBLE_REASONS = ("insufficient_evidence", "no_evidence", "unclassif
 REPORT_V2_SCHEMA_VERSION = "1.0"
 REPORT_PRIORITIES = ("high", "medium", "low")
 
+# v2.7 WP-D：复扫计划 AI 说明输出（仅 summary + 每步 rationale，不得改变排序/插件/参数）
+PLAN_AI_SCHEMA_VERSION = "1.0"
+
 # AI 建议参数白名单前缀（防止模型输出任意命令/参数被一键预填）
 _SAFE_ACTION_FLAG_PREFIXES = (
     "--auth-login",
@@ -548,10 +551,46 @@ def validate_report_v2_output(data: Any, fact_pack: Dict[str, Any]) -> Tuple[boo
     return True, cleaned, ""
 
 
+def validate_rescan_plan_ai_output(data: Any, step_ids: Optional[List[str]] = None) -> Tuple[bool, Dict[str, Any], str]:
+    """校验复扫计划的 AI 说明输出：仅允许 summary + 按 step_id 的 rationale。
+
+    红线：AI 不得输出三态判定词，也不得改变步骤顺序/插件/参数/预期收益——
+    这些字段根本不在白名单内，额外字段一律忽略。未知 step_id 直接丢弃。
+    """
+    if not isinstance(data, dict):
+        return False, {}, "invalid_output"
+    if _has_forbidden_key(data) or _has_forbidden_word(data):
+        return False, {}, "invalid_output"
+    summary = _clean_text(data.get("summary"), 300)
+    rationale_raw = data.get("rationale")
+    allowed = set(str(s) for s in (step_ids or []))
+    cleaned_rationale: Dict[str, str] = {}
+    if rationale_raw is not None:
+        if not isinstance(rationale_raw, dict):
+            return False, {}, "invalid_output"
+        for raw_key, raw_value in rationale_raw.items():
+            if not isinstance(raw_key, str) or not isinstance(raw_value, str):
+                return False, {}, "invalid_output"
+            key = raw_key.strip()
+            if not key:
+                continue
+            if allowed and key not in allowed:
+                continue
+            if _has_forbidden_word(raw_value):
+                return False, {}, "invalid_output"
+            text = _clean_text(raw_value, 240)
+            if text:
+                cleaned_rationale[key] = text
+    if not summary and not cleaned_rationale:
+        return False, {}, "empty_output"
+    return True, {"summary": summary, "rationale": cleaned_rationale}, ""
+
+
 __all__ = [
     "ENVELOPE_KEYS",
     "ENVELOPE_SCHEMA_VERSION",
     "ENVELOPE_STATUSES",
+    "PLAN_AI_SCHEMA_VERSION",
     "REPORT_PRIORITIES",
     "REPORT_V2_SCHEMA_VERSION",
     "TRIAGE_AI_ELIGIBLE_REASONS",
@@ -566,6 +605,7 @@ __all__ = [
     "validate_envelope",
     "validate_report_text",
     "validate_report_v2_output",
+    "validate_rescan_plan_ai_output",
     "validate_triage_output",
     "validate_triage_v2_output",
 ]

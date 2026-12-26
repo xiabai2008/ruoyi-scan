@@ -16,7 +16,7 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 | 级别 | 判定标准 | 能力数 |
 |---|---|---:|
 | 已验证 | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 14 |
-| 实验性 | 只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭 | 22 |
+| 实验性 | 只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭 | 23 |
 | 仅代码 | 仓库内无任何自动化测试引用，只有实现与入口 | 2 |
 
 ## 能力清单
@@ -59,7 +59,8 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 | 异步批量引擎（--async） | 实验性<br>[实验性] | tests/test_async_distributed.py 单测 | 仅 -f 批量模式生效；CI 未对多目标批量跑端到端 | `--async`<br>`--async-workers <async-workers>` |
 | 组件版本检测（fastjson / Spring / Shiro / Nacos / Log4j） | 实验性<br>[实验性] | tests/test_component_detect.py 单测；综合扫描会调用，但无独立端到端断言 | 指纹判定的准确率直接决定 CVE 匹配质量，值得后续单独立靶场 | `--components` |
 | SIEM 导出（CEF / syslog） | 实验性<br>[实验性] [已弃用 v3.0] | 仅有单测（格式组装），从未对真实 syslog/SIEM 端点投递过 | v2.1 只标弃用与实验性，行为不变；v3.0 删除 | `--siem-export FORMAT`<br>`--siem-output PATH`<br>`--siem-syslog HOST[:PORT]`<br>`--siem-protocol <siem-protocol>` |
-| UNKNOWN 复扫闭环（--retry-unknown） | 实验性<br>[实验性] | tests/test_retry_unknown.py 单测；真实靶场「匿名→认证复扫」端到端演示尚未进入 CI | 只重跑 actionability=auto 的 UNKNOWN；brute_blocked 等人工项不进入自动复扫集合 | `--retry-unknown REPORT_JSON|TASK_ID` |
+| UNKNOWN 复扫闭环（--retry-unknown） | 实验性<br>[实验性] | tests/test_retry_unknown.py 单测；真实靶场「匿名→认证复扫」端到端演示尚未进入 CI | 只重跑 actionability=auto 的 UNKNOWN；brute_blocked 等人工项不进入自动复扫集合；可配合复扫规划器按步骤执行 | `--retry-unknown REPORT_JSON|TASK_ID` |
+| UNKNOWN 复扫规划器（--ai-rescan-plan / --retry-unknown --with-ai-plan） | 实验性<br>[实验性] | tests/test_rescan_planner.py + tests/test_ai_planner.py 单测与本地回环假 LLM；真实靶场端到端仅在本地实测、未进入 CI | 规则排序为权威（预期收益降序→补齐成本升序）；AI 仅补说明、不改顺序/插件/参数，关闭或失败回退确定性计划；只出计划不自动执行，不自动添加凭据或绕过参数 | `--ai-rescan-plan REPORT_JSON|TASK_ID`<br>`--with-ai-plan`<br>`--plan-step N|STEP_ID` |
 | 分布式扫描（Redis Master-Worker） | 实验性<br>[实验性] [已弃用 v3.0] | tests/test_async_distributed.py / test_distributed_cli_wiring.py / test_distributed_recovery.py 单测；无真实 Redis 集群端到端 | v2.1 只标弃用与实验性，行为不变；v3.0 删除 | `--distributed MODE`<br>`--redis-url <redis-url>`<br>`--worker-max-tasks <worker-max-tasks>`<br>`--distributed-timeout <distributed-timeout>` |
 
 ## 弃用预告（v3.0）

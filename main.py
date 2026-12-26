@@ -113,12 +113,33 @@ def _add_report_schema_flag(group) -> None:
 
 
 def _add_retry_unknown_flag(group) -> None:
-    """v2.5 WP-3：UNKNOWN 复扫入口（独立函数以保持 build_parser 棘轮不增长）。"""
+    """v2.5 WP-3 复扫入口 + v2.7 WP-D 复扫计划联动（独立函数以保持 build_parser 棘轮不增长）。"""
     group.add_argument(
         "--retry-unknown",
         default=None,
         metavar="REPORT_JSON|TASK_ID",
         help="[实验性]UNKNOWN 复扫：只重跑来源中 actionability=auto 的 UNKNOWN 插件（报告 JSON 或任务 id）",
+    )
+    group.add_argument(
+        "--ai-rescan-plan",
+        dest="ai_rescan_plan",
+        default=None,
+        metavar="REPORT_JSON|TASK_ID",
+        help="[实验性]UNKNOWN 复扫规划：从报告/任务生成按预期收益排序的复扫计划（只出计划不扫描；未配置 AI 时纯规则）",
+    )
+    group.add_argument(
+        "--with-ai-plan",
+        dest="with_ai_plan",
+        action="store_true",
+        default=False,
+        help="[实验性]配合 --retry-unknown：先打印按预期收益排序的复扫计划，再按显式参数执行复扫（不自动添加凭据/绕过参数）",
+    )
+    group.add_argument(
+        "--plan-step",
+        dest="plan_step",
+        default=None,
+        metavar="N|STEP_ID",
+        help="[实验性]配合 --retry-unknown：只复扫复扫计划第 N 步（或 step_id）的插件；凭据/绕过参数仍需显式提供",
     )
 
 
@@ -744,6 +765,28 @@ def _announce_capability_levels(args, parser, explicit_keys) -> None:
     print(f"{YELLOW}  依据与证据见 docs/capability-levels.md；加 --experimental 可关闭本提示。{RESET}")
 
 
+def _validate_rescan_plan_args(args) -> None:
+    """v2.7 WP-D：复扫计划参数互斥/依赖校验（独立函数以保持 main 棘轮不增长）。"""
+    ai_rescan_plan = getattr(args, "ai_rescan_plan", None)
+    with_ai_plan = bool(getattr(args, "with_ai_plan", False))
+    plan_step = getattr(args, "plan_step", None)
+    has_scan_target = bool(getattr(args, "file", None)) or any(
+        getattr(args, k, None) not in (None, "__flag__") for k in ("u", "m", "p", "l")
+    )
+    if ai_rescan_plan:
+        if getattr(args, "retry_unknown", None) or with_ai_plan or plan_step:
+            print(f"{RED}[!]--ai-rescan-plan 不能与 --retry-unknown/--with-ai-plan/--plan-step 同用{RESET}")
+            sys.exit(2)
+        if has_scan_target:
+            print(
+                f"{RED}[!]--ai-rescan-plan 只生成复扫计划、不发起扫描，请单独使用（配合 --report 指定输出目录）{RESET}"
+            )
+            sys.exit(2)
+    if (with_ai_plan or plan_step) and not getattr(args, "retry_unknown", None):
+        print(f"{RED}[!]--with-ai-plan / --plan-step 需配合 --retry-unknown 使用{RESET}")
+        sys.exit(2)
+
+
 # ── 主入口 ──
 def main(argv=None):
     """CLI 入口：解析参数 → 加载 YAML 配置/扫描模板 → 校验模式 → 分发到 cli.dispatcher。
@@ -819,6 +862,9 @@ def main(argv=None):
         else:
             settings.REDIS_PORT = parsed_port
 
+    # v2.7 WP-D：复扫计划参数边界（只出计划不扫描 / 计划联动必须配合 --retry-unknown）
+    _validate_rescan_plan_args(args)
+
     # v2.5 WP-3：--retry-unknown 来源解析（未显式给目标时从报告/任务读取）
     if getattr(args, "retry_unknown", None):
         from cli.retry_runner import apply_retry_target
@@ -848,6 +894,7 @@ def main(argv=None):
             args.ai,
             args.ai_validate is not None,
             args.ai_triage,
+            getattr(args, "ai_rescan_plan", None),
             args.ai_setup or args.ai_status or args.ai_doctor,
             args.ci_init,
             args.wiki,

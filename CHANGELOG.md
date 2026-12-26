@@ -7,7 +7,26 @@
 ## [Unreleased]
 
 ### Added
-- 暂无
+- **WP-D UNKNOWN 复扫规划器（复扫计划 + `--retry-unknown` 联动）**：
+  - `--ai-rescan-plan <REPORT_JSON|TASK_ID>`：只生成计划不扫描，按预期收益从高到低输出
+    复扫步骤（`rescan_plan.json` 与 `rescan_plan.ai.json` 侧车；不改基础报告）。
+  - `--retry-unknown <src> --with-ai-plan`：先打印复扫计划，再按用户显式提供的参数执行
+    既有复扫（不自动添加凭据/爆破/绕过开关）；`--retry-unknown <src> --plan-step N|STEP_ID`
+    只复扫计划中该步骤的插件，执行集合仍受 `select_retry_plugins` 白名单约束。
+  - `lib/rescan_planner.py`：确定性规则排序——同前置条件的原因码聚合成步，按
+    `expected_gain`（可转化插件数）降序、同收益按补齐成本（低→中→高）升序、再按
+    `step_id` 稳定排序；`manual` / `not_applicable`（含 `brute_blocked`）永不进入自动步骤，
+    并给出人工复核清单与命令提示（`command_hint`）。
+  - `lib/ai_planner.py` + `prompts/ai/rescan_plan.md`（`rescan-plan-v1.0.0`）：AI 仅补充
+    `ai_summary` 与每步 `ai_explanation` 说明文字，不改变顺序/插件集合/参数/预期收益；
+    未配置、关闭、失败或输出非法时静默回退确定性计划（顺序与规则字段完全一致）。
+  - 能力分级新增 `rescan-planner`（实验性）；新增 `tests/test_rescan_planner.py`、
+    `tests/test_ai_planner.py`。
+
+### Changed
+- `--ai-strict` 的显式 AI 请求清单纳入 `--ai-rescan-plan` / `--with-ai-plan` / `--plan-step`。
+- `config/capability_levels.py` 登记 `rescan-planner`（实验性）并同步生成
+  `docs/capability-levels.md` 与 `desktop/src/data/capabilities.ts`。
 
 ## [2.6.1] - 2026-12-22
 

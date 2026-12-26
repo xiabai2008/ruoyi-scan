@@ -240,6 +240,7 @@ ignore_errors = true
 [tool.mypy-strict]
 modules = [
     "lib.ai_generator",
+    "lib.ai_planner",
     "lib.ai_triage",
     "lib.ai_validate",
     "lib.ci_runner",
@@ -257,6 +258,7 @@ modules = [
     "lib.reachability",
     "lib.remediation",
     "lib.report_docx_template",
+    "lib.rescan_planner",
     "lib.soft404",
     "lib.star_cta",
     "lib.subdomain",

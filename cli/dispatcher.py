@@ -77,6 +77,13 @@ def _dispatch_ai_admin(args: Namespace) -> bool:
 
 def _dispatch_pure_tools(args: Namespace) -> bool:
     """纯工具模式（不涉及扫描）：命中任一分支执行后返回 True。"""
+    if getattr(args, "ai_rescan_plan", None):
+        from cli.plan_runner import run_rescan_plan_mode
+
+        code = run_rescan_plan_mode(args)
+        if code:
+            sys.exit(code)
+        return True
     if args.diff_only:
         run_diff_only_mode(args.diff_only[0], args.diff_only[1])
         return True

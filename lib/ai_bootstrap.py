@@ -27,6 +27,7 @@ _AI_MODULE_NAMES = (
     "setup",
     "triage",
     "report",
+    "planner",
     "generator",
     "validate",
 )
@@ -152,7 +153,7 @@ def explicit_ai_requested(args: Any) -> bool:
     """CLI 是否显式请求了 AI 功能（不导入任何 AI 重模块）。"""
     if args is None:
         return False
-    for name in ("ai_triage", "ai_triage_llm", "ai_embed"):
+    for name in ("ai_triage", "ai_triage_llm", "ai_embed", "ai_rescan_plan", "with_ai_plan", "plan_step"):
         if getattr(args, name, False):
             return True
     if getattr(args, "ai_report", None):
