@@ -1,7 +1,7 @@
 {
   "ok": true,
   "manifest": "plugin_factory/truth_evidence/cve_2025_46175/manifest.json",
-  "manifest_sha256": "523ab6f8bc3ef27cb288c1d3ba3b04939639ea83be82bfb681aafddcd050f25e",
+  "manifest_sha256": "f936429d1864b14b6bdc012678ee6f1d11382ce73dfb7db7378f4167bf499e81",
   "evidence_count": 6,
   "kinds": [
     "advisory",
@@ -20,7 +20,7 @@
       "file": "nvd_cve_2025_46175.json",
       "sha256": "493d05204eeb552b9b2c121e6b8f2040d04b1676ed3f2826f4eacb5b055b1695",
       "fetched_at": "2026-12-26",
-      "summary": "NVD 描述：RuoYi v4.8.0 在 SysUserController.authRole 方法缺少 checkUserDataScope 权限校验（Incorrect Access Control）；CVSS 3.1 7.5 HIGH（NVD 向量 AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N，CWE-862）；参考 gitee 修复提交 f935b278 与 issue IC1FS0。 注意：NVD 向量标 PR:N，但真实 4.8.0 源码的 authRole GET 仍受 Shiro 登录态保护，实际需已认证低权账号（实务风险 PR:L）；真实复核使用低权账号 scanner_low 触发。"
+      "summary": "NVD 描述：RuoYi v4.8.0 在 SysUserController.authRole 方法缺少 checkUserDataScope 权限校验（Incorrect Access Control）；CVSS 3.1 7.5 HIGH（NVD 向量 AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N，CWE-862）；参考 gitee 修复提交 f935b278 与 issue IC1FS0。 注意：NVD 官方向量标 PR:N，但真实 4.8.0 源码的 authRole GET 仍受 Shiro 登录态保护，实际需已认证低权账号（实务风险 PR:L），真实复核使用低权账号 scanner_low 触发；按用户决定，插件元数据 CVSS 向量采用实测 PR:L（与同族 CVE-2025-46174 一致），NVD 原始响应保留在 nvd_cve_2025_46175.json 并在此注明差异。"
     },
     {
       "id": "ruoyi_fix_f935b278",
@@ -68,7 +68,7 @@
       "source": "本地真实 RuoYi 4.8.0（官方 v4.8.0 漏洞版 vs 修复提交 f935b278 提交点修复版，JDK8 + 独立 MySQL8，仅 127.0.0.1）真实响应抓包 + 草稿插件沙箱判定",
       "url": "",
       "file": "real_target_verification.json",
-      "sha256": "1ffa3ab683e1c5f37e400a00a8cb96b4abf0a65170663267c00c4937373d3967",
+      "sha256": "b376b2760ec64489dca623633c749967c5b830d167f98688c991d411b02553f0",
       "fetched_at": "2026-12-26",
       "summary": "漏洞版 127.0.0.1:18102：/system/user/authRole/1 返回 200 HTML（form id=form-user-add，loginName=admin），直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18103：返回 200 error/service 页含「没有权限访问用户数据！」，对照组正常渲染，直接抓包与草稿插件均 SAFE；verified=true，双向成立。"
     }

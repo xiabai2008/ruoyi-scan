@@ -884,6 +884,15 @@
       "note": "RuoYi <=4.8.0 resetPwd 缺少数据权限校验，普通用户可越权读取任意用户信息"
     },
     {
+      "range": "<=4.8.0",
+      "cve": "CVE-2025-46175",
+      "fix": "升级至包含修复提交 f935b278 的 RuoYi 版本",
+      "cvss": 7.5,
+      "published": "2025-11-26",
+      "source": "NVD",
+      "note": "RuoYi <=4.8.0 authRole 缺少 checkUserDataScope 数据权限校验，可越权读取不可见用户登录名"
+    },
+    {
       "range": "<=4.8.2",
       "cve": "CVE-2025-70986",
       "fix": "升级至 RuoYi 4.8.3+，并核对官方公告",

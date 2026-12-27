@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "finished_at": "2026-12-27T07:44:12.552173+00:00",
+  "branch": "feat/auto-20261226-bdb2d595",
+  "parent_commit": "8725377",
+  "user_decisions": {
+    "approved_real_promotion": true,
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+    "cvss_rationale": "实测需已认证低权账号，与同族 CVE-2025-46174 一致；NVD PR:N 保留在 truth_evidence 并注明差异"
+  },
+  "steps": [
+    {
+      "name": "update_metadata_and_redraft",
+      "ok": true,
+      "plugin_sha256": "6b92f210ecfffb8f12dffe7bdea5caa23d5dd0d6780ab016421076870bec17f2",
+      "cvss_vector": "PR:L"
+    },
+    {
+      "name": "real_target_reverify",
+      "ok": true,
+      "plugin_sha256_matches": true,
+      "vulnerable": "CONFIRMED",
+      "fixed": "SAFE",
+      "vulnerable_direct": "CONFIRMED",
+      "fixed_direct": "SAFE"
+    },
+    {
+      "name": "validate_3_runs",
+      "ok": true,
+      "verdict": "consistent",
+      "stable": true,
+      "runs": 3,
+      "lab_consistent": true,
+      "real_target_verified": true,
+      "verification_level": "real_target_verified",
+      "manifest_hash_matches": true
+    },
+    {
+      "name": "review_approve_confirm",
+      "ok": true,
+      "status": "approved",
+      "reviewer": "user-approved",
+      "reason": "用户批准正式入库：CVSS 按实测 PR:L，独立真值证据与真实 RuoYi 4.8.0 双向复核通过",
+      "approved_at": "2026-12-27T07:34:47.226662+00:00",
+      "target_rel": "plugins/ruoyi/cve_2025_46175_authrole_scope.py",
+      "plugin_file_matches_draft": true
+    },
+    {
+      "name": "register_plugin_list",
+      "ok": true
+    },
+    {
+      "name": "add_offline_cve",
+      "ok": true,
+      "entry": {
+        "id": "CVE-2025-46175",
+        "component": "ruoyi",
+        "cvss": 7.5,
+        "severity": "HIGH",
+        "published": "2025-11-26",
+        "source": "NVD"
+      }
+    },
+    {
+      "name": "export_plugin_list",
+      "ok": true,
+      "plugin_count": 83,
+      "contains_new_plugin": true
+    },
+    {
+      "name": "update_ssot_docs_tests_matrix",
+      "ok": true
+    }
+  ],
+  "plugin_count_runtime": 83,
+  "runtime_plugin_list_contains_cve_2025_46175": true,
+  "gates": {
+    "static_ai_repo_and_regression": "all exit=0 (toolchain_pins, ruff check, ruff format, mypy common/core, run_mypy_strict, verification_matrix --check --max-none 0, matrix docs diff, export_plugin_list --check, framework_registration, plugin_count_ssot, capability_levels, check_version, check_deps, plugin_freshness, check_ai_contract, eval_ai triage/report mock, regression_ruoyi, regression_spring, verdict_experiment --check)",
+    "pytest_full_with_coverage": {
+      "exit": 0,
+      "timeout": 120,
+      "timeout_method": "thread",
+      "strict_network_env": true
+    },
+    "coverage_ratchet": {
+      "core": {
+        "actual": "81%",
+        "fail_under": 78
+      },
+      "common": {
+        "actual": "86%",
+        "fail_under": 84
+      },
+      "lib": {
+        "actual": "79%",
+        "fail_under": 72
+      },
+      "api": {
+        "actual": "86%",
+        "fail_under": 85
+      },
+      "plugins": {
+        "actual": "84%",
+        "fail_under": 75
+      },
+      "chains": {
+        "actual": "94%",
+        "fail_under": 90
+      }
+    },
+    "desktop": {
+      "lint": 0,
+      "test": "20 files / 196 tests passed",
+      "build": 0
+    }
+  },
+  "remaining_issues": [
+    "模板仍只覆盖 authz_scope_check 一类",
+    "AI 真实模型调用未跑",
+    "沙箱与审核闸门为工具链级隔离",
+    "真实复核为本机自建官方实例，非外部真实客户目标",
+    "NVD PR:N 与实测 PR:L 差异保留在 truth_evidence 说明中"
+  ]
+}

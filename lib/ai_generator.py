@@ -3,7 +3,7 @@
 # 设计目标：把「漏洞描述 → 插件骨架」的时间压缩到分钟级（参照 nuclei -ai）。
 #   --ai "<漏洞描述>" --framework ruoyi
 #     → 调用 LLM（OpenAI 兼容 API，requests 直调，零新依赖）
-#     → plugin_sdk.generate_plugin 规整落盘 plugins/<category>/xxx.py
+#     → plugin_sdk.generate_plugin 生成源码并写入 plugin_factory/staging/ai/<category>/ 隔离暂存区（不直接写 plugins/）
 #     → 自动 --plugin-check 验证；失败把错误回灌 LLM 重试（最多 3 轮）
 #
 # 无 API Key 降级：规则模板模式（描述关键词 → PLUGIN_TEMPLATE 变体 → 生成带 TODO 骨架）
@@ -210,7 +210,7 @@ def generate_ai_plugin(
         model: LLM 模型名
         base_url: LLM API 基础地址
         max_retries: 自验证失败最大重试轮数
-        output_dir: 输出目录（默认 plugins/<category>/）
+        output_dir: 输出目录（默认 plugin_factory/staging/ai/<category>/ 隔离暂存区，不写 plugins/）
 
     Returns:
         (文件路径, 是否通过验证, 验证错误列表)

@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "draft_id": "cve_2025_46175",
-  "validated_at": "2026-12-26T15:50:12.629987+00:00",
+  "validated_at": "2026-12-27T07:34:36.522478+00:00",
   "runs_planned": 3,
-  "plugin_sha256": "d1ec6f019e004a159f941e846e8ee4eb8e29cfa4db4797378e57e491e38e3900",
+  "plugin_sha256": "6b92f210ecfffb8f12dffe7bdea5caa23d5dd0d6780ab016421076870bec17f2",
   "lab_case_sha256": "b4c19bc25f86ef300fd99f92ef0f45d91eab3feeccb0af07491902ac61445294",
-  "spec_sha256": "c873468e79f364327c7c6ae9257f51d0e6743f8acf92b066a4fe6fdb2e341f00",
+  "spec_sha256": "05cd6bfe9794ecf72d3576a57db04ac2f986bff47e495d159824e067f7b30ab2",
   "expected": {
     "vuln": "CONFIRMED",
     "safe": "SAFE"
@@ -27,7 +27,7 @@
       "vuln": {
         "status": "CONFIRMED",
         "name": "角色分配页数据权限绕过（authRole）",
-        "url": "http://127.0.0.1:9333/system/user/authRole/1",
+        "url": "http://127.0.0.1:4677/system/user/authRole/1",
         "evidence": "低权账号 scanner_low（可见用户 [2]）越权渲染不可见用户 userId=1 的角色分配页，泄露登录名 admin",
         "unknown_reason": "",
         "error": "",
@@ -37,22 +37,22 @@
           "severity": "high",
           "category": "vuln",
           "affected_versions": "<=4.8.0",
-          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
           "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
           "vuln_type": "auth",
           "requires_auth": false,
           "anonymous_probe": false
         },
         "blocked_events": [],
-        "duration_ms": 281,
+        "duration_ms": 327,
         "ast_violations": [],
         "mode": "vuln",
-        "target": "http://127.0.0.1:9333/"
+        "target": "http://127.0.0.1:4677/"
       },
       "safe": {
         "status": "SAFE",
         "name": "角色分配页数据权限绕过（authRole）",
-        "url": "http://127.0.0.1:9355/system/user/authRole/1",
+        "url": "http://127.0.0.1:11922/system/user/authRole/1",
         "evidence": "低权账号 scanner_low 访问不可见用户 userId=1 的角色分配页被拒：没有权限访问用户数据",
         "unknown_reason": "",
         "error": "",
@@ -62,17 +62,17 @@
           "severity": "high",
           "category": "vuln",
           "affected_versions": "<=4.8.0",
-          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
           "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
           "vuln_type": "auth",
           "requires_auth": false,
           "anonymous_probe": false
         },
         "blocked_events": [],
-        "duration_ms": 281,
+        "duration_ms": 343,
         "ast_violations": [],
         "mode": "safe",
-        "target": "http://127.0.0.1:9355/"
+        "target": "http://127.0.0.1:11922/"
       },
       "vuln_match": true,
       "safe_match": true,
@@ -83,7 +83,7 @@
       "vuln": {
         "status": "CONFIRMED",
         "name": "角色分配页数据权限绕过（authRole）",
-        "url": "http://127.0.0.1:9378/system/user/authRole/1",
+        "url": "http://127.0.0.1:11947/system/user/authRole/1",
         "evidence": "低权账号 scanner_low（可见用户 [2]）越权渲染不可见用户 userId=1 的角色分配页，泄露登录名 admin",
         "unknown_reason": "",
         "error": "",
@@ -93,22 +93,22 @@
           "severity": "high",
           "category": "vuln",
           "affected_versions": "<=4.8.0",
-          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
           "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
           "vuln_type": "auth",
           "requires_auth": false,
           "anonymous_probe": false
         },
         "blocked_events": [],
-        "duration_ms": 265,
+        "duration_ms": 313,
         "ast_violations": [],
         "mode": "vuln",
-        "target": "http://127.0.0.1:9378/"
+        "target": "http://127.0.0.1:11947/"
       },
       "safe": {
         "status": "SAFE",
         "name": "角色分配页数据权限绕过（authRole）",
-        "url": "http://127.0.0.1:9399/system/user/authRole/1",
+        "url": "http://127.0.0.1:11969/system/user/authRole/1",
         "evidence": "低权账号 scanner_low 访问不可见用户 userId=1 的角色分配页被拒：没有权限访问用户数据",
         "unknown_reason": "",
         "error": "",
@@ -118,17 +118,17 @@
           "severity": "high",
           "category": "vuln",
           "affected_versions": "<=4.8.0",
-          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
           "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
           "vuln_type": "auth",
           "requires_auth": false,
           "anonymous_probe": false
         },
         "blocked_events": [],
-        "duration_ms": 250,
+        "duration_ms": 281,
         "ast_violations": [],
         "mode": "safe",
-        "target": "http://127.0.0.1:9399/"
+        "target": "http://127.0.0.1:11969/"
       },
       "vuln_match": true,
       "safe_match": true,
@@ -139,7 +139,7 @@
       "vuln": {
         "status": "CONFIRMED",
         "name": "角色分配页数据权限绕过（authRole）",
-        "url": "http://127.0.0.1:9420/system/user/authRole/1",
+        "url": "http://127.0.0.1:11990/system/user/authRole/1",
         "evidence": "低权账号 scanner_low（可见用户 [2]）越权渲染不可见用户 userId=1 的角色分配页，泄露登录名 admin",
         "unknown_reason": "",
         "error": "",
@@ -149,22 +149,22 @@
           "severity": "high",
           "category": "vuln",
           "affected_versions": "<=4.8.0",
-          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
           "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
           "vuln_type": "auth",
           "requires_auth": false,
           "anonymous_probe": false
         },
         "blocked_events": [],
-        "duration_ms": 250,
+        "duration_ms": 311,
         "ast_violations": [],
         "mode": "vuln",
-        "target": "http://127.0.0.1:9420/"
+        "target": "http://127.0.0.1:11990/"
       },
       "safe": {
         "status": "SAFE",
         "name": "角色分配页数据权限绕过（authRole）",
-        "url": "http://127.0.0.1:9445/system/user/authRole/1",
+        "url": "http://127.0.0.1:12011/system/user/authRole/1",
         "evidence": "低权账号 scanner_low 访问不可见用户 userId=1 的角色分配页被拒：没有权限访问用户数据",
         "unknown_reason": "",
         "error": "",
@@ -174,17 +174,17 @@
           "severity": "high",
           "category": "vuln",
           "affected_versions": "<=4.8.0",
-          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
           "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
           "vuln_type": "auth",
           "requires_auth": false,
           "anonymous_probe": false
         },
         "blocked_events": [],
-        "duration_ms": 312,
+        "duration_ms": 343,
         "ast_violations": [],
         "mode": "safe",
-        "target": "http://127.0.0.1:9445/"
+        "target": "http://127.0.0.1:12011/"
       },
       "vuln_match": true,
       "safe_match": true,
@@ -203,7 +203,7 @@
     "independent_evidence": {
       "ok": true,
       "manifest": "plugin_factory/truth_evidence/cve_2025_46175/manifest.json",
-      "manifest_sha256": "523ab6f8bc3ef27cb288c1d3ba3b04939639ea83be82bfb681aafddcd050f25e",
+      "manifest_sha256": "f936429d1864b14b6bdc012678ee6f1d11382ce73dfb7db7378f4167bf499e81",
       "evidence_count": 6,
       "kinds": [
         "advisory",
@@ -222,7 +222,7 @@
           "file": "nvd_cve_2025_46175.json",
           "sha256": "493d05204eeb552b9b2c121e6b8f2040d04b1676ed3f2826f4eacb5b055b1695",
           "fetched_at": "2026-12-26",
-          "summary": "NVD 描述：RuoYi v4.8.0 在 SysUserController.authRole 方法缺少 checkUserDataScope 权限校验（Incorrect Access Control）；CVSS 3.1 7.5 HIGH（NVD 向量 AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N，CWE-862）；参考 gitee 修复提交 f935b278 与 issue IC1FS0。 注意：NVD 向量标 PR:N，但真实 4.8.0 源码的 authRole GET 仍受 Shiro 登录态保护，实际需已认证低权账号（实务风险 PR:L）；真实复核使用低权账号 scanner_low 触发。"
+          "summary": "NVD 描述：RuoYi v4.8.0 在 SysUserController.authRole 方法缺少 checkUserDataScope 权限校验（Incorrect Access Control）；CVSS 3.1 7.5 HIGH（NVD 向量 AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N，CWE-862）；参考 gitee 修复提交 f935b278 与 issue IC1FS0。 注意：NVD 官方向量标 PR:N，但真实 4.8.0 源码的 authRole GET 仍受 Shiro 登录态保护，实际需已认证低权账号（实务风险 PR:L），真实复核使用低权账号 scanner_low 触发；按用户决定，插件元数据 CVSS 向量采用实测 PR:L（与同族 CVE-2025-46174 一致），NVD 原始响应保留在 nvd_cve_2025_46175.json 并在此注明差异。"
         },
         {
           "id": "ruoyi_fix_f935b278",
@@ -270,7 +270,7 @@
           "source": "本地真实 RuoYi 4.8.0（官方 v4.8.0 漏洞版 vs 修复提交 f935b278 提交点修复版，JDK8 + 独立 MySQL8，仅 127.0.0.1）真实响应抓包 + 草稿插件沙箱判定",
           "url": "",
           "file": "real_target_verification.json",
-          "sha256": "1ffa3ab683e1c5f37e400a00a8cb96b4abf0a65170663267c00c4937373d3967",
+          "sha256": "b376b2760ec64489dca623633c749967c5b830d167f98688c991d411b02553f0",
           "fetched_at": "2026-12-26",
           "summary": "漏洞版 127.0.0.1:18102：/system/user/authRole/1 返回 200 HTML（form id=form-user-add，loginName=admin），直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18103：返回 200 error/service 页含「没有权限访问用户数据！」，对照组正常渲染，直接抓包与草稿插件均 SAFE；verified=true，双向成立。"
         }

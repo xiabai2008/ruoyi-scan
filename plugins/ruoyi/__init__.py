@@ -6,6 +6,7 @@
 from plugins.ruoyi.cloud_gateway_routes import CloudGatewayRoutesPlugin
 from plugins.ruoyi.cloud_nacos_default_password import CloudNacosDefaultPasswordPlugin
 from plugins.ruoyi.cve_2025_46174_resetpwd_scope import Cve202546174ResetPwdScopePlugin
+from plugins.ruoyi.cve_2025_46175_authrole_scope import Cve202546175AuthRoleScopePlugin
 from plugins.ruoyi.cve_2025_70986_select_dept_tree import Cve202570986SelectDeptTreePlugin
 from plugins.ruoyi.default_password import DefaultPasswordPlugin
 from plugins.ruoyi.directory_scan import DirectoryScanPlugin
@@ -58,6 +59,7 @@ plugin_list = [
     RuoyiSwaggerUnauthPlugin,  # Swagger 未授权 API 文档（medium）
     # 多版本矩阵实测新增（2026-09-17）：认证后越权类，需「持功能权限但数据范围受限」的低权账号
     Cve202546174ResetPwdScopePlugin,  # CVE-2025-46174 重置密码页数据权限绕过（high，影响 <=4.8.0）
+    Cve202546175AuthRoleScopePlugin,  # CVE-2025-46175 角色分配页数据权限绕过（high，影响 <=4.8.0）
     Cve202570986SelectDeptTreePlugin,  # CVE-2025-70986 部门树越权访问（medium，影响 <=4.8.0）
     # F6：RuoYi-Plus 变体专项（variant='ruoyi-plus'，仅 Plus 变体目标执行）
     PlusAuthLoginProbePlugin,  # 认证服务探测（low）

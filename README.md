@@ -111,10 +111,10 @@ pip install ruoyi-scan
 <br />
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/desktop-03-vulndb.png" alt="漏洞库：82 个 POC 插件与 CVE / CNVD 映射" width="900" />
+  <img src="https://raw.githubusercontent.com/xiabai2008/ruoyi-scan/main/docs/images/desktop-03-vulndb.png" alt="漏洞库：83 个 POC 插件与 CVE / CNVD 映射" width="900" />
 </p>
 
-**漏洞库** —— 82 个 POC 插件一览，含严重度、CVE / CNVD 编号、影响版本区间、WAF 绕过支持标记。
+**漏洞库** —— 83 个 POC 插件一览，含严重度、CVE / CNVD 编号、影响版本区间、WAF 绕过支持标记。
 
 <br />
 
@@ -258,7 +258,7 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 - Wilson 95% 区间、G0/G1/G2 对照、UNKNOWN 原因与逐站结果见 [docs/verdict_experiment_v2.5.md](docs/verdict_experiment_v2.5.md)；
   GT v1.2 独立探测由 `scripts/probe_gt.py` 生成（不读扫描器结论）。
 - 适配边界：GT 数据来自 30 个自建靶场（R/C/A/D + 3 个 Flask 签名靶场）；认证视角是 10 个登录成功站点，
-  不外推到生产环境；本版不新增检测插件（82 个插件零改动）。
+  不外推到生产环境；本版不新增检测插件（83 个插件零改动）。
 
 ---
 
@@ -296,7 +296,7 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 
 | 模块 | 说明 |
 |------|------|
-| `plugins/ruoyi/` | 若依 25 个插件（含 2 个 RuoYi-Plus 变体专属；文件读取、SQL 注入、RCE、SSTI、未授权等）+ 5 变体识别（Vue3/App/Plus/Cloud-Plus/Magic） |
+| `plugins/ruoyi/` | 若依 26 个插件（含 2 个 RuoYi-Plus 变体专属；文件读取、SQL 注入、RCE、SSTI、未授权等）+ 5 变体识别（Vue3/App/Plus/Cloud-Plus/Magic） |
 | `plugins/spring/` | Spring Boot 14 个 POC（Actuator、Gateway、Jolokia、Spring4Shell 等） |
 | `plugins/common/` | 通用漏洞包 21 个插件（.git/.env 泄露、备份文件、CORS、Swagger、中间件未授权、Shiro 指纹等） |
 | `plugins/jeecgboot/` | JeecgBoot 拓展框架插件包（18 个插件，首个非若依框架拓展实证） |
@@ -337,7 +337,7 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 
 ### 非插件能力分级（v2.5）
 
-上表里 82 个插件之外的能力，此前没有任何可信度声明——用户看不出「Web API」和「通知集成」的差别。v2.1 起按**证据强度**分三级，同一份事实源决定本表、`--help` 标记与桌面端设置页：
+上表里 83 个插件之外的能力，此前没有任何可信度声明——用户看不出「Web API」和「通知集成」的差别。v2.1 起按**证据强度**分三级，同一份事实源决定本表、`--help` 标记与桌面端设置页：
 
 | 级别 | 判定标准 | 能力数 |
 |---|---|---:|
@@ -812,7 +812,7 @@ Ruoyi-Scan/
 │   └── logger.py            # 日志配置
 ├── plugins/                 # 插件系统
 │   ├── base.py              # PluginBase 抽象基类
-│   ├── ruoyi/               # 若依 25 个插件（含 2 个 Plus 变体专属）
+│   ├── ruoyi/               # 若依 26 个插件（含 2 个 Plus 变体专属）
 │   ├── spring/              # Spring 14 个 POC
 │   ├── jeecgboot/           # JeecgBoot 20 个插件
 │   ├── common/              # 通用 21 个插件

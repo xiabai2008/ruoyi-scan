@@ -1,9 +1,12 @@
 # 插件工厂可行性验证（独立真值 + 真实复核 + 晋升演练）
 
-> 本轮目的：消掉上一轮「真值自证」风险，把「靶场自洽」与「真实目标已验证」拆成两个状态，
-> 并在仓库临时副本里完整走通一次晋升链路。所有产物仍在隔离目录 `plugin_factory/`，
-> 真实仓库 82 个既有插件与 `plugins/` 零改动、真实草稿 `review.json` 仍为 `pending`；
-> 只做本地分支提交（不 push、不合并 main、不打 tag、不发布）。
+> 2026-12-27 更新：用户已批准 CVE-2025-46175 草稿正式入库并确定 CVSS 按实测 `PR:L`；
+> 已在真实工作树走完「重新验证（3 轮 + 真实抓包重录）→ review --approve --confirm →
+> 注册 plugin_list → 补录离线 CVE 库 → 清单 82→83 → SSOT/文档/验证矩阵/测试 → 全量门禁 → 本地提交」。
+> 真实仓库现在为 **83 个插件**，新插件位于 `plugins/ruoyi/cve_2025_46175_authrole_scope.py`，
+> 真实草稿 `review.json` 为 `approved`（正式晋升细节见 §3.8）。
+> 下文 §0–§3.7 记录晋升前的窄验证/演练阶段（当时真实仓库 `plugins/` 零改动、草稿 pending），
+> 仅做本地分支提交（不 push、不合并 main、不打 tag、不发布）。
 
 ## 0. 结论（TL;DR）
 
@@ -21,7 +24,8 @@
 - **晋升链路已在临时副本完整走通**：批准 → 补录离线 CVE 库（CVE-2025-46175）→ 注册 `plugin_list` →
   更新插件清单、SSOT 计数、文档、测试断言与验证矩阵 → 副本内提交 → 全量门禁（含全量 pytest 覆盖率、
   ruff、mypy strict、仓库门禁、AI 契约、桌面端 lint/test/build）全绿。副本路径、提交号与逐步结果见第 3.6 节
-  与 `plugin_factory/evidence/15_promotion_rehearsal.json`；**真实仓库未执行批准动作**。
+  与 `plugin_factory/evidence/15_promotion_rehearsal.json`；演练阶段真实仓库未执行批准动作；
+  **2026-12-27 用户批准后已正式晋升（见 §3.8）**。
 - **`lib/ai_validate.py` 直写 plugins/ 已收口**：AI 生成插件的默认落盘位置与通过结论全部改为
   `plugin_factory/staging/ai/` 隔离暂存区，任何结论都不再返回/写入 `plugins/`；正式入库必须走
   `plugin_factory` 审核闸门。原有三态验证与降级行为保留，测试同步更新。
@@ -165,7 +169,8 @@ python scripts/plugin_factory.py real-verify cve_2025_46175   --vulnerable-targe
   - 重复轮数不足、目标已存在、已 reject 再 approve、证据哈希不匹配均拒绝（测试覆盖）。
 - 隔离入库与真实状态：`selftest` 在临时 `dest_root` 演练批准成功（目标
   `plugins/ruoyi/cve_2025_46175_authrole_scope.py`，`repo_plugins_untouched: true`）；
-  **真实仓库中草稿 `review.json` 仍为 `pending`**（`evidence/12_status.json`）。
+  演练阶段真实仓库中草稿 `review.json` 为 `pending`（`evidence/12_status.json`）；
+  2026-12-27 正式晋升后已为 `approved`（见 §3.8）。
 
 ### 3.5 执行边界（实际做到的限制 + 诚实缺口）
 
@@ -177,8 +182,8 @@ python scripts/plugin_factory.py real-verify cve_2025_46175   --vulnerable-targe
 
 演练器：`python scripts/plugin_factory.py rehearse-promotion`（证据：
 `plugin_factory/evidence/15_promotion_rehearsal.json`；副本路径、逐步结果与全量门禁结果写在同一 JSON）。
-演练只操作当前工作树的临时副本（位于 `.gitignore` 忽略的 `lab/version_matrix/out/promotion_rehearsal_*`），
-真实仓库没有批准草稿、没有改 `plugins/`、真实草稿 `review.json` 仍为 `pending`。
+演练只操作当前工作树的临时副本（位于 `.gitignore` 忽略的 `lab/version_matrix/out/promotion_rehearsal_*`）；
+演练阶段真实仓库没有批准草稿、没有改 `plugins/`、真实草稿 `review.json` 仍为 `pending`（正式晋升另见 §3.8）。
 
 步骤与结果（以副本内实际输出为准）：
 
@@ -220,6 +225,26 @@ python scripts/plugin_factory.py real-verify cve_2025_46175   --vulnerable-targe
   - 测试：`tests/test_ai_g3.py` 的落盘纪律断言改为只允许暂存区；新增
     `validate_generated_source` 不写 plugins/ 与 `_write_source` 默认暂存区的回归测试。
 
+### 3.8 正式晋升（真实仓库，2026-12-27）
+
+用户决定：批准 CVE-2025-46175 草稿正式入库；插件元数据 CVSS 向量按实测标 `PR:L`
+（`CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N`，与同族 CVE-2025-46174 一致），
+NVD 官方向量 `PR:N` 保留在 `truth_evidence` 清单并注明差异。
+
+真实仓库执行结果：
+
+| 步骤 | 结果 |
+|---|---|
+| 1 修改元数据 + 重生成草稿 | spec `cvss_vector` 改为 `PR:L`；`draft --force` 生成最终插件 `plugin_sha256=6b92f210…17f2`（模板输出通过 ruff format） |
+| 2 真实抓包重录 | 重起本机真实 RuoYi 4.8.0 漏洞版/修复版（仅 127.0.0.1），`real-verify` 重新抓包；`verified=true`，漏洞版均 CONFIRMED、修复版均 SAFE，证据 `plugin_sha256` 与最终插件一致 |
+| 3 刷新清单哈希 + 3 轮 validate | manifest 各证据文件哈希刷新；validate 3 轮 `verdict=consistent`、`stable=true`、`lab_consistent=true`、`real_target_verified=true`、`verification_level=real_target_verified`；`plugin_sha256` 与 manifest 哈希自洽 |
+| 4 审核批准 | `review cve_2025_46175 --approve --reviewer user-approved --confirm` exit=0，`status=approved`；插件写入 `plugins/ruoyi/cve_2025_46175_authrole_scope.py`；真实草稿 `review.json` 最终为 `approved` |
+| 5 注册 plugin_list | `plugins/ruoyi/__init__.py` 增加 import 与 plugin_list 登记；`main.py --plugin-list` 显示「已加载插件列表（83 个）」并含新插件/CVE-2025-46175 |
+| 6 补录离线 CVE 库 | `component_cve_map.json` 加入 CVE-2025-46175；`build_offline_cve.py --merge` exit=0；离线库条目含 `cvss=7.5 / HIGH` |
+| 7 导出插件清单 | `export_plugin_list.py` 生成「共 83 个插件，27 个 CVE」 |
+| 8 SSOT/文档/测试/矩阵 | 计数 82→83 与分项同步；验收基线登记到 `allowed_confirmed`；测试数量断言更新；新增 `tests/test_cve_2025_46175_plugin.py`；验证矩阵加 L3 映射并重新生成文档 |
+| 9 门禁与本地提交 | 所有静态/AI/仓库门禁、全量 pytest 与 6 项覆盖率棘轮、桌面端 lint/test/build 通过；本地提交（不 push / 不合并 / 无 tag） |
+
 ## 4. 哪些成立 / 哪些不成立 / 卡点
 
 **成立**：
@@ -227,7 +252,7 @@ python scripts/plugin_factory.py real-verify cve_2025_46175   --vulnerable-targe
   缺独立证据不可批准；「靶场自洽」与「真实目标已验证」在 validate/review/status 中明确分开；
 - 真实 RuoYi 4.8.0 双向验证：漏洞版直接抓包与草稿插件均 CONFIRMED，修复版均 SAFE；
 - 晋升演练在临时副本完整跑通（批准 → 补录离线 CVE → 注册 plugin_list → 更新清单/SSOT/文档/矩阵 →
-  全量门禁全绿），真实仓库 plugins/ 不变、真实草稿仍 pending；
+  全量门禁全绿）；2026-12-27 用户批准后已在真实仓库正式晋升（83 插件、草稿 approved，见 §3.8）；
 - `lib/ai_validate.py` / `lib/ai_generator.py` 不再直接写 `plugins/`，改为隔离暂存区 + 审核闸门；
 - 模板产物格式符合 ruff format；既有 82 插件与默认行为未被破坏。
 
@@ -272,7 +297,7 @@ python -m pytest tests/test_plugin_factory.py tests/test_ai_g3.py tests/test_ai_
 真实复核需要本机 JDK 8 + MySQL 8（或使用 `lab/version_matrix/run_matrix.py` 启动独立 MySQL），
 命令见 §3.3；所有扫描/复核目标仅使用 `127.0.0.1`。
 
-证据目录：`plugin_factory/evidence/`（01–17，其中 13 独立真值、15 晋升演练、16 AI 收口、17 工作树门禁）；
+证据目录：`plugin_factory/evidence/`（01–18，其中 13 独立真值、15 晋升演练、16 AI 收口、17 工作树门禁、18 正式晋升）；
 独立证据原件在 `plugin_factory/truth_evidence/cve_2025_46175/`。
 注意：不要对 `plugin_factory/drafts/` 跑 `ruff format`（草稿是待审核产物，格式化会改变验证哈希；
 如误改需重新 validate；模板已保证生成的插件本身符合格式门禁）。

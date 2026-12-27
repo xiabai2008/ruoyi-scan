@@ -5,7 +5,7 @@
       "path": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\plugin_factory\\drafts\\cve_2025_46175",
       "generation_mode": "template",
       "needs_human_completion": [],
-      "review_status": "pending",
+      "review_status": "approved",
       "validation_verdict": "consistent",
       "lab_consistent": true,
       "real_target_verified": true,
