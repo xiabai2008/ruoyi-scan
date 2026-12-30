@@ -3,8 +3,8 @@
   "draft_id": "cve_2025_14856_cache_ssti",
   "cve": "CVE-2025-14856",
   "generated_at": "2026-12-27",
-  "updated_at": "2026-12-27",
-  "note": "独立真值证据清单：所有文件哈希锁定；review 闸门强制核对。含公开公告/官方修复提交 diff、源码快照与真实目标双向响应抓包。",
+  "updated_at": "2026-12-30",
+  "note": "独立真值证据清单：所有文件哈希锁定；review 闸门强制核对。含 NVD 公告（原文 up to 4.8.1）、官方修复提交 diff、v4.8.0/v4.8.3 源码快照与真实 v4.8.2/v4.8.3 双向响应抓包；v4.8.2 实测仍复现，受影响范围按实测写 <=4.8.2，无更低版本实测证据不写未验证下限。",
   "evidence": [
     {
       "id": "nvd_cve_2025_14856",
@@ -49,12 +49,12 @@
     {
       "id": "real_target_verification",
       "kind": "real_response",
-      "source": "本地真实 RuoYi v4.8.0（官方标签 v4.8.0，fragment 拼入 Thymeleaf 视图名）vs v4.8.0 + 官方修复提交 31928998d2（硬编码 fragment 常量）真实响应抓包 + 草稿插件沙箱判定",
+      "source": "本地真实 RuoYi v4.8.2（官方标签 v4.8.2，fragment 拼入 Thymeleaf 视图名）vs 官方 v4.8.3（含修复提交 31928998d2，硬编码 fragment 常量）真实响应抓包 + 草稿插件沙箱判定",
       "url": "",
       "file": "real_target_verification.json",
-      "fetched_at": "2026-12-27",
-      "summary": "漏洞版 127.0.0.1:18102：/monitor/cache/getNames 的 __${7*7}__ fragment 触发 HTTP 500 JSON 错误页，基线 fragment 返回 200 正常缓存列表 HTML、普通无效 fragment 返回 200 空体；直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18123：表达式 fragment 响应与基线完全一致（200 相同 HTML，body 哈希一致），直接抓包与草稿插件均 SAFE；verified=true，双向成立。仅证明用户输入进入视图名解析，不等同于证明 RCE。",
-      "sha256": "30394bd918d1c348a82ab1477204557ba532557d60e157e3abb0e3b3f9abd648"
+      "fetched_at": "2026-12-30",
+      "summary": "漏洞版 127.0.0.1:18124（官方 v4.8.2；NVD 原文 up to 4.8.1，本机实测仍复现）：__${7*7}__ fragment 触发 HTTP 500 JSON 错误页，基线 fragment 返回 200 正常缓存列表 HTML、普通无效 fragment 返回 200 空体；直接抓包与草稿插件均 CONFIRMED。修复版 127.0.0.1:18125（官方 v4.8.3，含修复提交 31928998d2）：表达式 fragment 响应与基线完全一致（200 相同 HTML，body 哈希一致），直接抓包与草稿插件均 SAFE；verified=true，双向成立。仅证明用户输入进入视图名解析，不等同于证明 RCE。",
+      "sha256": "460e0c2b8be6ce872c7086be46e4f0d354e33edec55cc646ff10934440dc900b"
     }
   ]
 }

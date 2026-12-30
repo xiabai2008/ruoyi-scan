@@ -1,8 +1,10 @@
 # 插件工厂可行性验证（独立真值 + 真实复核 + 晋升演练）
 
 > 2026-12-30 更新：模板从 1 类扩为 4 类（`authz_scope_check` / `path_traversal_read` / `error_sqli` /
-> `template_injection`），新增三类草稿与独立证据（均保持 `pending` 未入库）；同时修正已入库
-> CVE-2025-46175 插件的模块/类文档字符串（去 docstring 后 AST 与旧版一致，判定逻辑未变）。
+> `template_injection`），新增三类草稿与独立证据；同时修正已入库 CVE-2025-46175 插件的模块/类
+> 文档字符串（去 docstring 后 AST 与旧版一致，判定逻辑未变）。用户随后只批准 `cve_2025_14856_cache_ssti`
+> 正式入库（受影响范围按 v4.8.2 实测对齐为 `<=4.8.2`、`vuln_type=ssti`，见 §8），文件读取与 SQLi
+> 草稿仍保持 `pending`；真实仓库现为 **84 个插件**。
 >
 > 2026-12-27 更新：用户已批准 CVE-2025-46175 草稿正式入库并确定 CVSS 按实测 `PR:L`；
 > 已在真实工作树走完「重新验证（3 轮 + 真实抓包重录）→ review --approve --confirm →
@@ -76,7 +78,7 @@
 | `plugin_factory/drafting.py` | 草稿落盘（隔离目录） |
 | `plugin_factory/promotion.py` | **晋升演练编排器**：临时副本内完整晋升 + 全量门禁 |
 | `scripts/plugin_factory.py` | CLI：draft / validate / truth / real-verify / audit / boundary-probe / review / selftest / rehearse-promotion |
-| `plugin_factory/drafts/cve_2025_46175/` | 已验证草稿（pending，未入库） |
+| `plugin_factory/drafts/cve_2025_46175/` | 已验证草稿（已正式入库，见 §3.8） |
 | `plugin_factory/drafts/template_fallback_demo/` | AI 不可用兜底草稿（需人工补全） |
 | `plugin_factory/evidence/` | 每条命令的实际输出（可复跑） |
 | `tests/test_plugin_factory.py` | 自动化测试（草稿/兜底/AI/沙箱/独立证据/闸门） |
@@ -263,7 +265,7 @@ NVD 官方向量 `PR:N` 保留在 `truth_evidence` 清单并注明差异。
 
 **不成立 / 尚未验证（卡点）**：
 1. **模板覆盖有限**：已覆盖 4 类（`authz_scope_check` / `path_traversal_read` / `error_sqli` /
-   `template_injection`），未授权、文件上传、反序列化等类别仍需各自模板与独立真值；新增三类草稿仍在审核闸门前（pending）。
+   `template_injection`），未授权、文件上传、反序列化等类别仍需各自模板与独立真值；三类新草稿中仅缓存 SSTI 已按用户批准入库，文件读取与 SQLi 仍在审核闸门前（pending）。
 2. **AI 真实调用未跑**：仍只有「未配置降级」与 mock 结构化输出证据。
 3. **沙箱非 OS 级强隔离**：Windows 无内存限制；只读允许范围偏宽（受控代码目录）；不保证原生级绕过。
 4. **审核闸门是工具链级**：有仓库写权限的人仍可手工复制文件或伪造证据，但清单哈希/路径/状态检查已
@@ -310,17 +312,18 @@ python -m pytest tests/test_plugin_factory.py tests/test_ai_g3.py tests/test_ai_
 
 ## 7. 多模板扩展与文案修正（2026-12-30）
 
-### 7.1 三类新模板（草稿均保持 pending，未入库）
+### 7.1 三类新模板与独立证据（SSTI 已入库，文件读取与 SQLi 保持 pending）
 
 | 草稿 / 模板 | 漏洞点 / CVE | 独立真值证据（manifest 哈希锁定） | 真实复核（仅 127.0.0.1） | 3 轮 validate |
 |---|---|---|---|---|
 | `cnvd_2021_01931_file_read` / `path_traversal_read` | RuoYi < v4.5.1 `GET /common/download/resource` 的 `resource` 参数路径穿越读取任意文件（CNVD-2021-01931）；修复 v4.5.1 `FileUtils.checkAllowDownload` 拦截 `..` + 扩展名白名单 | 公开复现资料 + 官方修复提交 `18f6366f2e` diff + v4.5.0/v4.5.1 `CommonController`/`FileUtils` 源码快照 + 真实双向响应抓包 | 漏洞版 v4.5.0（18120）：读到约定标记，直接抓包与插件均 CONFIRMED；修复版 v4.5.1（18121）：空响应，均 SAFE | 3 轮 `consistent`/`stable`，vuln CONFIRMED、safe SAFE 零误报 |
 | `ruoyi_role_datascope_sqli` / `error_sqli` | RuoYi < v4.7.0 只读接口 `POST /system/role/list` 的 `params[dataScope]` 报错注入；无专属 CVE，官方修复提交 `e1cab589f2` 在 `DataScopeAspect.doBefore` 加入 `clearDataScope`（同提交另一处 `ancestors` 拼接对应 CVE-2023-49371） | 官方修复提交 `e1cab589f2` diff + v4.6.0/v4.8.0 `DataScopeAspect` 源码快照 + 真实双向响应抓包 | 漏洞版 v4.6.0（18122）：注入响应含 `XPATH syntax error: '~ry_factory_460~'`，基线为正常列表，抓包与插件均 CONFIRMED；修复版 v4.8.0（18102）：注入与基线均返回正常列表 JSON，均 SAFE | 3 轮 `consistent`/`stable`，vuln CONFIRMED、safe SAFE 零误报 |
-| `cve_2025_14856_cache_ssti` / `template_injection` | RuoYi <= v4.8.2 `POST /monitor/cache/getNames` 将可控 `fragment` 拼入 Thymeleaf 视图名（CVE-2025-14856）；修复提交 `31928998d2` 改为硬编码 fragment 常量 | NVD CVE-2025-14856 公告 + 官方修复提交 `31928998d2` diff + v4.8.0/v4.8.3 `CacheController` 源码快照 + 真实双向响应抓包 | 漏洞版 v4.8.0（18102）：`__${7*7}__` 触发 HTTP 500，基线/普通无效 fragment 不触发，抓包与插件均 CONFIRMED；修复版 v4.8.0+补丁（18123）：表达式 fragment 响应与基线完全一致，均 SAFE | 3 轮 `consistent`/`stable`，vuln CONFIRMED、safe SAFE 零误报 |
+| `cve_2025_14856_cache_ssti` / `template_injection`（已入库） | RuoYi <= v4.8.2 `POST /monitor/cache/getNames` 将可控 `fragment` 拼入 Thymeleaf 视图名（CVE-2025-14856）；NVD 原文 up to 4.8.1，本机 v4.8.2 实测仍复现故按实测写 `<=4.8.2`（删除无证据下限 `>=3.0`）；修复提交 `31928998d2`（随 v4.8.3 发布）改为硬编码 fragment 常量 | NVD CVE-2025-14856 公告 + 官方修复提交 `31928998d2` diff + v4.8.0/v4.8.3 `CacheController` 源码快照 + 真实 v4.8.2/v4.8.3 双向响应抓包 | 漏洞版官方 v4.8.2（18124）：`__${7*7}__` 触发 HTTP 500，基线/普通无效 fragment 不触发，抓包与插件均 CONFIRMED；修复版官方 v4.8.3（18125）：表达式 fragment 响应与基线完全一致，均 SAFE | 3 轮 `consistent`/`stable`，vuln CONFIRMED、safe SAFE 零误报 |
 
-局限：SSTI 探针只用无害算术表达式，证明的是用户输入进入视图名解析（v4.8.0 的 Thymeleaf 防护抛
-`TemplateProcessingException` / HTTP 500），不等同于已证明 RCE；SQLi 类别无专属 CVE，以官方修复提交为独立来源；
-三类真实复核均为本地自建的官方版本实例（JDK8 + 独立 MySQL，回环地址），不是外部客户目标。
+局限：SSTI 探针只用无害算术表达式，证明的是用户输入进入视图名解析（v4.8.x 的 Thymeleaf 防护抛
+`TemplateProcessingException` / HTTP 500），不等同于已证明 RCE（`vuln_type` 由 `rce` 改为 `ssti`，描述中
+引用 NVD code injection 时明确标注本地未验证 RCE）；SQLi 类别无专属 CVE，以官方修复提交为独立来源；
+三类真实复核均为本地自建的官方版本实例（JDK8/JDK17 + 独立 MySQL，回环地址），不是外部客户目标。
 
 ### 7.2 已入库 CVE-2025-46175 文案修正（判定逻辑未变）
 
@@ -366,3 +369,44 @@ python -m pytest tests/test_plugin_factory.py tests/test_ai_g3.py tests/test_ai_
   仓库静态门禁脚本、AI 契约/评测 mock、全量 pytest + 6 项覆盖率棘轮、回归脚本、桌面端 lint/test/build，
   结果见 `plugin_factory/evidence/20_worktree_gates_20261230.json`。
 - 改动仅在分支 `feat/auto-20261226-bdb2d595` 本地提交，不 push、不合并 main、不打 tag、不发布。
+
+## 8. 后续：SSTI 正式入库与 `sql_inject_role` 核对（2026-12-30）
+
+### 8.1 受影响版本范围对齐（`cve_2025_14856_cache_ssti`）
+
+- NVD 原文为「RuoYi up to 4.8.1」，原 spec 写 `>=3.0,<=4.8.2`：下限 3.0 无实测证据，4.8.2 未实测；
+- 本机下载官方标签 `v4.8.2` 源码（JDK8 + 独立 MySQL，库 `ry_factory_482`，实例 `127.0.0.1:18124`）实测：
+  `POST /monitor/cache/getNames` 的表达式 `__${7*7}__` 仍触发 HTTP 500，基线 fragment 200、普通无效 fragment 200，
+  注入仍可复现（`direct_status=CONFIRMED`）；
+- 官方标签 `v4.8.3`（含修复提交 `31928998d2`，JDK17 + 独立 MySQL，实例 `127.0.0.1:18125`）实测：
+  表达式 fragment 响应与基线完全一致（同一 body 哈希），`SAFE`；
+- 结论：`affected_versions` 改为 `<=4.8.2`（按 v4.8.2 实测扩展 NVD 的 up to 4.8.1 一版；删除无证据的 `>=3.0`），
+  `vuln_type` 由 `rce` 改为 `ssti`，`description` 引用 NVD「code injection」但明确本地证据只到视图名表达式解析、未验证 RCE；
+  `fix` / `fix_detail` 同步写明修复提交随 v4.8.3 发布；真实抓包已替换为 v4.8.2 vs v4.8.3 并更新 manifest 哈希。
+
+### 8.2 SSTI 正式晋升结果
+
+- 重生成草稿（`lifecycle="admitted"`）→ 真实 v4.8.2/v4.8.3 双向复核 `verified=true` → 3 轮 validate
+  `consistent`/`stable`/`real_target_verified=true` → `review --approve --reviewer user-approved --confirm
+  --allow-replace`（`review.json` 为 `approved`，reason 写明用户批准入库与版本范围依据）；
+- 注册 `plugin_list`、补录离线 CVE 库（`CVE-2025-14856`，`cvss=2.1` LOW）、`export_plugin_list.py` 输出
+  「84 个插件，28 个 CVE」、SSOT 83→84（ruoyi 26→27）、测试数量/验收基线/验证矩阵同步更新；
+- 文件读取与 SQLi 草稿未批准，保持 `pending`。
+
+### 8.3 `sql_inject_role.py` 核对与修正
+
+- 真实实例复核（admin 会话，`POST /system/role/list` 的 `params[dataScope]`）：
+  v4.6.0（18122）`CONFIRMED`；v4.8.0（18102）`SAFE`；v4.8.3（18125）`SAFE`（注入响应与基线一致，无 XPATH 报错差分）；
+- 源码边界：`SysRoleServiceImpl.selectRoleList` 带有 `@DataScope`，`DataScopeAspect.doBefore` 自 v4.6.2 起
+  调用 `clearDataScope` 清空外部 `params[dataScope]`；v4.6.0/v4.6.1 无此调用，v4.6.2+ 有；
+  旧注释误以为注解在 Controller 上并声称 4.8.3 仍成立，已纠正；
+- 修改：`affected_versions` 收窄为 `>=3.0,<4.6.2`、修正模块 docstring/升级建议（4.6.2+）/注释；判定逻辑未改；
+  测试更新 `test_version_matrix.py`（含新增版本适用性回归）与 `test_ruoyi_versions.py` 的 4.7.8/4.8.3 计数断言（23→22、19→18）；
+- 未改动但需后续决定：`sql_inject_dept.py` 存在同样过时注释/范围（未在本次核对），`chains/ruoyi_sql_to_rce.py`
+  仍写「SQL 注入在 4.6.0 已修复」并把范围设为 `>=4.0,<4.6`（与实测 v4.6.0 仍受影响矛盾，且与 v4.6.2 修复边界不一致）。
+  真实核对证据：`plugin_factory/evidence/21_sql_inject_role_real_check.json`。
+
+### 8.4 本轮门禁
+
+- 真实工作树全量门禁（ruff 含 `plugin_factory/`、mypy strict、仓库门禁脚本、全量 pytest+覆盖率棘轮、回归、AI 契约/评测 mock、
+  桌面端 lint/test/build）结果见 `plugin_factory/evidence/22_worktree_gates_20261230.json`；真实复核使用的 Java 与独立 MySQL 已停止。

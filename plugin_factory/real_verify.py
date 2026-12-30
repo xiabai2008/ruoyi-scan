@@ -442,7 +442,7 @@ _TEMPLATE_VERIFY_METHODS = {
     "authz_scope_check": "真实 RuoYi 4.8.0（官方源码编译，JDK8 + MySQL8）漏洞版 vs 打入修复提交 f935b278 的修复版",
     "path_traversal_read": "真实 RuoYi v4.5.0（路径穿越漏洞版）vs v4.5.1（官方修复版，checkAllowDownload 拦截 ..）",
     "error_sqli": "真实 RuoYi v4.6.0（params[dataScope] 注入漏洞版）vs v4.8.0（含 clearDataScope 修复）",
-    "template_injection": "真实 RuoYi v4.8.0（fragment 拼接视图名）vs v4.8.0 + 官方修复提交 31928998d2（硬编码 fragment 常量）",
+    "template_injection": "真实 RuoYi v4.8.2（fragment 拼接视图名）vs 官方 v4.8.3（硬编码 fragment 常量，含修复提交 31928998d2）",
 }
 
 
@@ -488,7 +488,7 @@ def build_real_verification(
         )
     if template == "template_injection":
         parts["limitations"].append(
-            "探测使用无害算术表达式载荷；v4.8.0 的 Thymeleaf 对视图名表达式有内置防护并抛 TemplateProcessingException（HTTP 500），未修复特征以基线/普通无效 fragment 均不触发该异常为准，不等同于已证明命令执行"
+            "探测使用无害算术表达式载荷；v4.8.x 的 Thymeleaf 对视图名表达式有内置防护并抛 TemplateProcessingException（HTTP 500），未修复特征以基线/普通无效 fragment 均不触发该异常为准，不等同于已证明命令执行"
         )
     target_user_id = int(probe.get("target_user_id", DEFAULT_TARGET_USER_ID))
     if vulnerable_target:

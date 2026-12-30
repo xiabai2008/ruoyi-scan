@@ -3,7 +3,7 @@
 > 由 `scripts/verification_matrix.py` 自动生成（证据来自 lab 文档与测试源码，非人工填写）。
 > 级别定义：L3 真实软件双向验证 / L2 真实响应靶场（无 marker）/ L1 签名靶场 / none 无自动化验证。
 
-**总计 86 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 11 个，L2 34 个，L1 41 个，none 0 个
+**总计 87 个插件源码文件**（含 `plugins/chain/` 下 3 个链步骤类，`--plugin-list` 不计入）：L3 12 个，L2 34 个，L1 41 个，none 0 个
 
 | 级别 | 插件 | CVE | 严重度 | 测试引用 | 已知误报 | 文件 |
 |------|------|-----|--------|---------|---------|------|
@@ -82,6 +82,7 @@
 | L2 | Spring Cloud Config 配置未授权读取 | N/A | high | 是 | — | `plugins/spring/spring_cloud_config.py` |
 | L2 | Spring Boot Actuator /trace 请求历史泄露 | N/A | medium | 是 | — | `plugins/spring/trace_leak.py` |
 | L2 | 芋道 Druid 监控未授权 | N/A | high | 是 | — | `plugins/yudao/druid_monitor_unauth.py` |
+| L3 | 缓存监控片段模板表达式注入（SSTI 风险面） | CVE-2025-14856 | low | 是 | — | `plugins/ruoyi/cve_2025_14856_cache_ssti.py` |
 | L3 | 角色分配页数据权限绕过（authRole） | CVE-2025-46175 | high | 是 | — | `plugins/ruoyi/cve_2025_46175_authrole_scope.py` |
 | L3 | 任意文件读取 | CNVD-2021-01931 | high | 是 | — | `plugins/ruoyi/file_read.py` |
 | L3 | 任意文件读取（路径穿越） | CNVD-2021-01931 | high | 是 | — | `plugins/ruoyi/file_read_path.py` |

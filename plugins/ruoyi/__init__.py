@@ -5,6 +5,7 @@
 # plugin_list：插件注册表，扫描器按声明顺序逐条执行——新增插件须在此登记，排序即执行优先级
 from plugins.ruoyi.cloud_gateway_routes import CloudGatewayRoutesPlugin
 from plugins.ruoyi.cloud_nacos_default_password import CloudNacosDefaultPasswordPlugin
+from plugins.ruoyi.cve_2025_14856_cache_ssti import Cve202514856CacheSstiPlugin
 from plugins.ruoyi.cve_2025_46174_resetpwd_scope import Cve202546174ResetPwdScopePlugin
 from plugins.ruoyi.cve_2025_46175_authrole_scope import Cve202546175AuthRoleScopePlugin
 from plugins.ruoyi.cve_2025_70986_select_dept_tree import Cve202570986SelectDeptTreePlugin
@@ -67,4 +68,5 @@ plugin_list = [
     RuoyiRegisterPreconditionPlugin,  # 注册功能前置条件（low，CVE-2026-132286）
     # P1：2026 新增（Nacos 3.x 管理 API 鉴权绕过，只读探测）
     NacosV3AuthBypassPlugin,  # QVD-2026-59388 未授权读用户/角色列表（high）
+    Cve202514856CacheSstiPlugin,  # CVE-2025-14856 缓存监控片段模板表达式注入（SSTI 风险面）（low，影响 <=4.8.2）
 ]

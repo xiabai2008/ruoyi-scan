@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""缓存监控片段模板表达式注入（SSTI 风险面）（CVE-2025-14856）—— plugin_factory 模板草稿（未审核，不进入 plugins/）。
+"""缓存监控片段模板表达式注入（SSTI 风险面）（CVE-2025-14856）—— 已审核入库插件（plugins/ruoyi/）。
 
 判定权在引擎：本插件只返回三态 ScanResult，模板不直接决定最终报告。
 只读探测：登录后 POST 模板片段接口，用无害表达式载荷验证 fragment 是否被拼入视图名解析。
@@ -24,7 +24,7 @@ ERROR_MARKERS = (
 
 
 class Cve202514856CacheSstiPlugin(PluginBase):
-    """缓存监控片段模板表达式注入（SSTI 风险面） 检测插件（plugin_factory 草稿）"""
+    """缓存监控片段模板表达式注入（SSTI 风险面） 检测插件（已审核入库）"""
 
     name = "缓存监控片段模板表达式注入（SSTI 风险面）"
     cve = "CVE-2025-14856"
@@ -32,14 +32,14 @@ class Cve202514856CacheSstiPlugin(PluginBase):
     source = "NVD"
     severity = "low"
     category = "vuln"
-    description = "RuoYi <= v4.8.2 的 POST /monitor/cache/getNames 将用户可控 slice fragment 直接拼入 Thymeleaf 视图名（monitor/cache::fragment）；官方修复提交 31928998d2「修改Thymeleaf变量，防止SSTI RCE风险」改为硬编码 fragment 常量（CVE-2025-14856）"
+    description = "RuoYi <= v4.8.2 的 POST /monitor/cache/getNames 将用户可控 slice fragment 直接拼入 Thymeleaf 视图名（monitor/cache::fragment），官方修复提交 31928998d2（随 v4.8.3 发布）改为硬编码 fragment 常量（CVE-2025-14856）。NVD 描述为 code injection 且原文写 up to 4.8.1；本机真实复核在 v4.8.2 仍复现（表达式 fragment 触发 HTTP 500 差分），但当前证据只验证到用户输入进入视图名解析，未验证到远程命令执行（RCE）"
     fix = "升级到包含官方修复提交 31928998d2 的 RuoYi v4.8.3+（CacheController 等端点不再把 fragment 参数拼入视图名）"
     fix_detail = "【升级方案】升级 RuoYi 至 v4.8.3 及以上\n【代码修复】CacheController.getCacheNames/getCacheKeys/getCacheValue 与 DemoFormController.localRefreshTask 移除 fragment 参数，返回固定视图片段常量\n【配置加固】限制 monitor:cache:view 权限只授予必要账号\n【WAF 规则】拦截 /monitor/cache/* 中 fragment 参数包含 ${...} 或 __ 表达式标记的请求\n【合规】OWASP A03:2021 注入；等保2.0 8.1.3 输入校验"
     reproduce = "# 1. 用具备 monitor:cache:view 权限的账号登录（本机验证用 admin:admin123）\n# 2. 发送无害表达式 fragment（不执行命令，仅算术表达式）\ncurl -b c.txt -X POST 'http://target/monitor/cache/getNames' -d 'fragment=__${7*7}__'\n# 预期（漏洞版）：用户表达式进入视图名解析，返回 500（Thymeleaf TemplateProcessingException）\n# 预期（修复版）：fragment 参数被忽略，返回与基线 fragment 相同的正常 HTML 片段"
-    affected_versions = ">=3.0,<=4.8.2"
+    affected_versions = "<=4.8.2"
     cvss_vector = "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N"
     compliance = "等保2.0:8.1.3;OWASP:A03:2021"
-    vuln_type = "rce"
+    vuln_type = "ssti"
     requires_auth = False
     anonymous_probe = False
     path_scope = "api"

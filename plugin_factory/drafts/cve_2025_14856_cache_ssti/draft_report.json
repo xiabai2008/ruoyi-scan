@@ -23,9 +23,9 @@
     "violations": []
   },
   "files": {
-    "plugin.py": "f18d5bef21552d1598bdcd7a88dfb1eae52f8d8c9fd92990c717fc76476647b4",
-    "lab_case.json": "73ebfd4e85b61e42e434c5665062dcd5e025382bf169647a27b9f38e960e4fa9",
-    "spec.json": "a33052956513e0a88f37b396b20d1e24787e4cc6bd4f5f3d574c996eda780457"
+    "plugin.py": "34a37ddfbfbf3448d745f880b9c3784ab7a68c363a274bf202c5b8225a5d5881",
+    "lab_case.json": "39a42a9d3385e2818ac3ef63901ab423f5aaf324d985cdd14b0b55d7313977ee",
+    "spec.json": "f4a2c5079d572f40fecc7af4b653cf979a68c09002c1c1d8554b5f477d1086dc"
   },
   "target": {
     "framework": "ruoyi",

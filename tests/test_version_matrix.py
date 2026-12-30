@@ -19,7 +19,7 @@ def _ruoyi_plugins():
 def test_all_ruoyi_plugins_have_versions():
     """17 个基础 ruoyi POC + 2 个 Plus 专属 + 1 个时间盲注（dept），全部携带 affected_versions"""
     plugins = _ruoyi_plugins()
-    assert len(plugins) == 26, f"应有 26 个若依插件（24 基础 + F6 Plus 专属 2），实际 {len(plugins)}"
+    assert len(plugins) == 27, f"应有 27 个若依插件（25 基础 + F6 Plus 专属 2），实际 {len(plugins)}"
     for cls in plugins:
         # 类属性必须存在（None 视为未定义 → 失败）
         assert hasattr(cls, "affected_versions"), f"{cls.__name__} 缺少 affected_versions"
@@ -27,7 +27,7 @@ def test_all_ruoyi_plugins_have_versions():
 
 
 def test_versioned_pocs_defined():
-    """已知有版本限制的 7 个 POC 范围正确
+    """已知有版本限制的 8 个 POC 范围正确
 
     v1.6 调整：下界从 4.0 放宽到 3.0。RuoYi-Vue（3.x）与单机版（4.x）是
     **两条并行的版本线**，不是前后代关系——3.8.9/3.9.2 的
@@ -42,8 +42,11 @@ def test_versioned_pocs_defined():
         # 不存在。错误的版本区间会让插件在真实受影响目标上反被跳过。
         "任意文件读取": "",
         "定时任务调用目标未校验": ">=3.0,<4.7",
-        "POST型报错注入（role）": ">=3.0",
+        # 2026-12-30 实测+源码复核：v4.6.2 起 clearDataScope 清空 params[dataScope]，
+        # v4.6.0/v4.6.1 仍受影响；v4.8.0/v4.8.3 实测 SAFE。
+        "POST型报错注入（role）": ">=3.0,<4.6.2",
         "POST型报错注入（dept）": ">=3.0",
+        "缓存监控片段模板表达式注入（SSTI 风险面）": "<=4.8.2",
         "任意文件上传": ">=3.0",
         "任意文件读取（路径穿越）": "",
         "定时任务 RCE（未授权访问）": ">=3.0",
@@ -55,28 +58,30 @@ def test_versioned_pocs_defined():
         assert getattr(cls, "affected_versions", "") == spec, (
             f"{name} 版本范围应为 {spec}，实际 {getattr(cls, 'affected_versions', '')}"
         )
-    print("PASS test_versioned_pocs_defined: 7 个带版本范围的 POC 校验通过")
+    print("PASS test_versioned_pocs_defined: 8 个带版本范围的 POC 校验通过")
 
 
 def test_old_version_filter():
     """检测到 v4.5（旧版）→ 全部 POC 适用（在 >=4.0,<4.6 区间内）"""
     fp = FingerprintResult(cms="ruoyi", version="4.5.0", confidence=1.0, matched=["test"])
     plugins = Router().resolve(fp)
-    assert len(plugins) == 23, f"v4.5 通用扫描应 23 个插件（Plus 专属不执行），实际 {len(plugins)}"
+    assert len(plugins) == 24, f"v4.5 通用扫描应 24 个插件（Plus 专属不执行），实际 {len(plugins)}"
     print("PASS test_old_version_filter: v4.5 → %d 个插件" % len(plugins))
 
 
 def test_new_version_skip_old_pocs():
-    """v4.7.8 / v4.8.3 均保留注入/上传/任务 RCE；只跳过实测已修的 3 个路径类 POC
+    """v4.7.8 / v4.8.3 跳过实测已修的 POC（含 sql_inject_role）
 
-    4.8.x 的判定依据是源码而非猜测：SysRoleController/SysDeptController 的 /list
-    方法没有 @DataScope 注解 → clearDataScope 不执行 → params[dataScope] 直通
-    mapper 的 ${params.dataScope}，注入在 4.8.3 上仍成立。
+    2026-12-30 实测修正：SysRoleServiceImpl.selectRoleList 带 @DataScope，v4.6.2 起
+    DataScopeAspect.clearDataScope 会清空外部 params[dataScope]；真实 RuoYi v4.8.0 /
+    v4.8.3 上 sql_inject_role 均判 SAFE（无 XPATH 报错差分）。故 role 注入范围收窄到
+    >=3.0,<4.6.2，并在 4.7.8/4.8.3 被版本过滤跳过。sql_inject_dept 等其它检测点不在
+    本次核对范围，保持原状。
     """
     fp = FingerprintResult(cms="ruoyi", version="4.7.8", confidence=1.0, matched=["test"])
     names = [getattr(cls, "name", "") for cls in Router().resolve(fp)]
-    # 4.7.8 实测 CONFIRMED，必须保留
-    assert "POST型报错注入（role）" in names, f"v4.7.8 应包含 role 注入 POC: {names}"
+    assert "POST型报错注入（role）" not in names, f"v4.7.8 已修复，不应包含 role 注入 POC: {names}"
+    # 本次只核对/收窄 sql_inject_role，dept 未被改动（见上方说明）
     assert "POST型报错注入（dept）" in names
     assert "任意文件上传" in names
     assert "定时任务 RCE（未授权访问）" in names
@@ -90,9 +95,37 @@ def test_new_version_skip_old_pocs():
 
     fp2 = FingerprintResult(cms="ruoyi", version="4.8.3", confidence=1.0, matched=["test"])
     names2 = [getattr(cls, "name", "") for cls in Router().resolve(fp2)]
-    for kept in ("POST型报错注入（role）", "POST型报错注入（dept）", "任意文件上传", "定时任务 RCE（未授权访问）"):
+    assert "POST型报错注入（role）" not in names2, f"v4.8.3 已修复，不应包含 role 注入 POC: {names2}"
+    for kept in ("POST型报错注入（dept）", "任意文件上传", "定时任务 RCE（未授权访问）"):
         assert kept in names2, f"v4.8.3 应包含 {kept}: {names2}"
     print("PASS test_new_version_skip_old_pocs: v4.7.8 → %d 个插件, v4.8.3 → %d 个" % (len(names), len(names2)))
+
+
+def test_sql_inject_role_range_matches_real_versions():
+    """回归：sql_inject_role 的版本范围与真实复核/源码边界一致
+
+    2026-12-30 真实 RuoYi：v4.6.0 CONFIRMED；v4.8.0 / v4.8.3 SAFE。
+    源码：v4.6.0/v4.6.1 的 DataScopeAspect.doBefore 无 clearDataScope，v4.6.2+ 有。
+    """
+    plugins = {getattr(cls, "name", ""): cls for cls in _ruoyi_plugins()}
+    cls = plugins["POST型报错注入（role）"]
+    assert getattr(cls, "affected_versions", "") == ">=3.0,<4.6.2"
+    expectations = {
+        "3.9.2": True,
+        "4.6.0": True,
+        "4.6.1": True,
+        "4.6.2": False,
+        "4.7.0": False,
+        "4.7.8": False,
+        "4.8.0": False,
+        "4.8.3": False,
+    }
+    for version, applicable in expectations.items():
+        fp = FingerprintResult(cms="ruoyi", version=version, confidence=1.0, matched=[])
+        names = [getattr(c, "name", "") for c in Router().resolve(fp)]
+        assert ("POST型报错注入（role）" in names) is applicable, (
+            f"sql_inject_role 在 {version} 的适用性应为 {applicable}: {names}"
+        )
 
 
 def test_latest_version_matrix():

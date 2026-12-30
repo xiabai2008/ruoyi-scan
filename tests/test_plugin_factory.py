@@ -114,7 +114,10 @@ class TestMultiTemplateDrafts:
         assert result["ast_ok"] is True
         assert result["needs_human_completion"] == []
         plugin_text = (Path(result["draft_dir"]) / "plugin.py").read_text(encoding="utf-8")
-        assert "plugin_factory 模板草稿（未审核，不进入 plugins/）" in plugin_text
+        if draft_id == "cve_2025_14856_cache_ssti":
+            assert "已审核入库插件（plugins/ruoyi/）" in plugin_text
+        else:
+            assert "plugin_factory 模板草稿（未审核，不进入 plugins/）" in plugin_text
         validation = validate.validate_draft(draft_id, runs=3, drafts_root=tmp_path / "drafts")
         assert validation["verdict"] == "consistent"
         assert validation["stable"] is True

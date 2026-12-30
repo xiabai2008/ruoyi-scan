@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "checked_at": "2026-12-30T05:34:18.368377+00:00",
+  "plugin": "plugins/ruoyi/sql_inject_role.py",
+  "affected_versions_before": ">=3.0",
+  "affected_versions_after": ">=3.0,<4.6.2",
+  "target_scope": "loopback_only",
+  "results": [
+    {
+      "version": "4.6.0",
+      "target": "http://127.0.0.1:18122/",
+      "login_ok": true,
+      "plugin_status": "CONFIRMED",
+      "plugin_evidence": "响应含 MySQL extractvalue 求值报错特征（XPATH syntax error），且基线请求无此特征"
+    },
+    {
+      "version": "4.8.0",
+      "target": "http://127.0.0.1:18102/",
+      "login_ok": true,
+      "plugin_status": "SAFE",
+      "plugin_evidence": "注入后未出现 MySQL 求值报错特征，且基线与注入响应一致"
+    },
+    {
+      "version": "4.8.3",
+      "target": "http://127.0.0.1:18125/",
+      "login_ok": true,
+      "plugin_status": "SAFE",
+      "plugin_evidence": "注入后未出现 MySQL 求值报错特征，且基线与注入响应一致"
+    }
+  ],
+  "conclusion": "v4.6.0 CONFIRMED（仍受影响）；v4.8.0 / v4.8.3 SAFE（已修复，无假阳性）。源码边界：v4.6.0/v4.6.1 无 clearDataScope，v4.6.2+ 有。"
+}
