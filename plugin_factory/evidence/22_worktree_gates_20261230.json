@@ -8,42 +8,42 @@
     {
       "name": "ruff_check",
       "exit": 0,
-      "duration_s": 0.2
+      "duration_s": 0.1
     },
     {
       "name": "ruff_format_check",
       "exit": 0,
-      "duration_s": 0.2
+      "duration_s": 0.1
     },
     {
       "name": "mypy_common",
       "exit": 0,
-      "duration_s": 0.6
+      "duration_s": 0.4
     },
     {
       "name": "mypy_core",
       "exit": 0,
-      "duration_s": 0.6
+      "duration_s": 0.4
     },
     {
       "name": "mypy_lib_strict",
       "exit": 0,
-      "duration_s": 0.8
+      "duration_s": 0.5
     },
     {
       "name": "verification_matrix_check",
       "exit": 0,
-      "duration_s": 0.3
+      "duration_s": 0.2
     },
     {
       "name": "verification_matrix_docs_consistent",
       "exit": 0,
-      "duration_s": 0.3
+      "duration_s": 0.2
     },
     {
       "name": "export_plugin_list_check",
       "exit": 0,
-      "duration_s": 0.4
+      "duration_s": 0.3
     },
     {
       "name": "check_framework_registration",
@@ -53,12 +53,12 @@
     {
       "name": "check_plugin_count_ssot",
       "exit": 0,
-      "duration_s": 0.6
+      "duration_s": 0.3
     },
     {
       "name": "export_capability_levels_check",
       "exit": 0,
-      "duration_s": 0.2
+      "duration_s": 0.1
     },
     {
       "name": "check_version",
@@ -73,62 +73,62 @@
     {
       "name": "check_plugin_freshness",
       "exit": 0,
-      "duration_s": 8.3
+      "duration_s": 5.4
     },
     {
       "name": "check_ai_contract",
       "exit": 0,
-      "duration_s": 12.6
+      "duration_s": 11.8
     },
     {
       "name": "eval_ai_triage_mock",
       "exit": 0,
-      "duration_s": 0.9
+      "duration_s": 0.5
     },
     {
       "name": "eval_ai_report_mock",
       "exit": 0,
-      "duration_s": 7.2
+      "duration_s": 6.7
     },
     {
       "name": "pytest_full_with_coverage",
       "exit": 0,
-      "duration_s": 408.1
+      "duration_s": 283.0
     },
     {
       "name": "coverage_ratchet_cov_core",
       "exit": 0,
-      "duration_s": 0.9
+      "duration_s": 0.6
     },
     {
       "name": "coverage_ratchet_cov_common",
       "exit": 0,
-      "duration_s": 0.5
+      "duration_s": 0.4
     },
     {
       "name": "coverage_ratchet_cov_lib",
       "exit": 0,
-      "duration_s": 1.0
+      "duration_s": 0.9
     },
     {
       "name": "coverage_ratchet_cov_api",
       "exit": 0,
-      "duration_s": 0.5
+      "duration_s": 0.3
     },
     {
       "name": "coverage_ratchet_cov_plugins",
       "exit": 0,
-      "duration_s": 1.1
+      "duration_s": 0.7
     },
     {
       "name": "coverage_ratchet_cov_chains",
       "exit": 0,
-      "duration_s": 0.4
+      "duration_s": 0.3
     },
     {
       "name": "regression_ruoyi",
       "exit": 0,
-      "duration_s": 6.5
+      "duration_s": 5.1
     },
     {
       "name": "regression_spring",
@@ -143,17 +143,17 @@
     {
       "name": "desktop_lint",
       "exit": 0,
-      "duration_s": 3.2
+      "duration_s": 2.4
     },
     {
       "name": "desktop_test",
       "exit": 0,
-      "duration_s": 7.0
+      "duration_s": 5.1
     },
     {
       "name": "desktop_build",
       "exit": 0,
-      "duration_s": 7.3
+      "duration_s": 4.3
     }
   ],
   "all_green": true,

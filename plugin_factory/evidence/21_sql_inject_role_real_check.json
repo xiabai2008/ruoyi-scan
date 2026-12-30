@@ -1,32 +1,278 @@
 {
   "schema": 1,
-  "checked_at": "2026-12-30T05:34:18.368377+00:00",
+  "checked_at": "2026-12-30T05:47:40.354134+00:00",
   "plugin": "plugins/ruoyi/sql_inject_role.py",
+  "target_scope": "loopback_only",
   "affected_versions_before": ">=3.0",
   "affected_versions_after": ">=3.0,<4.6.2",
-  "target_scope": "loopback_only",
-  "results": [
+  "old_record": {
+    "source": "lab/REAL-RUOYI.md（2026-07-17 阶段九记录，原文保留未改）",
+    "version": "4.7.8",
+    "claimed_status": "CONFIRMED",
+    "claimed_response": "HTTP 200，1213 字节，XPATH syntax error: '~ry~'，泄露 database() = ry",
+    "note": "旧记录未写明账号条件；当时 sql_inject_role（提交 11f154f）使用硬编码 JSESSIONID Cookie 且判定规则为 '运行时异常' in text or 'database()' in text"
+  },
+  "recheck": {
+    "method": "官方标签源码自编译 + JDK8 + 独立 MySQL，127.0.0.1；当前插件用 admin 登录真实会话；同时用旧载荷原样复测 admin/未认证/旧硬编码 Cookie 条件",
+    "versions": [
+      "4.6.0",
+      "4.6.1",
+      "4.6.2",
+      "4.7.8",
+      "4.8.0",
+      "4.8.3"
+    ],
+    "results": [
+      {
+        "version": "4.6.0",
+        "target": "http://127.0.0.1:18122/",
+        "checks": {
+          "admin_login": {
+            "ok": true,
+            "reason": "ok"
+          },
+          "current_plugin": {
+            "status": "CONFIRMED",
+            "evidence": "响应含 MySQL extractvalue 求值报错特征（XPATH syntax error），且基线请求无此特征"
+          },
+          "admin_old_payload": {
+            "control": {
+              "http_status": 200,
+              "length": 634,
+              "has_xpath": false,
+              "excerpt": "{\"total\":2,\"rows\":[{\"searchValue\":null,\"createBy\":null,\"createTime\":\"2026-12-27 17:39:06\",\"updateBy\":null,\"updateTime\":null,\"remark\":\"超级管理员\",\"params\":{},\"roleId"
+            },
+            "inject": {
+              "http_status": 200,
+              "length": 1248,
+              "has_xpath": true,
+              "has_database_literal": true,
+              "excerpt": "{\"msg\":\"运行时异常:\\r\\n### Error querying database.  Cause: java.sql.SQLException: XPATH syntax error: '~ry_factory_460~'\\r\\n### The error may exist in URL [jar:file:/D:/HZR_PROJECTS/ruoyi-scan/.worktrees/feat-auto-20261226-bdb2d595/lab/version_matrix/src/v4.6.0/ru"
+            }
+          },
+          "unauthenticated_old_payload": {
+            "http_status": 200,
+            "final_url": "http://127.0.0.1:18122/login",
+            "length": 3911,
+            "has_xpath": false,
+            "has_database_literal": false,
+            "excerpt": "<!DOCTYPE html>\r\n<html  lang=\"zh\">\r\n<head>\r\n    <meta charset=\"utf-8\">\r\n    <meta name=\"viewport\" content=\"width=device-"
+          },
+          "old_hardcoded_cookie_old_payload": {
+            "http_status": 200,
+            "final_url": "http://127.0.0.1:18122/login",
+            "length": 3911,
+            "has_xpath": false,
+            "has_database_literal": false,
+            "excerpt": "<!DOCTYPE html>\r\n<html  lang=\"zh\">\r\n<head>\r\n    <meta charset=\"utf-8\">\r\n    <meta name=\"viewport\" content=\"width=device-"
+          }
+        }
+      },
+      {
+        "version": "4.6.1",
+        "target": "http://127.0.0.1:18126/",
+        "checks": {
+          "admin_login": {
+            "ok": true,
+            "reason": "ok"
+          },
+          "current_plugin": {
+            "status": "CONFIRMED",
+            "evidence": "响应含 MySQL extractvalue 求值报错特征（XPATH syntax error），且基线请求无此特征"
+          },
+          "admin_old_payload": {
+            "control": {
+              "http_status": 200,
+              "length": 634,
+              "has_xpath": false,
+              "excerpt": "{\"total\":2,\"rows\":[{\"searchValue\":null,\"createBy\":null,\"createTime\":\"2026-12-30 13:45:40\",\"updateBy\":null,\"updateTime\":null,\"remark\":\"超级管理员\",\"params\":{},\"roleId"
+            },
+            "inject": {
+              "http_status": 200,
+              "length": 1248,
+              "has_xpath": true,
+              "has_database_literal": true,
+              "excerpt": "{\"msg\":\"运行时异常:\\r\\n### Error querying database.  Cause: java.sql.SQLException: XPATH syntax error: '~ry_factory_461~'\\r\\n### The error may exist in URL [jar:file:/D:/HZR_PROJECTS/ruoyi-scan/.worktrees/feat-auto-20261226-bdb2d595/lab/version_matrix/src/v4.6.1/ru"
+            }
+          },
+          "unauthenticated_old_payload": {
+            "http_status": 200,
+            "final_url": "http://127.0.0.1:18126/login",
+            "length": 3999,
+            "has_xpath": false,
+            "has_database_literal": false,
+            "excerpt": "<!DOCTYPE html>\r\n<html lang=\"zh\">\r\n<head>\r\n    <meta charset=\"utf-8\">\r\n    <meta name=\"viewport\" content=\"width=device-w"
+          },
+          "old_hardcoded_cookie_old_payload": {
+            "http_status": 200,
+            "final_url": "http://127.0.0.1:18126/login",
+            "length": 3999,
+            "has_xpath": false,
+            "has_database_literal": false,
+            "excerpt": "<!DOCTYPE html>\r\n<html lang=\"zh\">\r\n<head>\r\n    <meta charset=\"utf-8\">\r\n    <meta name=\"viewport\" content=\"width=device-w"
+          }
+        }
+      },
+      {
+        "version": "4.6.2",
+        "target": "http://127.0.0.1:18127/",
+        "checks": {
+          "admin_login": {
+            "ok": true,
+            "reason": "ok"
+          },
+          "current_plugin": {
+            "status": "SAFE",
+            "evidence": "注入后未出现 MySQL 求值报错特征，且基线与注入响应一致"
+          },
+          "admin_old_payload": {
+            "control": {
+              "http_status": 200,
+              "length": 634,
+              "has_xpath": false,
+              "excerpt": "{\"total\":2,\"rows\":[{\"searchValue\":null,\"createBy\":null,\"createTime\":\"2026-12-30 13:45:42\",\"updateBy\":null,\"updateTime\":null,\"remark\":\"超级管理员\",\"params\":{},\"roleId"
+            },
+            "inject": {
+              "http_status": 200,
+              "length": 634,
+              "has_xpath": false,
+              "has_database_literal": false,
+              "excerpt": "{\"total\":2,\"rows\":[{\"searchValue\":null,\"createBy\":null,\"createTime\":\"2026-12-30 13:45:42\",\"updateBy\":null,\"updateTime\":null,\"remark\":\"超级管理员\",\"params\":{},\"roleId\":1,\"roleName\":\"超级管理员\",\"roleKey\":\"admin\",\"roleSort\":\"1\",\"dataScope\":\"1\",\"status\":\"0\",\"delFlag\":\"0\",\""
+            }
+          },
+          "unauthenticated_old_payload": {
+            "http_status": 200,
+            "final_url": "http://127.0.0.1:18127/login",
+            "length": 4004,
+            "has_xpath": false,
+            "has_database_literal": false,
+            "excerpt": "<!DOCTYPE html>\r\n<html lang=\"zh\">\r\n<head>\r\n    <meta charset=\"utf-8\">\r\n    <meta name=\"viewport\" content=\"width=device-w"
+          },
+          "old_hardcoded_cookie_old_payload": {
+            "http_status": 200,
+            "final_url": "http://127.0.0.1:18127/login",
+            "length": 4004,
+            "has_xpath": false,
+            "has_database_literal": false,
+            "excerpt": "<!DOCTYPE html>\r\n<html lang=\"zh\">\r\n<head>\r\n    <meta charset=\"utf-8\">\r\n    <meta name=\"viewport\" content=\"width=device-w"
+          }
+        }
+      },
+      {
+        "version": "4.7.8",
+        "target": "http://127.0.0.1:18128/",
+        "checks": {
+          "admin_login": {
+            "ok": true,
+            "reason": "ok"
+          },
+          "current_plugin": {
+            "status": "SAFE",
+            "evidence": "注入后未出现 MySQL 求值报错特征，且基线与注入响应一致"
+          },
+          "admin_old_payload": {
+            "control": {
+              "http_status": 200,
+              "length": 610,
+              "has_xpath": false,
+              "excerpt": "{\"total\":2,\"rows\":[{\"createBy\":null,\"createTime\":\"2026-12-30 13:45:45\",\"updateBy\":null,\"updateTime\":null,\"remark\":\"超级管理员\",\"roleId\":1,\"roleName\":\"超级管理员\",\"roleKey"
+            },
+            "inject": {
+              "http_status": 200,
+              "length": 610,
+              "has_xpath": false,
+              "has_database_literal": false,
+              "excerpt": "{\"total\":2,\"rows\":[{\"createBy\":null,\"createTime\":\"2026-12-30 13:45:45\",\"updateBy\":null,\"updateTime\":null,\"remark\":\"超级管理员\",\"roleId\":1,\"roleName\":\"超级管理员\",\"roleKey\":\"admin\",\"roleSort\":\"1\",\"dataScope\":\"1\",\"status\":\"0\",\"delFlag\":\"0\",\"flag\":false,\"menuIds\":null,\"dep"
+            }
+          },
+          "unauthenticated_old_payload": {
+            "http_status": 200,
+            "final_url": "http://127.0.0.1:18128/login",
+            "length": 3879,
+            "has_xpath": false,
+            "has_database_literal": false,
+            "excerpt": "<!DOCTYPE html>\r\n<html lang=\"zh\">\r\n<head>\r\n    <meta charset=\"utf-8\">\r\n    <meta name=\"viewport\" content=\"width=device-w"
+          },
+          "old_hardcoded_cookie_old_payload": {
+            "http_status": 200,
+            "final_url": "http://127.0.0.1:18128/login",
+            "length": 3879,
+            "has_xpath": false,
+            "has_database_literal": false,
+            "excerpt": "<!DOCTYPE html>\r\n<html lang=\"zh\">\r\n<head>\r\n    <meta charset=\"utf-8\">\r\n    <meta name=\"viewport\" content=\"width=device-w"
+          }
+        }
+      },
+      {
+        "version": "4.8.0",
+        "target": "http://127.0.0.1:18102/",
+        "checks": {
+          "admin_login": {
+            "ok": true
+          },
+          "current_plugin": {
+            "status": "SAFE",
+            "evidence": "注入后未出现 MySQL 求值报错特征，且基线与注入响应一致"
+          }
+        },
+        "recorded_in_previous_evidence": true
+      },
+      {
+        "version": "4.8.3",
+        "target": "http://127.0.0.1:18125/",
+        "checks": {
+          "admin_login": {
+            "ok": true
+          },
+          "current_plugin": {
+            "status": "SAFE",
+            "evidence": "注入后未出现 MySQL 求值报错特征，且基线与注入响应一致"
+          }
+        },
+        "recorded_in_previous_evidence": true
+      }
+    ]
+  },
+  "version_boundary_source": "官方源码与修复提交 e1cab589f2（2021-05-27「修复两处存在SQL注入漏洞问题」）：v4.6.0/v4.6.1 DataScopeAspect.doBefore 无 clearDataScope；v4.6.2/v4.7.0/v4.7.8/v4.8.0/v4.8.3 有 clearDataScope，且 SysRoleServiceImpl.selectRoleList 带 @DataScope(deptAlias=\"d\")，切面会清空外部 params[dataScope]。",
+  "conclusion": "确认 sql_inject_role 的修复边界为 v4.6.2：4.6.0/4.6.1 仍 CONFIRMED，4.6.2、4.7.8、4.8.0、4.8.3 均 SAFE。最终 affected_versions 保持 >=3.0,<4.6.2。",
+  "old_record_conflict_explanation": "官方 4.7.8 实测无法复现旧记录的 CONFIRMED：admin 登录/未认证/旧硬编码 Cookie 三种条件下均没有 XPATH 报错或 SQL 异常；旧记录的 'XPATH syntax error: ~ry~' 与仓库行为级仿真靶场 lab/realistic/server.py 的预置响应文本一致，而 lab/SCENARIO-AUDIT.md 也记录真实 4.7.8 Docker 栈在登录墙下注入类结果应为 UNKNOWN 而非 CONFIRMED。旧记录很可能来自行为级仿真靶场或非官方/修改过的构建，不能作为官方 4.7.8 仍受影响的证据；原始记录已保留并在 lab/REAL-RUOYI.md 末尾追加对照说明。",
+  "old_vs_new": [
+    {
+      "version": "4.7.8",
+      "old_record_status": "CONFIRMED (2026-07-17 lab/REAL-RUOYI.md)",
+      "new_real_status": "SAFE",
+      "match": false,
+      "note": "官方 4.7.8 自编译复测 SAFE；旧记录无法在官方 tag 复现（详见 old_record_conflict_explanation 与 lab/REAL-RUOYI.md 末尾对照）"
+    },
     {
       "version": "4.6.0",
-      "target": "http://127.0.0.1:18122/",
-      "login_ok": true,
-      "plugin_status": "CONFIRMED",
-      "plugin_evidence": "响应含 MySQL extractvalue 求值报错特征（XPATH syntax error），且基线请求无此特征"
+      "old_record_status": "未单列（旧记录只写 4.7.8）",
+      "new_real_status": "CONFIRMED",
+      "match": true
+    },
+    {
+      "version": "4.6.1",
+      "old_record_status": "未单列",
+      "new_real_status": "CONFIRMED",
+      "match": true
+    },
+    {
+      "version": "4.6.2",
+      "old_record_status": "未单列",
+      "new_real_status": "SAFE",
+      "match": true
     },
     {
       "version": "4.8.0",
-      "target": "http://127.0.0.1:18102/",
-      "login_ok": true,
-      "plugin_status": "SAFE",
-      "plugin_evidence": "注入后未出现 MySQL 求值报错特征，且基线与注入响应一致"
+      "old_record_status": "未单列",
+      "new_real_status": "SAFE",
+      "match": true
     },
     {
       "version": "4.8.3",
-      "target": "http://127.0.0.1:18125/",
-      "login_ok": true,
-      "plugin_status": "SAFE",
-      "plugin_evidence": "注入后未出现 MySQL 求值报错特征，且基线与注入响应一致"
+      "old_record_status": "未单列",
+      "new_real_status": "SAFE",
+      "match": true
     }
-  ],
-  "conclusion": "v4.6.0 CONFIRMED（仍受影响）；v4.8.0 / v4.8.3 SAFE（已修复，无假阳性）。源码边界：v4.6.0/v4.6.1 无 clearDataScope，v4.6.2+ 有。"
+  ]
 }

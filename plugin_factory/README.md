@@ -395,16 +395,23 @@ python -m pytest tests/test_plugin_factory.py tests/test_ai_g3.py tests/test_ai_
 
 ### 8.3 `sql_inject_role.py` 核对与修正
 
-- 真实实例复核（admin 会话，`POST /system/role/list` 的 `params[dataScope]`）：
-  v4.6.0（18122）`CONFIRMED`；v4.8.0（18102）`SAFE`；v4.8.3（18125）`SAFE`（注入响应与基线一致，无 XPATH 报错差分）；
+- 真实实例复核（官方标签源码自编译，admin 会话，`POST /system/role/list` 的 `params[dataScope]`）：
+  v4.6.0（18122）`CONFIRMED`；v4.6.1（18126）`CONFIRMED`；v4.6.2（18127）`SAFE`；v4.7.8（18128）`SAFE`；
+  v4.8.0（18102）`SAFE`；v4.8.3（18125）`SAFE`（注入响应与基线一致，无 XPATH 报错差分）；
+- 旧记录对照：`lab/REAL-RUOYI.md`（2026-07-17）曾记录官方 4.7.8 role/dept 注入 CONFIRMED、响应
+  `XPATH syntax error: '~ry~'`；本轮按旧载荷原样在官方 4.7.8 上以 admin 会话、未认证请求、旧硬编码
+  JSESSIONID Cookie 三种条件复测均未复现（正常列表 JSON / 重定向登录页）。旧记录核心报错文本与行为级仿真靶场
+  `lab/realistic/server.py` 的预置响应一致，`lab/SCENARIO-AUDIT.md` 记录真实 4.7.8 Docker 登录墙下注入类为
+  UNKNOWN；旧记录很可能来自仿真靶场或当时的非官方/修改构建（旧插件提交 11f154f 还使用硬编码 Cookie 与
+  `'database()' in text` 易被载荷回显命中），原始记录保留并在 `lab/REAL-RUOYI.md` 末尾追加对照说明；
 - 源码边界：`SysRoleServiceImpl.selectRoleList` 带有 `@DataScope`，`DataScopeAspect.doBefore` 自 v4.6.2 起
-  调用 `clearDataScope` 清空外部 `params[dataScope]`；v4.6.0/v4.6.1 无此调用，v4.6.2+ 有；
-  旧注释误以为注解在 Controller 上并声称 4.8.3 仍成立，已纠正；
-- 修改：`affected_versions` 收窄为 `>=3.0,<4.6.2`、修正模块 docstring/升级建议（4.6.2+）/注释；判定逻辑未改；
-  测试更新 `test_version_matrix.py`（含新增版本适用性回归）与 `test_ruoyi_versions.py` 的 4.7.8/4.8.3 计数断言（23→22、19→18）；
+  调用 `clearDataScope` 清空外部 `params[dataScope]`；v4.6.0/v4.6.1 无此调用，v4.6.2+ 有；修复边界 v4.6.2；
+- 修改：`affected_versions` 定为 `>=3.0,<4.6.2`（覆盖仍受影响的 4.6.0/4.6.1，不跳过 4.7.x 已修复版本）；
+  修正模块 docstring/升级建议（4.6.2+）/注释；判定逻辑未改；测试更新 `test_version_matrix.py`（含新增版本
+  适用性回归）与 `test_ruoyi_versions.py` 的 4.7.8/4.8.3 计数断言（23→22、19→18）；
 - 未改动但需后续决定：`sql_inject_dept.py` 存在同样过时注释/范围（未在本次核对），`chains/ruoyi_sql_to_rce.py`
-  仍写「SQL 注入在 4.6.0 已修复」并把范围设为 `>=4.0,<4.6`（与实测 v4.6.0 仍受影响矛盾，且与 v4.6.2 修复边界不一致）。
-  真实核对证据：`plugin_factory/evidence/21_sql_inject_role_real_check.json`。
+  仍写「SQL 注入在 4.6.0 已修复」并把范围设为 `>=4.0,<4.6`（与实测 v4.6.0 仍受影响、修复边界 v4.6.2 矛盾）。
+  完整新旧并排真实核对证据：`plugin_factory/evidence/21_sql_inject_role_real_check.json`。
 
 ### 8.4 本轮门禁
 

@@ -182,8 +182,9 @@ class TestRouterVersionFilter(unittest.TestCase):
     def test_filter_by_version_4_7_8(self):
         """4.7.8：过滤「定时任务调用目标未校验」与 sql_inject_role 这 2 个已修 POC
 
-        2026-12-30 实测+源码复核：sql_inject_role 在 4.8.0/4.8.3 实测 SAFE，修复提交
-        e1cab589f2 的 clearDataScope 自 v4.6.2 起生效，范围收窄为 >=3.0,<4.6.2。
+        2026-12-30 实测+源码复核：sql_inject_role 在 4.6.2/4.7.8/4.8.0/4.8.3 实测 SAFE，
+        4.6.0/4.6.1 CONFIRMED；修复提交 e1cab589f2 的 clearDataScope 自 v4.6.2 起生效，
+        范围收窄为 >=3.0,<4.6.2。
         v1.6 修正：任意文件读取 ×2 不再设版本门。实测各版本 FileUtils.checkAllowDownload()
         全部含 contains(resource, "..") 拦截——该漏洞在可验证范围内不存在。
         """

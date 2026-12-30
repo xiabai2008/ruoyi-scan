@@ -43,10 +43,13 @@ class SqlInjectRolePlugin(PluginBase):
     # @DataScope(deptAlias = "d")，因此 DataScopeAspect 会执行；v4.6.2 起（官方修复提交
     # e1cab589f2「修复两处存在SQL注入漏洞问题」）doBefore 先调用 clearDataScope(point) 清空
     # 外部传入的 params[dataScope]，不再进入 SysRoleMapper 的 ${params.dataScope}。
-    # 源码边界：v4.6.0 / v4.6.1 的 doBefore 无 clearDataScope，v4.6.2 / v4.7.0 / v4.8.0 / v4.8.3 有。
-    # 真实 RuoYi 复核（2026-12-30，admin 会话）：v4.6.0 CONFIRMED；v4.8.0 SAFE；v4.8.3 SAFE
-    # （注入响应与基线一致，不再出现 XPATH syntax error）。旧注释误以为 @DataScope 在 Controller 上、
-    # 声称 4.8.3 仍成立，已按实测纠正；不得在已修复的 4.6.2+ 上执行本检测。
+    # 源码边界：v4.6.0 / v4.6.1 的 doBefore 无 clearDataScope，v4.6.2 / v4.7.0 / v4.7.8 / v4.8.0 / v4.8.3 有。
+    # 真实 RuoYi 复核（2026-12-30，官方源码自编译 + JDK8/MySQL，admin 会话）：
+    #   v4.6.0 CONFIRMED；v4.6.1 CONFIRMED；v4.6.2 SAFE；v4.7.8 SAFE；v4.8.0 SAFE；v4.8.3 SAFE
+    #   （注入响应与基线一致，不再出现 XPATH syntax error）。2026-07-17 旧记录称 4.7.8 仍 CONFIRMED，
+    #   与官方 4.7.8 复测矛盾（旧记录文本与 lab/realistic 仿真响应一致），详见 lab/REAL-RUOYI.md 末尾对照。
+    # 旧注释误以为 @DataScope 在 Controller 上、声称 4.8.3 仍成立，已按实测纠正；
+    # 不得在已修复的 4.6.2+ 上执行本检测。
     # v1.6：下界从 4.0 放宽到 3.0 —— RuoYi-Vue（3.x）与单机版（4.x）是**两条并行的版本线**，
     # 不是前后代关系。3.8.9 / 3.9.2 的同一批接口路径实测全部存在：
     #   /prod-api/common/download/resource、/monitor/job/edit、/common/upload、/system/user/list

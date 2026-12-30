@@ -104,7 +104,8 @@ def test_new_version_skip_old_pocs():
 def test_sql_inject_role_range_matches_real_versions():
     """回归：sql_inject_role 的版本范围与真实复核/源码边界一致
 
-    2026-12-30 真实 RuoYi：v4.6.0 CONFIRMED；v4.8.0 / v4.8.3 SAFE。
+    2026-12-30 真实 RuoYi（官方标签自编译）：v4.6.0 / v4.6.1 CONFIRMED；
+    v4.6.2 / v4.7.8 / v4.8.0 / v4.8.3 SAFE。
     源码：v4.6.0/v4.6.1 的 DataScopeAspect.doBefore 无 clearDataScope，v4.6.2+ 有。
     """
     plugins = {getattr(cls, "name", ""): cls for cls in _ruoyi_plugins()}

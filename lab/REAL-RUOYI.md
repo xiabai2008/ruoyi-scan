@@ -147,3 +147,38 @@
 - [x] Spring：real-spring Flask 靶场验证完成（见 `REAL-SPRING.md`）
 - [x] RuoYi：真实 4.7.8 验证完成
 - [ ] 做深若依 D1-D5：登录链打通 / 多版本适配 / 验证码处理 / real-ruoyi 自动化 / 误报率实测（见 `P0P1P2升级计划.md`）
+
+---
+
+## 2026-12-30 对照说明（后补，以上原始记录未改动）
+
+本节追加于 2026-12-30，不改动上方 2026-07-17 阶段九原始记录。对官方标签源码自编译的
+RuoYi v4.6.0 / v4.6.1 / v4.6.2 / v4.7.8 / v4.8.0 / v4.8.3（JDK8 + 独立 MySQL，仅 127.0.0.1）
+重新复核 `/system/role/list` 的 `params[dataScope]` 报错注入，并原样沿用旧记录载荷
+`and extractvalue(1,concat(0x7e,(select database()),0x7e))`：
+
+| 版本 | 当前插件（admin 会话） | 旧载荷 admin 会话响应 | 未认证 / 旧硬编码 JSESSIONID Cookie |
+|---|---|---|---|
+| 4.6.0 | CONFIRMED（`XPATH syntax error: '~ry_factory_460~'`） | 200，含 XPATH | 重定向 /login，无 XPATH |
+| 4.6.1 | CONFIRMED（`XPATH syntax error: '~ry_factory_461~'`） | 200，含 XPATH | 重定向 /login，无 XPATH |
+| 4.6.2 | SAFE（注入与基线均为正常列表 JSON） | 200，无 XPATH | 重定向 /login，无 XPATH |
+| 4.7.8 | SAFE（注入与基线均为正常列表 JSON 610 字节） | 200，无 XPATH / database() | 重定向 /login（3879 字节登录页），无 XPATH |
+| 4.8.0 | SAFE | 200，无 XPATH | 重定向 /login，无 XPATH |
+| 4.8.3 | SAFE | 200，无 XPATH | 重定向 /login，无 XPATH |
+
+- **源码边界**：`SysRoleServiceImpl.selectRoleList` 带 `@DataScope(deptAlias = "d")`；
+  官方修复提交 `e1cab589f2`（2021-05-27）在 `DataScopeAspect.doBefore` 引入 `clearDataScope(point)`，
+  v4.6.0 / v4.6.1 没有该调用，v4.6.2 起有。修复边界为 **v4.6.2**。
+- **与上方 2026-07-17 旧记录的差异**：旧记录称官方 4.7.8 上 role/dept 注入均 CONFIRMED、响应为
+  `XPATH syntax error: '~ry~'`（HTTP 200，1213 字节）；但本次在官方 4.7.8 上以 admin 会话、
+  未认证请求、旧硬编码 Cookie 三种条件复测均无法复现该报错（正常列表 JSON 或登录页）。
+  旧记录的核心报错文本与行为级仿真靶场 `lab/realistic/server.py` 的预置响应
+  `XPATH syntax error: '~ry~'` 完全一致；`lab/SCENARIO-AUDIT.md` 也记录真实 4.7.8 Docker 栈在
+  登录墙下注入类应落 UNKNOWN 而非 CONFIRMED；且当时 `sql_inject_role`（提交 `11f154f`）使用
+  硬编码 JSESSIONID，判定规则为 `'database()' in text`（可被载荷回显命中）。
+  因此旧记录很可能来自行为级仿真靶场或当时的非官方/修改构建，具体旧环境已无法追溯；
+  不能作为官方 4.7.8 仍受影响的依据，原始记录保留供对照。
+- **处置**：`plugins/ruoyi/sql_inject_role.py` 的 `affected_versions` 维持 `>=3.0,<4.6.2`
+  （4.6.0/4.6.1 CONFIRMED，4.6.2/4.7.8/4.8.0/4.8.3 SAFE）；完整并排证据见
+  `plugin_factory/evidence/21_sql_inject_role_real_check.json`。
+  `sql_inject_dept.py` 与 `chains/ruoyi_sql_to_rce.py` 本次只核对、未改动。
