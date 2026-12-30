@@ -237,6 +237,77 @@ export interface AiExportResult {
   base_report_untouched: boolean;
 }
 
+/* ---------- v2.8：复扫计划（确定性排序 + 可选 AI 说明） ---------- */
+
+/** 前置条件（补齐条件）：AI 不参与排序，只描述需要用户补什么 */
+export interface RescanPrecondition {
+  kind: string;
+  description: string;
+  flag: string;
+  requires_user_authorization: boolean;
+}
+
+/** 一个复扫步骤：同一前置条件的原因码聚合成一步 */
+export interface RescanStep {
+  priority: number;
+  step_id: string;
+  action: string;
+  plugins: string[];
+  count: number;
+  expected_gain: number;
+  unknown_reasons: Record<string, number>;
+  preconditions: RescanPrecondition[];
+  next_action_flag: string;
+  risk_level: string;
+  cost_label: string;
+  command_hint: string;
+  rationale: string;
+  /** AI 说明（仅供参考）；无 AI 或未启用时为空串 */
+  ai_explanation: string;
+}
+
+export interface RescanPlan {
+  schema_version: string;
+  feature: string;
+  target: string;
+  mode: string;
+  source: string;
+  source_kind: string;
+  report_hash: string;
+  plan_mode: string;
+  advisory: string;
+  disclaimer: string;
+  ranking: { rule: string; description: string };
+  summary: Record<string, number>;
+  steps: RescanStep[];
+  manual_items: Array<Record<string, unknown>>;
+  not_applicable_items: Array<Record<string, unknown>>;
+  ai_summary: string;
+}
+
+/** AI 说明状态：仅解释层，AI 不可用时确定性计划照常返回 */
+export interface RescanAiInfo {
+  enabled: boolean;
+  status: string;
+  reason: string;
+  advisory: string;
+  model?: string;
+  prompt_version?: string;
+  disclaimer?: string;
+  ai_summary?: string;
+  errors?: string[];
+}
+
+export interface RescanPlanResult {
+  task_id: string;
+  source: string;
+  source_kind: string;
+  report_hash?: string;
+  created_at?: number;
+  plan: RescanPlan;
+  ai: RescanAiInfo;
+}
+
 /* ---------- API 客户端 ---------- */
 
 /** localStorage 不可用（SSR / 沙箱 webview）时的会话内兜底，避免所有 API 调用在读取配置时直接抛错 */
@@ -425,6 +496,12 @@ export const api = {
       { method: "POST", body: JSON.stringify({}) },
       60_000,
     ),
+
+  /* v2.8：复扫计划（排序与插件集合由确定性规划器决定；AI 仅补说明） */
+  planRescan: (body: { task_id?: string; report_path?: string; with_ai?: boolean }) =>
+    http<RescanPlanResult>("/api/plan/rescan", { method: "POST", body: JSON.stringify(body) }, 90_000),
+  getRescanPlan: (taskId: string) =>
+    http<RescanPlanResult>(`/api/plan/rescan/${encodeURIComponent(taskId)}`, undefined, 15_000),
 };
 
 /* ---------- Prometheus 指标解析 ---------- */

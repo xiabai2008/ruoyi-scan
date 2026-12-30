@@ -7,6 +7,23 @@
 ## [Unreleased]
 
 ### Added
+- **复扫规划器端到端补完（Web API + 落库 + 桌面端展示）**：
+  - `POST /api/plan/rescan`：对已有任务（读持久化结果明细）或已有报告 JSON 生成 UNKNOWN
+    复扫计划并落库；`GET /api/plan/rescan/{task_id}` 与 `GET /api/plan/rescan?task_id=…&source=…`
+    读回。路由层保持薄，排序与插件集合完全复用 `lib/rescan_planner.py`，AI 说明复用
+    `lib/ai_planner.py`——不复制排序逻辑。
+  - 落库：确定性计划写入新增 `rescan_plans` 表，AI 说明写入既有 `ai_analyses` 侧车表
+    （`feature=rescan_plan`）；旧库（无 `rescan_plans`）自动补建，既有表与数据不受影响。
+  - 桌面端 `RescanPlanPanel`（Reports 页）：展示步骤、预期收益、前置条件、AI 说明
+    （标注「仅供参考」），经 API 读取，不直接读侧车文件。
+  - 边界保持：默认不触碰 AI 模块（零配置等价、0 次模型调用）；显式请求 AI 但未启用/未配置/
+    失败时仍返回同一份确定性计划（不报错、不空计划）；计划只落库，不自动执行，不自动添加
+    凭据或绕过参数；AI 只补 `ai_summary` 与每步 `ai_explanation`，不改顺序/插件/参数/预期收益。
+  - 新增 `tests/test_rescan_plan_api.py`（API 与规划器一致性、AI 降级、落库读回、旧库升级）
+    与 `desktop/tests/RescanPlanPanel.test.tsx`（桌面端展示）；新增 `scripts/check_rescan_plan_e2e.py`
+    （真实 uvicorn + 真实 SQLite 端到端：生成 → 落库 → 读回，可用 `--report` 再验真实报告来源），
+    并接入 CI 独立 job `rescan-plan-e2e`。
+
 - **WP-D UNKNOWN 复扫规划器（复扫计划 + `--retry-unknown` 联动）**：
   - `--ai-rescan-plan <REPORT_JSON|TASK_ID>`：只生成计划不扫描，按预期收益从高到低输出
     复扫步骤（`rescan_plan.json` 与 `rescan_plan.ai.json` 侧车；不改基础报告）。

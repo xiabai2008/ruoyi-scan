@@ -403,9 +403,9 @@ CAPABILITIES: List[Dict[str, Any]] = [
     },
     {
         "id": "rescan-planner",
-        "name": "UNKNOWN 复扫规划器（--ai-rescan-plan / --retry-unknown --with-ai-plan）",
+        "name": "UNKNOWN 复扫规划器（--ai-rescan-plan / --retry-unknown --with-ai-plan / Web API）",
         "level": LEVEL_EXPERIMENTAL,
-        "evidence": "tests/test_rescan_planner.py + tests/test_ai_planner.py 单测与本地回环假 LLM；真实靶场端到端仅在本地实测、未进入 CI",
+        "evidence": "tests/test_rescan_planner.py + tests/test_ai_planner.py + tests/test_rescan_plan_api.py 单测与本地回环假 LLM；scripts/check_rescan_plan_e2e.py 起真实 uvicorn + 真实 SQLite 端到端（CI 内跑种子用例，真实靶场产出的报告在本地实跑、未进 CI）；桌面端展示有单测覆盖",
         "note": "规则排序为权威（预期收益降序→补齐成本升序）；AI 仅补说明、不改顺序/插件/参数，关闭或失败回退确定性计划；只出计划不自动执行，不自动添加凭据或绕过参数",
         "flags": ["ai_rescan_plan", "with_ai_plan", "plan_step"],
     },

@@ -4,6 +4,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { AiReportPanel } from "../components/AiReportPanel";
+import { RescanPlanPanel } from "../components/RescanPlanPanel";
 import { Icon } from "../components/icons";
 import { CmdButton, EmptyState, FmtTag, Modal, PageHead, Panel, Sev, Stamp } from "../components/pop";
 import { useApp } from "../state/AppCtx";
@@ -355,6 +356,7 @@ export function Reports() {
         </div>
 
         <div className="stack">
+          {currentTaskId ? <RescanPlanPanel taskId={currentTaskId} /> : null}
           {currentTaskId ? <AiReportPanel taskId={currentTaskId} /> : null}
           <Panel title="最近导出" en="HISTORY">
             {exports.length === 0 ? (

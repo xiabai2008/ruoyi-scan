@@ -35,6 +35,8 @@ python scripts/export_openapi.py --output docs/openapi.json
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | `/api/scan` | 提交扫描任务 |
+| POST | `/api/plan/rescan` | 生成 UNKNOWN 复扫计划（确定性排序，AI 说明可选） |
+| GET | `/api/plan/rescan/{task_id}` | 读取已落库的复扫计划 |
 | GET | `/api/scan` | 列出所有任务 |
 | GET | `/api/scan/{task_id}` | 查询任务状态 |
 | GET | `/api/scan/{task_id}/results` | 获取扫描结果 |
@@ -306,6 +308,74 @@ GET /api/plugins/{name}
 ```
 
 返回所有已加载插件的元数据（名称、分类、严重度、CVE、影响版本等）。
+
+### 7. UNKNOWN 复扫计划
+
+```
+POST /api/plan/rescan
+GET  /api/plan/rescan/{task_id}
+GET  /api/plan/rescan?task_id=...&source=...
+```
+
+```bash
+# 对已有任务生成复扫计划（只读持久化结果，不发起扫描）
+curl -X POST http://127.0.0.1:8000/api/plan/rescan \
+  -H "Content-Type: application/json" \
+  -d '{"task_id": "a1b2c3d4e5f6"}'
+
+# 需要 AI 说明时显式打开（AI 未启用/未配置时仍返回确定性计划）
+curl -X POST http://127.0.0.1:8000/api/plan/rescan \
+  -H "Content-Type: application/json" \
+  -d '{"task_id": "a1b2c3d4e5f6", "with_ai": true}'
+
+# 读回落库计划
+curl http://127.0.0.1:8000/api/plan/rescan/a1b2c3d4e5f6
+```
+
+| 字段 | 类型 | 默认 | 说明 |
+|------|------|------|------|
+| task_id | string | (二选一) | 已有任务 id（读持久化结果明细） |
+| report_path | string | (二选一) | 已有报告 JSON 文件路径（限定在工作目录内，拒绝路径穿越） |
+| with_ai | bool | false | 是否请求 AI 说明；默认不触碰 AI 模块（零配置等价、0 次模型调用） |
+
+**返回**（`plan` 为确定性计划，`ai` 为 AI 说明状态）：
+
+```json
+{
+  "task_id": "a1b2c3d4e5f6",
+  "source_kind": "task",
+  "plan": {
+    "plan_mode": "deterministic",
+    "advisory": "确定性规则排序（未调用大模型）",
+    "summary": { "unknown_total": 12, "auto": 7, "manual": 3, "not_applicable": 2, "steps": 4 },
+    "steps": [
+      {
+        "priority": 1,
+        "step_id": "auth_session",
+        "action": "提供高权账号建立会话（登录墙/缺高权会话）",
+        "plugins": ["任意文件读取"],
+        "expected_gain": 3,
+        "preconditions": [
+          {
+            "kind": "credential",
+            "description": "提供高权账号建立会话",
+            "flag": "--auth-login user:pass",
+            "requires_user_authorization": true
+          }
+        ],
+        "command_hint": "ruoyi-scan --retry-unknown a1b2c3d4e5f6 --plan-step 1 --auth-login user:pass",
+        "ai_explanation": ""
+      }
+    ]
+  },
+  "ai": { "enabled": false, "status": "disabled", "reason": "not_requested" }
+}
+```
+
+**边界**：步骤顺序与插件集合只由确定性规划器决定（预期收益降序 → 补齐成本升序）；
+AI 只补 `ai_summary` 与每步 `ai_explanation`（标注「仅供参考」），不改变顺序、插件、
+参数或预期收益。AI 未启用 / 未配置 / 失败时返回的仍是同一份确定性计划，不报错。
+计划只落库、不自动执行，也不自动添加凭据或绕过参数。
 
 ## 错误处理
 

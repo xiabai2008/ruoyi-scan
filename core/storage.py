@@ -119,6 +119,27 @@ class Storage:
                 if "prompt_version" not in existing_cols:
                     conn.execute("ALTER TABLE ai_analyses ADD COLUMN prompt_version TEXT DEFAULT ''")
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_ai_analyses_task ON ai_analyses(task_id)")
+                # v2.8 复扫计划落库：确定性计划与 AI 说明分开存。
+                # 判定权在引擎——plan_json 永远是规则排序的确定性计划（可复算），
+                # AI 说明只作为解释层走既有 ai_analyses 侧车表（feature=rescan_plan）。
+                # 旧库（v2.5 及更早）没有这张表：CREATE IF NOT EXISTS 直接补建，
+                # 不动任何既有表与既有数据。
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS rescan_plans (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        task_id TEXT NOT NULL DEFAULT '',
+                        source TEXT NOT NULL DEFAULT '',
+                        report_hash TEXT NOT NULL DEFAULT '',
+                        plan_json TEXT NOT NULL,
+                        envelope_json TEXT NOT NULL DEFAULT '',
+                        created_at REAL
+                    )
+                """)
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_rescan_plans_task ON rescan_plans(task_id)")
+                # 早期实验分支可能已建过同名表但缺 envelope_json 列：缺列补齐（与 ai_analyses 同口径）
+                plan_cols = {row[1] for row in conn.execute("PRAGMA table_info(rescan_plans)").fetchall()}
+                if "envelope_json" not in plan_cols:
+                    conn.execute("ALTER TABLE rescan_plans ADD COLUMN envelope_json TEXT NOT NULL DEFAULT ''")
                 conn.execute("""
                     CREATE TABLE IF NOT EXISTS ai_audit (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -382,6 +403,126 @@ class Storage:
                         continue
                     if isinstance(item, dict):
                         out.append(item)
+                return out
+            finally:
+                conn.close()
+
+    # ── v2.8：复扫计划落库（确定性计划；AI 说明另存 ai_analyses 侧车）──
+
+    def save_rescan_plan(
+        self,
+        task_id: str,
+        plan: Dict[str, Any],
+        *,
+        source: str = "",
+        report_hash: str = "",
+        envelope: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """保存复扫计划（同任务同来源覆盖，写整份计划 JSON）。
+
+        envelope：可选的 AI 说明信封。报告来源没有 task_id，AI 说明随计划一起存，
+        才能原样读回；任务来源同时写 ai_analyses 侧车表（沿用既有 AI 侧车约定）。
+        """
+        payload = json.dumps(plan, ensure_ascii=False, default=str)
+        env_payload = json.dumps(envelope, ensure_ascii=False, default=str) if isinstance(envelope, dict) else ""
+        now = time.time()
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute(
+                    "DELETE FROM rescan_plans WHERE task_id = ? AND source = ?",
+                    (task_id, source),
+                )
+                conn.execute(
+                    "INSERT INTO rescan_plans (task_id, source, report_hash, plan_json, envelope_json, created_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (task_id, source, report_hash, payload, env_payload, now),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+    def get_rescan_plan(self, task_id: str, source: str = "") -> Optional[Dict[str, Any]]:
+        """读取复扫计划；source 为空时取该任务最近一条。"""
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.row_factory = sqlite3.Row
+                if source:
+                    row = conn.execute(
+                        "SELECT * FROM rescan_plans WHERE task_id = ? AND source = ? ORDER BY id DESC LIMIT 1",
+                        (task_id, source),
+                    ).fetchone()
+                else:
+                    row = conn.execute(
+                        "SELECT * FROM rescan_plans WHERE task_id = ? ORDER BY id DESC LIMIT 1",
+                        (task_id,),
+                    ).fetchone()
+                if not row:
+                    return None
+                try:
+                    plan = json.loads(row["plan_json"]) if row["plan_json"] else {}
+                except (TypeError, ValueError):
+                    plan = {}
+                envelope: Optional[Dict[str, Any]] = None
+                env_raw = row["envelope_json"] if "envelope_json" in row.keys() else ""
+                if env_raw:
+                    try:
+                        parsed = json.loads(env_raw)
+                    except (TypeError, ValueError):
+                        parsed = None
+                    envelope = parsed if isinstance(parsed, dict) else None
+                return {
+                    "task_id": row["task_id"],
+                    "source": row["source"],
+                    "report_hash": row["report_hash"],
+                    "plan": plan if isinstance(plan, dict) else {},
+                    "envelope": envelope,
+                    "created_at": row["created_at"],
+                }
+            finally:
+                conn.close()
+
+    def list_rescan_plans(self, task_id: Optional[str] = None, limit: int = 50) -> List[Dict[str, Any]]:
+        """列出复扫计划（按写入时间倒序）。"""
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.row_factory = sqlite3.Row
+                if task_id:
+                    rows = conn.execute(
+                        "SELECT * FROM rescan_plans WHERE task_id = ? ORDER BY id DESC LIMIT ?",
+                        (task_id, max(1, min(int(limit), 1000))),
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        "SELECT * FROM rescan_plans ORDER BY id DESC LIMIT ?",
+                        (max(1, min(int(limit), 1000)),),
+                    ).fetchall()
+                out: List[Dict[str, Any]] = []
+                for r in rows:
+                    try:
+                        plan = json.loads(r["plan_json"]) if r["plan_json"] else {}
+                    except (TypeError, ValueError):
+                        plan = {}
+                    envelope: Optional[Dict[str, Any]] = None
+                    env_raw = r["envelope_json"] if "envelope_json" in r.keys() else ""
+                    if env_raw:
+                        try:
+                            parsed = json.loads(env_raw)
+                        except (TypeError, ValueError):
+                            parsed = None
+                        envelope = parsed if isinstance(parsed, dict) else None
+                    out.append(
+                        {
+                            "task_id": r["task_id"],
+                            "source": r["source"],
+                            "report_hash": r["report_hash"],
+                            "plan": plan if isinstance(plan, dict) else {},
+                            "envelope": envelope,
+                            "created_at": r["created_at"],
+                        }
+                    )
                 return out
             finally:
                 conn.close()

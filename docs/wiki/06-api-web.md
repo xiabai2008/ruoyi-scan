@@ -33,7 +33,7 @@ python main.py --serve --host 0.0.0.0 --port 8000 --api-key key1:admin,key2:scan
 | `ScanScheduler` | 可选，导入失败降级为无调度 |
 | `ApiKeyMiddleware` | 鉴权 |
 | `CORSMiddleware` | 默认仅 localhost，`allow_credentials=False` |
-| 路由 | `scan/report/plugin/system/metrics`，统一前缀 `/api` |
+| 路由 | `scan/report/plugin/plan/system/metrics`，统一前缀 `/api` |
 | WebSocket | `/ws/scan/{task_id}` |
 
 全部挂到 `app.state`，路由通过 `api/deps.py` 的 `get_registry/get_storage/get_orchestrator` 获取。
@@ -220,6 +220,24 @@ flowchart TD
 | GET | `/api/plugins` | 全部插件元数据 |
 | GET | `/api/plugins/{name}` | 单个插件 |
 
+### 复扫规划 `api/routes/plan.py`
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/api/plan/rescan` | 对已有任务或报告生成 UNKNOWN 复扫计划并落库 |
+| GET | `/api/plan/rescan/{task_id}` | 读取已落库的复扫计划 |
+| GET | `/api/plan/rescan?task_id=…&source=…` | 按来源读取（报告来源无 task_id 时用 source） |
+
+层次：路由层只做「取来源 → 交给规划器 → 落库 → 返回」，排序逻辑全部来自
+`lib/rescan_planner.py`（确定性规则），AI 说明来自 `lib/ai_planner.py`（可选）。
+
+- 默认 `with_ai=false`：不加载任何 AI 模块、0 次模型调用（零配置等价）。
+- `with_ai=true` 但 AI 未启用/未配置/失败：仍返回同一份确定性计划，AI 状态写在 `ai` 字段。
+- 落库：确定性计划 → `rescan_plans` 表；AI 说明 → 既有 `ai_analyses` 侧车表（`feature=rescan_plan`）。
+- 边界：只出计划，不发起扫描，不自动添加凭据或绕过参数。
+- 验证：`python scripts/check_rescan_plan_e2e.py`（真实 uvicorn + 真实 SQLite，走
+  生成 → 落库 → 读回）；加 `--report <报告.json>` 可再验一遍报告来源路径。
+
 ### 指标 `api/metrics.py`
 
 | 方法 | 路径 | 说明 |
@@ -269,6 +287,7 @@ flowchart TD
 | 任务 | `save_task` / `get_task` / `list_tasks` / `delete_task` |
 | 事件 | `save_event` / `get_events`（支持 canonical 过滤） |
 | 结果 | `save_results` / `get_results` |
+| 复扫计划 | `save_rescan_plan` / `get_rescan_plan` / `list_rescan_plans`（v2.8 新增） |
 | 定时任务 | `save_schedule` / `list_schedules` / `get_schedule` |
 | 清理 | `cleanup_expired` / `count_tasks` |
 
