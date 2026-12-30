@@ -7,6 +7,43 @@
 ## [Unreleased]
 
 ### Added
+- **内置 Agent「枚依助手」（实验性，与 MCP 共用进程内工具层）**：
+  - 自然语言操作扫描器（不依赖外部 Agent 工具）：查现状、看结果、出 UNKNOWN 复扫计划、
+    解释结论与修复建议；与 MCP 共用 `lib/mcp_tools.py` 同一层工具（11 个只读工具
+    `list_plugins` / `get_capabilities` / `list_tasks` / `list_reports` / `get_task` /
+    `get_results` / `get_report` / `get_ai_analysis` / `plan_rescan` / `fingerprint` /
+    `probe` + 受闸门保护的 `submit_scan`，不开放 `cancel_scan`）。判定与排序原样来自
+    引擎 / 确定性规划器，AI 只做解释和建议；UNKNOWN 不得说成安全，结论挂工具证据引用，
+    工具失败如实报错，目标不明先追问。
+  - 发起扫描闸门：**默认关闭 + 目标白名单默认空**，需显式使用 `--agent-allow-scan` 与
+    `--agent-allow-target`（与 MCP 的 `--mcp-*` 配置各自独立）；闸门顺序不可跳过：
+    Agent 已启用 → 目标命中白名单 → 输出授权提醒 → 用户确认 → 调用 `submit_scan`；
+    任一不满足就如实说明并停止，不替代用户操作、不绕过，被拒绝时不产生任何扫描。
+  - 授权提醒逐字使用定稿文案，三处都出现：系统提示词常驻（`prompts/ai/agent.md`，经
+    `lib/ai_prompts.py` 版本化加载）、用户提出扫描意图时先输出（此时不调用
+    `submit_scan`）、每次真正调用 `submit_scan` 前再输出。确认令牌由服务端生成且
+    单次有效，必须由用户本人点击确认（桌面端）/ 输入 `y`（CLI）/ 显式提交
+    `confirm_token`（API），Agent 不会自答确认。
+  - 入口：CLI `python main.py --agent` 交互对话；Web API 新增
+    `GET /api/agent/status` 与 `POST /api/agent/chat`；桌面端左侧导航第一项新增
+    **「枚依助手」**（位于枚依角色卡下，其余七项顺延为 2–8，`Alt 1`–`Alt 8` 快捷键与
+    命令面板同步），新增 `Assistant` 页面与 `AgentChat` / `AgentToolCall` /
+    `AgentAuthorizationNotice` / `AgentComposer` 组件，形象复用现有枚依贴纸。
+  - 零配置与边界：AI 未启用或未配置时不 import 任何 `lib.ai_*`、不发请求、不产生
+    输出，桌面端显示「未启用（可选）」态，扫描器其余行为不变；复用网关的预算、超时与
+    静默降级（会话与对话历史只在内存，关闭网关缓存，不落盘 prompt / 回复原文）。
+    不暴露插件管理、定时任务、AI 模式切换、插件工厂草稿晋升、任意文件/shell、凭据或
+    任何改写判定 / 覆盖度口径的入口；工具参数递归拒绝凭据字段、不接受任意文件路径。
+  - 能力分级：新增 `agent-assistant` 与 `agent-scan-tool` 两项，均登记为**实验性**，
+    并同步生成 `docs/capability-levels.md` 与 `desktop/src/data/capabilities.ts`。
+  - 取证：`tests/test_agent_guard.py`、`tests/test_agent_gate.py`、
+    `tests/test_agent_runtime.py`、`tests/test_agent_api.py`、`tests/test_agent_cli.py`
+    单测；`scripts/check_agent_e2e.py` 用真实 uvicorn + 真实 SQLite + 本地回环假 LLM
+    跑端到端（自然语言只读功能与引擎一致 / 默认关闭拒绝 / 白名单外拒绝 / 授权提醒逐字
+    三处 / 用户确认前后任务数变化 / 零配置未启用且不调用 LLM）。
+  - 文档：新增 `docs/usage.md`「内置 Agent（枚依助手）」章节与 `docs/api.md`
+    「内置 Agent（枚依助手） API」接口约定（含错误码与确认令牌单次有效说明）。
+
 - **WP-G MCP Server（stdio）：把扫描器接给外部 AI 助手**：
   - `--mcp` 启动 MCP Server（**只走本机 stdio，不监听任何网络端口**），让 Claude Desktop /
     Cursor 等外部助手把扫描器当工具调用；不依赖 AI 配置即可启动（零配置等价）。

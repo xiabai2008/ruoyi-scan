@@ -37,6 +37,8 @@ python scripts/export_openapi.py --output docs/openapi.json
 | POST | `/api/scan` | 提交扫描任务 |
 | POST | `/api/plan/rescan` | 生成 UNKNOWN 复扫计划（确定性排序，AI 说明可选） |
 | GET | `/api/plan/rescan/{task_id}` | 读取已落库的复扫计划 |
+| GET | `/api/agent/status` | 枚依助手状态（不联网；未启用返回「未启用（可选）」态） |
+| POST | `/api/agent/chat` | 枚依助手对话（只读工具 / 授权确认后发起扫描） |
 | GET | `/api/scan` | 列出所有任务 |
 | GET | `/api/scan/{task_id}` | 查询任务状态 |
 | GET | `/api/scan/{task_id}/results` | 获取扫描结果 |
@@ -376,6 +378,251 @@ curl http://127.0.0.1:8000/api/plan/rescan/a1b2c3d4e5f6
 AI 只补 `ai_summary` 与每步 `ai_explanation`（标注「仅供参考」），不改变顺序、插件、
 参数或预期收益。AI 未启用 / 未配置 / 失败时返回的仍是同一份确定性计划，不报错。
 计划只落库、不自动执行，也不自动添加凭据或绕过参数。
+
+## 内置 Agent（枚依助手） API
+
+内置 Agent 让用户不依赖外部 Agent 工具、直接用自然语言操作扫描器（查现状、看结果、
+出复扫计划、解释与修复；发起扫描默认关闭并受闸门保护）。它与 MCP 共用同一层进程内
+工具 `lib/mcp_tools.py`，判定与排序仍来自引擎 / 确定性规划器，AI 只做解释和建议。
+该能力在能力分级中登记为**实验性**（见 [非插件能力分级](capability-levels.md)）。
+
+- 启用前置：AI 已启用且已配置（`python main.py --ai-setup`）；未启用/未配置时
+  `GET /api/agent/status` 返回「未启用（可选）」态，`POST /api/agent/chat` 返回 409，
+  不加载 AI 模块、不发任何 LLM 请求、不产生 AI 输出；
+- 鉴权：沿用 Web API 的 API Key 分级——`GET /api/agent/status` 需要 `read` 权限，
+  `POST /api/agent/chat` 需要 `scan` 权限（无 API Key 时仅限本机访问）；
+- 扫描闸门：与 MCP 的 `--mcp-*` **各自独立**，需在启动 Web API 时显式配置：
+
+```bash
+python main.py --serve --agent-allow-scan --agent-allow-target http://127.0.0.1:8080/
+```
+
+`--agent-allow-scan` 默认关闭，`--agent-allow-target` 默认空（可多次指定；
+scheme + host + port 必须一致，路径按前缀匹配）。
+
+### GET /api/agent/status
+
+查询枚依助手状态。不发起网络请求、不调用 LLM；未启用/未配置时不会 import 任何
+`lib.ai_*` 模块。
+
+**响应字段（200）**：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `feature` | string | 固定为 `"agent"` |
+| `state` | string | `ready` / `disabled` / `not_configured` / `unavailable` |
+| `available` | bool | 是否可进入对话（仅 `ready` 为 `true`） |
+| `enabled` | bool | AI 是否已启用；未就绪时恒为 `false` |
+| `configured` | bool | AI 配置是否完整 |
+| `reason` | string | 未就绪原因（就绪时为空串）；常见值：`disabled_by_kill_switch` / `disabled_by_config` / `not_configured` / `missing_key` / `invalid_config` / `missing_dependency` / `unavailable` |
+| `label` | string | 就绪为 `"可用"`，否则为 `"未启用（可选）"` |
+| `hint` | string | 一行状态说明（未就绪时以「未启用（可选）」开头） |
+| `model` / `provider` / `profile` | string | 生效模型 / 提供方 / 档位（未配置时可能为空串或默认值） |
+| `scan_gate` | object | `{"allow_scan": bool, "allow_targets": string[]}`，来自 Agent 启动参数 |
+| `tools` | array | 共享工具层清单，每项 `{name, title, read_only, requires_scan}` |
+| `authorization_notice` | string | 逐字授权提醒文案 |
+
+**示例（已就绪）**：
+
+```json
+{
+  "feature": "agent",
+  "state": "ready",
+  "available": true,
+  "enabled": true,
+  "configured": true,
+  "reason": "",
+  "label": "可用",
+  "hint": "已启用（openai-compatible · qwen2.5:7b）",
+  "model": "qwen2.5:7b",
+  "provider": "openai-compatible",
+  "profile": "local",
+  "scan_gate": { "allow_scan": false, "allow_targets": [] },
+  "tools": [
+    { "name": "list_tasks", "title": "列出扫描任务", "read_only": true, "requires_scan": false },
+    { "name": "submit_scan", "title": "发起扫描（默认关闭）", "read_only": false, "requires_scan": true }
+  ],
+  "authorization_notice": "⚠️ 授权提醒：扫描只应针对你拥有或已获得书面授权的目标。对未获授权的系统发起扫描可能违反法律或违反他人权益，由此产生的一切后果由使用者自行承担；本工具不提供法律意见。确认继续前，请确认该目标属于你或你已获授权。"
+}
+```
+
+**示例（未启用/未配置）**：
+
+```json
+{
+  "feature": "agent",
+  "state": "not_configured",
+  "available": false,
+  "enabled": false,
+  "configured": false,
+  "reason": "not_configured",
+  "label": "未启用（可选）",
+  "hint": "未启用（可选）：AI 未配置完成，可运行 --ai-setup 启用",
+  "model": "",
+  "provider": "openai-compatible",
+  "profile": "local",
+  "scan_gate": { "allow_scan": false, "allow_targets": [] },
+  "tools": [
+    { "name": "list_tasks", "title": "列出扫描任务", "read_only": true, "requires_scan": false },
+    { "name": "submit_scan", "title": "发起扫描（默认关闭）", "read_only": false, "requires_scan": true }
+  ],
+  "authorization_notice": "⚠️ 授权提醒：扫描只应针对你拥有或已获得书面授权的目标。对未获授权的系统发起扫描可能违反法律或违反他人权益，由此产生的一切后果由使用者自行承担；本工具不提供法律意见。确认继续前，请确认该目标属于你或你已获授权。"
+}
+```
+
+> 上例 `tools` 仅截取两项示意；实际返回共享工具层的完整清单（11 个只读工具 +
+> 受闸门保护的 `submit_scan`，无 `cancel_scan`）。
+
+### POST /api/agent/chat
+
+发送一条自然语言消息，或携带确认令牌完成授权确认。会话状态只保存在内存（不落盘
+prompt / 回复原文），服务重启后清空。
+
+**请求体**：
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `session_id` | string | 否 | 会话 ID；首次可省略，由服务端创建并在响应中返回；普通消息带未知/过期会话会新建，带 `confirm_token` 时须带原会话 ID（否则 409 `confirmation_invalid`） |
+| `message` | string | 否* | 用户消息（上限 4000 字符）；与 `confirm_token` 至少提供一项 |
+| `confirm_token` | string | 否* | 上一步 `needs_confirmation` 返回的一次性确认令牌；提供时执行确认流程（不使用 `message`） |
+
+* 只允许以上三个字段：出现其他字段返回 400 `unknown_field`；若其他字段形似凭据
+（`api_key` / `token` / `password` / `cookie` 等，含嵌套与大小写变体）则优先返回 400
+`credentials_not_accepted`，文案只回显**键名**、不回显值。
+
+**成功响应（HTTP 200）字段**：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `session_id` | string | 本次会话 ID |
+| `status` | string | 业务状态，见下表 |
+| `reply` | string | 助手回复文本；扫描相关响应以逐字授权提醒开头 |
+| `authorization_notice` | string | 本次输出授权提醒时为逐字文案，否则为空串 |
+| `requires_confirmation` | object\|null | 需用户确认时为 `{token, target, mode, notice}`，否则 `null` |
+| `tool_calls` | array | 工具调用记录：`{name, arguments, ok, summary?, error?}` |
+| `evidence_refs` | array | 证据引用（至少含 `tool`，按工具附带 `task_id` / `items` / `steps` / `tasks` 等） |
+| `degraded` | bool | 是否降级（模型失败/超时/预算耗尽等回退） |
+| `error` | string | 正常为空串；降级时为错误码（如 `timeout` / `refused` / `budget_exhausted` / `empty_output` / `max_tool_steps`），确认时闸门不通过为 `scan_gate_denied` |
+| `usage` | object | 可选：`{calls, input_tokens, output_tokens, estimated_cost}` |
+| `prompt_version` | string | 可选：只读回答成功时为提示词版本（如 `agent-v1.0.0`） |
+
+**`status` 取值与含义**：
+
+| status | 含义 |
+|--------|------|
+| `ok` | 只读对话完成；`tool_calls` / `evidence_refs` 给出查询与证据引用；工具失败会如实记录在 `tool_calls[].ok=false` 与 `error`，不编造结论 |
+| `fallback` | 模型失败 / 拒答 / 预算耗尽 / 超步数 / 空输出等静默降级；如实说明未形成结论，不编造 |
+| `needs_target` | 用户表达扫描意图但缺少目标或给出多个目标；已先输出授权提醒，需补充单一目标 URL（不调用 `submit_scan`） |
+| `needs_confirmation` | 扫描意图且已开启闸门、目标命中白名单：已输出授权提醒并返回 `requires_confirmation.token`；**此时未调用 `submit_scan`** |
+| `scan_denied` | 未开启 `--agent-allow-scan`（或确认时闸门已不通过）：明确拒绝、**不产生任何扫描**；`reply` 以授权提醒开头 |
+| `target_not_allowed` | 目标不在 `--agent-allow-target` 白名单内：明确拒绝、**不产生任何扫描**；`reply` 以授权提醒开头 |
+| `scan_submitted` | 用户确认后闸门再次通过，已调用 `submit_scan` 并提交扫描；`reply` 再次输出授权提醒，`tool_calls` 含 `submit_scan`，`evidence_refs` 含新任务 `task_id` |
+
+**扫描闸门与授权提醒**：
+
+- 闸门顺序不可跳过：**Agent 已启用 → 目标命中白名单 → 输出授权提醒 → 用户确认 →
+  调用 `submit_scan`**；任一不满足就如实说明并停止，不替代用户操作、不绕过；
+- 授权提醒逐字文案固定，出现于三处：系统提示词常驻（`prompts/ai/agent.md`，经
+  `lib/ai_prompts.py` 版本化加载）、用户提扫描意图的响应开头、每次调用 `submit_scan`
+  前的确认响应开头；
+- 确认令牌由服务端生成、**只能使用一次**（约 5 分钟有效）：过期、重放、令牌不匹配或
+  会话不存在均返回 409 `confirmation_invalid`，且不发起扫描；
+- 确认必须由用户本人触发：桌面端点击授权提醒条上的确认按钮，或在 API 调用方显式提交
+  `confirm_token`；Agent 不会自答确认。
+
+**只读查询示例**：
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/agent/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "现在有哪些扫描任务？"}'
+```
+
+```json
+{
+  "session_id": "7f3c…",
+  "status": "ok",
+  "reply": "已通过工具 list_tasks 查询完毕（引用：list_tasks(task_id=…)）……",
+  "authorization_notice": "",
+  "requires_confirmation": null,
+  "tool_calls": [
+    { "name": "list_tasks", "arguments": { "limit": 10 }, "ok": true, "summary": "返回 1 个任务" }
+  ],
+  "evidence_refs": [
+    { "tool": "list_tasks", "tasks": [{ "task_id": "demo-task", "status": "done" }] }
+  ],
+  "degraded": false,
+  "error": "",
+  "usage": { "calls": 2, "input_tokens": 0, "output_tokens": 0, "estimated_cost": 0 },
+  "prompt_version": "agent-v1.0.0"
+}
+```
+
+**发起扫描（意图 → 确认）示例**：
+
+```bash
+# 1) 提出扫描意图：只输出授权提醒 + 待确认令牌，不产生扫描
+curl -s -X POST http://127.0.0.1:8000/api/agent/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "帮我扫描 http://127.0.0.1:8080/"}'
+
+# 2) 用户本人确认后，用上一步返回的 session_id + confirm_token 提交（令牌仅一次有效）
+curl -s -X POST http://127.0.0.1:8000/api/agent/chat \
+  -H "Content-Type: application/json" \
+  -d '{"session_id": "7f3c…", "confirm_token": "…"}'
+```
+
+```json
+{
+  "session_id": "7f3c…",
+  "status": "scan_submitted",
+  "reply": "⚠️ 授权提醒：…… \n\n已确认授权并提交扫描（任务 new-task-id，目标 http://127.0.0.1:8080/，模式 u）。……",
+  "authorization_notice": "⚠️ 授权提醒：……",
+  "requires_confirmation": null,
+  "tool_calls": [
+    {
+      "name": "submit_scan",
+      "arguments": { "target": "http://127.0.0.1:8080/", "mode": "u" },
+      "ok": true,
+      "summary": "已提交扫描任务 new-task-id"
+    }
+  ],
+  "evidence_refs": [
+    { "tool": "submit_scan", "task_id": "new-task-id", "status": "pending", "target": "http://127.0.0.1:8080/" }
+  ],
+  "degraded": false,
+  "error": ""
+}
+```
+
+**错误响应**：
+
+| HTTP | `error` | 含义 |
+|------|----------|------|
+| 400 | `invalid_request` | 请求体字段类型错误，或 `message` 与 `confirm_token` 同时为空 |
+| 400 | `credentials_not_accepted` | 请求体出现凭据字段（只回显键名，不回显值） |
+| 400 | `unknown_field` | 出现 `session_id` / `message` / `confirm_token` 之外的字段 |
+| 400 | `message_too_long` | `message` 超过 4000 字符（返回体含 `detail` 说明） |
+| 409 | `agent_disabled` | AI 未启用/未配置/kill switch/依赖不可用；响应含 `state` / `reason` / `hint` / `detail` / `label: "未启用（可选）"`，不产生 AI 输出、不发 LLM 请求 |
+| 409 | `confirmation_invalid` | 确认令牌无效、过期、已使用或会话不存在；不发起扫描（响应含 `detail` 说明） |
+| 500 | `internal_error` | 内部错误（细节已隐藏，不回显堆栈与路径） |
+| 503 | `agent_unavailable` | Agent 运行时不可用（`state: "unavailable"`） |
+
+> `scan_denied` / `target_not_allowed` 属于 HTTP 200 响应里的业务 `status`；仅令牌类失败
+> （`confirmation_invalid`）以 409 错误返回。
+
+**零配置 / 未启用示例**：
+
+```json
+{
+  "error": "agent_disabled",
+  "state": "not_configured",
+  "reason": "not_configured",
+  "hint": "未启用（可选）：AI 未配置完成，可运行 --ai-setup 启用",
+  "detail": "未启用（可选）：AI 未配置完成，可运行 --ai-setup 启用",
+  "label": "未启用（可选）"
+}
+```
 
 ## MCP Server（stdio 工具协议）
 
