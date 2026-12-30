@@ -261,11 +261,13 @@ def test_tool_error_reported_truthfully(tmp_path):
     with FakeLLMServer("agent") as srv:
         rt, _ = _runtime(tmp_path, srv)
         res = rt.chat("", "看一下任务 no-such-task 的结果")
-        assert res["status"] == "ok"
+        assert res["status"] == "fallback"
+        assert res["degraded"] is True
+        assert res["error"] == "task_not_found"
         record = res["tool_calls"][0]
         assert record["ok"] is False
         assert "任务不存在" in record["error"]
-        assert "无法给出结论" in res["reply"]
+        assert "无法确认" in res["reply"] and "任务不存在" in res["reply"]
         assert "no-such-task" not in json.dumps(res["evidence_refs"], ensure_ascii=False)
 
 

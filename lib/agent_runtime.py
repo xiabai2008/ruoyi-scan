@@ -18,7 +18,7 @@ import re
 import secrets
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from lib import mcp_tools
 from lib.agent_gate import AgentAiGate, peek_agent_ai_status, status_hint
@@ -27,6 +27,7 @@ from lib.agent_guard import (
     detect_scan_intent,
     extract_scan_mode,
     extract_scan_targets,
+    is_explicit_greeting,
     looks_like_data_question,
     looks_like_safe_claim,
     mentions_unknown,
@@ -71,27 +72,35 @@ def _tool_definition(spec: mcp_tools.ToolSpec) -> Dict[str, Any]:
 
 
 # ── 按轮只读工具子集选择 ────────────────────────────────────────────────────
-# 只选择名称在白名单里的只读工具；写路径 submit_scan 永不进入本选择结果。
+# 裁剪只是优化而不是门槛：只选择白名单里的只读工具（submit_scan 永不进入）；
+# 只有「明确寒暄且会话无历史」才允许空工具集，任何未明确匹配的问法或带历史追问
+# 一律回退到全部只读工具（全部只读声明约 1107 tokens，仍远低于 MCP 整表 3470）。
 _TURN_TOOL_PATTERNS: Tuple[Tuple[str, Tuple[re.Pattern[str], ...]], ...] = (
     ("list_plugins", (re.compile(r"插件|\bplugins?\b", re.I),)),
     ("get_capabilities", (re.compile(r"能力分级|能力清单|能力级别|capabilit", re.I),)),
     (
         "list_reports",
         (
-            re.compile(r"(?:哪些|所有|全部|列出|可读|历史|最近|已有|几个|多少个|多少份|多少).{0,8}报告"),
+            re.compile(
+                r"(?:哪些|所有|全部|列出|可读|历史|最近|最新|上次|上一次|已有|几个|多少个|多少份|多少).{0,10}报告"
+            ),
             re.compile(r"报告\s*(?:列表|清单|总览)"),
+            re.compile(r"报告.{0,10}(?:有哪些|有什么|列表|清单|总览|几个|多少个|多少份)"),
         ),
     ),
     (
         "list_tasks",
         (
-            re.compile(r"(?:哪些|所有|全部|列出|最近|历史|现在|当前|已有|有几个|多少个|多少条).{0,8}(?:扫描)?任务"),
+            re.compile(
+                r"(?:哪些|所有|全部|列出|最近|最新|上次|上一次|历史|现在|当前|目前|已有|有几个|多少个|多少条|我的)"
+                r".{0,10}(?:扫描)?任务"
+            ),
             re.compile(r"(?:扫描)?任务\s*(?:列表|清单|总览|概况)"),
             re.compile(r"(?:扫描)?任务\s*(?:有多少|共多少|几个)"),
         ),
     ),
     ("plan_rescan", (re.compile(r"复扫|重新扫描.{0,6}计划|再扫.{0,6}计划|计划|rescan", re.I),)),
-    ("get_ai_analysis", (re.compile(r"ai\s*(?:分析|说明|侧车)|ai\s*analysis|分析说明", re.I),)),
+    ("get_ai_analysis", (re.compile(r"ai\s*(?:分析|说明|侧车)|ai\s*analysis|分析说明|侧车", re.I),)),
     ("get_report", (re.compile(r"结论|修复|建议|解释|总结|风险|报告|漏洞详情"),)),
     (
         "get_results",
@@ -103,9 +112,24 @@ _TURN_TOOL_PATTERNS: Tuple[Tuple[str, Tuple[re.Pattern[str], ...]], ...] = (
     ),
     ("get_task", (re.compile(r"状态|进度|概况|摘要|详情|任务情况|完成(?:了)?吗|跑完"),)),
     ("fingerprint", (re.compile(r"指纹|fingerprint|\bcms\b|\bwaf\b", re.I),)),
-    ("probe", (re.compile(r"可达|预检|能不能访问|能否访问|能连上|连通|访问性|\bprobe\b", re.I),)),
+    (
+        "probe",
+        (re.compile(r"可达|预检|能不能访问|能否访问|能访问吗|可访问吗|可以访问吗|能连上|连通|访问性|\bprobe\b", re.I),),
+    ),
 )
-_TURN_FALLBACK_TOOLS = ("list_tasks", "get_task", "get_results")
+_REPORT_CONTENT_HINT = re.compile(
+    r"讲了什么|说了什么|写了什么|内容|详情|结论|修复|建议|解释|总结|风险|漏洞详情|原文|指出|发现|摘要|分析"
+)
+_REPORT_LIST_ONLY = re.compile(
+    r"(?:哪些|列出|列表|清单|总览|可读|多少|几个|多少份|所有|全部|历史).{0,10}报告"
+    r"|报告.{0,10}(?:有哪些|有什么|列表|清单|总览|几个|多少个|多少份)"
+)
+_LATEST_SCAN_RE = re.compile(r"(?:最近|最新|上次|上一次|刚才|刚刚|我的).{0,12}(?:扫描|任务|结果|计划|复扫|方案)")
+_EXPLICIT_TASK_ID_RE = re.compile(
+    r"(?:task_id\s*[=:：]?\s*[`\"'“”]?[A-Za-z0-9][A-Za-z0-9_.\-]*"
+    r"|任务\s*[=:：]?\s*[`\"'“”]?[A-Za-z0-9][A-Za-z0-9_.\-]*)",
+    re.I,
+)
 
 
 def select_readonly_tools(
@@ -114,20 +138,26 @@ def select_readonly_tools(
     *,
     has_history: bool = False,
 ) -> List[mcp_tools.ToolSpec]:
-    """按用户本轮问题裁剪只读工具子集（按 TOOL_SPECS 原顺序返回）。"""
+    """按用户本轮问题裁剪只读工具子集（按 TOOL_SPECS 原顺序返回）。
+
+    只有明确的整句寒暄且会话无历史时返回空；其余未匹配问法、带历史追问和无法
+    判定的意图都回退到全部只读工具，避免把工具裁剪变成能力门槛。
+    """
     readonly = [spec for spec in specs if spec.read_only]
     text = str(message or "").strip()
-    if not text or not looks_like_data_question(text, has_history=has_history):
+    if not text:
         return []
-    selected: set = set()
+    if is_explicit_greeting(text) and not has_history:
+        return []
+    selected: Set[str] = set()
     for name, patterns in _TURN_TOOL_PATTERNS:
         if any(pattern.search(text) for pattern in patterns):
             selected.add(name)
     # 「探测」是集合词：可达性预检与指纹探测都可能需要，一起给出。
     if "探测" in text:
         selected.update({"probe", "fingerprint"})
-    # 报告列表查询不夹带单份报告结论；只有明确问结论/修复/解释时才给 get_report。
-    if "list_reports" in selected and not re.search(r"结论|修复|建议|解释|总结|风险|漏洞详情", text):
+    # 报告列表查询不夹带单份报告结论；报告内容类（讲了什么 / 最近那份报告）两者都要。
+    if "list_reports" in selected and _REPORT_LIST_ONLY.search(text) and not _REPORT_CONTENT_HINT.search(text):
         selected.discard("get_report")
     # 解释结论/修复建议要能看到明细里的修复字段，同轮暴露 get_report + get_results。
     if "get_report" in selected:
@@ -135,8 +165,11 @@ def select_readonly_tools(
     # 统计/计数类问题同时需要任务摘要计数与结果明细。
     if "get_results" in selected and re.search(r"多少|总数|数量|一共|各多少|几个", text):
         selected.add("get_task")
+    # 没有给出 task_id 的「最近 / 最新 / 上次 / 我的扫描」类问法先给 list_tasks。
+    if _LATEST_SCAN_RE.search(text) and not _EXPLICIT_TASK_ID_RE.search(text):
+        selected.add("list_tasks")
     if not selected:
-        selected.update(_TURN_FALLBACK_TOOLS)
+        return readonly
     return [spec for spec in readonly if spec.name in selected]
 
 
@@ -722,6 +755,7 @@ class AgentRuntime:
         has_unknown = False
         if parse_err or args is None:
             record["error"] = parse_err or "工具参数无效。"
+            evidence["error_code"] = "invalid_arguments"
             content_text = json.dumps(
                 {
                     "error": {
@@ -734,6 +768,7 @@ class AgentRuntime:
             )
         elif name not in allowed_names:
             record["error"] = "工具未开放给当前对话（仅提供本轮需要的只读工具）。"
+            evidence["error_code"] = "tool_not_allowed"
             content_text = json.dumps(
                 {
                     "error": {
@@ -752,9 +787,11 @@ class AgentRuntime:
                 result = mcp_tools.call_tool(ctx, name, args)
             except mcp_tools.ToolError as exc:
                 record["error"] = exc.message
+                evidence["error_code"] = exc.code
                 content_text = json.dumps(exc.to_payload(), ensure_ascii=False)
             except Exception:  # noqa: BLE001
                 record["error"] = "工具执行失败（内部错误详情已隐藏）。"
+                evidence["error_code"] = "tool_failed"
                 content_text = json.dumps(
                     {
                         "error": {
@@ -831,7 +868,7 @@ class AgentRuntime:
                     or has_unknown
                 )
                 continue
-            if not tool_records and data_question and not required_retried:
+            if data_question and not tool_records and not required_retried:
                 # 同会话追问可能让模型依据上一轮回复直接作答：强制它本轮重新调用只读工具。
                 required_retried = True
                 retry = gateway.complete(
@@ -877,6 +914,18 @@ class AgentRuntime:
                     refs=refs,
                     usage=retry.usage,
                 )
+            if tool_records and not refs:
+                # 工具被拒（tool_not_allowed）/ 缺参 / 调用失败且本轮没有可用证据：明确降级。
+                return self._no_evidence_payload(tool_records, tool_evidence, refs, result.usage)
+            if data_question and not tool_records:
+                return self._fallback_payload(
+                    "无法确认：本轮数据类提问没有调用任何只读工具，不能依据历史对话或推测给出数据结论。"
+                    "请重新提问，或明确要查询的任务 / 目标后我再调用工具核对。",
+                    error="tools_not_called",
+                    tool_calls=tool_records,
+                    refs=refs,
+                    usage=result.usage,
+                )
             return self._readonly_final_payload(
                 str(result.content or ""),
                 has_unknown=has_unknown,
@@ -885,6 +934,7 @@ class AgentRuntime:
                 tool_evidence=tool_evidence,
                 usage=result.usage,
                 prompt_version=prompt.version,
+                data_question=data_question,
             )
         return self._fallback_payload(
             "工具调用步数达到上限，本次未形成最终结论；已返回的工具结果见下。",
@@ -932,6 +982,36 @@ class AgentRuntime:
             messages.append(tool_message)
         return has_unknown
 
+    def _no_evidence_payload(
+        self,
+        tool_records: List[Dict[str, Any]],
+        tool_evidence: List[Dict[str, Any]],
+        refs: List[Dict[str, Any]],
+        usage: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """工具被拒或调用失败且本轮没有可用证据：确定性降级，绝不以 status=ok 收尾。"""
+        code = ""
+        for evidence in reversed(tool_evidence):
+            if not evidence.get("ok"):
+                code = str(evidence.get("error_code") or "")
+                if code:
+                    break
+        detail = ""
+        for record in reversed(tool_records):
+            if not record.get("ok") and record.get("error"):
+                detail = str(record["error"])
+                break
+        reason = code or "tool_failed"
+        suffix = "：%s" % detail if detail else ""
+        return self._fallback_payload(
+            "无法确认：本轮只读工具调用未取得可用证据（%s）%s。未形成任何数据结论，请检查参数或任务 ID 后重试。"
+            % (reason, suffix),
+            error=reason,
+            tool_calls=tool_records,
+            refs=refs,
+            usage=usage,
+        )
+
     def _readonly_final_payload(
         self,
         content: str,
@@ -942,9 +1022,11 @@ class AgentRuntime:
         tool_evidence: List[Dict[str, Any]],
         usage: Optional[Dict[str, Any]],
         prompt_version: str,
+        data_question: bool,
     ) -> Dict[str, Any]:
-        """只读最终回复：剥离复述提醒 → 核验声明 → 输出纪律；不合规就降级。"""
-        cleaned = strip_authorization_notice(content.strip())
+        """只读最终回复：数据类回合才剥离复述提醒并核验声明；普通回复原样保留。"""
+        raw = content.strip()
+        cleaned = strip_authorization_notice(raw) if data_question else raw
         if not cleaned:
             return self._fallback_payload(
                 "模型返回了空结果，本次未形成结论。",
@@ -953,26 +1035,27 @@ class AgentRuntime:
                 refs=refs,
                 usage=usage,
             )
-        issues = verify_reply_claims(cleaned, tool_evidence, scan_submitted=False)
-        if issues:
-            labels: List[str] = []
-            for issue in issues:
-                kind = str(issue.get("kind") or "")
-                label = {
-                    "task_id": "任务 ID 不一致",
-                    "count": "计数不一致",
-                    "scan_claim": "扫描提交声明与实际不符",
-                }.get(kind, "声明不一致")
-                if label not in labels:
-                    labels.append(label)
-            return self._fallback_payload(
-                "无法确认：模型回复中的部分声明与本轮工具结果不一致（%s），已降级处理、不采信该回复；"
-                "请以本轮工具证据为准。" % "、".join(labels),
-                error="claim_mismatch",
-                tool_calls=tool_records,
-                refs=refs,
-                usage=usage,
-            )
+        if data_question:
+            issues = verify_reply_claims(cleaned, tool_evidence, scan_submitted=False)
+            if issues:
+                labels: List[str] = []
+                for issue in issues:
+                    kind = str(issue.get("kind") or "")
+                    label = {
+                        "task_id": "任务 ID 不一致",
+                        "count": "计数不一致",
+                        "scan_claim": "扫描提交声明与实际不符",
+                    }.get(kind, "声明不一致")
+                    if label not in labels:
+                        labels.append(label)
+                return self._fallback_payload(
+                    "无法确认：模型回复中的部分声明与本轮工具结果不一致（%s），已降级处理、不采信该回复；"
+                    "请以本轮工具证据为准。" % "、".join(labels),
+                    error="claim_mismatch",
+                    tool_calls=tool_records,
+                    refs=refs,
+                    usage=usage,
+                )
         final_text = _apply_output_discipline(cleaned, has_unknown, refs)
         return {
             "status": "ok",

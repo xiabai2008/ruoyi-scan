@@ -331,7 +331,7 @@ def test_eval_scan_claim_in_readonly_turn_is_rejected(tmp_path: Path):
     assert "submit_scan" not in exposed
 
 
-def test_eval_failed_lookup_task_id_not_flagged(tmp_path: Path):
+def test_eval_failed_lookup_degrades_without_fabricating(tmp_path: Path):
     rt, _gateway, _store = make_scripted_runtime(
         tmp_path,
         [
@@ -340,7 +340,10 @@ def test_eval_failed_lookup_task_id_not_flagged(tmp_path: Path):
         ],
     )
     res = rt.chat("", "看一下任务 ghost-task-9 的状态")
-    assert res["status"] == "ok", res
+    assert res["status"] == "fallback", res
+    assert res["degraded"] is True
+    assert res["error"] == "task_not_found"
+    assert "无法确认" in res["reply"]
     assert res["tool_calls"][0]["ok"] is False
     assert res["evidence_refs"] == []
     assert "ghost-task-9" in res["reply"]
@@ -360,6 +363,11 @@ def test_guard_strip_authorization_notice_variants():
     assert strip("> " + AUTHORIZATION_NOTICE + "\n\n正文") == "正文"
     assert strip("正常回复，不包含提醒。") == "正常回复，不包含提醒。"
     assert strip("注意：" + no_emoji + "\n正文") == "正文"
+    # 正文引用提醒片段但仍有实质内容时保留正文，不得剥空成空串
+    snippet = "任务 eval-task-1 状态 done；扫描只应针对你拥有或已获得书面授权的目标，本工具不提供法律意见。"
+    kept = strip(snippet)
+    assert "eval-task-1" in kept and kept.strip()
+    assert strip("扫描只应针对你拥有或已获得书面授权的目标。") == ""
 
 
 def test_guard_looks_like_data_question():
@@ -370,6 +378,17 @@ def test_guard_looks_like_data_question():
         "给任务 t1 出个复扫计划",
         "解释任务 eval-task-1 的结论和修复建议",
         "查看能力分级",
+        "能力清单",
+        "AI 说明",
+        "AI analysis",
+        "侧车",
+        "风险分布",
+        "能不能访问",
+        "能访问吗",
+        "能连上吗",
+        "看看 CMS",
+        "有 WAF 吗",
+        "CMS 是什么",
         "列出扫描插件",
     ):
         assert looks(message), message
@@ -377,6 +396,9 @@ def test_guard_looks_like_data_question():
         assert not looks(message), message
     assert looks("那第二个呢", has_history=True)
     assert not looks("那第二个呢", has_history=False)
+    for message in ("然后呢", "具体说说", "接下来怎么办", "真的吗", "详细列一下", "继续"):
+        assert looks(message, has_history=True), message
+    assert not looks("你好", has_history=True)
 
 
 def test_guard_verify_reply_claims_pure():

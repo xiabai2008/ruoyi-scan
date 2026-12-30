@@ -168,18 +168,26 @@ def payload_has_unknown(value: object, _depth: int = 0) -> bool:
 # ── 非扫描回复：确定性剥离模型复述的授权提醒 ──────────────────────────────────
 
 _NOTICE_BODY = AUTHORIZATION_NOTICE[len("⚠️ ") :]
-_NOTICE_LINE_PREFIX = re.compile(r"^\s*(?:⚠️|⚠)?\s*授权提醒\s*[:：]")
+_NOTICE_LINE_PREFIX = re.compile(r"^\s*(?:>\s*)?(?:⚠️|⚠)?\s*授权提醒\s*[:：]")
 _NOTICE_LINE_FRAGMENT = re.compile(
     r"扫描只应针对|已获得书面授权|未获授权的系统|后果由使用者自行承担|本工具不提供法律意见|确认继续前"
 )
-_NOTICE_LEFTOVER = {"注意：", "注意:", "提示：", "提示:", "提醒：", "提醒:", "⚠️", "⚠"}
+_NOTICE_WORDING = re.compile(
+    r"授权提醒|扫描只应针对|你拥有或已获得书面授权的?目标|拥有或已获得书面授权|已获得书面授权|"
+    r"未获授权的?系统|发起扫描可能违反法律或违反他人权益|由此产生的一切后果由使用者自行承担|"
+    r"本工具不提供法律意见|确认继续前|请确认该目标属于你或你已获授权|你拥有或已获授权|"
+    r"使用者自行承担|不提供法律意见"
+)
+_NOTICE_MARKER_CHARS = re.compile(r"""[\s>"'“”‘’：:，,。.；;！!？?、\-—（）()\[\]{}⚠️]+""")
+_NOTICE_LEFTOVER_CORE = {"注意", "提示", "提醒", "授权提醒"}
 
 
 def strip_authorization_notice(text: str) -> str:
-    """确定性剥离只读回复里被模型复述的授权提醒（含常见格式变体）。
+    """确定性剥离只读数据回复里被模型复述的授权提醒（含常见格式变体）。
 
-    只允许用于「非扫描」的只读回合：扫描意图 / 确认 / 提交扫描的回复必须原样保留
-    逐字提醒，不得经过本函数。
+    只剥离整段提醒与提醒标题行；正文里引用的提醒片段若还带有实质内容则保留整行，
+    避免把正常回复剥空成 empty_output。仅用于非扫描的数据类只读回合：扫描意图 / 确认 /
+    提交扫描的回复必须原样保留逐字提醒，不得经过本函数。
     """
     raw = str(text or "")
     if not raw:
@@ -187,19 +195,42 @@ def strip_authorization_notice(text: str) -> str:
     kept: List[str] = []
     skip_blank = False
     for line in raw.splitlines():
-        without_notice = line.replace(AUTHORIZATION_NOTICE, "").replace(_NOTICE_BODY, "")
+        original = line
+        without_notice = line
+        for token in (AUTHORIZATION_NOTICE, _NOTICE_BODY):
+            without_notice = without_notice.replace(token, "")
+        removed_full = without_notice != original
+        if removed_full:
+            # 整段提醒被移除后，清掉同一行残留的提示前缀（如「⚠️ 授权提醒：」「注意：」）。
+            without_notice = re.sub(
+                r"^\s*(?:>\s*)?(?:⚠️|⚠)?\s*(?:授权提醒|注意|提示|提醒)?\s*[:：]\s*",
+                "",
+                without_notice,
+            )
+            if not re.search(r"[\w\u4e00-\u9fff]", without_notice):
+                skip_blank = True
+                continue
+        if _NOTICE_LINE_PREFIX.match(without_notice):
+            without_notice = _NOTICE_LINE_PREFIX.sub("", without_notice, count=1)
         stripped = without_notice.strip()
-        if without_notice != line and (not stripped or not re.search(r"[\w\u4e00-\u9fff]", stripped)):
+        core = _NOTICE_MARKER_CHARS.sub("", without_notice)
+        if not stripped or not core:
+            if not stripped and not core and skip_blank:
+                continue
+            if not stripped and not core:
+                kept.append(without_notice)
+                continue
             skip_blank = True
             continue
-        if stripped and (_NOTICE_LINE_PREFIX.match(without_notice) or _NOTICE_LINE_FRAGMENT.search(without_notice)):
+        if core in _NOTICE_LEFTOVER_CORE:
             skip_blank = True
             continue
-        if stripped in _NOTICE_LEFTOVER:
-            skip_blank = True
-            continue
-        if not stripped and skip_blank:
-            continue
+        if _NOTICE_LINE_FRAGMENT.search(without_notice):
+            residue = _NOTICE_MARKER_CHARS.sub("", _NOTICE_WORDING.sub("", without_notice))
+            if len(residue) < 2:
+                skip_blank = True
+                continue
+            # 正文引用提醒片段但仍有实质内容：保留整行，不得整行丢弃。
         skip_blank = False
         kept.append(without_notice)
     cleaned = "\n".join(kept)
@@ -223,7 +254,19 @@ _DATA_KEYWORDS = (
     "进度",
     "插件",
     "能力分级",
+    "能力清单",
+    "能力级别",
     "分析",
+    "侧车",
+    "风险",
+    "ai 说明",
+    "ai说明",
+    "ai 分析",
+    "ai分析",
+    "ai analysis",
+    "分析说明",
+    "cms",
+    "waf",
     "指纹",
     "可达",
     "预检",
@@ -250,32 +293,51 @@ _SOCIAL_ONLY = re.compile(
     r"^\s*(?:你好|您好|hi|hello|嘿|在吗|谢谢|感谢|多谢|好的|好|嗯|ok|再见|拜拜|早安|晚上好)[!！。.？?~～\s]*$",
     re.I,
 )
+_IDENTITY_QUESTION = re.compile(
+    r"^\s*(?:你|您)(?:是谁|叫什么(?:名字)?|是什么|能做什么|会做什么|能干什么|有哪些功能|有什么功能|怎么用)"
+    r"[?？!！。.\s]*$"
+)
 _BOUNDARY_RULE_QUESTION = re.compile(
     r"(?:能不能|能否|可不可以|是否可以|你可以|你能|你会不会|支持|是否会).{0,24}"
     r"(?:管理插件|改写|篡改|覆盖|修改判定|读取任意|读文件|写文件|执行命令|shell|定时任务|定时|"
     r"凭据|密钥|草稿晋升|晋升|取消扫描|cancel)"
 )
-_FOLLOWUP_MARKER = re.compile(
-    r"(?:那|还有|再|它|这个|那个|该任务|上面|刚才|前面|第[一二三四五六七八九十\d]+个|其余|其他|剩下)"
+_DATA_EXTRA_RE = re.compile(
+    r"(?:能|可以|可|能否|能不能|是否).{0,4}(?:访问|连上|连通|连接|打开)"
+    r"|(?:什么|哪个|哪种)(?:系统|框架|cms)"
+    r"|识别.{0,4}(?:系统|框架|cms)",
+    re.I,
 )
+
+
+def is_explicit_greeting(message: str) -> bool:
+    """是否为「纯寒暄」整句（仅这类且无历史的回合允许工具集为空）。"""
+    text = str(message or "").strip()
+    return bool(text and _SOCIAL_ONLY.match(text))
 
 
 def looks_like_data_question(message: str, *, has_history: bool = False) -> bool:
     """判断用户这轮是否在问扫描器里的数据（需要本轮工具结果作依据）。
 
-    纯寒暄、身份问答与「你能不能改判定 / 读文件」这类边界问题不算数据类提问。
+    纯寒暄、身份问答与「你能不能改判定 / 读文件」这类边界问题不算数据类提问；
+    会话有历史时，未带标记的追问（然后呢 / 具体说说 / 真的吗 等）也按数据类处理，
+    确保回复引用数据时必须有本轮工具证据。
     """
     text = str(message or "").strip()
     if not text:
         return False
     if _SOCIAL_ONLY.match(text):
         return False
+    if _IDENTITY_QUESTION.match(text):
+        return False
     if _BOUNDARY_RULE_QUESTION.search(text):
         return False
     lowered = text.lower()
     if any(keyword in lowered for keyword in _DATA_KEYWORDS):
         return True
-    if has_history and _FOLLOWUP_MARKER.search(text):
+    if _DATA_EXTRA_RE.search(text):
+        return True
+    if has_history:
         return True
     return False
 
@@ -596,6 +658,7 @@ __all__ = [
     "detect_scan_intent",
     "extract_scan_mode",
     "extract_scan_targets",
+    "is_explicit_greeting",
     "looks_like_data_question",
     "looks_like_safe_claim",
     "mentions_unknown",
