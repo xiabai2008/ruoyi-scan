@@ -209,7 +209,9 @@ def test_readonly_tool_loops_and_engine_consistency(tmp_path):
             for m in plan_turn["messages"]
             if isinstance(m, dict) and m.get("role") == "tool" and "plan_rescan" in m.get("name", "")
         )
-        got_plan = json.loads(tool_msg["content"])["plan"]
+        _fields, body = agent_runtime.unwrap_untrusted_tool_content(tool_msg["content"])
+        assert _fields == {"tool": "plan_rescan", "task_id": TASK_ID}
+        got_plan = json.loads(body)["plan"]
         expected_plan = rescan_planner.build_rescan_plan(
             list(ROWS),
             target=ALLOWED,

@@ -205,6 +205,58 @@ def _truncate(text: str, limit: int) -> str:
     return text[:limit] + "\n...[已截断]"
 
 
+# ── 不可信工具数据边界标记（仅做加法：内容语义不变，只标明来源与边界）──────────
+UNTRUSTED_TOOL_DATA_BEGIN = "UNTRUSTED_TOOL_DATA_BEGIN"
+UNTRUSTED_TOOL_DATA_END = "UNTRUSTED_TOOL_DATA_END"
+_MARKER_VALUE_RE = re.compile(r"[^A-Za-z0-9_.:-]")
+
+
+def _marker_value(value: Any, limit: int = 96) -> str:
+    text = str(value if value is not None else "").strip()
+    return _MARKER_VALUE_RE.sub("_", text)[:limit]
+
+
+def wrap_untrusted_tool_content(
+    tool_name: str,
+    arguments: Any,
+    content_text: str,
+    *,
+    fallback_task_id: str = "",
+) -> str:
+    """给成功的工具返回结果包上不可信数据标记（工具名 / task_id + 起止边界）。"""
+    safe_name = _marker_value(tool_name, 64) or "unknown"
+    task_id = ""
+    if isinstance(arguments, dict):
+        task_id = _marker_value(arguments.get("task_id") or "", 96)
+    if not task_id:
+        task_id = _marker_value(fallback_task_id, 96)
+    header = "%s tool=%s" % (UNTRUSTED_TOOL_DATA_BEGIN, safe_name)
+    if task_id:
+        header += " task_id=" + task_id
+    body = str(content_text or "")
+    # 防止工具数据内伪造边界标记逃逸出不可信数据区块。
+    body = body.replace(UNTRUSTED_TOOL_DATA_BEGIN, UNTRUSTED_TOOL_DATA_BEGIN + "_ESCAPED")
+    body = body.replace(UNTRUSTED_TOOL_DATA_END, UNTRUSTED_TOOL_DATA_END + "_ESCAPED")
+    return header + "\n" + body + "\n" + UNTRUSTED_TOOL_DATA_END
+
+
+def unwrap_untrusted_tool_content(content: str) -> Tuple[Dict[str, str], str]:
+    """解析不可信数据标记，返回 (header 字段, 正文)；未包裹或边界异常抛 ValueError。"""
+    raw = str(content or "")
+    first, sep, rest = raw.partition("\n")
+    if not sep or not first.startswith(UNTRUSTED_TOOL_DATA_BEGIN + " "):
+        raise ValueError("工具消息缺少不可信数据起始标记")
+    body, sep2, tail = rest.rpartition("\n")
+    if not sep2 or tail != UNTRUSTED_TOOL_DATA_END:
+        raise ValueError("工具消息缺少不可信数据结束标记")
+    fields: Dict[str, str] = {}
+    for part in first[len(UNTRUSTED_TOOL_DATA_BEGIN) + 1 :].split():
+        key, _, value = part.partition("=")
+        if key:
+            fields[key] = value
+    return fields, body
+
+
 def _summarize_tool_result(name: str, result: Any) -> str:
     """给 UI/记录用的短摘要（全部来自工具结果，不做额外推断）。"""
     if not isinstance(result, dict):
@@ -811,6 +863,8 @@ class AgentRuntime:
                 evidence["ok"] = True
                 evidence["result"] = sanitized
                 content_text = _truncate(json.dumps(sanitized, ensure_ascii=False, default=str), MAX_TOOL_CONTENT_CHARS)
+                fallback_task_id = str(sanitized.get("task_id") or "") if isinstance(sanitized, dict) else ""
+                content_text = wrap_untrusted_tool_content(name, args, content_text, fallback_task_id=fallback_task_id)
         tool_message = {"role": "tool", "tool_call_id": call_id, "name": name, "content": content_text}
         return record, tool_message, refs, has_unknown, evidence
 
@@ -1092,4 +1146,12 @@ class AgentRuntime:
         }
 
 
-__all__ = ["AgentRuntime", "AgentSession", "MAX_MESSAGE_CHARS"]
+__all__ = [
+    "AgentRuntime",
+    "AgentSession",
+    "MAX_MESSAGE_CHARS",
+    "UNTRUSTED_TOOL_DATA_BEGIN",
+    "UNTRUSTED_TOOL_DATA_END",
+    "unwrap_untrusted_tool_content",
+    "wrap_untrusted_tool_content",
+]
