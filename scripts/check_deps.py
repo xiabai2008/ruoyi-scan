@@ -14,6 +14,8 @@
 #   4. **开发依赖必须精确锁版**（==）：浮动约束让 CI 变成不可复现的实验——
 #      2026-12-04 实测，opentelemetry-api 1.46.0 与 fastapi 0.165.1 不兼容，
 #      CI 全线 TypeError，而本地（1.45.1）完全正常、无法复现。
+#      唯一例外见 RANGE_PIN_EXCEPTIONS（jsonschema：mcp 的元数据要求下限 >=4.20.0，
+#      锁死会被 pip 判 ResolutionImpossible）。
 #   5. pyproject [dev] 与 requirements-dev.txt 的**包集合与版本必须逐项一致**：
 #      两处手工维护的清单迟早漂移（ruff pin 已经漂过一次）。
 #
@@ -39,6 +41,12 @@ TEST_ONLY = {"requests-mock", "requests_mock", "pytest", "pytest-cov", "pytest-t
 # fastapi/uvicorn → test_api_* / test_metrics / test_api_ws
 # flask → lab/ 靶场冒烟
 DEV_REQUIRED = {"fastapi", "uvicorn", "flask", "requests-mock", "pytest"}
+
+# 开发依赖精确锁版的**唯一例外**：包名 -> 允许的约束（两处清单必须逐字一致）。
+# jsonschema：mcp==1.23.3 的元数据要求 jsonschema>=4.20.0，若像其他开发依赖那样
+# 逐位锁死（如 4.17.3），pip 会判 ResolutionImpossible，所有
+# `pip install -r requirements-dev.txt` 的 CI job 在安装阶段即失败（2026-12-30 实测）。
+RANGE_PIN_EXCEPTIONS = {"jsonschema": ">=4.20.0"}
 
 
 def _strip_extras(spec: str) -> str:
@@ -131,7 +139,17 @@ def main() -> int:
     dev_map = _spec_map(extras.get("dev", []))
     req_dev_map = _spec_map(dev_specs_req)
 
-    floating = sorted(name for name, cons in dev_map.items() if not cons.startswith("=="))
+    for name, expected in RANGE_PIN_EXCEPTIONS.items():
+        for label, mapping in (("pyproject [dev]", dev_map), ("requirements-dev.txt", req_dev_map)):
+            if name in mapping and mapping[name] != expected:
+                errors.append(
+                    f"{name} 的约束必须是 {expected}（{label} 当前 = {mapping[name]}）："
+                    "mcp==1.23.3 的元数据要求 jsonschema>=4.20.0，锁死会被 pip 判 ResolutionImpossible"
+                )
+
+    floating = sorted(
+        name for name, cons in dev_map.items() if not cons.startswith("==") and name not in RANGE_PIN_EXCEPTIONS
+    )
     if floating:
         errors.append(
             "pyproject [dev] 里的开发依赖必须精确锁版（==），浮动约束会让 CI 不可复现："
@@ -139,7 +157,9 @@ def main() -> int:
             + "（背景：opentelemetry-api 1.46.0 与 fastapi 0.165.1 不兼容，"
             "CI 全线 TypeError 而本地无法复现）"
         )
-    floating_req = sorted(name for name, cons in req_dev_map.items() if not cons.startswith("=="))
+    floating_req = sorted(
+        name for name, cons in req_dev_map.items() if not cons.startswith("==") and name not in RANGE_PIN_EXCEPTIONS
+    )
     if floating_req:
         errors.append(
             "requirements-dev.txt 里的开发依赖必须精确锁版（==），浮动约束会让 CI 不可复现：" + ", ".join(floating_req)
@@ -166,7 +186,10 @@ def main() -> int:
 
     print("[+] 依赖清单一致：")
     print(f"    OK {REQUIREMENTS.name}      核心 {len(req_specs)} 项，与 pyproject 一致")
-    print(f"    OK {REQUIREMENTS_DEV.name}  {len(dev_specs_req)} 项，全部精确锁版，与 pyproject [dev] 一致")
+    print(
+        f"    OK {REQUIREMENTS_DEV.name}  {len(dev_specs_req)} 项，精确锁版（jsonschema 例外："
+        f"{RANGE_PIN_EXCEPTIONS['jsonschema']}），与 pyproject [dev] 一致"
+    )
     print(f"    OK pyproject extras       {', '.join(sorted(extras))}")
     return 0
 

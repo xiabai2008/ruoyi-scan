@@ -101,7 +101,8 @@ all = [
 ]
 # 开发/测试依赖
 dev = [
-    # 开发依赖：**精确锁版**（==），与 requirements-dev.txt 逐项一致。
+    # 开发依赖：**精确锁版**（==），与 requirements-dev.txt 逐项一致；
+    # 唯一例外 jsonschema 用范围约束（mcp==1.23.3 要求 >=4.20.0，见下方）。
     # 为什么不用 >=：浮动约束让 CI 变成不可复现的实验——2026-12-04 实测，
     # opentelemetry-api 1.46.0 把 get_logger 的参数改成 keyword-only，
     # 而 fastapi 0.165.1 仍按位置传参 → API 测试全线 TypeError；
@@ -117,7 +118,8 @@ dev = [
     "pytest-benchmark==5.3.1",
     "requests-mock==1.12.1",
     # v2.5 WP-2：SARIF 官方 2.1.0 schema 校验（schema 见 schemas/sarif-schema-2.1.0.json）
-    "jsonschema==4.17.3",
+    # 范围约束而非精确锁版：mcp==1.23.3 要求 jsonschema>=4.20.0（锁死会 ResolutionImpossible）。
+    "jsonschema>=4.20.0",
     "fastapi==0.165.1",
     "uvicorn[standard]==0.55.0",
     # opentelemetry-api 是 fastapi 的传递依赖，但必须显式锁版：
