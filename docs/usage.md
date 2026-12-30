@@ -1352,10 +1352,11 @@ python main.py --serve --agent-allow-scan --agent-allow-target http://127.0.0.1:
 | `--agent-allow-scan` | 显式允许内置 Agent 发起扫描（**默认关闭**；与 `--mcp-allow-scan` 各自独立） |
 | `--agent-allow-target` | 允许内置 Agent 发起扫描的目标白名单（可多次指定；scheme + host + port 必须一致，路径按前缀匹配；默认空） |
 
-发起扫描的两种拒绝路径都会**明确拒绝且不产生任何扫描**：
+发起扫描的两种拒绝路径都会**明确拒绝且不产生任何扫描**，状态统一为主动停止
+`status: "stopped"`（`degraded: false`）、`terminal: "rejected"`：
 
-- 未开启 `--agent-allow-scan` → 对话返回 `scan_denied`（扫描请求已被拒绝，不产生扫描）；
-- 开启后目标不在 `--agent-allow-target` 内 → 返回 `target_not_allowed`（同样不产生扫描）。
+- 未开启 `--agent-allow-scan` → `error: "scan_disabled"`（扫描请求已被拒绝，不产生扫描）；
+- 开启后目标不在 `--agent-allow-target` 内 → `error: "target_not_allowed"`（同样不产生扫描）。
 
 内置 Agent 的扫描闸门配置与 MCP 的 `--mcp-allow-scan` / `--mcp-allow-target` **各管各的**：
 Agent 面向本机用户，MCP 面向外部助手；两者共用同一层工具但开关互不影响。
@@ -1387,10 +1388,27 @@ Agent 面向本机用户，MCP 面向外部助手；两者共用同一层工具�
 
 - 用户在对话里说「帮我扫描 http://127.0.0.1:8080/」时：先输出授权提醒；若目标在白名单内，
   Agent 只生成待确认请求（返回确认令牌），**在用户本人确认前不会调用 `submit_scan`**；
+- 待确认记录带参数 `schema`（绑定 `target` / `mode`）与尝试序号 `attempt`（同一会话同一
+  目标+模式从 1 递增，提交成功后清零）：桌面端授权提醒条展示「待确认参数」与
+  「确认尝试：第 N 次」，命令行确认提示带「（第 N 次尝试）」；
 - 桌面端必须由用户点击授权提醒条上的**「我确认已获授权，继续扫描」**按钮提交确认；
-  命令行对话中输入 `y` 确认（其他输入取消）；
-- 确认令牌由服务端生成、单次有效，过期、重放或会话不匹配都会被拒绝（`confirmation_invalid`）；
+  命令行对话中输入 `y` 确认（其他输入取消，取消后输出「已取消，未发起扫描。」）；
+- 确认令牌由服务端生成、单次有效：过期 → `stopped` + `terminal: "expired"` +
+  `confirmation_expired`；重放、令牌不匹配、会话不存在或确认时闸门失效 → `stopped` +
+  `terminal: "rejected"` + `confirmation_rejected` / `scan_gate_denied`；用户取消 →
+  `stopped` + `terminal: "cancelled"` + `confirmation_cancelled`；
 - 用户确认后，Agent 再次输出同一版授权提醒，然后才调用 `submit_scan` 发起扫描并返回任务 ID。
+
+状态区分：`stopped` 表示用户或系统**主动停止**（`degraded: false`，`terminal` 为
+`rejected` / `cancelled` / `expired` 之一，`error` 给出具体原因码）；`fallback` 表示
+**无证据降级**（`degraded: true`，`terminal: ""`，如模型失败、预算耗尽、未调用工具或
+声明核验不一致）。两者不会混用，桌面端对 `stopped` 显示独立的「已停止（已拒绝/已取消/
+已过期：…）」标记，不冒充降级。
+
+多轮上下文：同一会话会记住最近一次工具结果对应的 `last_task_id` 与轻量摘要（状态与
+计数等白名单字段，不含 URL、证据原文或凭据），用于解析「上一次那个扫描」「刚才那个报告」
+这类指代；下轮会把该任务 ID 注入只读工具上下文并要求本轮重新调用工具核对，摘要不替代
+证据、不落盘，服务重启后清空。
 
 ### 工具面与边界
 
@@ -1402,7 +1420,8 @@ Agent 面向本机用户，MCP 面向外部助手；两者共用同一层工具�
   工具失败如实说明，不编造结论；目标不明先追问；
 - 工具参数递归拒绝凭据字段（只回显键名、不回显值）、不接受任意文件路径；不暴露插件管理、
   定时任务、AI 模式切换、插件工厂草稿晋升、任意文件/shell 或改写判定的入口；
-- 会话与对话历史只保存在内存，不落盘 prompt / 回复原文；重启后会话清空。
+- 会话、对话历史与最近任务上下文（`last_task_id` / 轻量摘要）只保存在内存，不落盘
+  prompt / 回复原文；重启后会话清空。
 
 完整接口约定（`GET /api/agent/status`、`POST /api/agent/chat`）见 [API 文档](api.md#内置-agent枚依助手-api)。
 

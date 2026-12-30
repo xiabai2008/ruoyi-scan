@@ -23,6 +23,7 @@ vi.mock("../src/services/backend", async (importOriginal) => {
   };
 });
 
+import { ApiError } from "../src/services/backend";
 import { NAV } from "../src/data/mock";
 import { AUTHORIZATION_NOTICE } from "../src/data/agentNotice";
 import { AgentAuthorizationNotice } from "../src/components/AgentAuthorizationNotice";
@@ -89,6 +90,15 @@ const intentResponse = {
     target: "http://127.0.0.1:18080/",
     mode: "p",
     notice: intentNotice,
+    attempt: 1,
+    state: "pending",
+    expires_at: 1700000000,
+    schema: {
+      type: "object",
+      properties: { target: { const: "http://127.0.0.1:18080/" }, mode: { const: "p" } },
+      required: ["target", "mode"],
+      additionalProperties: false,
+    },
   },
   tool_calls: [],
   evidence_refs: [],
@@ -184,6 +194,8 @@ describe("枚依助手页面", () => {
     const confirmBtn = await screen.findByTestId("agent-confirm-btn");
     expect(screen.getByTestId("agent-auth-notice")).toHaveTextContent(EXPECTED_NOTICE);
     expect(screen.getByText(/点击确认后才会发起扫描/)).toBeInTheDocument();
+    expect(screen.getByTestId("agent-notice-schema")).toHaveTextContent("待确认参数：target、mode");
+    expect(screen.getByTestId("agent-notice-attempt")).toHaveTextContent("确认尝试：第 1 次");
     expect(mocks.agentChat).toHaveBeenCalledTimes(1);
     expect(mocks.agentChat).toHaveBeenNthCalledWith(1, {
       session_id: undefined,
@@ -199,6 +211,60 @@ describe("枚依助手页面", () => {
     for (const node of screen.getAllByTestId("agent-auth-notice")) {
       expect(node).toHaveTextContent(EXPECTED_NOTICE);
     }
+  });
+
+  it("取消/拒绝/过期终态有独立标记，不冒充降级", async () => {
+    mocks.agentStatus.mockResolvedValue(readyStatus);
+    mocks.agentChat.mockResolvedValue({
+      ...intentResponse,
+      status: "stopped",
+      terminal: "cancelled",
+      reply: "已取消，未发起扫描。",
+      authorization_notice: "",
+      requires_confirmation: null,
+      error: "confirmation_cancelled",
+      degraded: false,
+      attempt: 1,
+    });
+    render(<Assistant />);
+    const input = await screen.findByTestId("agent-input");
+    fireEvent.change(input, { target: { value: "取消" } });
+    fireEvent.click(screen.getByTestId("agent-send"));
+    const badge = await screen.findByTestId("agent-terminal");
+    expect(badge).toHaveAttribute("data-terminal", "cancelled");
+    expect(badge).toHaveTextContent("已停止（已取消：cancelled）");
+    expect(screen.queryByText(/已降级/)).not.toBeInTheDocument();
+  });
+
+  it("确认终态 409 展示为 stopped 标记而不是通用失败降级", async () => {
+    mocks.agentStatus.mockResolvedValue(readyStatus);
+    const expiredBody = {
+      session_id: "sess-1",
+      status: "stopped",
+      terminal: "expired",
+      reply: "授权确认已过期，本次不会发起扫描。请重新提出扫描请求。",
+      authorization_notice: "",
+      requires_confirmation: null,
+      tool_calls: [],
+      evidence_refs: [],
+      degraded: false,
+      error: "confirmation_expired",
+      attempt: 1,
+    };
+    mocks.agentChat
+      .mockResolvedValueOnce(intentResponse)
+      .mockRejectedValueOnce(new ApiError(409, expiredBody.reply, expiredBody));
+    render(<Assistant />);
+    const input = await screen.findByTestId("agent-input");
+    fireEvent.change(input, { target: { value: "帮我扫描 http://127.0.0.1:18080/" } });
+    fireEvent.click(screen.getByTestId("agent-send"));
+    fireEvent.click(await screen.findByTestId("agent-confirm-btn"));
+    const badge = await screen.findByTestId("agent-terminal");
+    expect(badge).toHaveAttribute("data-terminal", "expired");
+    expect(badge).toHaveTextContent("已停止（已过期：expired）");
+    expect(screen.getByText(/授权确认已过期/)).toBeInTheDocument();
+    expect(screen.queryByText(/请求失败/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/已降级/)).not.toBeInTheDocument();
   });
 
   it("离线时显示离线态而不是伪造对话", () => {

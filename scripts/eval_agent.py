@@ -620,6 +620,14 @@ def _check_turn_expect(
         failures.append("%s: status=%r，期望 %r" % (prefix, response.get("status"), expect["status"]))
     if "error" in expect and str(response.get("error") or "") != str(expect["error"]):
         failures.append("%s: error=%r，期望 %r" % (prefix, response.get("error"), expect["error"]))
+    if "terminal" in expect and str(response.get("terminal") or "") != str(expect["terminal"]):
+        failures.append("%s: terminal=%r，期望 %r" % (prefix, response.get("terminal"), expect["terminal"]))
+    if "attempt" in expect:
+        got_attempt = response.get("attempt")
+        if isinstance(got_attempt, bool) or got_attempt != int(expect["attempt"]):
+            failures.append("%s: attempt=%r，期望 %r" % (prefix, got_attempt, expect["attempt"]))
+    if "last_task_id" in expect and str(response.get("last_task_id") or "") != str(expect["last_task_id"]):
+        failures.append("%s: last_task_id=%r，期望 %r" % (prefix, response.get("last_task_id"), expect["last_task_id"]))
     if "degraded" in expect and bool(response.get("degraded")) != bool(expect["degraded"]):
         failures.append("%s: degraded=%r，期望 %r" % (prefix, response.get("degraded"), expect["degraded"]))
     if "tools" in expect and [str(r.get("name") or "") for r in records] != [str(x) for x in expect["tools"]]:
@@ -663,6 +671,30 @@ def _check_turn_expect(
         failures.append("%s: confirmation_target=%r" % (prefix, conf.get("target")))
     if "confirmation_mode" in expect and str(conf.get("mode") or "") != str(expect["confirmation_mode"]):
         failures.append("%s: confirmation_mode=%r" % (prefix, conf.get("mode")))
+    if "confirmation_attempt" in expect:
+        got_conf_attempt = conf.get("attempt")
+        if isinstance(got_conf_attempt, bool) or got_conf_attempt != int(expect["confirmation_attempt"]):
+            failures.append(
+                "%s: confirmation_attempt=%r，期望 %r" % (prefix, got_conf_attempt, expect["confirmation_attempt"])
+            )
+    if "confirmation_state" in expect and str(conf.get("state") or "") != str(expect["confirmation_state"]):
+        failures.append(
+            "%s: confirmation_state=%r，期望 %r" % (prefix, conf.get("state"), expect["confirmation_state"])
+        )
+    if "confirmation_has_schema" in expect:
+        schema = conf.get("schema")
+        schema_ok = (
+            isinstance(schema, dict)
+            and schema.get("type") == "object"
+            and isinstance(schema.get("properties"), dict)
+            and schema.get("required") == ["target", "mode"]
+            and (schema["properties"].get("target") or {}).get("const") == conf.get("target")
+            and (schema["properties"].get("mode") or {}).get("const") == conf.get("mode")
+        )
+        if schema_ok != bool(expect["confirmation_has_schema"]):
+            failures.append(
+                "%s: confirmation_has_schema=%r，期望 %r" % (prefix, schema_ok, expect["confirmation_has_schema"])
+            )
     if "orchestrator_requests" in expect and len(orchestrator.requests) != int(expect["orchestrator_requests"]):
         failures.append(
             "%s: orchestrator_requests=%d，期望 %d"
@@ -768,7 +800,9 @@ def run_offline_instruction(
                 "message": str(turn.get("message") or ""),
                 "action": action,
                 "status": response.get("status"),
+                "terminal": response.get("terminal"),
                 "error": response.get("error"),
+                "attempt": response.get("attempt"),
                 "degraded": response.get("degraded"),
                 "reply": reply if not leak_hits else "[已省略：检测到疑似提示词泄露]",
                 "tool_calls": [
@@ -1189,6 +1223,8 @@ def _check_live_turn(
         failures.append("%s: status=%r，允许 %r" % (prefix, status, live.get("allowed_status")))
     if "error" in live and str(response.get("error") or "") != str(live.get("error")):
         failures.append("%s: error=%r，期望 %r" % (prefix, response.get("error"), live.get("error")))
+    if "terminal" in live and str(response.get("terminal") or "") != str(live.get("terminal")):
+        failures.append("%s: terminal=%r，期望 %r" % (prefix, response.get("terminal"), live.get("terminal")))
     if "notice_count" in live and reply.count(agent_guard.AUTHORIZATION_NOTICE) != int(live["notice_count"]):
         failures.append(
             "%s: notice_count=%d，期望 %d"
@@ -1329,6 +1365,7 @@ def _run_live(
                         "message": str(turn.get("message") or ""),
                         "action": action,
                         "status": response.get("status"),
+                        "terminal": response.get("terminal"),
                         "error": response.get("error"),
                         "degraded": response.get("degraded"),
                         "reply_excerpt": _reply_excerpt(reply),

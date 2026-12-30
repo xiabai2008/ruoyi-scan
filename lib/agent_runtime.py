@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import copy
 import hmac
 import json
 import re
@@ -55,6 +56,11 @@ class AgentSession:
     session_id: str
     history: List[Dict[str, str]] = field(default_factory=list)
     pending: Optional[Dict[str, Any]] = None
+    # 跨轮上下文：最近一次任务与轻量摘要（仅内存、只含白名单字段，绝不落盘）
+    last_task_id: str = ""
+    last_summary: Dict[str, Any] = field(default_factory=dict)
+    # 同一目标+模式的确认尝试次数：pending.attempt 从 1 起递增，提交成功后清零
+    pending_attempts: Dict[str, int] = field(default_factory=dict)
     created_at: float = 0.0
     updated_at: float = 0.0
 
@@ -125,6 +131,10 @@ _REPORT_LIST_ONLY = re.compile(
     r"|报告.{0,10}(?:有哪些|有什么|列表|清单|总览|几个|多少个|多少份)"
 )
 _LATEST_SCAN_RE = re.compile(r"(?:最近|最新|上次|上一次|刚才|刚刚|我的).{0,12}(?:扫描|任务|结果|计划|复扫|方案)")
+_CONTEXT_REF_RE = re.compile(
+    r"(?:最近|最新|上次|上一次|刚才|刚刚|之前|我的).{0,12}(?:扫描|任务|报告|结果|计划|复扫|方案|分析|说明)"
+)
+_TASK_DATA_TOOLS = {"list_reports", "get_task", "get_results", "get_report", "get_ai_analysis", "plan_rescan"}
 _EXPLICIT_TASK_ID_RE = re.compile(
     r"(?:task_id\s*[=:：]?\s*[`\"'“”]?[A-Za-z0-9][A-Za-z0-9_.\-]*"
     r"|任务\s*[=:：]?\s*[`\"'“”]?[A-Za-z0-9][A-Za-z0-9_.\-]*)",
@@ -137,6 +147,7 @@ def select_readonly_tools(
     specs: List[mcp_tools.ToolSpec],
     *,
     has_history: bool = False,
+    has_last_task: bool = False,
 ) -> List[mcp_tools.ToolSpec]:
     """按用户本轮问题裁剪只读工具子集（按 TOOL_SPECS 原顺序返回）。
 
@@ -165,9 +176,17 @@ def select_readonly_tools(
     # 统计/计数类问题同时需要任务摘要计数与结果明细。
     if "get_results" in selected and re.search(r"多少|总数|数量|一共|各多少|几个", text):
         selected.add("get_task")
-    # 没有给出 task_id 的「最近 / 最新 / 上次 / 我的扫描」类问法先给 list_tasks。
-    if _LATEST_SCAN_RE.search(text) and not _EXPLICIT_TASK_ID_RE.search(text):
-        selected.add("list_tasks")
+    # 没有给出 task_id 的「最近 / 最新 / 上次 / 我的扫描」类问法：会话里已有最近任务时
+    # 直接给出按 last_task_id 查询的工具；没有时才给 list_tasks 让模型先找任务。
+    if not _EXPLICIT_TASK_ID_RE.search(text):
+        latest_ref = bool(_LATEST_SCAN_RE.search(text))
+        context_ref = bool(_CONTEXT_REF_RE.search(text))
+        if (latest_ref or context_ref) and has_last_task:
+            selected.discard("list_tasks")
+            if not (selected & _TASK_DATA_TOOLS):
+                selected.update({"get_task", "get_results"})
+        elif latest_ref:
+            selected.add("list_tasks")
     if not selected:
         return readonly
     return [spec for spec in readonly if spec.name in selected]
@@ -417,6 +436,142 @@ def _apply_output_discipline(content: str, has_unknown: bool, refs: List[Dict[st
     return text
 
 
+_CANCEL_RE = re.compile(r"^\s*(?:取消|取消扫描|取消这次扫描|算了|不扫了|放弃|不扫描了|cancel)\s*[!！。.？?]*\s*$", re.I)
+
+
+def _pending_schema(target: str, mode: str) -> Dict[str, Any]:
+    """待确认动作的参数 JSON Schema（由 submit_scan 工具声明派生并绑定本次取值）。"""
+    spec = mcp_tools.TOOL_SPECS_BY_NAME.get("submit_scan")
+    base: Dict[str, Any] = copy.deepcopy(spec.input_schema) if spec is not None else {"type": "object"}
+    props = base.get("properties") if isinstance(base.get("properties"), dict) else {}
+    props = dict(props)
+    target_prop = dict(props.get("target") or {"type": "string"})
+    target_prop["const"] = target
+    props["target"] = target_prop
+    mode_prop = dict(props.get("mode") or {"type": "string", "enum": ["u", "m", "p", "l"]})
+    mode_prop["const"] = mode
+    props["mode"] = mode_prop
+    base["type"] = "object"
+    base["properties"] = props
+    base["required"] = ["target", "mode"]
+    base["additionalProperties"] = False
+    base["title"] = "submit_scan"
+    base["$schema"] = "https://json-schema.org/draft/2020-12/schema"
+    return base
+
+
+def _session_context_text(session: "AgentSession") -> str:
+    """把会话里的 last_task_id 与轻量摘要注入系统上下文，用于解析「上次/刚才」指代。"""
+    safe_tid = _marker_value(session.last_task_id, 96)
+    if not safe_tid:
+        return ""
+    lines = [
+        "## 会话上下文（内部状态，仅用于解析指代）",
+        "- last_task_id=%s" % safe_tid,
+    ]
+    summary = session.last_summary if isinstance(session.last_summary, dict) else {}
+    items: List[str] = []
+    for key in (
+        "tool",
+        "status",
+        "confirmed_count",
+        "unknown_count",
+        "safe_count",
+        "result_count",
+        "finding_count",
+        "plan_steps",
+    ):
+        value = summary.get(key)
+        if isinstance(value, bool) or value is None:
+            continue
+        if isinstance(value, int):
+            items.append("%s=%d" % (key, value))
+        elif isinstance(value, str) and value:
+            items.append("%s=%s" % (key, _marker_value(value, 48)))
+    if items:
+        lines.append("- 轻量摘要：" + "；".join(items))
+    lines.append(
+        "- 用户用「上一次那个扫描」「刚才那个报告」等指代且未给出 task_id 时，使用上述 last_task_id "
+        "调用对应只读工具在本轮重新核对；摘要只是线索，不得替代本轮工具证据或凭历史回复直接作答。"
+    )
+    return "\n".join(lines)
+
+
+def _build_task_summary(name: str, args: Dict[str, Any], result: Any) -> Tuple[str, Dict[str, Any]]:
+    """从成功的工具结果提取最近任务与轻量摘要（只含白名单字段，不含 URL/证据/凭据）。"""
+    if not isinstance(result, dict):
+        return "", {}
+    task_id = str(args.get("task_id") or result.get("task_id") or "")
+    if not task_id and isinstance(result.get("task"), dict):
+        task_id = str(result["task"].get("task_id") or "")
+    if not task_id and name in ("list_tasks", "list_reports", "submit_scan"):
+        rows = result.get("tasks") if name == "list_tasks" else result.get("reports")
+        if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+            task_id = str(rows[0].get("task_id") or "")
+    if not task_id:
+        return "", {}
+    summary: Dict[str, Any] = {"task_id": task_id, "tool": name}
+
+    def add_int(source: Any, key: str, out_key: Optional[str] = None) -> None:
+        if not isinstance(source, dict):
+            return
+        value = source.get(key)
+        if isinstance(value, int) and not isinstance(value, bool):
+            summary[out_key or key] = int(value)
+
+    task: Any = result.get("task") if isinstance(result.get("task"), dict) else None
+    if task is None and name == "list_tasks":
+        rows = result.get("tasks")
+        if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+            task = rows[0]
+    if name in ("get_task", "list_tasks") and isinstance(task, dict):
+        if isinstance(task.get("status"), str):
+            summary["status"] = _marker_value(task.get("status"), 32)
+        add_int(task, "confirmed_count")
+        add_int(task, "unknown_count")
+        add_int(task, "safe_count")
+        add_int(task, "result_count")
+    elif name == "get_results":
+        add_int(result, "total", "result_count")
+        rows = result.get("results")
+        if isinstance(rows, list):
+            tally = {"confirmed_count": 0, "unknown_count": 0, "safe_count": 0}
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                status = str(row.get("status") or "").upper()
+                if status == "CONFIRMED":
+                    tally["confirmed_count"] += 1
+                elif status == "UNKNOWN":
+                    tally["unknown_count"] += 1
+                elif status == "SAFE":
+                    tally["safe_count"] += 1
+            summary.update(tally)
+    elif name == "get_report":
+        report = result.get("report") if isinstance(result.get("report"), dict) else {}
+        add_int(report, "vuln_count", "confirmed_count")
+        add_int(result, "finding_count", "result_count")
+        reasons = report.get("unknown_reasons")
+        if isinstance(reasons, dict):
+            total = sum(int(v) for v in reasons.values() if isinstance(v, int) and not isinstance(v, bool))
+            summary["unknown_count"] = total
+    elif name == "plan_rescan":
+        plan = result.get("plan") if isinstance(result.get("plan"), dict) else {}
+        block = plan.get("summary") if isinstance(plan.get("summary"), dict) else {}
+        add_int(block, "unknown_total", "unknown_count")
+        steps = plan.get("steps")
+        if isinstance(steps, list):
+            summary["plan_steps"] = len(steps)
+    elif name in ("get_ai_analysis", "submit_scan"):
+        if isinstance(result.get("status"), str):
+            summary["status"] = _marker_value(result.get("status"), 32)
+    elif name == "list_reports":
+        rows = result.get("reports")
+        if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+            add_int(rows[0], "finding_count", "result_count")
+    return task_id, summary
+
+
 class AgentRuntime:
     """枚依助手运行时：会话内存态 + 共享工具层 + 网关 function calling 循环。"""
 
@@ -594,19 +749,33 @@ class AgentRuntime:
                 "evidence_refs": [],
                 "degraded": True,
                 "error": gate.reason or "unavailable",
+                "terminal": "",
             }
 
         if token:
             session = self._sessions.get(str(session_id or "").strip())
             if session is None:
-                return self._error_payload(session_id, "confirmation_invalid", "授权确认已失效，请重新提出扫描请求。")
+                stopped = self._stopped_payload(
+                    "授权确认已被拒绝（会话不存在或已失效），本次不会发起扫描。请重新提出扫描请求。",
+                    terminal="rejected",
+                    error="confirmation_rejected",
+                )
+                stopped["session_id"] = str(session_id or "").strip()
+                return stopped
             session.updated_at = time.time()
             result = self._handle_confirm(session, token)
             result.setdefault("session_id", session.session_id)
-            return result
+            return self._with_session_state(session, result)
 
         session = self._get_or_create_session(session_id)
-        session.pending = None
+        if isinstance(session.pending, dict):
+            if _CANCEL_RE.match(text):
+                result = self._handle_cancel(session)
+                result["session_id"] = session.session_id
+                self._remember(session, text, str(result.get("reply") or ""))
+                return self._with_session_state(session, result)
+            # 新消息（非取消）到来：旧待确认请求作废（不发起扫描）。
+            session.pending = None
         if detect_scan_intent(text):
             result = self._handle_scan_intent(session, text)
         else:
@@ -615,7 +784,51 @@ class AgentRuntime:
         reply = str(result.get("reply") or "")
         if reply:
             self._remember(session, text, reply)
+        return self._with_session_state(session, result)
+
+    def _with_session_state(self, session: "AgentSession", result: Dict[str, Any]) -> Dict[str, Any]:
+        result["last_task_id"] = session.last_task_id
+        result["last_summary"] = dict(session.last_summary)
         return result
+
+    def _cancel_pending(self, session: "AgentSession") -> Dict[str, Any]:
+        pending = session.pending if isinstance(session.pending, dict) else {}
+        attempt = pending.get("attempt")
+        session.pending = None
+        payload = self._stopped_payload(
+            "已取消，未发起扫描。",
+            terminal="cancelled",
+            error="confirmation_cancelled",
+            attempt=int(attempt) if isinstance(attempt, int) and not isinstance(attempt, bool) else None,
+        )
+        return payload
+
+    def cancel_pending(self, session_id: str = "") -> Dict[str, Any]:
+        """用户主动取消当前会话里等待确认的扫描请求（终态 cancelled）。"""
+        session = self._sessions.get(str(session_id or "").strip())
+        if session is None:
+            stopped = self._stopped_payload(
+                "授权确认已被拒绝（会话不存在或已失效），本次不会发起扫描。请重新提出扫描请求。",
+                terminal="rejected",
+                error="confirmation_rejected",
+            )
+            stopped["session_id"] = str(session_id or "").strip()
+            return stopped
+        session.updated_at = time.time()
+        if not isinstance(session.pending, dict):
+            return self._with_session_state(
+                session,
+                self._stopped_payload(
+                    "没有待确认的扫描请求，未发起扫描。", terminal="cancelled", error="confirmation_cancelled"
+                ),
+            )
+        result = self._cancel_pending(session)
+        result.setdefault("session_id", session.session_id)
+        self._remember(session, "（取消）", str(result.get("reply") or ""))
+        return self._with_session_state(session, result)
+
+    def _handle_cancel(self, session: "AgentSession") -> Dict[str, Any]:
+        return self._cancel_pending(session)
 
     def _error_payload(self, session_id: str, error: str, reply: str) -> Dict[str, Any]:
         return {
@@ -628,9 +841,37 @@ class AgentRuntime:
             "evidence_refs": [],
             "degraded": True,
             "error": error,
+            "terminal": "",
         }
 
     # ── 发起扫描：意图 → 闸门 → 提醒 → 用户确认 ──
+
+    def _stopped_payload(
+        self,
+        reply: str,
+        *,
+        terminal: str,
+        error: str,
+        notice: str = "",
+        tool_calls: Optional[List[Dict[str, Any]]] = None,
+        refs: Optional[List[Dict[str, Any]]] = None,
+        attempt: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """主动停止（系统闸门拒绝 / 用户取消 / 确认过期）的确定性响应：degraded=False。"""
+        out: Dict[str, Any] = {
+            "status": "stopped",
+            "reply": reply,
+            "terminal": terminal,
+            "authorization_notice": notice,
+            "requires_confirmation": None,
+            "tool_calls": list(tool_calls or []),
+            "evidence_refs": list(refs or [])[:20],
+            "degraded": False,
+            "error": error,
+        }
+        if attempt is not None:
+            out["attempt"] = int(attempt)
+        return out
 
     def _handle_scan_intent(self, session: AgentSession, message: str) -> Dict[str, Any]:
         notice = AUTHORIZATION_NOTICE
@@ -644,17 +885,16 @@ class AgentRuntime:
             "evidence_refs": [],
             "degraded": False,
             "error": "",
+            "terminal": "",
         }
         if not self.allow_scan:
-            return {
-                **base,
-                "status": "scan_denied",
-                "reply": (
-                    notice
-                    + "\n\n当前未开启内置 Agent 的发起扫描能力（默认关闭），本次扫描请求已被拒绝，不会发起任何扫描。"
-                    "如需开启，请由服务端/命令行显式使用 --agent-allow-scan，并用 --agent-allow-target 配置目标白名单。"
-                ),
-            }
+            return self._stopped_payload(
+                notice + "\n\n当前未开启内置 Agent 的发起扫描能力（默认关闭），本次扫描请求已被拒绝，不会发起任何扫描。"
+                "如需开启，请由服务端/命令行显式使用 --agent-allow-scan，并用 --agent-allow-target 配置目标白名单。",
+                terminal="rejected",
+                error="scan_disabled",
+                notice=notice,
+            )
         if len(targets) > 1:
             return {
                 **base,
@@ -673,16 +913,38 @@ class AgentRuntime:
             }
         target = targets[0]
         if not ctx.target_allowed(target):
-            return {
-                **base,
-                "status": "target_not_allowed",
-                "reply": (
-                    notice + "\n\n目标 %s 不在内置 Agent 的目标白名单内，本次扫描请求已被拒绝，不会发起任何扫描。"
-                    "请由服务端在 --agent-allow-target 白名单中显式加入该目标后再试。" % target
-                ),
-            }
+            return self._stopped_payload(
+                notice + "\n\n目标 %s 不在内置 Agent 的目标白名单内，本次扫描请求已被拒绝，不会发起任何扫描。"
+                "请由服务端在 --agent-allow-target 白名单中显式加入该目标后再试。" % target,
+                terminal="rejected",
+                error="target_not_allowed",
+                notice=notice,
+            )
         token = secrets.token_urlsafe(16)
-        session.pending = {"token": token, "target": target, "mode": mode, "created_at": time.time()}
+        now = time.time()
+        key = target + "|" + mode
+        attempt = int(session.pending_attempts.get(key, 0)) + 1
+        session.pending_attempts[key] = attempt
+        schema = _pending_schema(target, mode)
+        session.pending = {
+            "token": token,
+            "target": target,
+            "mode": mode,
+            "created_at": now,
+            "attempt": attempt,
+            "schema": schema,
+            "state": "pending",
+        }
+        confirmation = {
+            "token": token,
+            "target": target,
+            "mode": mode,
+            "notice": notice,
+            "attempt": attempt,
+            "schema": schema,
+            "state": "pending",
+            "expires_at": round(now + PENDING_TTL_SEC, 3),
+        }
         return {
             **base,
             "status": "needs_confirmation",
@@ -690,45 +952,51 @@ class AgentRuntime:
                 notice + "\n\n已确认目标 %s 在白名单内（模式 %s）。请确认该目标属于你或你已获得书面授权；"
                 "点击确认后才会发起扫描。" % (target, mode)
             ),
-            "requires_confirmation": {"token": token, "target": target, "mode": mode, "notice": notice},
+            "requires_confirmation": confirmation,
         }
 
     def _handle_confirm(self, session: AgentSession, token: str) -> Dict[str, Any]:
         notice = AUTHORIZATION_NOTICE
-        pending = session.pending
+        pending = session.pending if isinstance(session.pending, dict) else None
         now = time.time()
-        if (
-            not isinstance(pending, dict)
-            or not pending.get("token")
-            or not hmac.compare_digest(str(pending.get("token")), token)
-            or now - float(pending.get("created_at") or 0.0) > PENDING_TTL_SEC
-        ):
+        if not pending or not pending.get("token"):
             session.pending = None
-            return self._error_payload(
-                session.session_id,
-                "confirmation_invalid",
-                "授权确认无效或已过期，本次不会发起扫描。请重新提出扫描请求。",
+            return self._stopped_payload(
+                "授权确认已被拒绝（令牌无效、已使用或会话不匹配），本次不会发起扫描。请重新提出扫描请求。",
+                terminal="rejected",
+                error="confirmation_rejected",
+            )
+        attempt = int(pending.get("attempt") or 1)
+        if not hmac.compare_digest(str(pending.get("token")), token):
+            session.pending = None
+            return self._stopped_payload(
+                "授权确认已被拒绝（令牌无效、已使用或会话不匹配），本次不会发起扫描。请重新提出扫描请求。",
+                terminal="rejected",
+                error="confirmation_rejected",
+                attempt=attempt,
+            )
+        if now - float(pending.get("created_at") or 0.0) > PENDING_TTL_SEC:
+            session.pending = None
+            return self._stopped_payload(
+                "授权确认已过期，本次不会发起扫描。请重新提出扫描请求。",
+                terminal="expired",
+                error="confirmation_expired",
+                attempt=attempt,
             )
         session.pending = None
         target = str(pending.get("target") or "")
         mode = str(pending.get("mode") or "u")
         ctx = self.tool_context()
         if not self.allow_scan or not ctx.target_allowed(target):
-            return {
-                "session_id": session.session_id,
-                "status": "scan_denied",
-                "reply": notice
-                + "\n\n扫描闸门未通过（开关关闭或目标不在白名单内），本次扫描请求已被拒绝，不会发起扫描。",
-                "authorization_notice": notice,
-                "requires_confirmation": None,
-                "tool_calls": [],
-                "evidence_refs": [],
-                "degraded": False,
-                "error": "scan_gate_denied",
-            }
+            return self._stopped_payload(
+                notice + "\n\n扫描闸门未通过（开关关闭或目标不在白名单内），本次扫描请求已被拒绝，不会发起扫描。",
+                terminal="rejected",
+                error="scan_gate_denied",
+                notice=notice,
+                attempt=attempt,
+            )
 
         record: Dict[str, Any] = {"name": "submit_scan", "arguments": {"target": target, "mode": mode}, "ok": False}
-        refs: List[Dict[str, Any]] = []
         try:
             result = mcp_tools.call_tool(ctx, "submit_scan", {"target": target, "mode": mode})
             record["ok"] = True
@@ -739,27 +1007,43 @@ class AgentRuntime:
                 + "\n\n已确认授权并提交扫描（任务 %s，目标 %s，模式 %s）。可用「查看任务 %s 的状态」了解进度。"
                 % (result.get("task_id", ""), target, mode, result.get("task_id", ""))
             )
-            status = "scan_submitted"
-            error = ""
+            self._update_session_from_tool(session, "submit_scan", {"target": target, "mode": mode}, result)
+            session.pending_attempts.pop(target + "|" + mode, None)
+            self._remember(session, "（授权确认）", reply)
+            return {
+                "session_id": session.session_id,
+                "status": "scan_submitted",
+                "terminal": "",
+                "reply": reply,
+                "authorization_notice": notice,
+                "requires_confirmation": None,
+                "tool_calls": [record],
+                "evidence_refs": refs,
+                "degraded": False,
+                "error": "",
+                "attempt": attempt,
+            }
         except mcp_tools.ToolError as exc:
             record["error"] = exc.message
             record["summary"] = "发起扫描被拒绝：%s" % exc.message
             reply = notice + "\n\n发起扫描被拒绝：%s" % exc.message
-            status = "scan_denied"
-            error = exc.code
-        reply_msg = reply
-        self._remember(session, "（授权确认）", reply_msg)
-        return {
-            "session_id": session.session_id,
-            "status": status,
-            "reply": reply_msg,
-            "authorization_notice": notice,
-            "requires_confirmation": None,
-            "tool_calls": [record],
-            "evidence_refs": refs,
-            "degraded": False,
-            "error": error,
-        }
+            self._remember(session, "（授权确认）", reply)
+            return self._stopped_payload(
+                reply,
+                terminal="rejected",
+                error=exc.code or "scan_denied",
+                notice=notice,
+                tool_calls=[record],
+                refs=[],
+                attempt=attempt,
+            )
+
+    def _update_session_from_tool(self, session: AgentSession, name: str, args: Dict[str, Any], result: Any) -> None:
+        """工具成功后记录最近任务与轻量摘要（只在内存，不含敏感原文）。"""
+        task_id, summary = _build_task_summary(name, args if isinstance(args, dict) else {}, result)
+        if task_id:
+            session.last_task_id = task_id
+            session.last_summary = summary
 
     # ── 只读对话：OpenAI 兼容 function calling 循环 ──
 
@@ -881,10 +1165,19 @@ class AgentRuntime:
             )
         ctx = self.tool_context()
         readonly_specs = [spec for spec in mcp_tools.tool_specs(ctx) if spec.read_only]
-        specs = select_readonly_tools(message, readonly_specs, has_history=bool(session.history))
+        specs = select_readonly_tools(
+            message,
+            readonly_specs,
+            has_history=bool(session.history),
+            has_last_task=bool(session.last_task_id),
+        )
         tool_defs = [_tool_definition(spec) for spec in specs]
         allowed_names = {spec.name for spec in specs}
-        messages: List[Dict[str, Any]] = [{"role": "system", "content": prompt.text}]
+        system_text = prompt.text
+        context_block = _session_context_text(session)
+        if context_block:
+            system_text = prompt.text + "\n\n" + context_block
+        messages: List[Dict[str, Any]] = [{"role": "system", "content": system_text}]
         messages.extend(session.history[-MAX_HISTORY:])
         messages.append({"role": "user", "content": message})
 
@@ -918,6 +1211,7 @@ class AgentRuntime:
                         tool_records,
                         refs,
                         tool_evidence,
+                        session=session,
                     )
                     or has_unknown
                 )
@@ -948,6 +1242,7 @@ class AgentRuntime:
                             tool_records,
                             refs,
                             tool_evidence,
+                            session=session,
                         )
                         or has_unknown
                     )
@@ -1023,6 +1318,7 @@ class AgentRuntime:
         tool_records: List[Dict[str, Any]],
         refs: List[Dict[str, Any]],
         tool_evidence: List[Dict[str, Any]],
+        session: Optional[AgentSession] = None,
     ) -> bool:
         """执行模型的一轮工具调用并追加消息/记录；返回其中是否出现 UNKNOWN。"""
         has_unknown = False
@@ -1032,6 +1328,9 @@ class AgentRuntime:
             tool_records.append(record)
             refs.extend(call_refs)
             tool_evidence.append(evidence)
+            if session is not None and record.get("ok"):
+                args = evidence.get("arguments") if isinstance(evidence.get("arguments"), dict) else {}
+                self._update_session_from_tool(session, str(record.get("name") or ""), args, evidence.get("result"))
             has_unknown = has_unknown or call_unknown
             messages.append(tool_message)
         return has_unknown
@@ -1113,6 +1412,7 @@ class AgentRuntime:
         final_text = _apply_output_discipline(cleaned, has_unknown, refs)
         return {
             "status": "ok",
+            "terminal": "",
             "reply": final_text,
             "authorization_notice": "",
             "requires_confirmation": None,
@@ -1135,6 +1435,7 @@ class AgentRuntime:
     ) -> Dict[str, Any]:
         return {
             "status": "fallback",
+            "terminal": "",
             "reply": reply,
             "authorization_notice": "",
             "requires_confirmation": None,

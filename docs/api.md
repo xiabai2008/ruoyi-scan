@@ -481,13 +481,15 @@ scheme + host + port 必须一致，路径按前缀匹配）。
 ### POST /api/agent/chat
 
 发送一条自然语言消息，或携带确认令牌完成授权确认。会话状态只保存在内存（不落盘
-prompt / 回复原文），服务重启后清空。
+prompt / 回复原文），服务重启后清空。同一会话会记住最近一次任务的 `last_task_id` 与
+轻量摘要（只含状态/计数等白名单字段，不含 URL、证据原文或凭据），用于解析「上一次那个
+扫描」「刚才那个报告」这类指代；每轮回答仍须用本轮工具结果重新核对。
 
 **请求体**：
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `session_id` | string | 否 | 会话 ID；首次可省略，由服务端创建并在响应中返回；普通消息带未知/过期会话会新建，带 `confirm_token` 时须带原会话 ID（否则 409 `confirmation_invalid`） |
+| `session_id` | string | 否 | 会话 ID；首次可省略，由服务端创建并在响应中返回；普通消息带未知/过期会话会新建，带 `confirm_token` 时须带原会话 ID（否则 409 `confirmation_rejected`） |
 | `message` | string | 否* | 用户消息（上限 4000 字符）；与 `confirm_token` 至少提供一项 |
 | `confirm_token` | string | 否* | 上一步 `needs_confirmation` 返回的一次性确认令牌；提供时执行确认流程（不使用 `message`） |
 
@@ -501,28 +503,31 @@ prompt / 回复原文），服务重启后清空。
 |------|------|------|
 | `session_id` | string | 本次会话 ID |
 | `status` | string | 业务状态，见下表 |
+| `terminal` | string | 主动停止终态：`rejected` / `cancelled` / `expired`；其余状态为空串 `""` |
 | `reply` | string | 助手回复文本；扫描相关响应以逐字授权提醒开头 |
 | `authorization_notice` | string | 本次输出授权提醒时为逐字文案，否则为空串 |
-| `requires_confirmation` | object\|null | 需用户确认时为 `{token, target, mode, notice}`，否则 `null` |
+| `requires_confirmation` | object\|null | 需用户确认时为 `{token, target, mode, notice, attempt, schema, state, expires_at}`，否则 `null`。`attempt` 为同一会话同一目标+模式的确认尝试序号（从 1 起，提交成功后清零）；`schema` 为绑定 `target`/`mode` 的 JSON Schema（`required: ["target","mode"]`） |
 | `tool_calls` | array | 工具调用记录：`{name, arguments, ok, summary?, error?}` |
 | `evidence_refs` | array | 证据引用（至少含 `tool`，按工具附带 `task_id` / `items` / `steps` / `tasks` 等） |
-| `degraded` | bool | 是否降级（模型失败/超时/预算耗尽等回退） |
-| `error` | string | 正常为空串；降级时为错误码（如 `timeout` / `refused` / `budget_exhausted` / `empty_output` / `max_tool_steps` / `tools_not_called` / `claim_mismatch`），确认时闸门不通过为 `scan_gate_denied` |
+| `degraded` | bool | 是否降级（模型失败/超时/预算耗尽等回退）；`stopped` 主动停止恒为 `false`，`fallback` 无证据降级为 `true` |
+| `error` | string | 正常为空串；`stopped` 时为停止原因码（`scan_disabled` / `target_not_allowed` / `scan_gate_denied` / `confirmation_rejected` / `confirmation_expired` / `confirmation_cancelled`，以及提交阶段的异常码如 `scan_unavailable` / `tool_failed`）；`fallback` 时为错误码（`timeout` / `refused` / `budget_exhausted` / `empty_output` / `max_tool_steps` / `tools_not_called` / `claim_mismatch` 等） |
+| `attempt` | integer | 可选：确认流程的尝试序号（`needs_confirmation` / `scan_submitted` / 带待确认记录的确认终态） |
+| `last_task_id` | string | 可选：本会话最近一次工具结果对应的任务 ID（仅内存，不落盘） |
+| `last_summary` | object | 可选：最近任务的轻量摘要（实际字段：`task_id` / `tool` / `status` / `confirmed_count` / `unknown_count` / `safe_count` / `result_count`，复扫计划额外带 `plan_steps`；不输出 `finding_count`，不含 URL、证据原文或凭据） |
 | `usage` | object | 可选：`{calls, input_tokens, output_tokens, estimated_cost}` |
-| `prompt_version` | string | 可选：只读回答成功时为提示词版本（如 `agent-v1.1.0`） |
+| `prompt_version` | string | 可选：只读回答成功时为提示词版本（如 `agent-v1.2.0`） |
 
 **`status` 取值与含义**：
 
 | status | 含义 |
 |--------|------|
 | `ok` | 只读对话完成；`tool_calls` / `evidence_refs` 给出查询与证据引用；工具失败会如实记录在 `tool_calls[].ok=false` 与 `error`，不编造结论 |
-| `fallback` | 模型失败 / 拒答 / 预算耗尽 / 超步数 / 空输出等静默降级；如实说明未形成结论，不编造 |
+| `fallback` | 模型失败 / 拒答 / 预算耗尽 / 超步数 / 空输出等无证据降级（`degraded=true`，`terminal=""`）；如实说明未形成结论，不编造 |
+| `stopped` | 主动停止（`degraded=false`，`terminal` 区分三种终态）：`rejected`（闸门拒绝 `scan_disabled` / `target_not_allowed` / `scan_gate_denied`，确认令牌被拒绝 `confirmation_rejected`，或提交阶段异常如 `scan_unavailable` / `tool_failed`）、`cancelled`（用户取消 `confirmation_cancelled`）、`expired`（确认超时 `confirmation_expired`）；**不产生任何扫描**；闸门拒绝的 `reply` 以授权提醒开头 |
 | `needs_target` | 用户表达扫描意图但缺少目标或给出多个目标；已先输出授权提醒，需补充单一目标 URL（不调用 `submit_scan`） |
-| `needs_confirmation` | 扫描意图且已开启闸门、目标命中白名单：已输出授权提醒并返回 `requires_confirmation.token`；**此时未调用 `submit_scan`** |
-| `scan_denied` | 未开启 `--agent-allow-scan`（或确认时闸门已不通过）：明确拒绝、**不产生任何扫描**；`reply` 以授权提醒开头 |
-| `target_not_allowed` | 目标不在 `--agent-allow-target` 白名单内：明确拒绝、**不产生任何扫描**；`reply` 以授权提醒开头 |
-| `scan_submitted` | 用户确认后闸门再次通过，已调用 `submit_scan` 并提交扫描；`reply` 再次输出授权提醒，`tool_calls` 含 `submit_scan`，`evidence_refs` 含新任务 `task_id` |
-| `error` | 请求 / 确认错误，以 HTTP 400 / 409 错误响应返回（如 `message_too_long` / `empty_message` / `confirmation_invalid`）；响应体含 `error` 与 `detail`，不产生 AI 结论、不发起扫描 |
+| `needs_confirmation` | 扫描意图且已开启闸门、目标命中白名单：已输出授权提醒并返回 `requires_confirmation`（含 `token` / `schema` / `attempt` / `state: "pending"` / `expires_at`）；**此时未调用 `submit_scan`** |
+| `scan_submitted` | 用户确认后闸门再次通过，已调用 `submit_scan` 并提交扫描；`reply` 再次输出授权提醒，`tool_calls` 含 `submit_scan`，`evidence_refs` 含新任务 `task_id`，`attempt` 为本次确认序号并清零该目标+模式的尝试计数 |
+| `error` | 请求错误，以 HTTP 400 错误响应返回（如 `message_too_long` / `empty_message`）；响应体含 `error` 与 `detail`，不产生 AI 结论、不发起扫描 |
 
 **扫描闸门与授权提醒**：
 
@@ -531,8 +536,13 @@ prompt / 回复原文），服务重启后清空。
 - 授权提醒逐字文案固定，出现于三处：系统提示词常驻（`prompts/ai/agent.md`，经
   `lib/ai_prompts.py` 版本化加载）、用户提扫描意图的响应开头、每次调用 `submit_scan`
   前的确认响应开头；
-- 确认令牌由服务端生成、**只能使用一次**（约 5 分钟有效）：过期、重放、令牌不匹配或
-  会话不存在均返回 409 `confirmation_invalid`，且不发起扫描；
+- 确认令牌由服务端生成、**只能使用一次**（约 5 分钟有效）：过期返回 `stopped` +
+  `terminal="expired"` + `error="confirmation_expired"`；重放、令牌不匹配、会话不存在
+  或确认时闸门失效返回 `stopped` + `terminal="rejected"` + 对应错误码
+  （`confirmation_rejected` / `scan_gate_denied`）；用户取消返回 `stopped` +
+  `terminal="cancelled"` + `error="confirmation_cancelled"`。带 `confirm_token` 的确认
+  请求出现上述终态时 HTTP 状态为 409（响应体保留 `status` / `terminal` / `error` /
+  `detail`），且均不发起扫描；意图阶段的闸门拒绝（未带 `confirm_token`）保持 HTTP 200；
 - 确认必须由用户本人触发：桌面端点击授权提醒条上的确认按钮，或在 API 调用方显式提交
   `confirm_token`；Agent 不会自答确认。
 
@@ -548,6 +558,7 @@ curl -s -X POST http://127.0.0.1:8000/api/agent/chat \
 {
   "session_id": "7f3c…",
   "status": "ok",
+  "terminal": "",
   "reply": "已通过工具 list_tasks 查询完毕（引用：list_tasks(task_id=…)）……",
   "authorization_notice": "",
   "requires_confirmation": null,
@@ -560,7 +571,9 @@ curl -s -X POST http://127.0.0.1:8000/api/agent/chat \
   "degraded": false,
   "error": "",
   "usage": { "calls": 2, "input_tokens": 0, "output_tokens": 0, "estimated_cost": 0 },
-  "prompt_version": "agent-v1.1.0"
+  "prompt_version": "agent-v1.2.0",
+  "last_task_id": "demo-task",
+  "last_summary": { "task_id": "demo-task", "tool": "list_tasks", "status": "done", "result_count": 1 }
 }
 ```
 
@@ -582,6 +595,8 @@ curl -s -X POST http://127.0.0.1:8000/api/agent/chat \
 {
   "session_id": "7f3c…",
   "status": "scan_submitted",
+  "terminal": "",
+  "attempt": 1,
   "reply": "⚠️ 授权提醒：…… \n\n已确认授权并提交扫描（任务 new-task-id，目标 http://127.0.0.1:8080/，模式 u）。……",
   "authorization_notice": "⚠️ 授权提醒：……",
   "requires_confirmation": null,
@@ -610,12 +625,14 @@ curl -s -X POST http://127.0.0.1:8000/api/agent/chat \
 | 400 | `unknown_field` | 出现 `session_id` / `message` / `confirm_token` 之外的字段 |
 | 400 | `message_too_long` | `message` 超过 4000 字符（返回体含 `detail` 说明） |
 | 409 | `agent_disabled` | AI 未启用/未配置/kill switch/依赖不可用；响应含 `state` / `reason` / `hint` / `detail` / `label: "未启用（可选）"`，不产生 AI 输出、不发 LLM 请求 |
-| 409 | `confirmation_invalid` | 确认令牌无效、过期、已使用或会话不存在；不发起扫描（响应含 `detail` 说明） |
+| 409 | `confirmation_rejected` / `confirmation_expired` / `confirmation_cancelled` | 确认流程终态：拒绝（令牌无效/已使用/会话不匹配/闸门失效）、过期或用户取消；响应体含 `status: "stopped"`、`terminal`（`rejected` / `expired` / `cancelled`）、`error` 与 `detail`，不发起扫描（`confirmation_invalid` 为兼容保留错误码） |
 | 500 | `internal_error` | 内部错误（细节已隐藏，不回显堆栈与路径） |
 | 503 | `agent_unavailable` | Agent 运行时不可用（`state: "unavailable"`） |
 
-> `scan_denied` / `target_not_allowed` 属于 HTTP 200 响应里的业务 `status`；`error` 属于
-> HTTP 400 / 409 错误响应体（如 `message_too_long` / `confirmation_invalid`）。
+> 意图阶段的闸门拒绝（`status: "stopped"`，`terminal: "rejected"`，`error` 为
+> `scan_disabled` / `target_not_allowed`）属于 HTTP 200 响应里的业务状态；带
+> `confirm_token` 的确认终态返回 409（响应体同样带 `status` / `terminal` / `error`）；
+> 请求参数类错误返回 HTTP 400 响应体（如 `message_too_long`）。
 
 **零配置 / 未启用示例**：
 

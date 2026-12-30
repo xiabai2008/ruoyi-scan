@@ -362,11 +362,16 @@ export interface AgentConfirmation {
   target: string;
   mode: string;
   notice: string;
+  attempt?: number;
+  schema?: Record<string, unknown>;
+  state?: string;
+  expires_at?: number;
 }
 
 export interface AgentChatResponse {
   session_id: string;
   status: string;
+  terminal?: string;
   reply: string;
   authorization_notice: string;
   requires_confirmation: AgentConfirmation | null;
@@ -374,6 +379,9 @@ export interface AgentChatResponse {
   evidence_refs: AgentEvidenceRef[];
   degraded: boolean;
   error: string;
+  last_task_id?: string;
+  last_summary?: Record<string, unknown>;
+  attempt?: number;
   usage?: Record<string, number>;
   prompt_version?: string;
 }
@@ -422,9 +430,11 @@ export function setApiBase(base: string) {
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  body?: Record<string, unknown>;
+  constructor(status: number, message: string, body?: Record<string, unknown>) {
     super(message);
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -460,13 +470,17 @@ async function http<T>(path: string, init?: RequestInit, timeoutMs = DEFAULT_TIM
   }
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
+    let body: Record<string, unknown> | undefined;
     try {
-      const body = await res.json();
-      if (body?.detail) detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+      const parsed = await res.json();
+      if (parsed && typeof parsed === "object") {
+        body = parsed as Record<string, unknown>;
+        if (body.detail) detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+      }
     } catch {
       /* ignore */
     }
-    throw new ApiError(res.status, detail);
+    throw new ApiError(res.status, detail, body);
   }
   return res.json() as Promise<T>;
 }

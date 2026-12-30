@@ -57,9 +57,10 @@ def _print_result(result: dict) -> None:
         print("  [工具 %s] %s: %s" % (mark, record.get("name", ""), record.get("summary") or record.get("error") or ""))
 
 
-def _ask_confirm(target: str) -> bool:
+def _ask_confirm(target: str, attempt: Any = None) -> bool:
+    suffix = "（第 %d 次尝试）" % int(attempt) if isinstance(attempt, int) and not isinstance(attempt, bool) else ""
     try:
-        answer = input("确认对 %s 发起扫描？输入 y 确认，其他任意输入取消: " % target).strip().lower()
+        answer = input("确认对 %s 发起扫描%s？输入 y 确认，其他任意输入取消: " % (target, suffix)).strip().lower()
     except EOFError:
         print("")
         return False
@@ -68,9 +69,10 @@ def _ask_confirm(target: str) -> bool:
 
 def _confirm_flow(runtime: "AgentRuntime", session_id: str, pending: dict) -> str:
     target = str(pending.get("target") or "")
-    if not _ask_confirm(target):
-        print("已取消，未发起扫描。")
-        return session_id
+    if not _ask_confirm(target, pending.get("attempt")):
+        result = runtime.cancel_pending(session_id)
+        _print_result(result)
+        return str(result.get("session_id") or session_id)
     result = runtime.chat(session_id=session_id, message="", confirm_token=str(pending.get("token") or ""))
     _print_result(result)
     return str(result.get("session_id") or session_id)

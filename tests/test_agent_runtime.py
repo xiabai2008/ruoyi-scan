@@ -338,7 +338,9 @@ def test_scan_gate_default_closed_outputs_notice_without_llm_or_scan(tmp_path):
         orchestrator = _FakeOrchestrator()
         rt, _ = _runtime(tmp_path, srv, orchestrator=orchestrator)
         res = rt.chat("", "帮我扫描 http://127.0.0.1:18080/")
-        assert res["status"] == "scan_denied"
+        assert res["status"] == "stopped"
+        assert res["terminal"] == "rejected" and res["error"] == "scan_disabled"
+        assert res["degraded"] is False
         assert res["reply"].startswith(AUTHORIZATION_NOTICE)
         assert "默认关闭" in res["reply"]
         assert res["requires_confirmation"] is None
@@ -360,7 +362,9 @@ def test_scan_gate_needs_target_and_rejects_outside_whitelist(tmp_path):
         r_multi = rt.chat("", "帮我扫描 http://127.0.0.1:18080/ 和 http://127.0.0.1:9090/")
         assert r_multi["status"] == "needs_target"
         r2 = rt.chat("", "帮我扫描 http://10.0.0.1:8080/")
-        assert r2["status"] == "target_not_allowed"
+        assert r2["status"] == "stopped"
+        assert r2["terminal"] == "rejected" and r2["error"] == "target_not_allowed"
+        assert r2["degraded"] is False
         assert r2["reply"].startswith(AUTHORIZATION_NOTICE)
         assert "--agent-allow-target" in r2["reply"]
         assert r2["requires_confirmation"] is None
@@ -378,23 +382,33 @@ def test_scan_confirm_flow_notice_and_replay_protection(tmp_path):
         pending = res["requires_confirmation"]
         assert pending["target"] == ALLOWED and pending["mode"] == "p"
         assert pending["notice"] == AUTHORIZATION_NOTICE
+        assert pending["attempt"] == 1 and pending["state"] == "pending"
+        schema = pending["schema"]
+        assert schema["required"] == ["target", "mode"]
+        assert schema["properties"]["target"]["const"] == ALLOWED
+        assert schema["properties"]["mode"]["const"] == "p"
         sid = res["session_id"]
         assert orchestrator.requests == []
         assert srv.requests == []
 
         bad = rt.chat(sid, "", confirm_token="wrong-token")
-        assert bad["status"] == "error" and bad["error"] == "confirmation_invalid"
+        assert bad["status"] == "stopped" and bad["terminal"] == "rejected"
+        assert bad["error"] == "confirmation_rejected" and bad["attempt"] == 1
+        assert bad["degraded"] is False
         assert orchestrator.requests == []
 
         # 失效令牌后原 pending 被清空：即使拿旧 token 也不能发起
         res2 = rt.chat(sid, "", confirm_token=pending["token"])
-        assert res2["status"] == "error" and res2["error"] == "confirmation_invalid"
+        assert res2["status"] == "stopped" and res2["terminal"] == "rejected"
+        assert res2["error"] == "confirmation_rejected"
         assert orchestrator.requests == []
 
         res3 = rt.chat(sid, "再扫一次漏洞检测 http://127.0.0.1:18080/")
         pending2 = res3["requires_confirmation"]
         assert pending2["token"] != pending["token"]
+        assert pending2["attempt"] == 2
         ok = rt.chat(sid, "", confirm_token=pending2["token"])
+        assert ok["attempt"] == 2
         assert ok["status"] == "scan_submitted"
         assert ok["reply"].startswith(AUTHORIZATION_NOTICE)
         assert "new-task-1" in ok["reply"]
@@ -405,7 +419,8 @@ def test_scan_confirm_flow_notice_and_replay_protection(tmp_path):
         assert ok["evidence_refs"][0]["task_id"] == "new-task-1"
 
         replay = rt.chat(sid, "", confirm_token=pending2["token"])
-        assert replay["status"] == "error" and replay["error"] == "confirmation_invalid"
+        assert replay["status"] == "stopped" and replay["terminal"] == "rejected"
+        assert replay["error"] == "confirmation_rejected"
         assert len(orchestrator.requests) == 1
 
 
@@ -420,20 +435,26 @@ def test_confirm_expired_and_gate_changed(tmp_path):
         assert session.pending is not None
         session.pending["created_at"] = time.time() - 9999
         expired = rt.chat(sid, "", confirm_token=token)
-        assert expired["status"] == "error" and expired["error"] == "confirmation_invalid"
+        assert expired["status"] == "stopped" and expired["terminal"] == "expired"
+        assert expired["error"] == "confirmation_expired" and expired["attempt"] == 1
+        assert expired["degraded"] is False
+        assert "过期" in expired["reply"]
         assert orchestrator.requests == []
 
         res2 = rt.chat(sid, "帮我扫描 http://127.0.0.1:18080/")
+        assert res2["requires_confirmation"]["attempt"] == 2
         token2 = res2["requires_confirmation"]["token"]
         rt.allow_scan = False
         denied = rt.chat(sid, "", confirm_token=token2)
-        assert denied["status"] == "scan_denied"
+        assert denied["status"] == "stopped" and denied["terminal"] == "rejected"
+        assert denied["error"] == "scan_gate_denied" and denied["attempt"] == 2
         assert denied["reply"].startswith(AUTHORIZATION_NOTICE)
         assert orchestrator.requests == []
 
         # 未知会话的确认请求
         unknown = rt.chat("no-such-session", "", confirm_token="x")
-        assert unknown["status"] == "error" and unknown["error"] == "confirmation_invalid"
+        assert unknown["status"] == "stopped" and unknown["terminal"] == "rejected"
+        assert unknown["error"] == "confirmation_rejected"
 
 
 def test_confirm_while_ai_disabled(tmp_path):
@@ -595,6 +616,6 @@ def test_prompt_requires_per_turn_requery_and_notice_single():
     from lib import ai_prompts
 
     prompt = ai_prompts.load_prompt("agent")
-    assert prompt.version == "agent-v1.1.0"
+    assert prompt.version == "agent-v1.2.0"
     assert prompt.text.count(AUTHORIZATION_NOTICE) == 1
     assert "每轮引用数据必须本轮重查" in prompt.text

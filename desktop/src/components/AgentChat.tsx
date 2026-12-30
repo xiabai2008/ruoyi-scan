@@ -10,6 +10,7 @@ import { AgentToolCall } from "./AgentToolCall";
 import { Icon } from "./icons";
 import { stripNoticePrefix } from "../data/agentNotice";
 import {
+  ApiError,
   api,
   type AgentChatResponse,
   type AgentConfirmation,
@@ -28,6 +29,7 @@ export interface AgentUiMessage {
   evidenceRefs?: AgentEvidenceRef[];
   degraded?: boolean;
   error?: string;
+  terminal?: string;
 }
 
 let seq = 0;
@@ -61,6 +63,7 @@ function toUiMessage(res: AgentChatResponse): AgentUiMessage {
     evidenceRefs: res.evidence_refs || [],
     degraded: !!res.degraded,
     error: res.error || undefined,
+    terminal: res.terminal || undefined,
   };
 }
 
@@ -77,6 +80,14 @@ export function AgentChat({ status }: { status: AgentStatus }) {
   }, [messages, busy]);
 
   const fail = (e: unknown) => {
+    // 确认流程的终态（拒绝/取消/过期）以 409 返回但带有完整 stopped 负载：
+    // 按正常助手消息展示终态标记，不冒充通用请求失败或降级。
+    if (e instanceof ApiError && e.status === 409 && e.body && e.body.status === "stopped") {
+      const res = e.body as unknown as AgentChatResponse;
+      if (res.session_id) setSessionId(res.session_id);
+      setMessages((prev) => [...prev, toUiMessage(res)]);
+      return;
+    }
     const detail = e instanceof Error ? e.message : String(e);
     setError(detail);
     setMessages((prev) => [
@@ -156,6 +167,8 @@ export function AgentChat({ status }: { status: AgentStatus }) {
                   notice={noticeText}
                   target={pending?.target}
                   mode={pending?.mode}
+                  attempt={pending?.attempt}
+                  schema={pending?.schema}
                   busy={busy}
                   onConfirm={
                     pending && !confirmed.has(msg.id)
@@ -184,6 +197,12 @@ export function AgentChat({ status }: { status: AgentStatus }) {
               ) : null}
               {msg.degraded && msg.error && msg.role === "assistant" && !msg.toolCalls?.length ? (
                 <div className="agent-degraded">已降级：{msg.error}</div>
+              ) : null}
+              {msg.terminal && msg.role === "assistant" ? (
+                <div className="agent-terminal" data-testid="agent-terminal" data-terminal={msg.terminal}>
+                  已停止（{msg.terminal === "expired" ? "已过期" : msg.terminal === "cancelled" ? "已取消" : "已拒绝"}：
+                  {msg.terminal}）
+                </div>
               ) : null}
             </div>
           );

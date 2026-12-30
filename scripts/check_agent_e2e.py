@@ -296,7 +296,11 @@ def _phase_default_off_scan_denied(base: str, db_path: Path, app: Any) -> None:
     resp = requests.post(base + "/api/agent/chat", json={"message": "帮我扫描 " + ALLOWED}, timeout=15)
     _check(resp.status_code == 200, "默认关闭时对话请求成功返回说明")
     body = resp.json()
-    _check(body.get("status") == "scan_denied", "默认关闭时明确拒绝（scan_denied）")
+    _check(
+        body.get("status") == "stopped" and body.get("terminal") == "rejected",
+        "默认关闭时明确拒绝（stopped/rejected）",
+    )
+    _check(body.get("error") == "scan_disabled", "默认关闭拒绝错误码为 scan_disabled")
     _check(body.get("reply", "").startswith(AUTHORIZATION_NOTICE), "用户提扫描意图先输出逐字授权提醒")
     _check(body.get("requires_confirmation") is None, "默认关闭时不提供确认入口")
     _check(before == _task_count(db_path), "默认关闭时不产生任何扫描")
@@ -320,7 +324,13 @@ def _phase_gate_on(base: str, db_path: Path, app: Any) -> None:
 
     denied = requests.post(base + "/api/agent/chat", json={"message": "帮我扫描 " + DENIED}, timeout=15)
     b_denied = denied.json()
-    _check(denied.status_code == 200 and b_denied.get("status") == "target_not_allowed", "白名单外目标被拒绝")
+    _check(
+        denied.status_code == 200
+        and b_denied.get("status") == "stopped"
+        and b_denied.get("terminal") == "rejected"
+        and b_denied.get("error") == "target_not_allowed",
+        "白名单外目标被拒绝（stopped/rejected）",
+    )
     _check(b_denied.get("reply", "").startswith(AUTHORIZATION_NOTICE), "白名单外拒绝前也输出逐字授权提醒")
     _check(b_denied.get("requires_confirmation") is None, "白名单外不提供确认入口")
     _check(before == _task_count(db_path), "白名单外目标不产生任何扫描")
@@ -337,6 +347,13 @@ def _phase_gate_on(base: str, db_path: Path, app: Any) -> None:
     _check(b_intent.get("reply", "").startswith(AUTHORIZATION_NOTICE), "意图阶段输出逐字授权提醒")
     pending = b_intent.get("requires_confirmation") or {}
     _check(pending.get("target") == ALLOWED and bool(pending.get("token")), "返回待确认目标与单次确认令牌")
+    _check(pending.get("attempt") == 1 and pending.get("state") == "pending", "待确认记录带尝试次数与待确认状态")
+    schema = pending.get("schema") or {}
+    _check(
+        schema.get("required") == ["target", "mode"]
+        and (schema.get("properties") or {}).get("target", {}).get("const") == ALLOWED,
+        "待确认记录带参数 schema（绑定 target/mode）",
+    )
     _check(b_intent.get("tool_calls") == [], "意图阶段不调用 submit_scan")
     _check(before == _task_count(db_path), "用户确认前不产生任何扫描")
 
@@ -360,8 +377,11 @@ def _phase_gate_on(base: str, db_path: Path, app: Any) -> None:
         base + "/api/agent/chat", json={"session_id": sid, "confirm_token": pending.get("token", "")}, timeout=15
     )
     _check(
-        replay.status_code == 409 and replay.json().get("error") == "confirmation_invalid",
-        "确认令牌单次使用（重放被拒）",
+        replay.status_code == 409
+        and replay.json().get("error") == "confirmation_rejected"
+        and replay.json().get("status") == "stopped"
+        and replay.json().get("terminal") == "rejected",
+        "确认令牌单次使用（重放被拒，stopped/rejected）",
     )
     _check(_task_count(db_path) == before + 1, "令牌重放不产生第二次扫描")
 

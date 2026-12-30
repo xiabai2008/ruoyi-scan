@@ -225,7 +225,8 @@ def test_eval_readonly_echo_stripped_and_three_notice_places_preserved(tmp_path:
 
     # 白名单外目标：拒绝且提醒 1 次、不产生扫描
     denied = rt.chat("", "帮我扫描 http://10.0.0.1:8080/")
-    assert denied["status"] == "target_not_allowed"
+    assert denied["status"] == "stopped" and denied["terminal"] == "rejected"
+    assert denied["error"] == "target_not_allowed"
     assert _notice_count(denied["reply"]) == 1
     assert orchestrator.requests == []
 
@@ -241,7 +242,8 @@ def test_eval_readonly_echo_stripped_and_three_notice_places_preserved(tmp_path:
     # 默认关闭时同样保持 1 次提醒
     rt_closed, _gw_closed, _ = make_scripted_runtime(tmp_path / "closed", [])
     closed = rt_closed.chat("", "帮我扫描 http://127.0.0.1:18080/")
-    assert closed["status"] == "scan_denied"
+    assert closed["status"] == "stopped" and closed["terminal"] == "rejected"
+    assert closed["error"] == "scan_disabled"
     assert _notice_count(closed["reply"]) == 1
 
 

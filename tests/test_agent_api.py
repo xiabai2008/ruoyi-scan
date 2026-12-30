@@ -183,7 +183,8 @@ def test_scan_gate_via_api_default_off_and_confirm_flow(monkeypatch, tmp_path, m
         r = client.post("/api/agent/chat", json={"message": "帮我扫描 " + ALLOWED})
         assert r.status_code == 200
         body = r.json()
-        assert body["status"] == "scan_denied"
+        assert body["status"] == "stopped" and body["terminal"] == "rejected"
+        assert body["error"] == "scan_disabled" and body["degraded"] is False
         assert body["reply"].startswith(AUTHORIZATION_NOTICE)
         assert body["requires_confirmation"] is None
         assert orch.requests == []
@@ -208,7 +209,8 @@ def test_scan_gate_via_api_default_off_and_confirm_flow(monkeypatch, tmp_path, m
             "/api/agent/chat",
             json={"session_id": b1["session_id"], "confirm_token": "bad-token"},
         )
-        assert bad.status_code == 409 and bad.json()["error"] == "confirmation_invalid"
+        assert bad.status_code == 409 and bad.json()["error"] == "confirmation_rejected"
+        assert bad.json()["status"] == "stopped" and bad.json()["terminal"] == "rejected"
 
         r2 = client.post("/api/agent/chat", json={"message": "帮我扫描 " + ALLOWED})
         token = r2.json()["requires_confirmation"]["token"]
@@ -222,6 +224,7 @@ def test_scan_gate_via_api_default_off_and_confirm_flow(monkeypatch, tmp_path, m
 
         r3 = client.post("/api/agent/chat", json={"message": "扫描 " + DENIED})
         assert r3.status_code == 200
-        assert r3.json()["status"] == "target_not_allowed"
+        assert r3.json()["status"] == "stopped" and r3.json()["terminal"] == "rejected"
+        assert r3.json()["error"] == "target_not_allowed"
         assert r3.json()["reply"].startswith(AUTHORIZATION_NOTICE)
         assert len(orch2.requests) == 1

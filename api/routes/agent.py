@@ -111,11 +111,24 @@ def post_agent_chat(request: Request, body: Optional[dict] = None):
             },
         )
     if status == "error":
-        code = int(409 if result.get("error") == "confirmation_invalid" else 400)
+        confirm_errors = {
+            "confirmation_rejected",
+            "confirmation_expired",
+            "confirmation_cancelled",
+            "confirmation_invalid",
+        }
+        code = int(409 if result.get("error") in confirm_errors else 400)
         out = dict(result)
         out["error"] = result.get("error", "invalid_request")
         out["detail"] = result.get("reply", "")
         return JSONResponse(status_code=code, content=out)
+    if status == "stopped" and payload["confirm_token"]:
+        # 确认流程的终态（拒绝/取消/过期）仍按确认失败返回 409，便于调用方区分；
+        # 意图阶段的闸门拒绝（未带 confirm_token）保持 HTTP 200 业务状态。
+        out = dict(result)
+        out["error"] = result.get("error", "confirmation_rejected")
+        out["detail"] = result.get("reply", "")
+        return JSONResponse(status_code=409, content=out)
     return result
 
 

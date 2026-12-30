@@ -8,16 +8,21 @@ export function AgentAuthorizationNotice({
   notice,
   target,
   mode,
+  attempt,
+  schema,
   busy,
   onConfirm,
 }: {
   notice?: string;
   target?: string;
   mode?: string;
+  attempt?: number;
+  schema?: Record<string, unknown>;
   busy?: boolean;
   onConfirm?: () => void;
 }) {
   const text = (notice || "").trim() || AUTHORIZATION_NOTICE;
+  const required = Array.isArray(schema?.required) ? (schema?.required as unknown[]).map(String) : [];
   return (
     <div className="agent-notice" role="alert" data-testid="agent-auth-notice">
       <div className="agent-notice-h">
@@ -29,6 +34,16 @@ export function AgentAuthorizationNotice({
         <p className="agent-notice-target">
           待确认目标：<code>{target}</code>
           {mode ? <span> · 模式 <code>{mode}</code></span> : null}
+        </p>
+      ) : null}
+      {required.length ? (
+        <p className="agent-notice-schema" data-testid="agent-notice-schema">
+          待确认参数：{required.join("、")}
+        </p>
+      ) : null}
+      {typeof attempt === "number" ? (
+        <p className="agent-notice-attempt" data-testid="agent-notice-attempt">
+          确认尝试：第 {attempt} 次
         </p>
       ) : null}
       {onConfirm ? (

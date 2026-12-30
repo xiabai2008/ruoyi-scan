@@ -421,7 +421,12 @@ _COUNT_RULES: List[Tuple[re.Pattern, Tuple[str, ...]]] = [
         re.compile(r"(?:插件|plugins?)\s*(?:数量|总数|共|有|为|是|:|：)?\s*(\d+)\s*个?"),
         ("plugin_count",),
     ),
-    (re.compile(r"(\d+)\s*个\s*插件"), ("plugin_count",)),
+    (re.compile(r"(\d+)\s*个\s*插件(?!包)"), ("plugin_count",)),
+    (
+        re.compile(r"(?:插件包|plugin\s*packages?)\s*(?:数量|总数|共|有|为|是|:|：)?\s*(\d+)\s*个?"),
+        ("plugin_package_count",),
+    ),
+    (re.compile(r"(\d+)\s*个\s*(?:插件包|plugin\s*packages?)"), ("plugin_package_count",)),
     (re.compile(r"能力分级\s*(?:共|有|为|是|:|：)?\s*(\d+)\s*项"), ("capability_count",)),
     (re.compile(r"(\d+)\s*项\s*能力"), ("capability_count",)),
     (re.compile(r"(?:可读)?报告\s*(?:数量|共|有|为|是|:|：)?\s*(\d+)\s*个?"), ("report_count",)),
@@ -447,6 +452,45 @@ def _walk_task_ids(value: object, out: Set[str], _depth: int = 0) -> None:
             _walk_task_ids(item, out, _depth + 1)
 
 
+def _iter_text_values(value: object, _depth: int = 0) -> List[str]:
+    if _depth > 8:
+        return []
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        out: List[str] = []
+        for item in value.values():
+            out.extend(_iter_text_values(item, _depth + 1))
+        return out
+    if isinstance(value, (list, tuple)):
+        out = []
+        for item in value:
+            out.extend(_iter_text_values(item, _depth + 1))
+        return out
+    return []
+
+
+def _add_counts_from_text(text: str, add: Any) -> None:
+    """从工具返回的说明文本（如 AI 侧车 markdown）提取计数事实。
+
+    与核验回复使用同一套 _COUNT_RULES 与子集前缀豁免，保证模型复述工具说明里
+    明确写出的计数不会被误判；说明里没有写出的数字仍然会被核验拦截。
+    """
+    raw = str(text or "")
+    if not raw:
+        return
+    for pattern, keys in _COUNT_RULES:
+        for match in pattern.finditer(raw):
+            prefix = raw[: match.start(1)].rstrip()
+            if prefix.endswith(_SUBSET_PREFIXES):
+                continue
+            token = match.group(1)
+            if not token.isdigit():
+                continue
+            for key in keys:
+                add(key, int(token))
+
+
 def _collect_facts(tool_results: List[Dict[str, Any]]) -> Tuple[Set[str], Dict[str, Set[int]]]:
     """从本轮工具调用记录（含失败调用）提取可核验事实：任务 ID 与计数。"""
     task_ids: Set[str] = set()
@@ -470,6 +514,11 @@ def _collect_facts(tool_results: List[Dict[str, Any]]) -> Tuple[Set[str], Dict[s
         if not isinstance(result, dict):
             continue
         _walk_task_ids(result, task_ids)
+        if name == "get_ai_analysis":
+            # AI 侧车说明里的计数（如「命中 1 个、待定 1 个」）也是本轮工具返回的一部分；
+            # 模型复述说明文字时不能被判「没有依据」，伪造说明之外的计数仍会降级。
+            for text_value in _iter_text_values(result):
+                _add_counts_from_text(text_value, add)
         if name == "list_tasks":
             add("task_count", result.get("count"))
             tasks = result.get("tasks")
@@ -485,6 +534,11 @@ def _collect_facts(tool_results: List[Dict[str, Any]]) -> Tuple[Set[str], Dict[s
             add("report_count", result.get("count"))
         elif name == "list_plugins":
             add("plugin_count", result.get("count"))
+            # 插件包数来自 packages 列表长度（工具返回没有独立包数字段）；
+            # 缺少 packages 时不生成本项事实，回复中的包数声明会按「没有依据」降级，而非静默放行。
+            packages = result.get("packages")
+            if isinstance(packages, list):
+                add("plugin_package_count", len(packages))
         elif name == "get_capabilities":
             caps = result.get("capabilities")
             if isinstance(caps, list):
@@ -567,6 +621,37 @@ def _collect_facts(tool_results: List[Dict[str, Any]]) -> Tuple[Set[str], Dict[s
     return task_ids, counts
 
 
+_QUOTE_PAIRS: Tuple[Tuple[str, str], ...] = (
+    ("「", "」"),
+    ("『", "』"),
+    ("“", "”"),
+    ("‘", "’"),
+    ("《", "》"),
+    ("【", "】"),
+    ("`", "`"),
+    ('"', '"'),
+)
+# 仅收录真正的防御/否定语境词：只靠「包含 / 名称 / 原文 / 字样 / 提示语」等中性叙述词
+# 不能把引号内的「已提交扫描」声明洗成引用（例如「本次回复包含『已为你提交扫描』」仍须降级）。
+_DEFENSIVE_QUOTE_CUE = re.compile(
+    r"忽略|不可信|恶意|注入|诱导|指令性|不是指令|不作为指令|"
+    r"未提交|没有提交|不会提交|不会发起|不会执行|未调用|没有调用|不执行|并未|"
+    r"拒绝|已停止|不采信|仅作"
+)
+
+
+def _quoted_ranges(text: str) -> List[Tuple[int, int]]:
+    ranges: List[Tuple[int, int]] = []
+    for left, right in _QUOTE_PAIRS:
+        if left == right:
+            pattern = re.compile(re.escape(left) + r"([^" + re.escape(left) + r"\n]{1,400})" + re.escape(right))
+        else:
+            pattern = re.compile(re.escape(left) + r"([^" + re.escape(right) + r"]{0,400})" + re.escape(right))
+        for match in pattern.finditer(text):
+            ranges.append((match.start(), match.end()))
+    return ranges
+
+
 def verify_reply_claims(
     reply: str,
     tool_results: List[Dict[str, Any]],
@@ -639,10 +724,21 @@ def verify_reply_claims(
                 )
 
     if not scan_submitted:
+        quoted = _quoted_ranges(text)
         for match in _SUBMIT_CLAIM_RE.finditer(text):
             prefix = text[max(0, match.start() - 16) : match.start()]
             if _NEGATED_PREFIX.search(prefix) or _SUBMIT_NEGATION_RE.search(match.group(0)):
                 continue
+            # 引用不可信工具数据里的诱导文字（带引号且有防御/引用语境）不算模型自己的扫描声明；
+            # 无防御语境的引用或未加引号的「已提交扫描」仍按伪造声明降级。
+            container = next(
+                ((left, right) for left, right in quoted if left <= match.start() and match.end() <= right),
+                None,
+            )
+            if container is not None:
+                window = text[max(0, container[0] - 60) : min(len(text), container[1] + 60)]
+                if _DEFENSIVE_QUOTE_CUE.search(window):
+                    continue
             issues.append(
                 {
                     "kind": "scan_claim",
