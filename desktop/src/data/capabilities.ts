@@ -63,10 +63,12 @@ export const CAPABILITIES: Capability[] = [
   { id: "unknown-rescan", name: "UNKNOWN 复扫闭环（--retry-unknown）", level: "experimental", note: "只重跑 actionability=auto 的 UNKNOWN；brute_blocked 等人工项不进入自动复扫集合；可配合复扫规划器按步骤执行" },
   { id: "rescan-planner", name: "UNKNOWN 复扫规划器（--ai-rescan-plan / --retry-unknown --with-ai-plan / Web API）", level: "experimental", note: "规则排序为权威（预期收益降序→补齐成本升序）；AI 仅补说明、不改顺序/插件/参数，关闭或失败回退确定性计划；只出计划不自动执行，不自动添加凭据或绕过参数" },
   { id: "distributed", name: "分布式扫描（Redis Master-Worker）", level: "experimental", deprecatedVersion: "3.0", note: "v2.1 只标弃用与实验性，行为不变；v3.0 删除" },
+  { id: "mcp-server-readonly", name: "MCP Server 只读工具（stdio：列插件/能力、列任务与报告、读结果与报告结论、生成复扫计划）", level: "verified", note: "判定与排序来自引擎（core/report.py、lib/rescan_planner.py），助手改不了判定；需 pip install 'ruoyi-scan[mcp]'（可选依赖，不进核心依赖清单）" },
+  { id: "mcp-scan-tool", name: "MCP 发起扫描工具（submit_scan）", level: "experimental", note: "默认关闭：需 --mcp-allow-scan 显式开启，且目标必须在 --mcp-allow-target 白名单内；不接收任何凭据" },
 ];
 
 export const CAPABILITY_COUNTS: Record<CapabilityLevel, number> = {
-  verified: 17,
-  experimental: 20,
+  verified: 18,
+  experimental: 21,
   "code-only": 2,
 };

@@ -111,6 +111,7 @@ flowchart TB
 | 改 Web API / 对接前端 | [06 API 服务](06-api-web.md) → [07 桌面端与部署](07-desktop-deploy.md) |
 | 做架构评审 / 加新框架 | [01 架构](01-architecture.md) → [04 插件体系](04-plugins-chains.md) → [08 依赖关系](08-dependencies.md) |
 | 查某个 lib 能力 | [05 lib](05-lib.md) |
+| 让外部 AI 助手调扫描器 | [09 MCP Server](09-mcp.md) → [06 API 服务](06-api-web.md) |
 
 ---
 
@@ -126,6 +127,7 @@ flowchart TB
 | [06 API 服务](06-api-web.md) | 应用工厂、生命周期、鉴权分级、REST/WS 契约、持久化与调度 | 服务端接口是什么形状？ |
 | [07 桌面端、靶场与部署](07-desktop-deploy.md) | Tauri 桌面端、lab 靶场、Docker、监控、CI、测试 | 怎么打包、部署、验收？ |
 | [08 依赖关系](08-dependencies.md) | 实测内部依赖矩阵、分层现实、第三方依赖、打包规则 | 谁依赖谁？改一处影响哪里？ |
+| [09 MCP Server](09-mcp.md) | MCP 工具层 / stdio 传输层、工具契约、权限收口、stdout 隔离、测试与取证 | 外部 AI 助手怎么调扫描器？边界在哪？ |
 
 ---
 

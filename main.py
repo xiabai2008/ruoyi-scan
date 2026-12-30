@@ -302,6 +302,35 @@ def _add_ai_optional_flags(parser) -> None:
     )
 
 
+def _add_mcp_flags(parser) -> None:
+    """v2.9 WP-G：MCP Server（stdio）。独立函数以保持 build_parser 棘轮不增长。
+
+    两个组刻意分开：只读工具组是「已验证」能力（CI 有真实 MCP 客户端的端到端证据），
+    发起扫描组是「实验性」（默认关闭，且写路径暂无端到端证据）。
+    """
+    group = parser.add_argument_group("E10 MCP Server（只读工具）")
+    group.add_argument(
+        "--mcp",
+        action="store_true",
+        default=False,
+        help="启动 MCP Server（stdio；外部 AI 助手可调用只读工具；不监听任何网络端口）",
+    )
+    group = parser.add_argument_group("E11 MCP 发起扫描 [实验性]")
+    group.add_argument(
+        "--mcp-allow-scan",
+        action="store_true",
+        default=False,
+        help="[实验性]显式允许 MCP 助手发起扫描（默认关闭；仍受 --mcp-allow-target 白名单限制）",
+    )
+    group.add_argument(
+        "--mcp-allow-target",
+        action="append",
+        default=None,
+        metavar="URL",
+        help="[实验性]允许 MCP 发起扫描的目标白名单（可多次指定；scheme+host+port 必须一致）",
+    )
+
+
 def build_parser():
     """构建参数解析（-h/-u/-m/-p/-l 向后兼容，新增能力用长参数）"""
     # 禁用 argparse 内置 -h：自建 dest="help" 参数，帮助输出对齐原脚本（print_help）。
@@ -667,6 +696,7 @@ def build_parser():
     group.add_argument("--worker-max-tasks", type=int, default=0, help="Worker 最大任务数")
     group.add_argument("--distributed-timeout", type=int, default=600, help="分布式超时")
     _add_ai_optional_flags(parser)
+    _add_mcp_flags(parser)
 
     return parser
 
@@ -814,6 +844,14 @@ def main(argv=None):
     # （与会话层同一事实来源，避免两处策略漂移）
     if getattr(args, "verify_tls", False):
         settings.VERIFY_TLS = True
+
+    # v2.9 WP-G：MCP 模式（stdio）独占 stdout，必须早于 banner / 能力分级提示 /
+    # 扫描参数校验分流——否则任何一行 print 都会污染 JSON-RPC 协议流。
+    if getattr(args, "mcp", False):
+        from cli.dispatcher import dispatch
+
+        dispatch(args)
+        return
 
     print_banner()
 

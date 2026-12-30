@@ -377,6 +377,112 @@ AI 只补 `ai_summary` 与每步 `ai_explanation`（标注「仅供参考」）�
 参数或预期收益。AI 未启用 / 未配置 / 失败时返回的仍是同一份确定性计划，不报错。
 计划只落库、不自动执行，也不自动添加凭据或绕过参数。
 
+## MCP Server（stdio 工具协议）
+
+Web API 之外，扫描器还提供一套 **MCP（Model Context Protocol）** 接口，让 Claude Desktop、
+Cursor 等外部 AI 助手把扫描器当工具调用。
+
+- 传输：**本机 stdio**（JSON-RPC over stdio），**不监听任何网络端口**；
+- 启动：`python main.py --mcp`（见 [使用说明](usage.md#mcp-server外部-ai-助手接入)）；
+- 依赖：官方 MCP Python SDK（可选组件 `pip install "ruoyi-scan[mcp]"`），核心依赖清单不变。
+
+### 与 REST API 的关系
+
+| | Web API | MCP |
+|---|---------|-----|
+| 传输 | HTTP / WebSocket（默认绑定 127.0.0.1） | stdio（无网络端口） |
+| 鉴权 | API Key 分级（read / scan / admin） | 无网络暴露；写操作靠**显式开关 + 目标白名单**收口 |
+| 读 | `GET /api/scan/...`、`GET /api/plan/rescan` | `list_tasks` / `list_reports` / `get_task` / `get_results` / `get_report` / `get_ai_analysis` / `plan_rescan` |
+| 写 | `POST /api/scan` | `submit_scan`（默认关闭） |
+| 存储 | 同一个 SQLite（`--db-path`） | 同一个 SQLite（`--db-path`） |
+
+结论只有一份：MCP 返回的报告结论与复扫计划，和直接调用引擎
+（`core/report.py::ReportBuilder`、`lib/rescan_planner.py::build_rescan_plan`）逐项一致。
+
+### 工具清单
+
+只读工具（9 个）：
+
+| 工具 | 参数 | 返回 |
+|------|------|------|
+| `list_plugins` | 无 | `{packages, categories, plugins[], count}` |
+| `get_capabilities` | 无 | `{capabilities[], counts}` |
+| `list_tasks` | `limit?` | `{tasks[], count}` |
+| `list_reports` | `limit?` | `{reports[], count}` |
+| `get_task` | `task_id` | `{task}` |
+| `get_results` | `task_id, offset?, limit?` | `{task_id, total, offset, returned, results[]}` |
+| `get_report` | `task_id` | `{task_id, report, findings[], finding_count}` |
+| `get_ai_analysis` | `task_id, feature?` | `{task_id, status, enabled, reason, model, analysis}` |
+| `plan_rescan` | `task_id` | `{task_id, plan, ai}` |
+
+主动工具（1 个，默认关闭）：
+
+| 工具 | 参数 | 说明 |
+|------|------|------|
+| `submit_scan` | `target`（必填）、`mode?`（u/m/p/l）、`timeout?` | 需服务端同时给出 `--mcp-allow-scan` 与 `--mcp-allow-target` |
+
+> 与仓库规划（`docs/plan_v2.6_ai/README.md` WP-G）的两处差异，都是以用户给的范围为准：
+> ① 规划里的只读工具集没有「列表」类工具，这里补上 `list_tasks` / `list_reports`
+> （“列出扫描任务与报告”是明确要求）；② 规划里还有 `cancel_scan`（取消扫描），
+> 本次**未开放**——取消是破坏性动作，需要独立的授权模型，不能借用“发起扫描”的
+> 白名单开关顺带放开。
+
+### 权限收口
+
+| 情况 | 结果 |
+|------|------|
+| 未加 `--mcp-allow-scan` | `scan_disabled`：明确拒绝，**不产生任何扫描** |
+| 加了 `--mcp-allow-scan`，目标不在白名单 | `target_not_allowed`：明确拒绝，**不产生任何扫描** |
+| 加了 `--mcp-allow-scan`，目标在白名单 | 提交成功，返回 `task_id`，用 `get_task` / `get_results` 跟进 |
+
+白名单按 **scheme + host + port** 精确匹配（未写端口时按协议默认端口），路径按前缀匹配。
+`http://user:pass@host` 这类把凭据塞进 URL 的目标一律判非法。
+
+### 错误码
+
+工具错误一律以 `isError=true` 返回，内容是 `{"error": {"code": ..., "message": ...}}`：
+
+| 错误码 | 含义 |
+|--------|------|
+| `scan_disabled` | 发起扫描未开启 |
+| `target_not_allowed` | 目标不在白名单 |
+| `credentials_not_accepted` | 参数里出现凭据字段（只回显键名） |
+| `unknown_argument` / `missing_argument` / `invalid_argument` | 参数不合法 |
+| `task_not_found` | 任务不存在 |
+| `unknown_tool` | 未知工具 |
+| `tool_failed` / `internal_error` | 内部错误（细节已隐藏，不回显路径与堆栈） |
+
+### 握手与调用过程
+
+```text
+客户端                                  MCP Server（stdio 子进程）
+  │                                              │
+  │ ── initialize（能力协商）──────────────────▶ │
+  │ ◀── serverInfo / protocolVersion ─────────── │
+  │                                              │
+  │ ── tools/list ─────────────────────────────▶ │  → 10 个工具（含只读/主动标注）
+  │ ◀── tools[] ──────────────────────────────── │
+  │                                              │
+  │ ── tools/call {name:"plan_rescan", …} ─────▶ │  → 引擎结论
+  │ ◀── content[] + structuredContent ────────── │
+```
+
+实测握手（真实客户端、真实 stdio 子进程）：
+
+```text
+握手完成：server=ruoyi-scan version=2.6.1 protocol=2025-11-25
+tools/list 返回 10 个工具：get_ai_analysis, get_capabilities, get_report, get_results,
+get_task, list_plugins, list_reports, list_tasks, plan_rescan, submit_scan
+```
+
+### 端到端取证
+
+`scripts/check_mcp_e2e.py` 用**真实 MCP 客户端**连**真实 stdio 子进程**跑完整流程：
+握手 → 列工具 → 逐个调用只读工具 → 与直接调用引擎对拍 → 两种主动工具拒绝路径
+（均断言「不产生任何扫描」）→ 白名单内目标提交成功。CI 专用 job：
+`MCP E2E Gate (stdio / readonly tools / scan denial)`。
+
+
 ## 错误处理
 
 所有错误响应遵循统一格式：

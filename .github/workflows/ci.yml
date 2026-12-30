@@ -391,6 +391,33 @@ jobs:
       - name: Rescan plan API + storage E2E
         run: python scripts/check_rescan_plan_e2e.py
 
+  # ── v2.9 MCP 端到端：真实 MCP 客户端经 stdio 连上 MCP Server ────────────────
+  # 真实子进程 + 真实协议握手（initialize）+ 真实 SQLite：
+  #   · 只读工具的结论与直接调用引擎（lib/rescan_planner、core/report）逐项一致；
+  #   · 主动工具默认关闭 → 明确拒绝且不产生任何扫描；
+  #   · 开启后白名单外目标 → 明确拒绝且不产生任何扫描。
+  # 全部只访问 127.0.0.1，不调用任何大模型。
+  mcp-e2e:
+    name: MCP E2E Gate (stdio / readonly tools / scan denial)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: unit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0f # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: "requirements*.txt"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: MCP unit tests
+        run: >
+          python -m pytest tests/test_mcp_tools.py tests/test_mcp_server.py
+          -q --timeout-method=signal
+      - name: MCP stdio E2E (real MCP client)
+        run: python scripts/check_mcp_e2e.py
+
   # ── v2.5 WP-5：GT v1.2 指标门禁（有效判定率 / Precision / G3 / Wilson / 口径）──
   gt-v25-gate:
     name: GT v1.2 Gate (effective rate / G3 / Wilson)

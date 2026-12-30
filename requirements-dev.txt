@@ -49,6 +49,12 @@ openpyxl==3.1.5
 # 靶场环境（lab/ 冒烟与 e2e 用）
 flask==3.1.3
 
+# v2.9 WP-G：官方 MCP Python SDK（MCP Server 的可选依赖）。
+# 放在这里是让 CI 能跑真实 MCP 客户端的端到端脚本（scripts/check_mcp_e2e.py）；
+# 用户侧安装方式是 pip install "ruoyi-scan[mcp]"，不需要装本文件。
+# 注意：MCP SDK 要求 Python ≥3.10（CI 与本地开发环境均为 3.11/3.12）。
+mcp==1.23.3
+
 # ── Lint / 类型工具：版本必须与 pyproject [dev] 和 .github/workflows/ci.yml 完全一致 ──
 # ruff format 的输出随版本演进（引号风格/空行规则），版本不一致会让「本地已格式化」
 # 的文件在 CI 的 ruff format --check 上返红。mypy 的报错集合同样随版本漂移。

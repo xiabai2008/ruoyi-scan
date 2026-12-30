@@ -419,6 +419,24 @@ CAPABILITIES: List[Dict[str, Any]] = [
         "help_group": "D36 分布式扫描",
         "deprecated": "3.0",
     },
+    {
+        "id": "mcp-server-readonly",
+        "name": "MCP Server 只读工具（stdio：列插件/能力、列任务与报告、读结果与报告结论、生成复扫计划）",
+        "level": LEVEL_VERIFIED,
+        "evidence": "CI `MCP E2E Gate`（真实 MCP 客户端经 stdio 完成 initialize 握手 → tools/list → 逐个调用只读工具；结论与直接调用引擎逐项一致）",
+        "note": "判定与排序来自引擎（core/report.py、lib/rescan_planner.py），助手改不了判定；需 pip install 'ruoyi-scan[mcp]'（可选依赖，不进核心依赖清单）",
+        "flags": ["mcp"],
+        "help_group": "E10 MCP Server（只读工具）",
+    },
+    {
+        "id": "mcp-scan-tool",
+        "name": "MCP 发起扫描工具（submit_scan）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_mcp_tools.py 单测 + scripts/check_mcp_e2e.py 的两种拒绝路径（未开启 / 目标不在白名单）；写路径（真正发起扫描）暂无端到端证据",
+        "note": "默认关闭：需 --mcp-allow-scan 显式开启，且目标必须在 --mcp-allow-target 白名单内；不接收任何凭据",
+        "flags": ["mcp_allow_scan", "mcp_allow_target"],
+        "help_group": "E11 MCP 发起扫描",
+    },
 ]
 
 

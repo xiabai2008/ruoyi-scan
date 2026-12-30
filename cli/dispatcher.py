@@ -118,12 +118,31 @@ def _dispatch_pure_tools(args: Namespace) -> bool:
     return False
 
 
+def _dispatch_mcp(args: Namespace) -> bool:
+    """v2.9 WP-G：MCP Server（stdio）分发。
+
+    单独成函数有两个原因：一是 dispatch() 已登记在超长函数棘轮里（只许缩小）；
+    二是 stdio 模式独占 stdout，必须排在所有其它分支之前——不能有任何其它模式的
+    print 混进协议流。
+    """
+    if not getattr(args, "mcp", False):
+        return False
+    from cli.mcp_runner import run_mcp_mode
+
+    code = run_mcp_mode(args)
+    if code:
+        sys.exit(code)
+    return True
+
+
 def dispatch(args: Namespace) -> None:
     """根据 CLI args 分发到对应模式执行器
 
     Args:
         args: argparse 解析后的 Namespace
     """
+    if _dispatch_mcp(args):
+        return
     if _dispatch_ai_admin(args):
         return
     # ── 纯工具模式（不涉及扫描）──

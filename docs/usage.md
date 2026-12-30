@@ -25,6 +25,7 @@
 - [漏洞利用链](#漏洞利用链)
 - [报告输出](#报告输出)
 - [Web API 服务](#web-api-服务)
+- [MCP Server（外部 AI 助手接入）](#mcp-server外部-ai-助手接入)
 - [认证扫描](#认证扫描)
 - [分布式扫描](#分布式扫描)
 - [CI/CD 集成](#cicd-集成)
@@ -1157,6 +1158,157 @@ asyncio.run(listen())
 > ```
 
 ---
+
+## MCP Server（外部 AI 助手接入）
+
+把扫描器接给 Claude Desktop、Cursor 等外部 AI 助手：助手可以**读**扫描结论、
+**生成**复扫计划；**发起扫描默认关闭**，必须显式开启并限定目标白名单。
+
+MCP Server 只走**本机 stdio**，不监听任何网络端口。
+
+### 安装
+
+MCP 用官方 MCP Python SDK，作为**可选依赖**引入——核心依赖仍然只有 `requests`：
+
+```bash
+# 源码方式（推荐开发/自建场景）
+pip install -e ".[mcp]"
+
+# 或单独装
+pip install "mcp>=1.23.3,<2"
+```
+
+> MCP SDK 要求 Python ≥ 3.10。本项目运行时仍支持 3.8/3.9，这两档用户请用上面的
+> 源码方式单独安装，不要把 MCP 装进核心环境。
+
+### 启动
+
+```bash
+# 只读模式（默认）：只有只读工具，助手读结论、生成复扫计划
+python main.py --mcp
+
+# 显式开启发起扫描，并把目标限制在白名单内
+python main.py --mcp --mcp-allow-scan --mcp-allow-target http://127.0.0.1:8080/
+
+# 用别的任务库（与 Web API 共用同一个 SQLite）
+python main.py --mcp --db-path data/tasks.db
+```
+
+| 开关 | 作用 |
+|------|------|
+| `--mcp` | 启动 MCP Server（stdio 协议，不监听网络端口） |
+| `--mcp-allow-scan` | 显式允许助手发起扫描（**默认关闭**） |
+| `--mcp-allow-target` | 允许扫描的目标白名单（可多次指定；scheme + host + port 必须一致，路径按前缀匹配） |
+
+两种拒绝路径都会**明确拒绝且不产生任何扫描**：
+
+- 未开启 `--mcp-allow-scan` → 拒绝原因 `scan_disabled`；
+- 开启后目标不在 `--mcp-allow-target` 内 → 拒绝原因 `target_not_allowed`。
+
+### Claude Desktop 配置
+
+配置文件位置：
+
+- Windows：`%APPDATA%\Claude\claude_desktop_config.json`
+- macOS：`~/Library/Application Support/Claude/claude_desktop_config.json`
+- Linux：`~/.config/Claude/claude_desktop_config.json`
+
+只读模式：
+
+```json
+{
+  "mcpServers": {
+    "ruoyi-scan": {
+      "command": "python",
+      "args": ["D:/tools/ruoyi-scan/main.py", "--mcp"],
+      "cwd": "D:/tools/ruoyi-scan"
+    }
+  }
+}
+```
+
+需要助手能发起扫描时（**请自行确认目标已获授权**）：
+
+```json
+{
+  "mcpServers": {
+    "ruoyi-scan": {
+      "command": "python",
+      "args": [
+        "D:/tools/ruoyi-scan/main.py",
+        "--mcp",
+        "--mcp-allow-scan",
+        "--mcp-allow-target",
+        "http://127.0.0.1:8080/"
+      ],
+      "cwd": "D:/tools/ruoyi-scan"
+    }
+  }
+}
+```
+
+改完配置后重启 Claude Desktop，在对话里用「mcp」工具面板确认 `ruoyi-scan` 已连接。
+
+### Cursor 配置
+
+项目级 `.cursor/mcp.json`（或全局 `~/.cursor/mcp.json`）：
+
+```json
+{
+  "mcpServers": {
+    "ruoyi-scan": {
+      "command": "python",
+      "args": ["D:/tools/ruoyi-scan/main.py", "--mcp"],
+      "cwd": "D:/tools/ruoyi-scan"
+    }
+  }
+}
+```
+
+需要发起扫描时，把 `args` 换成：
+
+```json
+"args": [
+  "D:/tools/ruoyi-scan/main.py",
+  "--mcp",
+  "--mcp-allow-scan",
+  "--mcp-allow-target",
+  "http://127.0.0.1:8080/"
+]
+```
+
+### 工具清单
+
+| 工具 | 类型 | 说明 |
+|------|------|------|
+| `list_plugins` | 只读 | 插件包、框架类别与插件元信息 |
+| `get_capabilities` | 只读 | 非插件能力分级（已验证 / 实验性 / 仅代码） |
+| `list_tasks` | 只读 | 扫描任务列表 |
+| `list_reports` | 只读 | 可读报告列表（按任务索引，不接受任意路径） |
+| `get_task` | 只读 | 单个任务的状态与覆盖度 |
+| `get_results` | 只读 | 任务的结果明细（引擎落库的原始行） |
+| `get_report` | 只读 | 报告结论（风险分布、覆盖度、按引擎顺序排列的命中摘要） |
+| `get_ai_analysis` | 只读 | AI 侧车说明（AI 未启用时返回 `disabled`） |
+| `plan_rescan` | 只读 | UNKNOWN 复扫计划（只出计划，不扫描、不落库） |
+| `submit_scan` | **主动** | 发起扫描（**默认关闭**，见上文两个开关） |
+
+### 边界（与项目既有原则一致）
+
+- **判定权在引擎**：结论来自 `core/report.py`（去重、风险分布、覆盖度），复扫计划的
+  顺序与插件集合来自 `lib/rescan_planner.py`。助手改不了判定，也没有任何工具能写入
+  `status` / `severity` / 计划顺序。
+- **不接收凭据**：参数里任何形似凭据的键（`api_key` / `token` / `password` / `cookie`
+  …，含嵌套与大小写变体）一律拒绝，错误文案只回显**键名**，不回显值。
+  凭据请在扫描器侧配置（`--auth-login` / 环境变量 / `~/.ruoyi-scan/`），不要经 MCP 传递。
+- **不接受任意文件路径**：报告与结果只按 `task_id` 从存储层取，没有路径类参数。
+- **错误不回显内部细节**：只给「错误码 + 一句人话」，不含绝对路径、堆栈或凭据值。
+- **零配置等价**：不启用 MCP 时，CLI / Web API / 桌面端行为与门禁结果完全不变。
+- **扫描的生命周期跟着 MCP Server 走**：经 `submit_scan` 提交的扫描跑在 MCP Server 进程内的
+  后台线程里；客户端断开导致 Server 退出时，扫描随之终止。需要长跑或无人值守的任务，
+  请继续用 CLI 或 Web API（`POST /api/scan`）。
+
+MCP 协议的完整说明（工具 schema、错误码、握手过程）见 [API 文档](api.md)。
+
 
 ## 认证扫描
 

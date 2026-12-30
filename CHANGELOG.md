@@ -7,6 +7,32 @@
 ## [Unreleased]
 
 ### Added
+- **WP-G MCP Server（stdio）：把扫描器接给外部 AI 助手**：
+  - `--mcp` 启动 MCP Server（**只走本机 stdio，不监听任何网络端口**），让 Claude Desktop /
+    Cursor 等外部助手把扫描器当工具调用；不依赖 AI 配置即可启动（零配置等价）。
+  - 只读工具 9 个：`list_plugins` / `get_capabilities` / `list_tasks` / `list_reports` /
+    `get_task` / `get_results` / `get_report` / `get_ai_analysis` / `plan_rescan`。
+    结论与排序**原样来自引擎**（`core/report.py::ReportBuilder`、`lib/rescan_planner.py`），
+    助手改不了判定，也没有任何工具能写入 status / severity / 计划顺序。
+  - 主动工具 1 个：`submit_scan`，**默认关闭**——需 `--mcp-allow-scan` 显式开启，且目标必须
+    在 `--mcp-allow-target` 白名单内（scheme + host + port 精确匹配，路径按前缀）；
+    未开启或白名单外一律明确拒绝，且**不产生任何扫描**。
+  - 边界：工具参数**递归**拒绝凭据字段（api_key / token / password / cookie …，覆盖嵌套与
+    大小写变体，错误只回显键名、不回显值）；**不接受任意文件路径**（报告按 task_id 取）；
+    错误只给「错误码 + 一句人话」，不回显绝对路径与堆栈。
+  - 分层：工具处理逻辑在 `lib/mcp_tools.py`（与传输层解耦、可独立调用），传输层在
+    `lib/mcp_server.py`，装配在 `cli/mcp_runner.py`——后续内置 Agent（自然语言 +
+    function calling）复用同一层工具，不重写第二套口径。
+  - 依赖：官方 MCP Python SDK 作为**可选组件**（`pip install "ruoyi-scan[mcp]"`），
+    **核心依赖清单不变**；因 SDK 要求 Python ≥3.10，`mcp` extra 刻意不并入 `all`。
+  - 取证：`tests/test_mcp_tools.py`、`tests/test_mcp_server.py`（真实 MCP 客户端会话）与
+    `scripts/check_mcp_e2e.py`（真实客户端 → 真实 stdio 子进程 → 真实 SQLite），
+    CI 新增 job `MCP E2E Gate (stdio / readonly tools / scan denial)`。
+  - 能力分级：新增 `mcp-server-readonly`（**已验证**：真实客户端 + 真实协议交互，结论与
+    引擎逐项一致）与 `mcp-scan-tool`（**实验性**：写路径暂无端到端证据）。
+  - 文档：新增 `docs/wiki/09-mcp.md`，并同步 `docs/usage.md`（含 Claude Desktop / Cursor
+    配置示例）、`docs/api.md`（MCP 协议与工具契约）。
+
 - **复扫规划器端到端补完（Web API + 落库 + 桌面端展示）**：
   - `POST /api/plan/rescan`：对已有任务（读持久化结果明细）或已有报告 JSON 生成 UNKNOWN
     复扫计划并落库；`GET /api/plan/rescan/{task_id}` 与 `GET /api/plan/rescan?task_id=…&source=…`
