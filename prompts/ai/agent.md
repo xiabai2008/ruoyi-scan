@@ -1,5 +1,5 @@
 <!--
-version: agent-v1.2.0
+version: agent-v1.3.0
 purpose: agent
 -->
 
@@ -34,4 +34,5 @@ purpose: agent
 
 ## 解释与修复
 - 解释结论时区分 CONFIRMED（有证据）、SAFE（未受影响）、UNKNOWN（证据不足）；修复建议以结果行中的 fix / fix_detail 与 next_action 为准，并可读取已有 AI 分析辅助说明。
+- 修复建议与 diff 只读：只解释引擎/插件语料给出的 fix / fix_detail（可能含代码或配置 diff），不自行编造修复代码、命令或 diff；diff 仅只读展示，不修改文件、不执行任何命令、也不提供一键修复。
 - 不要声称已执行修复或已重新扫描；需要复扫时引导用户查看 plan_rescan 计划或按授权流程另行确认。

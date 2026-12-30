@@ -1,12 +1,16 @@
 /**
- * 枚依助手对话区：自然语言 → 后端 /api/agent/chat（只读工具 + 授权确认发起扫描）。
+ * 枚依助手对话区：自然语言 → 后端 POST /api/agent/chat/stream（SSE；旧同步 /api/agent/chat 保留兼容）。
  * - 授权提醒条必须由用户点确认按钮才提交 confirm_token；Agent 不会自答确认；
- * - 工具调用与证据引用直接展示后端结构化字段，不额外编造结论。
+ * - 工具进度只展示「正在调用哪个工具 / 成功 / 失败」，不展示参数、凭据或证据原文；
+ * - 流式中断：有 partial 就保留并标降级；普通消息无 partial 时回落同步接口；
+ *   确认请求绝不自动重试（令牌可能已被消费），只提示降级；
+ * - 修复建议与 diff 只读展示引擎/插件语料，不改文件、不执行命令、不提供一键修复。
  */
 import { useEffect, useRef, useState } from "react";
 import { AgentAuthorizationNotice } from "./AgentAuthorizationNotice";
 import { AgentComposer } from "./AgentComposer";
-import { AgentToolCall } from "./AgentToolCall";
+import { AgentFixSuggestions } from "./AgentFixSuggestions";
+import { AgentToolCall, TOOL_LABELS } from "./AgentToolCall";
 import { Icon } from "./icons";
 import { stripNoticePrefix } from "../data/agentNotice";
 import {
@@ -16,6 +20,7 @@ import {
   type AgentConfirmation,
   type AgentEvidenceRef,
   type AgentStatus,
+  type AgentStreamEvent,
   type AgentToolCallRecord,
 } from "../services/backend";
 
@@ -30,6 +35,14 @@ export interface AgentUiMessage {
   degraded?: boolean;
   error?: string;
   terminal?: string;
+}
+
+type LiveToolStatus = "running" | "ok" | "error";
+
+interface LiveTool {
+  key: string;
+  name: string;
+  status: LiveToolStatus;
 }
 
 let seq = 0;
@@ -52,9 +65,9 @@ function refLabel(ref: AgentEvidenceRef): string {
   return extras.length ? ref.tool + " · " + extras.join(" · ") : ref.tool;
 }
 
-function toUiMessage(res: AgentChatResponse): AgentUiMessage {
+function toUiMessage(res: AgentChatResponse, id?: string): AgentUiMessage {
   return {
-    id: nextId(),
+    id: id || nextId(),
     role: "assistant",
     text: res.reply || "",
     notice: res.authorization_notice || undefined,
@@ -67,66 +80,132 @@ function toUiMessage(res: AgentChatResponse): AgentUiMessage {
   };
 }
 
+function replaceOrAppend(prev: AgentUiMessage[], msg: AgentUiMessage, placeholderId?: string): AgentUiMessage[] {
+  if (placeholderId && prev.some((item) => item.id === placeholderId)) {
+    return prev.map((item) => (item.id === placeholderId ? msg : item));
+  }
+  return [...prev, msg];
+}
+
+function liveStatusText(status: LiveToolStatus): string {
+  if (status === "running") return "正在调用";
+  return status === "ok" ? "成功" : "失败";
+}
+
 export function AgentChat({ status }: { status: AgentStatus }) {
   const [messages, setMessages] = useState<AgentUiMessage[]>([]);
   const [sessionId, setSessionId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmed, setConfirmed] = useState<Set<string>>(new Set());
+  const [liveTools, setLiveTools] = useState<LiveTool[]>([]);
+  const [streamingId, setStreamingId] = useState("");
   const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [messages, busy]);
+  }, [messages, busy, liveTools]);
 
-  const fail = (e: unknown) => {
+  const fail = (e: unknown, placeholderId?: string) => {
     // 确认流程的终态（拒绝/取消/过期）以 409 返回但带有完整 stopped 负载：
     // 按正常助手消息展示终态标记，不冒充通用请求失败或降级。
     if (e instanceof ApiError && e.status === 409 && e.body && e.body.status === "stopped") {
       const res = e.body as unknown as AgentChatResponse;
       if (res.session_id) setSessionId(res.session_id);
-      setMessages((prev) => [...prev, toUiMessage(res)]);
+      setMessages((prev) => replaceOrAppend(prev, toUiMessage(res, placeholderId), placeholderId));
       return;
     }
     const detail = e instanceof Error ? e.message : String(e);
     setError(detail);
-    setMessages((prev) => [
-      ...prev,
-      { id: nextId(), role: "assistant", text: "请求失败：" + detail, error: detail, degraded: true },
-    ]);
+    setMessages((prev) =>
+      replaceOrAppend(
+        prev,
+        { id: placeholderId || nextId(), role: "assistant", text: "请求失败：" + detail, error: detail, degraded: true },
+        placeholderId,
+      ),
+    );
+  };
+
+  const runTurn = async (
+    body: { session_id?: string; message?: string; confirm_token?: string },
+    mode: "message" | "confirm",
+  ) => {
+    const placeholderId = nextId();
+    setBusy(true);
+    setError("");
+    setLiveTools([]);
+    setStreamingId(placeholderId);
+    setMessages((prev) => [...prev, { id: placeholderId, role: "assistant", text: "" }]);
+    let partial = "";
+    const updateLive = (name: string, nextStatus: LiveToolStatus) => {
+      setLiveTools((prev) => {
+        if (nextStatus !== "running") {
+          for (let i = prev.length - 1; i >= 0; i--) {
+            if (prev[i].name === name && prev[i].status === "running") {
+              const copy = prev.slice();
+              copy[i] = { ...copy[i], status: nextStatus };
+              return copy;
+            }
+          }
+        }
+        return [...prev, { key: placeholderId + "-live-" + prev.length, name, status: nextStatus }];
+      });
+    };
+    const onEvent = (evt: AgentStreamEvent) => {
+      if (evt.type === "tool_started" && evt.name) {
+        updateLive(evt.name, "running");
+      } else if (evt.type === "tool_result" && evt.name) {
+        updateLive(evt.name, evt.status === "ok" ? "ok" : "error");
+      } else if (evt.type === "delta" && evt.text) {
+        partial += evt.text;
+        setMessages((prev) => prev.map((m) => (m.id === placeholderId ? { ...m, text: partial } : m)));
+      }
+    };
+    try {
+      const res = await api.agentChatStream(body, { onEvent });
+      if (res.session_id) setSessionId(res.session_id);
+      setMessages((prev) => replaceOrAppend(prev, toUiMessage(res, placeholderId), placeholderId));
+    } catch (e) {
+      if (partial) {
+        // 保留已收到的部分回复并标注降级；确认请求不重试、不编造结论
+        const detail =
+          mode === "confirm"
+            ? "流式确认中断，未确认扫描是否已发起；请刷新任务列表核实，不会自动重复提交确认。"
+            : "流式中断，以上为已收到的部分回复（可能不完整）。";
+        setError(detail);
+        setMessages((prev) =>
+          prev.map((m) => (m.id === placeholderId ? { ...m, text: partial, degraded: true, error: detail } : m)),
+        );
+      } else if (mode === "message" && e instanceof ApiError && (e.status === 0 || e.status >= 500)) {
+        // 无 partial 且不是确认令牌请求：静默回落旧同步接口
+        try {
+          const res = await api.agentChat(body);
+          if (res.session_id) setSessionId(res.session_id);
+          setMessages((prev) => replaceOrAppend(prev, toUiMessage(res, placeholderId), placeholderId));
+        } catch (syncErr) {
+          fail(syncErr, placeholderId);
+        }
+      } else {
+        fail(e, placeholderId);
+      }
+    } finally {
+      setLiveTools([]);
+      setStreamingId("");
+      setBusy(false);
+    }
   };
 
   const send = async (text: string) => {
     const message = text.trim();
     if (!message || busy) return;
-    setError("");
     setMessages((prev) => [...prev, { id: nextId(), role: "user", text: message }]);
-    setBusy(true);
-    try {
-      const res = await api.agentChat({ session_id: sessionId || undefined, message });
-      if (res.session_id) setSessionId(res.session_id);
-      setMessages((prev) => [...prev, toUiMessage(res)]);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
+    await runTurn({ session_id: sessionId || undefined, message }, "message");
   };
 
   const confirmScan = async (messageId: string, confirmation: AgentConfirmation) => {
     if (busy) return;
-    setError("");
     setConfirmed((prev) => new Set(prev).add(messageId));
-    setBusy(true);
-    try {
-      const res = await api.agentChat({ session_id: sessionId || undefined, confirm_token: confirmation.token });
-      if (res.session_id) setSessionId(res.session_id);
-      setMessages((prev) => [...prev, toUiMessage(res)]);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
+    await runTurn({ session_id: sessionId || undefined, confirm_token: confirmation.token }, "confirm");
   };
 
   return (
@@ -160,6 +239,7 @@ export function AgentChat({ status }: { status: AgentStatus }) {
           const showNotice = msg.role === "assistant" && (msg.notice || pending);
           const noticeText = msg.notice || pending?.notice || "";
           const shownReply = msg.role === "assistant" ? stripNoticePrefix(msg.text, msg.notice) : msg.text;
+          const showLive = msg.role === "assistant" && streamingId === msg.id && liveTools.length > 0;
           return (
             <div key={msg.id} className={"agent-msg " + msg.role} data-role={msg.role} data-testid={"agent-msg-" + msg.role}>
               {showNotice ? (
@@ -176,6 +256,23 @@ export function AgentChat({ status }: { status: AgentStatus }) {
                       : undefined
                   }
                 />
+              ) : null}
+              {showLive ? (
+                <div className="agent-live-tools" data-testid="agent-live-tools">
+                  {liveTools.map((tool) => (
+                    <div
+                      key={tool.key}
+                      className="agent-live-tool"
+                      data-status={tool.status}
+                      data-testid={"agent-live-tool-" + tool.name}
+                    >
+                      <Icon n={tool.status === "running" ? "refresh" : tool.status === "ok" ? "check" : "alert"} s={13} />
+                      <b>{TOOL_LABELS[tool.name] || tool.name}</b>
+                      <span className="mono agent-tool-name">{tool.name}</span>
+                      <span className="agent-live-tool-state">{liveStatusText(tool.status)}</span>
+                    </div>
+                  ))}
+                </div>
               ) : null}
               {shownReply ? <div className="agent-msg-text">{shownReply}</div> : null}
               {msg.toolCalls && msg.toolCalls.length > 0 ? (
@@ -195,7 +292,8 @@ export function AgentChat({ status }: { status: AgentStatus }) {
                   ))}
                 </div>
               ) : null}
-              {msg.degraded && msg.error && msg.role === "assistant" && !msg.toolCalls?.length ? (
+              {msg.role === "assistant" ? <AgentFixSuggestions refs={msg.evidenceRefs} /> : null}
+              {msg.degraded && msg.error && msg.role === "assistant" ? (
                 <div className="agent-degraded">已降级：{msg.error}</div>
               ) : null}
               {msg.terminal && msg.role === "assistant" ? (

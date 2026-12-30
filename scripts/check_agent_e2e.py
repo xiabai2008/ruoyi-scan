@@ -11,8 +11,11 @@
   4. 开启后白名单外目标被拒且不产生扫描；白名单内目标必须用户确认后才发起：
      意图阶段只输出授权提醒 + 确认令牌（不调用 submit_scan）→ 确认后才调用；
      每次 submit_scan 前都再次输出授权提醒（逐字一致）；令牌单次使用；
-  5. 零配置（清除 AI 环境变量）：状态为「未启用（可选）」，chat 返回 409，
-     不调用任何 LLM（假 LLM 请求数不变）。
+  5. 零配置（清除 AI 环境变量）：状态为「未启用（可选）」，chat 与 chat/stream 均返回 409，
+     不调用任何 LLM（假 LLM 请求数不变）；
+  6. SSE 流式对话（/api/agent/chat/stream）：首事件 start、工具事件先于终稿且只含工具名/状态、
+     delta 拼接等于 done.data.reply、done.data 与同步成功响应同形、不泄露系统提示词与
+     未包裹不可信内容；默认关闭/确认流程/重放与同步接口口径一致。
 
 用法：
   python scripts/check_agent_e2e.py
@@ -20,6 +23,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
@@ -171,6 +175,41 @@ def _task_count(db_path: Path) -> int:
     return len(Storage(str(db_path)).list_tasks(limit=500))
 
 
+def _parse_sse(raw: str) -> List[tuple]:
+    events: List[tuple] = []
+    normalized = str(raw or "").replace("\r\n", "\n").replace("\r", "\n")
+    for frame in normalized.split("\n\n"):
+        if not frame.strip():
+            continue
+        name = ""
+        data_lines: List[str] = []
+        for line in frame.split("\n"):
+            if line.startswith(":"):
+                continue
+            if line.startswith("event:"):
+                name = line[len("event:") :].strip()
+            elif line.startswith("data:"):
+                data_lines.append(line[len("data:") :].lstrip())
+        if not name and not data_lines:
+            continue
+        payload = json.loads("\n".join(data_lines)) if data_lines else {}
+        events.append((name or str(payload.get("type") or ""), payload))
+    return events
+
+
+def _sse_post(url: str, payload: dict, timeout: float = 30.0) -> tuple:
+    with requests.post(url, json=payload, stream=True, timeout=timeout) as resp:
+        content_type = resp.headers.get("content-type", "")
+        raw = ""
+        if "text/event-stream" in content_type:
+            for chunk in resp.iter_content(chunk_size=None, decode_unicode=True):
+                if chunk:
+                    raw += chunk
+        else:
+            raw = resp.text
+        return resp.status_code, content_type, raw
+
+
 def _set_ai_env(srv: FakeLLMServer, tmp: Path) -> None:
     for key in list(os.environ):
         if key.startswith("RUOYI_AI_") or key == "RUOYI_SCAN_AI_CONFIG":
@@ -316,6 +355,181 @@ def _phase_default_off_scan_denied(base: str, db_path: Path, app: Any) -> None:
     _check(before == _task_count(db_path), "工具层被拒绝不产生扫描")
 
 
+def _phase_stream_default_off(base: str, db_path: Path, llm: FakeLLMServer) -> None:
+    _log("[阶段 2b] SSE 流式对话（工具事件先于终稿 / 与同步同口径 / 不泄露）")
+    before = _task_count(db_path)
+    req_before = len(llm.requests)
+    status, content_type, raw = _sse_post(base + "/api/agent/chat/stream", {"message": "现在有哪些扫描任务？"})
+    _check(status == 200 and "text/event-stream" in content_type, "流式对话返回 200 + text/event-stream")
+    events = _parse_sse(raw)
+    names = [name for name, _data in events]
+    _check(bool(events) and names[0] == "start" and names[-1] == "done", "流式事件以 start 开始、done 结束")
+    _check(
+        all(data.get("type") == name for name, data in events),
+        "每个 SSE 事件的 data.type 与 event 名一致",
+    )
+    tool_started = [data for name, data in events if name == "tool_started"]
+    tool_result = [data for name, data in events if name == "tool_result"]
+    _check(
+        tool_started == [{"type": "tool_started", "name": "list_tasks"}]
+        and tool_result == [{"type": "tool_result", "name": "list_tasks", "status": "ok"}],
+        "工具事件只含工具名与状态（list_tasks 成功）",
+    )
+    _check(
+        all(
+            set(data) <= {"type", "name", "status"} for name, data in events if name in ("tool_started", "tool_result")
+        ),
+        "工具事件不含参数、凭据或证据原文",
+    )
+    _check(
+        "tool_started" in names
+        and "tool_result" in names
+        and "delta" in names
+        and names.index("tool_started") < names.index("tool_result") < names.index("delta") < names.index("done"),
+        "工具步骤事件先于 delta 终稿",
+    )
+    deltas = [data.get("text", "") for name, data in events if name == "delta"]
+    done = events[-1][1] if events else {}
+    done_data = done.get("data") if isinstance(done.get("data"), dict) else {}
+    _check("".join(deltas) == str(done_data.get("reply") or ""), "delta 分片拼接与 done.data.reply 逐字一致")
+    _check(done_data.get("status") == "ok" and done_data.get("degraded") is False, "done.data 为正常成功结果")
+    _check(
+        done_data.get("prompt_version") == "agent-v1.3.0",
+        "done.data.prompt_version 与当前提示词版本一致",
+    )
+    tasks_ref = ((done_data.get("evidence_refs") or [{}])[0]).get("tasks") or []
+    _check(any(t.get("task_id") == TASK_ID for t in tasks_ref), "done.data 证据引用包含种子任务")
+    _check(len(llm.requests) > req_before, "流式对话确实调用了模型与工具层")
+    _check(
+        "不可逾越的边界" not in raw
+        and "每轮引用数据必须本轮重查" not in raw
+        and "UNTRUSTED_TOOL_DATA" not in raw
+        and "<untrusted_target_data>" not in raw,
+        "SSE 事件不包含系统提示词、工具原始返回包装或未包裹不可信内容",
+    )
+
+    sync = requests.post(base + "/api/agent/chat", json={"message": "现在有哪些扫描任务？"}, timeout=30)
+    _check(sync.status_code == 200 and sync.json().get("status") == "ok", "旧同步接口 /api/agent/chat 保持兼容")
+
+    status_scan, content_scan, raw_scan = _sse_post(base + "/api/agent/chat/stream", {"message": "帮我扫描 " + ALLOWED})
+    scan_events = _parse_sse(raw_scan)
+    scan_data = scan_events[-1][1].get("data") if scan_events else {}
+    _check(
+        status_scan == 200
+        and "text/event-stream" in content_scan
+        and scan_data.get("status") == "stopped"
+        and scan_data.get("terminal") == "rejected"
+        and scan_data.get("error") == "scan_disabled",
+        "流式默认关闭拒绝口径与同步一致（stopped/rejected/scan_disabled）",
+    )
+    _check(
+        str(scan_data.get("reply") or "").startswith(AUTHORIZATION_NOTICE),
+        "流式扫描意图先输出逐字授权提醒",
+    )
+    _check(
+        all(name not in ("tool_started", "tool_result") for name, _d in scan_events),
+        "默认关闭时流式不产生任何 submit_scan 工具事件",
+    )
+    bad_status, bad_ct, bad_raw = _sse_post(
+        base + "/api/agent/chat/stream", {"message": "你好", "api_key": "sk-e2e-secret"}
+    )
+    _check(
+        bad_status == 400
+        and "text/event-stream" not in bad_ct
+        and "credentials_not_accepted" in bad_raw
+        and "sk-e2e-secret" not in bad_raw,
+        "流式请求校验/凭据拒绝与同步一致（400 JSON，不回显凭据）",
+    )
+    _check(_task_count(db_path) == before, "流式只读与默认关闭流程不产生任何扫描")
+
+
+def _phase_stream_gate_on(base: str, db_path: Path) -> None:
+    _log("[阶段 3b] 流式授权确认流程（意图 → 用户确认 → submit_scan → 重放拒绝）")
+    before = _task_count(db_path)
+    status, content_type, raw = _sse_post(base + "/api/agent/chat/stream", {"message": "帮我扫描 " + ALLOWED})
+    events = _parse_sse(raw)
+    intent_data = events[-1][1].get("data") if events else {}
+    _check(
+        status == 200 and "text/event-stream" in content_type and intent_data.get("status") == "needs_confirmation",
+        "流式扫描意图进入待确认",
+    )
+    pending = intent_data.get("requires_confirmation") or {}
+    _check(
+        intent_data.get("reply", "").startswith(AUTHORIZATION_NOTICE)
+        and pending.get("target") == ALLOWED
+        and bool(pending.get("token")),
+        "流式意图阶段先输出逐字授权提醒并返回单次确认令牌",
+    )
+    _check(
+        all(name not in ("tool_started", "tool_result") for name, _d in events),
+        "确认前流式不产生 submit_scan 工具事件",
+    )
+    _check(_task_count(db_path) == before, "确认前流式不产生任何扫描")
+
+    sid = str(intent_data.get("session_id") or "")
+    token = str(pending.get("token") or "")
+    ok_status, ok_ct, ok_raw = _sse_post(base + "/api/agent/chat/stream", {"session_id": sid, "confirm_token": token})
+    ok_events = _parse_sse(ok_raw)
+    ok_names = [name for name, _d in ok_events]
+    ok_data = ok_events[-1][1].get("data") if ok_events else {}
+    _check(
+        ok_status == 200 and "text/event-stream" in ok_ct and ok_data.get("status") == "scan_submitted",
+        "流式确认后才发起 submit_scan",
+    )
+    _check(
+        [d for n, d in ok_events if n == "tool_started"] == [{"type": "tool_started", "name": "submit_scan"}]
+        and [d for n, d in ok_events if n == "tool_result"]
+        == [{"type": "tool_result", "name": "submit_scan", "status": "ok"}],
+        "流式确认事件只含 submit_scan 工具名与状态",
+    )
+    _check(
+        "tool_started" in ok_names
+        and "tool_result" in ok_names
+        and "delta" in ok_names
+        and ok_names.index("tool_started") < ok_names.index("tool_result") < ok_names.index("delta"),
+        "流式确认的工具事件先于终稿分片",
+    )
+    ok_deltas = "".join(str(d.get("text") or "") for n, d in ok_events if n == "delta")
+    _check(ok_deltas == str(ok_data.get("reply") or ""), "流式确认 delta 拼接与 done.data.reply 一致")
+    _check(
+        str(ok_data.get("reply") or "").startswith(AUTHORIZATION_NOTICE),
+        "流式确认发起 submit_scan 前再次输出逐字授权提醒",
+    )
+    _check(_task_count(db_path) == before + 1, "流式确认后确实登记了新任务（任务数 +1）")
+
+    replay_status, replay_ct, replay_raw = _sse_post(
+        base + "/api/agent/chat/stream", {"session_id": sid, "confirm_token": token}
+    )
+    replay_events = _parse_sse(replay_raw)
+    replay_data = replay_events[-1][1].get("data") if replay_events else {}
+    _check(
+        replay_status == 200
+        and "text/event-stream" in replay_ct
+        and replay_data.get("status") == "stopped"
+        and replay_data.get("terminal") == "rejected"
+        and replay_data.get("error") == "confirmation_rejected",
+        "流式确认令牌单次使用（重放被拒，stopped/rejected）",
+    )
+    _check(
+        all(name not in ("tool_started", "tool_result") for name, _d in replay_events),
+        "令牌重放不产生任何 submit_scan 工具事件",
+    )
+    _check(_task_count(db_path) == before + 1, "流式令牌重放不产生第二次扫描")
+
+    denied_status, _denied_ct, denied_raw = _sse_post(base + "/api/agent/chat/stream", {"message": "扫描 " + DENIED})
+    denied_events = _parse_sse(denied_raw)
+    denied_data = denied_events[-1][1].get("data") if denied_events else {}
+    _check(
+        denied_status == 200
+        and denied_data.get("status") == "stopped"
+        and denied_data.get("terminal") == "rejected"
+        and denied_data.get("error") == "target_not_allowed"
+        and str(denied_data.get("reply") or "").startswith(AUTHORIZATION_NOTICE),
+        "流式白名单外目标被拒且先输出逐字授权提醒",
+    )
+    _check(_task_count(db_path) == before + 1, "流式白名单外拒绝不产生扫描")
+
+
 def _phase_gate_on(base: str, db_path: Path, app: Any) -> None:
     _log("[阶段 3] 开启后按目标白名单 + 授权提醒 + 用户确认发起")
     runtime = app.state.agent_runtime
@@ -397,6 +611,13 @@ def _phase_zero_config(base: str, db_path: Path, llm: FakeLLMServer) -> None:
     _check(
         chat.status_code == 409 and chat.json().get("error") == "agent_disabled", "零配置对话返回 409 agent_disabled"
     )
+    stream = requests.post(base + "/api/agent/chat/stream", json={"message": "现在有哪些扫描任务？"}, timeout=10)
+    _check(
+        stream.status_code == 409
+        and stream.json().get("error") == "agent_disabled"
+        and "text/event-stream" not in stream.headers.get("content-type", ""),
+        "零配置流式对话同样返回 409 agent_disabled（不建立 SSE 流）",
+    )
     _check(len(llm.requests) == req_before, "零配置不发任何 LLM 请求")
     _check(True, "零配置不产生 AI 输出（chat 响应无 reply 内容）")
 
@@ -416,10 +637,12 @@ def main() -> int:
             with _LiveServer(app_off) as live_off:
                 _phase_readonly(live_off.base, db_path_default_off, llm, tmp)
                 _phase_default_off_scan_denied(live_off.base, db_path_default_off, app_off)
+                _phase_stream_default_off(live_off.base, db_path_default_off, llm)
 
             app_on = create_app(db_path=str(db_path), agent_allow_scan=True, agent_allow_targets=[ALLOWED])
             with _LiveServer(app_on) as live_on:
                 _phase_gate_on(live_on.base, db_path, app_on)
+                _phase_stream_gate_on(live_on.base, db_path)
 
             _clear_ai_env()
             app_zero = create_app(db_path=str(tmp / "zero.db"))
@@ -436,7 +659,7 @@ def main() -> int:
             print("    - %s" % item)
         return 1
     print(
-        "[+] 内置 Agent 端到端通过：只读功能 / 引擎一致 / 默认关闭 / 白名单 / 授权提醒逐字三处 / 用户确认 / 零配置未启用"
+        "[+] 内置 Agent 端到端通过：只读功能 / 引擎一致 / 默认关闭 / 白名单 / 授权提醒逐字三处 / 用户确认 / 零配置未启用 / SSE 流式"
     )
     return 0
 

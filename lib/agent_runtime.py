@@ -19,7 +19,7 @@ import re
 import secrets
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from lib import mcp_tools
 from lib.agent_gate import AgentAiGate, peek_agent_ai_status, status_hint
@@ -47,6 +47,12 @@ MAX_HISTORY = 12
 # 每轮发给模型的工具声明 token 上限（粗估：JSON UTF-8 字节数 / 4）；
 # 按轮裁剪后单轮子集应远低于整张只读工具表。
 MAX_TURN_TOOL_DECLARATION_TOKENS = 2000
+# SSE 回复分片大小（字符）。分片只用于传输：声明核验始终对完整回复执行一次，
+# 再把已通过核验的完整回复切成 delta 事件，跨片声明（如「已为你提交扫描」）不会漏检。
+STREAM_CHUNK_CHARS = 24
+# 只读修复语料（引擎/插件 fix / fix_detail）展示上限。
+_FIX_SUMMARY_LIMIT = 300
+_FIX_DETAIL_LIMIT = 4000
 
 
 @dataclass
@@ -324,26 +330,114 @@ def _summarize_tool_result(name: str, result: Any) -> str:
     return _truncate(json.dumps(result, ensure_ascii=False, default=str), 180)
 
 
-def _pick_items(rows: Any, limit: int = 10) -> List[Dict[str, Any]]:
+def chunk_stream_text(text: str, size: int = STREAM_CHUNK_CHARS) -> List[str]:
+    """把**已通过完整核验**的最终回复切成 SSE delta 分片（仅传输用，不逐片核验）。"""
+    raw = str(text or "")
+    if not raw:
+        return []
+    step = max(1, int(size))
+    return [raw[i : i + step] for i in range(0, len(raw), step)]
+
+
+def verify_stream_reply(
+    chunks: List[str],
+    tool_evidence: List[Dict[str, Any]],
+    *,
+    scan_submitted: bool = False,
+) -> List[Dict[str, Any]]:
+    """对流式分片做「完整回复（拼接结果）」的同一套声明核验。
+
+    绝不能逐片调用 verify_reply_claims：跨片的「已为你提交扫描」在单片里可能
+    看起来无害，但拼接后就是伪造扫描声明，必须整体降级。
+    """
+    return verify_reply_claims(
+        "".join(str(chunk or "") for chunk in chunks), tool_evidence, scan_submitted=scan_submitted
+    )
+
+
+def _sanitize_fix_text(value: Any, limit: int) -> str:
+    """只读修复语料文本：保留换行与缩进，逐行脱敏后截断（不折叠 diff 行）。"""
+    raw = str(value or "").replace("\r\n", "\n").replace("\r", "\n")
+    raw = "".join(ch for ch in raw if ch in ("\n", "\t") or ord(ch) >= 32)
+    if not raw.strip():
+        return ""
+    try:
+        from lib import ai_guard
+
+        lines: List[str] = []
+        for line in raw.split("\n"):
+            if not line.strip():
+                lines.append("")
+                continue
+            # redact_text 会折叠空白；若脱敏没有改动任何非空白字符，保留原始缩进（diff 可读性）
+            redacted = ai_guard.redact_text(line, limit=len(line) + limit)
+            if "".join(redacted.split()) == "".join(line.split()):
+                lines.append(line.rstrip())
+            else:
+                lines.append(redacted)
+        raw = "\n".join(lines)
+    except Exception:  # noqa: BLE001 - 脱敏失败不得拖垮证据引用
+        pass
+    return raw.strip("\n")[:limit]
+
+
+def _fix_map_from_rows(rows: Any) -> Dict[Tuple[str, str, str], Dict[str, str]]:
+    """从引擎落库结果行提取只读修复语料（fix / fix_detail），按 name+url+status 索引。"""
+    out: Dict[Tuple[str, str, str], Dict[str, str]] = {}
+    if not isinstance(rows, list):
+        return out
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        fix = _sanitize_fix_text(row.get("fix"), _FIX_SUMMARY_LIMIT)
+        detail = _sanitize_fix_text(row.get("fix_detail"), _FIX_DETAIL_LIMIT)
+        if not fix and not detail:
+            continue
+        key = (str(row.get("name") or ""), str(row.get("url") or ""), str(row.get("status") or ""))
+        entry: Dict[str, str] = {}
+        if fix:
+            entry["fix"] = fix
+        if detail:
+            entry["fix_detail"] = detail
+        if entry and key not in out:
+            out[key] = entry
+    return out
+
+
+def _pick_items(
+    rows: Any,
+    limit: int = 10,
+    *,
+    fix_map: Optional[Dict[Tuple[str, str, str], Dict[str, str]]] = None,
+) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     if not isinstance(rows, list):
         return out
     for row in rows[:limit]:
         if not isinstance(row, dict):
             continue
-        out.append(
-            {
-                "name": str(row.get("name", "") or ""),
-                "status": str(row.get("status", "") or ""),
-                "severity": str(row.get("severity", "") or ""),
-                "url": str(row.get("url", "") or ""),
-                "unknown_reason": str(row.get("unknown_reason", "") or ""),
-            }
-        )
+        item: Dict[str, Any] = {
+            "name": str(row.get("name", "") or ""),
+            "status": str(row.get("status", "") or ""),
+            "severity": str(row.get("severity", "") or ""),
+            "url": str(row.get("url", "") or ""),
+            "unknown_reason": str(row.get("unknown_reason", "") or ""),
+        }
+        if fix_map:
+            entry = fix_map.get((item["name"], item["url"], item["status"]))
+            if entry:
+                item.update(entry)
+        out.append(item)
     return out
 
 
-def _evidence_refs(name: str, args: Dict[str, Any], result: Any) -> List[Dict[str, Any]]:
+def _evidence_refs(
+    name: str,
+    args: Dict[str, Any],
+    result: Any,
+    *,
+    fix_map: Optional[Dict[Tuple[str, str, str], Dict[str, str]]] = None,
+) -> List[Dict[str, Any]]:
     """把一次成功的工具调用收敛成可展示/可引用的证据条目。"""
     if not isinstance(result, dict):
         return []
@@ -354,9 +448,9 @@ def _evidence_refs(name: str, args: Dict[str, Any], result: Any) -> List[Dict[st
     if task_id:
         base["task_id"] = task_id
     if name == "get_results":
-        base["items"] = _pick_items(result.get("results"))
+        base["items"] = _pick_items(result.get("results"), fix_map=fix_map)
     elif name == "get_report":
-        base["items"] = _pick_items(result.get("findings"))
+        base["items"] = _pick_items(result.get("findings"), fix_map=fix_map)
         report = result.get("report") if isinstance(result.get("report"), dict) else {}
         base["vuln_count"] = report.get("vuln_count", 0)
     elif name == "get_task" and isinstance(result.get("task"), dict):
@@ -659,6 +753,17 @@ class AgentRuntime:
             return downgraded, None
         return gate, runtime
 
+    def readiness(self) -> Dict[str, Any]:
+        """轻量就绪判定（不发起 LLM 请求；未就绪时不 import 任何 lib.ai_*）。"""
+        gate, runtime = self._ready_state()
+        ready = runtime is not None
+        return {
+            "available": ready,
+            "state": "ready" if ready else gate.status,
+            "reason": "" if ready else (gate.reason or "unavailable"),
+            "hint": status_hint(gate),
+        }
+
     def status(self) -> Dict[str, Any]:
         """Agent 状态摘要（不发起任何 LLM 请求）。"""
         gate, runtime = self._ready_state()
@@ -720,13 +825,29 @@ class AgentRuntime:
 
     # ── 对外入口 ──
 
+    @staticmethod
+    def _emit(emit: Optional[Callable[[Dict[str, Any]], None]], event: Dict[str, Any]) -> None:
+        """向流式订阅者发一个安全事件（只含工具名/状态；回调异常不影响主流程）。"""
+        if emit is None:
+            return
+        try:
+            emit(event)
+        except Exception:  # noqa: BLE001 - 事件消费方失败不得中断会话
+            pass
+
     def chat(
         self,
         session_id: str = "",
         message: str = "",
         confirm_token: str = "",
+        *,
+        emit: Optional[Callable[[Dict[str, Any]], None]] = None,
     ) -> Dict[str, Any]:
-        """处理一条用户消息或一次授权确认。返回结构化响应（不落盘原文）。"""
+        """处理一条用户消息或一次授权确认。返回结构化响应（不落盘原文）。
+
+        emit 为可选的流式事件回调（仅工具进度：tool_started / tool_result，只含工具名与状态）；
+        同步调用不传 emit 时行为与原实现完全一致，流式与同步共用同一条护栏/闸门路径。
+        """
         text = str(message or "").strip()
         token = str(confirm_token or "").strip()
         if len(text) > MAX_MESSAGE_CHARS:
@@ -763,7 +884,7 @@ class AgentRuntime:
                 stopped["session_id"] = str(session_id or "").strip()
                 return stopped
             session.updated_at = time.time()
-            result = self._handle_confirm(session, token)
+            result = self._handle_confirm(session, token, emit=emit)
             result.setdefault("session_id", session.session_id)
             return self._with_session_state(session, result)
 
@@ -779,7 +900,7 @@ class AgentRuntime:
         if detect_scan_intent(text):
             result = self._handle_scan_intent(session, text)
         else:
-            result = self._handle_readonly_turn(session, text, runtime)
+            result = self._handle_readonly_turn(session, text, runtime, emit=emit)
         result["session_id"] = session.session_id
         reply = str(result.get("reply") or "")
         if reply:
@@ -955,7 +1076,13 @@ class AgentRuntime:
             "requires_confirmation": confirmation,
         }
 
-    def _handle_confirm(self, session: AgentSession, token: str) -> Dict[str, Any]:
+    def _handle_confirm(
+        self,
+        session: AgentSession,
+        token: str,
+        *,
+        emit: Optional[Callable[[Dict[str, Any]], None]] = None,
+    ) -> Dict[str, Any]:
         notice = AUTHORIZATION_NOTICE
         pending = session.pending if isinstance(session.pending, dict) else None
         now = time.time()
@@ -997,8 +1124,10 @@ class AgentRuntime:
             )
 
         record: Dict[str, Any] = {"name": "submit_scan", "arguments": {"target": target, "mode": mode}, "ok": False}
+        self._emit(emit, {"type": "tool_started", "name": "submit_scan"})
         try:
             result = mcp_tools.call_tool(ctx, "submit_scan", {"target": target, "mode": mode})
+            self._emit(emit, {"type": "tool_result", "name": "submit_scan", "status": "ok"})
             record["ok"] = True
             record["summary"] = _summarize_tool_result("submit_scan", result)
             refs = _evidence_refs("submit_scan", {"target": target, "mode": mode}, result)
@@ -1024,6 +1153,7 @@ class AgentRuntime:
                 "attempt": attempt,
             }
         except mcp_tools.ToolError as exc:
+            self._emit(emit, {"type": "tool_result", "name": "submit_scan", "status": "error"})
             record["error"] = exc.message
             record["summary"] = "发起扫描被拒绝：%s" % exc.message
             reply = notice + "\n\n发起扫描被拒绝：%s" % exc.message
@@ -1071,19 +1201,43 @@ class AgentRuntime:
         call: Dict[str, Any],
         allowed_names: set,
         ctx: mcp_tools.ToolContext,
+        *,
+        emit: Optional[Callable[[Dict[str, Any]], None]] = None,
     ) -> Tuple[Dict[str, Any], Dict[str, Any], List[Dict[str, Any]], bool]:
-        record, tool_message, refs, has_unknown, _evidence = self._run_tool_call(call, allowed_names, ctx)
+        record, tool_message, refs, has_unknown, _evidence = self._run_tool_call(call, allowed_names, ctx, emit=emit)
         return record, tool_message, refs, has_unknown
+
+    def _fix_map_for(
+        self,
+        ctx: mcp_tools.ToolContext,
+        name: str,
+        result: Any,
+    ) -> Dict[Tuple[str, str, str], Dict[str, str]]:
+        """从引擎落库结果行取只读修复语料（get_results / get_report 证据引用用）。"""
+        if name not in ("get_results", "get_report") or not isinstance(result, dict):
+            return {}
+        task_id = str(result.get("task_id") or "")
+        storage = getattr(ctx, "storage", None)
+        if not task_id or storage is None or not hasattr(storage, "get_results"):
+            return {}
+        try:
+            rows = storage.get_results(task_id)
+        except Exception:  # noqa: BLE001 - 修复语料读取失败不得影响工具结果
+            return {}
+        return _fix_map_from_rows(rows)
 
     def _run_tool_call(
         self,
         call: Dict[str, Any],
         allowed_names: set,
         ctx: mcp_tools.ToolContext,
+        *,
+        emit: Optional[Callable[[Dict[str, Any]], None]] = None,
     ) -> Tuple[Dict[str, Any], Dict[str, Any], List[Dict[str, Any]], bool, Dict[str, Any]]:
         call_id = str(call.get("id") or "call")
         fn = call.get("function") if isinstance(call.get("function"), dict) else {}
         name = str(fn.get("name") or "")
+        safe_name = _marker_value(name, 64) or "unknown"
         args, parse_err = _parse_tool_args(fn.get("arguments"))
         record: Dict[str, Any] = {"name": name, "arguments": {}, "ok": False}
         evidence: Dict[str, Any] = {"name": name, "arguments": {}, "result": None, "ok": False}
@@ -1092,6 +1246,7 @@ class AgentRuntime:
         if parse_err or args is None:
             record["error"] = parse_err or "工具参数无效。"
             evidence["error_code"] = "invalid_arguments"
+            self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "error"})
             content_text = json.dumps(
                 {
                     "error": {
@@ -1105,6 +1260,7 @@ class AgentRuntime:
         elif name not in allowed_names:
             record["error"] = "工具未开放给当前对话（仅提供本轮需要的只读工具）。"
             evidence["error_code"] = "tool_not_allowed"
+            self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "error"})
             content_text = json.dumps(
                 {
                     "error": {
@@ -1119,13 +1275,16 @@ class AgentRuntime:
             safe_args = _sanitize_result(args)
             record["arguments"] = safe_args if isinstance(safe_args, dict) else args
             evidence["arguments"] = record["arguments"] if isinstance(record["arguments"], dict) else {}
+            self._emit(emit, {"type": "tool_started", "name": safe_name})
             try:
                 result = mcp_tools.call_tool(ctx, name, args)
             except mcp_tools.ToolError as exc:
+                self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "error"})
                 record["error"] = exc.message
                 evidence["error_code"] = exc.code
                 content_text = json.dumps(exc.to_payload(), ensure_ascii=False)
             except Exception:  # noqa: BLE001
+                self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "error"})
                 record["error"] = "工具执行失败（内部错误详情已隐藏）。"
                 evidence["error_code"] = "tool_failed"
                 content_text = json.dumps(
@@ -1142,17 +1301,26 @@ class AgentRuntime:
                 sanitized = _sanitize_result(result)
                 record["ok"] = True
                 record["summary"] = _summarize_tool_result(name, sanitized)
-                refs = _evidence_refs(name, args, sanitized)
+                fix_map = self._fix_map_for(ctx, name, sanitized)
+                refs = _evidence_refs(name, args, sanitized, fix_map=fix_map)
                 has_unknown = payload_has_unknown(sanitized)
                 evidence["ok"] = True
                 evidence["result"] = sanitized
                 content_text = _truncate(json.dumps(sanitized, ensure_ascii=False, default=str), MAX_TOOL_CONTENT_CHARS)
                 fallback_task_id = str(sanitized.get("task_id") or "") if isinstance(sanitized, dict) else ""
                 content_text = wrap_untrusted_tool_content(name, args, content_text, fallback_task_id=fallback_task_id)
+                self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "ok"})
         tool_message = {"role": "tool", "tool_call_id": call_id, "name": name, "content": content_text}
         return record, tool_message, refs, has_unknown, evidence
 
-    def _handle_readonly_turn(self, session: AgentSession, message: str, runtime: Any) -> Dict[str, Any]:
+    def _handle_readonly_turn(
+        self,
+        session: AgentSession,
+        message: str,
+        runtime: Any,
+        *,
+        emit: Optional[Callable[[Dict[str, Any]], None]] = None,
+    ) -> Dict[str, Any]:
         prompt = self._load_agent_prompt()
         if prompt is None:
             return self._fallback_payload(
@@ -1212,6 +1380,7 @@ class AgentRuntime:
                         refs,
                         tool_evidence,
                         session=session,
+                        emit=emit,
                     )
                     or has_unknown
                 )
@@ -1243,6 +1412,7 @@ class AgentRuntime:
                             refs,
                             tool_evidence,
                             session=session,
+                            emit=emit,
                         )
                         or has_unknown
                     )
@@ -1319,12 +1489,16 @@ class AgentRuntime:
         refs: List[Dict[str, Any]],
         tool_evidence: List[Dict[str, Any]],
         session: Optional[AgentSession] = None,
+        *,
+        emit: Optional[Callable[[Dict[str, Any]], None]] = None,
     ) -> bool:
         """执行模型的一轮工具调用并追加消息/记录；返回其中是否出现 UNKNOWN。"""
         has_unknown = False
         messages.append({"role": "assistant", "content": content or "", "tool_calls": calls})
         for call in calls:
-            record, tool_message, call_refs, call_unknown, evidence = self._run_tool_call(call, allowed_names, ctx)
+            record, tool_message, call_refs, call_unknown, evidence = self._run_tool_call(
+                call, allowed_names, ctx, emit=emit
+            )
             tool_records.append(record)
             refs.extend(call_refs)
             tool_evidence.append(evidence)
@@ -1451,8 +1625,11 @@ __all__ = [
     "AgentRuntime",
     "AgentSession",
     "MAX_MESSAGE_CHARS",
+    "STREAM_CHUNK_CHARS",
     "UNTRUSTED_TOOL_DATA_BEGIN",
     "UNTRUSTED_TOOL_DATA_END",
+    "chunk_stream_text",
     "unwrap_untrusted_tool_content",
+    "verify_stream_reply",
     "wrap_untrusted_tool_content",
 ]

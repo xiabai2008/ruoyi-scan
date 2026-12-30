@@ -438,6 +438,20 @@ export class ApiError extends Error {
   }
 }
 
+export interface AgentStreamEvent {
+  type: "start" | "tool_started" | "tool_result" | "delta" | "done" | "error";
+  name?: string;
+  status?: string;
+  text?: string;
+  data?: AgentChatResponse;
+  error?: string;
+  detail?: string;
+}
+
+export interface AgentStreamOptions {
+  onEvent?: (event: AgentStreamEvent) => void;
+}
+
 /** 默认请求超时：引擎离线时 fetch 会一直挂着，UI 永久“提交中…”（测评 P1-7） */
 const DEFAULT_TIMEOUT_MS = 12_000;
 
@@ -483,6 +497,134 @@ async function http<T>(path: string, init?: RequestInit, timeoutMs = DEFAULT_TIM
     throw new ApiError(res.status, detail, body);
   }
   return res.json() as Promise<T>;
+}
+
+
+/**
+ * SSE 流式对话（POST /api/agent/chat/stream）：
+ * - 逐帧解析 event:/data:，把 start / tool_started / tool_result / delta / done / error 回传 onEvent；
+ * - 返回 done 事件里的结构化结果（与同步 /api/agent/chat 成功响应同形）；
+ * - 预检错误（400/403/409/503）按普通 JSON 响应解析并抛 ApiError；
+ * - 未收到 done 就断开视为流中断（ApiError status=0），由调用方决定保留 partial 或回落同步。
+ */
+export async function agentChatStream(
+  body: { session_id?: string; message?: string; confirm_token?: string },
+  options: AgentStreamOptions = {},
+): Promise<AgentChatResponse> {
+  const url = getApiBase() + "/api/agent/chat/stream";
+  const timeoutMs = 130_000;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      signal: ctrl.signal,
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    if (isAbortError(e)) {
+      throw new ApiError(0, `请求超时（${Math.round(timeoutMs / 1000)}s）—— 引擎可能未启动或目标无响应`);
+    }
+    if (e instanceof TypeError) {
+      throw new ApiError(0, `无法连接引擎 ${getApiBase()}，请确认后端已启动`);
+    }
+    throw e;
+  }
+  try {
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      let parsedBody: Record<string, unknown> | undefined;
+      try {
+        const parsed = await res.json();
+        if (parsed && typeof parsed === "object") {
+          parsedBody = parsed as Record<string, unknown>;
+          if (parsedBody.detail) {
+            detail = typeof parsedBody.detail === "string" ? parsedBody.detail : JSON.stringify(parsedBody.detail);
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+      throw new ApiError(res.status, detail, parsedBody);
+    }
+    const contentType = res.headers.get("content-type") || "";
+    if (!contentType.includes("text/event-stream")) {
+      // 兼容网关/测试环境直接返回 JSON 的情况：等价于收到 done
+      const data = (await res.json()) as AgentChatResponse;
+      options.onEvent?.({ type: "done", data });
+      return data;
+    }
+    const holder: { result: AgentChatResponse | null; error: ApiError | null } = { result: null, error: null };
+    const handleFrame = (frame: string) => {
+      let eventName = "";
+      const dataLines: string[] = [];
+      for (const rawLine of frame.split("\n")) {
+        if (rawLine.startsWith(":")) continue;
+        if (rawLine.startsWith("event:")) eventName = rawLine.slice(6).trim();
+        else if (rawLine.startsWith("data:")) dataLines.push(rawLine.slice(5).replace(/^ /, ""));
+      }
+      if (!eventName && !dataLines.length) return;
+      let parsed: Record<string, unknown> = {};
+      if (dataLines.length) {
+        try {
+          const json = JSON.parse(dataLines.join("\n"));
+          if (json && typeof json === "object") parsed = json as Record<string, unknown>;
+        } catch {
+          parsed = {};
+        }
+      }
+      const event = {
+        ...parsed,
+        type: (eventName || String(parsed.type || "")) as AgentStreamEvent["type"],
+      } as AgentStreamEvent;
+      options.onEvent?.(event);
+      if (event.type === "done") {
+        holder.result = (event.data as AgentChatResponse | undefined) || (parsed as unknown as AgentChatResponse);
+      } else if (event.type === "error") {
+        const detail = typeof event.detail === "string" && event.detail ? event.detail : "流式响应失败";
+        holder.error = new ApiError(500, detail, parsed);
+      }
+    };
+    const bodyStream = res.body;
+    if (bodyStream && typeof bodyStream.getReader === "function") {
+      const reader = bodyStream.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, "\n");
+          let idx = buffer.indexOf("\n\n");
+          while (idx >= 0) {
+            const frame = buffer.slice(0, idx);
+            buffer = buffer.slice(idx + 2);
+            handleFrame(frame);
+            idx = buffer.indexOf("\n\n");
+          }
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      buffer = (buffer + decoder.decode()).replace(/\r\n/g, "\n");
+      if (buffer.trim()) handleFrame(buffer);
+    } else {
+      const text = (await res.text()).replace(/\r\n/g, "\n");
+      for (const frame of text.split("\n\n")) {
+        if (frame.trim()) handleFrame(frame);
+      }
+    }
+    if (holder.error) throw holder.error;
+    if (!holder.result) {
+      throw new ApiError(0, "流式响应中断（未收到完成事件）");
+    }
+    return holder.result;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export const api = {
@@ -591,6 +733,10 @@ export const api = {
   agentStatus: () => http<AgentStatus>("/api/agent/status", undefined, 8_000),
   agentChat: (body: { session_id?: string; message?: string; confirm_token?: string }) =>
     http<AgentChatResponse>("/api/agent/chat", { method: "POST", body: JSON.stringify(body) }, 130_000),
+  agentChatStream: (
+    body: { session_id?: string; message?: string; confirm_token?: string },
+    options?: AgentStreamOptions,
+  ) => agentChatStream(body, options),
 };
 
 /* ---------- Prometheus 指标解析 ---------- */

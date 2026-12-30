@@ -616,6 +616,7 @@ def test_prompt_requires_per_turn_requery_and_notice_single():
     from lib import ai_prompts
 
     prompt = ai_prompts.load_prompt("agent")
-    assert prompt.version == "agent-v1.2.0"
+    assert prompt.version == "agent-v1.3.0"
     assert prompt.text.count(AUTHORIZATION_NOTICE) == 1
     assert "每轮引用数据必须本轮重查" in prompt.text
+    assert "修复建议与 diff 只读" in prompt.text

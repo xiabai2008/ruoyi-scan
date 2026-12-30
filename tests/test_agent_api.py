@@ -88,8 +88,10 @@ def test_status_and_chat_disabled_by_default_without_ai_imports(tmp_path):
         "with TestClient(app) as c:\n"
         "    st = c.get('/api/agent/status')\n"
         "    ch = c.post('/api/agent/chat', json={'message': '你好'})\n"
+        "    stm = c.post('/api/agent/chat/stream', json={'message': '你好'})\n"
         "    print('STATUS=' + str(st.status_code) + '|' + st.json()['state'] + '|' + st.json()['label'])\n"
         "    print('CHAT=' + str(ch.status_code) + '|' + ch.json()['error'] + '|' + ch.json()['label'])\n"
+        "    print('STREAM=' + str(stm.status_code) + '|' + stm.json()['error'] + '|' + stm.json()['label'])\n"
         "bad = sorted(m for m in sys.modules if m.startswith('lib.ai_'))\n"
         "print('AI=' + ','.join(bad))\n" % (tmp_path / "zero.db").as_posix()
     )
@@ -109,6 +111,7 @@ def test_status_and_chat_disabled_by_default_without_ai_imports(tmp_path):
     assert proc.returncode == 0, out
     assert "未启用（可选）" in out
     assert "CHAT=409|agent_disabled|未启用（可选）" in out
+    assert "STREAM=409|agent_disabled|未启用（可选）" in out
     assert "AI=\n" in out
 
 
@@ -228,3 +231,250 @@ def test_scan_gate_via_api_default_off_and_confirm_flow(monkeypatch, tmp_path, m
         assert r3.json()["error"] == "target_not_allowed"
         assert r3.json()["reply"].startswith(AUTHORIZATION_NOTICE)
         assert len(orch2.requests) == 1
+
+
+def _parse_sse(text: str):
+    """把 SSE 文本解析为 [(event_name, data_dict), ...]（空帧与注释忽略）。"""
+    events = []
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    for frame in normalized.split("\n\n"):
+        if not frame.strip():
+            continue
+        event_name = ""
+        data_lines = []
+        for line in frame.split("\n"):
+            if line.startswith(":"):
+                continue
+            if line.startswith("event:"):
+                event_name = line[len("event:") :].strip()
+            elif line.startswith("data:"):
+                data_lines.append(line[len("data:") :].lstrip())
+        if not event_name and not data_lines:
+            continue
+        payload = json.loads("\n".join(data_lines)) if data_lines else {}
+        events.append((event_name or str(payload.get("type") or ""), payload))
+    return events
+
+
+def test_agent_chat_stream_events_order_and_no_leak(client, monkeypatch, tmp_path):
+    _isolate(monkeypatch, tmp_path)
+    from tests.fake_llm_server import FakeLLMServer
+
+    _seed(client.app.state.storage)
+    with FakeLLMServer("agent") as srv:
+        monkeypatch.setenv("RUOYI_AI_ENABLED", "1")
+        monkeypatch.setenv("RUOYI_AI_BASE_URL", srv.base_url)
+        monkeypatch.setenv("RUOYI_AI_MODEL", "mock-model")
+        r = client.post("/api/agent/chat/stream", json={"message": "现在有哪些扫描任务？"})
+        assert r.status_code == 200, r.text
+        assert "text/event-stream" in r.headers.get("content-type", "")
+        events = _parse_sse(r.text)
+        assert events, r.text
+        assert events[0] == ("start", {"type": "start"})
+        names = [name for name, _data in events]
+        assert names[-1] == "done"
+        assert "delta" in names
+        for name, data in events:
+            assert data.get("type") == name
+        started = [data for name, data in events if name == "tool_started"]
+        results = [data for name, data in events if name == "tool_result"]
+        assert started == [{"type": "tool_started", "name": "list_tasks"}]
+        assert results == [{"type": "tool_result", "name": "list_tasks", "status": "ok"}]
+        assert names.index("tool_started") < names.index("tool_result") < names.index("delta") < names.index("done")
+        for _name, data in events:
+            if _name in ("tool_started", "tool_result"):
+                assert set(data) <= {"type", "name", "status"}
+                assert "arguments" not in json.dumps(data, ensure_ascii=False)
+        deltas = [data["text"] for name, data in events if name == "delta"]
+        done_data = events[-1][1]["data"]
+        assert done_data["status"] == "ok", done_data
+        assert "".join(deltas) == done_data["reply"]
+        assert done_data["evidence_refs"][0]["tasks"][0]["task_id"] == TASK_ID
+        assert done_data["prompt_version"] == "agent-v1.3.0"
+        assert done_data["session_id"]
+        assert [c["name"] for c in done_data["tool_calls"]] == ["list_tasks"]
+
+        raw = r.text
+        # SSE 事件不得包含系统提示词、工具原始返回包装标记或未包裹不可信内容
+        assert "不可逾越的边界" not in raw
+        assert "每轮引用数据必须本轮重查" not in raw
+        assert "UNTRUSTED_TOOL_DATA" not in raw
+        assert "<untrusted_target_data>" not in raw
+        assert "UNKNOWN 绝不能说成安全" not in raw
+
+        # 旧同步接口保持兼容
+        sync = client.post("/api/agent/chat", json={"message": "现在有哪些扫描任务？"})
+        assert sync.status_code == 200, sync.text
+        assert sync.json()["status"] == "ok"
+        assert [c["name"] for c in sync.json()["tool_calls"]] == ["list_tasks"]
+
+
+def test_agent_chat_stream_gate_and_confirm_same_as_sync(monkeypatch, tmp_path, mock_network):
+    _isolate(monkeypatch, tmp_path)
+    monkeypatch.setenv("RUOYI_AI_ENABLED", "1")
+    monkeypatch.setenv("RUOYI_AI_BASE_URL", "http://127.0.0.1:11434/v1")
+    monkeypatch.setenv("RUOYI_AI_MODEL", "mock-model")
+    monkeypatch.setenv("RUOYI_AI_BUDGET_TOKENS", "200000")
+
+    app = create_app(db_path=str(tmp_path / "off.db"))
+    with TestClient(app) as client:
+        orch = _FakeOrch()
+        client.app.state.agent_runtime.orchestrator = orch
+        r = client.post("/api/agent/chat/stream", json={"message": "帮我扫描 " + ALLOWED})
+        assert r.status_code == 200, r.text
+        assert "text/event-stream" in r.headers.get("content-type", "")
+        events = _parse_sse(r.text)
+        assert events[0][0] == "start" and events[-1][0] == "done"
+        body = events[-1][1]["data"]
+        assert body["status"] == "stopped" and body["terminal"] == "rejected"
+        assert body["error"] == "scan_disabled" and body["degraded"] is False
+        assert body["reply"].startswith(AUTHORIZATION_NOTICE)
+        assert body["requires_confirmation"] is None
+        assert all(name not in ("tool_started", "tool_result") for name, _d in events)
+        assert orch.requests == []
+
+        # 请求校验/凭据拒绝与同步接口逐项一致
+        invalid_bodies = [
+            {"message": "你好", "api_key": "sk-super-secret"},
+            {"message": "你好", "options": {"token": "sk-nested"}},
+            {"message": "你好", "extra": 1},
+            {"message": 123},
+            {"message": "   "},
+            {"message": "长" * 4001},
+        ]
+        for payload in invalid_bodies:
+            stream_bad = client.post("/api/agent/chat/stream", json=payload)
+            sync_bad = client.post("/api/agent/chat", json=payload)
+            assert stream_bad.status_code == sync_bad.status_code == 400, stream_bad.text
+            assert "text/event-stream" not in stream_bad.headers.get("content-type", "")
+            assert stream_bad.json() == sync_bad.json(), payload
+            assert "sk-super-secret" not in stream_bad.text and "sk-nested" not in stream_bad.text
+
+    app2 = create_app(
+        db_path=str(tmp_path / "on.db"),
+        agent_allow_scan=True,
+        agent_allow_targets=[ALLOWED],
+    )
+    with TestClient(app2) as client:
+        orch2 = _FakeOrch()
+        client.app.state.agent_runtime.orchestrator = orch2
+        intent = client.post("/api/agent/chat/stream", json={"message": "帮我扫描 " + ALLOWED})
+        assert intent.status_code == 200, intent.text
+        intent_events = _parse_sse(intent.text)
+        intent_data = intent_events[-1][1]["data"]
+        assert intent_data["status"] == "needs_confirmation"
+        assert intent_data["reply"].startswith(AUTHORIZATION_NOTICE)
+        pending = intent_data["requires_confirmation"]
+        assert pending["target"] == ALLOWED and orch2.requests == []
+        assert all(name not in ("tool_started", "tool_result") for name, _d in intent_events)
+
+        bad = client.post(
+            "/api/agent/chat/stream",
+            json={"session_id": intent_data["session_id"], "confirm_token": "bad-token"},
+        )
+        assert bad.status_code == 200
+        bad_events = _parse_sse(bad.text)
+        bad_data = bad_events[-1][1]["data"]
+        assert bad_data["status"] == "stopped" and bad_data["terminal"] == "rejected"
+        assert bad_data["error"] == "confirmation_rejected"
+        assert all(name not in ("tool_started", "tool_result") for name, _d in bad_events)
+        assert orch2.requests == []
+
+        intent2 = client.post("/api/agent/chat/stream", json={"message": "帮我扫描 " + ALLOWED})
+        intent2_data = _parse_sse(intent2.text)[-1][1]["data"]
+        sid = intent2_data["session_id"]
+        token = intent2_data["requires_confirmation"]["token"]
+        ok = client.post("/api/agent/chat/stream", json={"session_id": sid, "confirm_token": token})
+        assert ok.status_code == 200, ok.text
+        ok_events = _parse_sse(ok.text)
+        ok_names = [name for name, _d in ok_events]
+        assert ok_names[0] == "start" and ok_names[-1] == "done"
+        submit_started = [d for n, d in ok_events if n == "tool_started"]
+        submit_results = [d for n, d in ok_events if n == "tool_result"]
+        assert submit_started == [{"type": "tool_started", "name": "submit_scan"}]
+        assert submit_results == [{"type": "tool_result", "name": "submit_scan", "status": "ok"}]
+        assert (
+            ok_names.index("tool_started")
+            < ok_names.index("tool_result")
+            < ok_names.index("delta")
+            < ok_names.index("done")
+        )
+        ok_data = ok_events[-1][1]["data"]
+        deltas = [d["text"] for n, d in ok_events if n == "delta"]
+        assert "".join(deltas) == ok_data["reply"]
+        assert ok_data["status"] == "scan_submitted"
+        assert ok_data["reply"].startswith(AUTHORIZATION_NOTICE)
+        assert len(orch2.requests) == 1 and orch2.requests[0].target == ALLOWED
+
+        replay = client.post("/api/agent/chat/stream", json={"session_id": sid, "confirm_token": token})
+        assert replay.status_code == 200
+        replay_events = _parse_sse(replay.text)
+        replay_data = replay_events[-1][1]["data"]
+        assert replay_data["status"] == "stopped" and replay_data["terminal"] == "rejected"
+        assert replay_data["error"] == "confirmation_rejected"
+        assert "detail" not in replay_data and "detail" not in bad_data
+        assert replay_data["reply"]
+        assert all(name not in ("tool_started", "tool_result") for name, _d in replay_events)
+        assert len(orch2.requests) == 1
+
+        denied = client.post("/api/agent/chat/stream", json={"message": "扫描 " + DENIED})
+        assert denied.status_code == 200
+        denied_data = _parse_sse(denied.text)[-1][1]["data"]
+        assert denied_data["status"] == "stopped" and denied_data["terminal"] == "rejected"
+        assert denied_data["error"] == "target_not_allowed"
+        assert denied_data["reply"].startswith(AUTHORIZATION_NOTICE)
+        assert len(orch2.requests) == 1
+
+
+def test_agent_stream_auth_scopes(monkeypatch, tmp_path, mock_network):
+    _isolate(monkeypatch, tmp_path)
+    app = create_app(api_key="rkey:read,skey:scan,akey:admin", db_path=str(tmp_path / "auth.db"))
+    with TestClient(app) as client:
+        denied = client.post("/api/agent/chat/stream", json={"message": "你好"}, headers={"X-API-Key": "rkey"})
+        assert denied.status_code == 403
+        assert "text/event-stream" not in denied.headers.get("content-type", "")
+        allowed = client.post("/api/agent/chat/stream", json={"message": "你好"}, headers={"X-API-Key": "skey"})
+        assert allowed.status_code == 409 and allowed.json()["error"] == "agent_disabled"
+        assert "text/event-stream" not in allowed.headers.get("content-type", "")
+
+
+def test_agent_chat_stream_runtime_unavailable_and_error_event(client, monkeypatch, tmp_path):
+    _isolate(monkeypatch, tmp_path)
+
+    class _BoomRuntime:
+        def readiness(self):
+            return {"available": True, "state": "ready", "reason": "", "hint": ""}
+
+        def chat(self, **kwargs):
+            raise RuntimeError("secret internal detail /tmp/secret.py")
+
+    orig_runtime = client.app.state.agent_runtime
+    try:
+        client.app.state.agent_runtime = None
+        r = client.post("/api/agent/chat/stream", json={"message": "你好"})
+        assert r.status_code == 503 and r.json()["error"] == "agent_unavailable"
+        assert "text/event-stream" not in r.headers.get("content-type", "")
+
+        client.app.state.agent_runtime = _BoomRuntime()
+        boom = client.post("/api/agent/chat/stream", json={"message": "你好"})
+        assert boom.status_code == 200
+        assert "text/event-stream" in boom.headers.get("content-type", "")
+        events = _parse_sse(boom.text)
+        assert events[0] == ("start", {"type": "start"})
+        assert events[-1][0] == "error"
+        data = events[-1][1]
+        assert data["type"] == "error" and data["error"] == "internal_error"
+        assert "内部错误详情已隐藏" in data["detail"]
+        assert "secret internal detail" not in boom.text and "/tmp/secret.py" not in boom.text
+        assert all(name != "done" for name, _d in events)
+    finally:
+        client.app.state.agent_runtime = orig_runtime
+
+
+def test_agent_chat_stream_disabled_matches_sync_fields(client, monkeypatch, tmp_path):
+    _isolate(monkeypatch, tmp_path)
+    sync = client.post("/api/agent/chat", json={"message": "你好"})
+    stream = client.post("/api/agent/chat/stream", json={"message": "你好"})
+    assert sync.status_code == 409 and stream.status_code == 409
+    assert "text/event-stream" not in stream.headers.get("content-type", "")
+    assert stream.json() == sync.json()

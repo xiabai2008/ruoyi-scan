@@ -38,7 +38,8 @@ python scripts/export_openapi.py --output docs/openapi.json
 | POST | `/api/plan/rescan` | 生成 UNKNOWN 复扫计划（确定性排序，AI 说明可选） |
 | GET | `/api/plan/rescan/{task_id}` | 读取已落库的复扫计划 |
 | GET | `/api/agent/status` | 枚依助手状态（不联网；未启用返回「未启用（可选）」态） |
-| POST | `/api/agent/chat` | 枚依助手对话（只读工具 / 授权确认后发起扫描） |
+| POST | `/api/agent/chat` | 枚依助手对话（只读工具 / 授权确认后发起扫描；旧同步接口，保持兼容） |
+| POST | `/api/agent/chat/stream` | 枚依助手流式对话（SSE；与同步接口共用同一套护栏与闸门） |
 | GET | `/api/scan` | 列出所有任务 |
 | GET | `/api/scan/{task_id}` | 查询任务状态 |
 | GET | `/api/scan/{task_id}/results` | 获取扫描结果 |
@@ -387,10 +388,12 @@ AI 只补 `ai_summary` 与每步 `ai_explanation`（标注「仅供参考」）�
 该能力在能力分级中登记为**实验性**（见 [非插件能力分级](capability-levels.md)）。
 
 - 启用前置：AI 已启用且已配置（`python main.py --ai-setup`）；未启用/未配置时
-  `GET /api/agent/status` 返回「未启用（可选）」态，`POST /api/agent/chat` 返回 409，
-  不加载 AI 模块、不发任何 LLM 请求、不产生 AI 输出；
+  `GET /api/agent/status` 返回「未启用（可选）」态，`POST /api/agent/chat` 与
+  `POST /api/agent/chat/stream` 均返回 409，不加载 AI 模块、不发任何 LLM 请求、不产生
+  AI 输出；
 - 鉴权：沿用 Web API 的 API Key 分级——`GET /api/agent/status` 需要 `read` 权限，
-  `POST /api/agent/chat` 需要 `scan` 权限（无 API Key 时仅限本机访问）；
+  `POST /api/agent/chat` 与 `POST /api/agent/chat/stream` 需要 `scan` 权限（无 API Key
+  时仅限本机访问）；
 - 扫描闸门：与 MCP 的 `--mcp-*` **各自独立**，需在启动 Web API 时显式配置：
 
 ```bash
@@ -508,14 +511,14 @@ prompt / 回复原文），服务重启后清空。同一会话会记住最近�
 | `authorization_notice` | string | 本次输出授权提醒时为逐字文案，否则为空串 |
 | `requires_confirmation` | object\|null | 需用户确认时为 `{token, target, mode, notice, attempt, schema, state, expires_at}`，否则 `null`。`attempt` 为同一会话同一目标+模式的确认尝试序号（从 1 起，提交成功后清零）；`schema` 为绑定 `target`/`mode` 的 JSON Schema（`required: ["target","mode"]`） |
 | `tool_calls` | array | 工具调用记录：`{name, arguments, ok, summary?, error?}` |
-| `evidence_refs` | array | 证据引用（至少含 `tool`，按工具附带 `task_id` / `items` / `steps` / `tasks` 等） |
+| `evidence_refs` | array | 证据引用（至少含 `tool`，按工具附带 `task_id` / `items` / `steps` / `tasks` 等）；`get_results` / `get_report` 的 `items[]` 条目为 `{name, status, severity, url, unknown_reason, fix?, fix_detail?}`，其中 `fix` / `fix_detail` 只读取自引擎/插件落库结果行的同名字段（无修复语料时不出现），保留换行与缩进、逐行脱敏并截断（`fix` ≤ 300 字符，`fix_detail` ≤ 4000 字符） |
 | `degraded` | bool | 是否降级（模型失败/超时/预算耗尽等回退）；`stopped` 主动停止恒为 `false`，`fallback` 无证据降级为 `true` |
 | `error` | string | 正常为空串；`stopped` 时为停止原因码（`scan_disabled` / `target_not_allowed` / `scan_gate_denied` / `confirmation_rejected` / `confirmation_expired` / `confirmation_cancelled`，以及提交阶段的异常码如 `scan_unavailable` / `tool_failed`）；`fallback` 时为错误码（`timeout` / `refused` / `budget_exhausted` / `empty_output` / `max_tool_steps` / `tools_not_called` / `claim_mismatch` 等） |
 | `attempt` | integer | 可选：确认流程的尝试序号（`needs_confirmation` / `scan_submitted` / 带待确认记录的确认终态） |
 | `last_task_id` | string | 可选：本会话最近一次工具结果对应的任务 ID（仅内存，不落盘） |
 | `last_summary` | object | 可选：最近任务的轻量摘要（实际字段：`task_id` / `tool` / `status` / `confirmed_count` / `unknown_count` / `safe_count` / `result_count`，复扫计划额外带 `plan_steps`；不输出 `finding_count`，不含 URL、证据原文或凭据） |
 | `usage` | object | 可选：`{calls, input_tokens, output_tokens, estimated_cost}` |
-| `prompt_version` | string | 可选：只读回答成功时为提示词版本（如 `agent-v1.2.0`） |
+| `prompt_version` | string | 可选：只读回答成功时为提示词版本（如 `agent-v1.3.0`） |
 
 **`status` 取值与含义**：
 
@@ -571,7 +574,7 @@ curl -s -X POST http://127.0.0.1:8000/api/agent/chat \
   "degraded": false,
   "error": "",
   "usage": { "calls": 2, "input_tokens": 0, "output_tokens": 0, "estimated_cost": 0 },
-  "prompt_version": "agent-v1.2.0",
+  "prompt_version": "agent-v1.3.0",
   "last_task_id": "demo-task",
   "last_summary": { "task_id": "demo-task", "tool": "list_tasks", "status": "done", "result_count": 1 }
 }
@@ -646,6 +649,89 @@ curl -s -X POST http://127.0.0.1:8000/api/agent/chat \
   "label": "未启用（可选）"
 }
 ```
+
+### POST /api/agent/chat/stream
+
+SSE 流式对话。**请求体、鉴权（`scan` 权限）、凭据拒绝、扫描闸门与授权提醒口径与
+`POST /api/agent/chat` 完全一致**，并复用同一条 `runtime.chat` 护栏路径（同一套
+`verify_reply_claims` 声明核验、不可信工具数据包裹、`submit_scan` 默认关闭 + 目标白名单、
+单次确认令牌流程）；旧同步接口 `POST /api/agent/chat` 保留兼容。
+
+**请求体**：与 `POST /api/agent/chat` 相同（`session_id` / `message` / `confirm_token`，
+校验与错误码一致）。
+
+**预检错误（建立流之前，返回与同步接口相同的 JSON）**：
+
+| HTTP | `error` | 含义 |
+|------|----------|------|
+| 400 | `invalid_request` / `credentials_not_accepted` / `unknown_field` / `message_too_long` | 请求体校验失败（只回显键名、不回显凭据值） |
+| 403 | — | API Key 缺少 `scan` 权限 |
+| 409 | `agent_disabled` | AI 未启用/未配置/未就绪；响应字段与同步接口一致（含 `label: "未启用（可选）"`），不建立 SSE 流 |
+| 503 | `agent_unavailable` | Agent 运行时不可用（`state: "unavailable"`） |
+
+预检通过后返回 `HTTP 200` + `Content-Type: text/event-stream`（响应头
+`Cache-Control: no-cache`、`X-Accel-Buffering: no`）。每个事件帧格式为
+`event: <name>\ndata: <JSON>\n\n`。
+
+**SSE 事件表**：
+
+| event | data | 说明 |
+|-------|------|------|
+| `start` | `{"type":"start"}` | 建立流后的首个事件 |
+| `tool_started` | `{"type":"tool_started","name":"<工具名>"}` | 工具开始真实执行时实时发出；**只含工具名**，不含参数、凭据或证据原文 |
+| `tool_result` | `{"type":"tool_result","name":"<工具名>","status":"ok"\|"error"}` | 工具执行结束；**只含工具名与状态**（`ok` / `error`） |
+| `delta` | `{"type":"delta","text":"<分片>"}` | 最终回复分片（按 24 字符切分）；所有 `delta.text` 按序拼接**严格等于** `done.data.reply` |
+| `done` | `{"type":"done","data":{…}}` | 与同步 `POST /api/agent/chat` 成功响应**同形**（含 `session_id` / `status` / `terminal` / `reply` / `tool_calls` / `evidence_refs` / `degraded` / `error` / `prompt_version` 等字段） |
+| `error` | `{"type":"error","error":"internal_error","detail":"Agent 处理失败（内部错误详情已隐藏）。"}` | 流内未预期异常（不含堆栈、绝对路径或内部细节）；发完即结束，不再发 `done` |
+
+**事件顺序与核验口径**：
+
+- 正常顺序：`start` →（`tool_started` → `tool_result`）* → `delta`* → `done`；异常顺序：
+  `start` →（工具事件）* → `error`。工具步骤事件始终先于终稿 `delta`；
+- **声明核验针对完整回复执行一次**：运行时对完整回复调用 `verify_reply_claims`，通过后才切成
+  `delta` 分片；跨分片的伪造声明（例如被切成两片的「已为你提交扫描」）会在切片前整体降级为
+  `fallback`（`error: "claim_mismatch"`），不会以任何 `delta` 形式下发；
+- 工具事件与 `done.data` 都不含系统提示词、工具参数凭据、工具原始返回或未包裹的不可信内容；
+- **确认终态在 `done.data` 中**：流已建立（HTTP 200）后，确认流程的停止终态
+  （`status: "stopped"`、`terminal: "rejected"/"cancelled"/"expired"`、`error` 如
+  `confirmation_rejected`）通过 `done.data` 返回（字段同成功响应表，不含同步 409 响应
+  额外附加的 `detail`；`reply` 即原因说明），不再使用同步接口的 HTTP 409；
+  意图阶段闸门拒绝（`scan_disabled` / `target_not_allowed`）同样在 `done.data` 返回；
+- 流中模型失败/降级仍由 `runtime.chat` 返回结构化 `fallback` 结果（`degraded: true`），
+  放在 `done.data`；SSE 连接中断时服务端不重放确认、不自动重发 `submit_scan`，客户端不得
+  自动重试确认请求；
+- 说明：当前网关为同步 `complete` 调用，工具进度事件为真实实时发出；回复 `delta` 在完整
+  回复通过核验后分片发送（不是模型 token 级流式）；桌面端在流中断时按「保留 partial 并标记
+  降级 / 普通消息无 partial 回落同步接口 / 确认请求绝不自动重试」处理。
+
+**示例**：
+
+```bash
+curl -N -s -X POST http://127.0.0.1:8000/api/agent/chat/stream \
+  -H "Content-Type: application/json" \
+  -H "Accept: text/event-stream" \
+  -d '{"message": "现在有哪些扫描任务？"}'
+```
+
+```text
+event: start
+data: {"type": "start"}
+
+event: tool_started
+data: {"type": "tool_started", "name": "list_tasks"}
+
+event: tool_result
+data: {"type": "tool_result", "name": "list_tasks", "status": "ok"}
+
+event: delta
+data: {"type": "delta", "text": "已通过工具 list_tasks 查询完毕…"}
+
+event: done
+data: {"type": "done", "data": { "session_id": "7f3c…", "status": "ok", "reply": "已通过工具 list_tasks 查询完毕…", "prompt_version": "agent-v1.3.0", "…": "…" }}
+```
+
+> 同步接口的确认终态（带 `confirm_token` 的确认请求）仍返回 HTTP 409；流式接口建立流后
+> 统一返回 HTTP 200，终态位于 `done.data`。
 
 ## MCP Server（stdio 工具协议）
 

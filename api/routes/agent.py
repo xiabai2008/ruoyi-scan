@@ -9,16 +9,22 @@
 
 from __future__ import annotations
 
+import json
+import queue
+import re
+import threading
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from lib import mcp_tools
+from lib.agent_runtime import MAX_MESSAGE_CHARS, chunk_stream_text
 
 router = APIRouter(tags=["枚依助手（内置 Agent，可选）"])
 
 _ALLOWED_FIELDS = {"session_id", "message", "confirm_token"}
+_SSE_TOOL_NAME_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 
 
 def _runtime_of(request: Request) -> Optional[Any]:
@@ -27,6 +33,26 @@ def _runtime_of(request: Request) -> Optional[Any]:
 
 def _bad_request(error: str, detail: str) -> JSONResponse:
     return JSONResponse(status_code=400, content={"error": error, "detail": detail})
+
+
+def _sse(event: str, data: Dict[str, Any]) -> str:
+    """编码一个 SSE 事件帧（event 名 + JSON 数据 + 空行结束）。"""
+    return "event: %s\ndata: %s\n\n" % (event, json.dumps(data, ensure_ascii=False, default=str))
+
+
+def _agent_disabled_response(state: Any, reason: Any, hint: Any) -> JSONResponse:
+    hint_text = str(hint or "未启用（可选）：AI 未启用或未配置")
+    return JSONResponse(
+        status_code=409,
+        content={
+            "error": "agent_disabled",
+            "state": str(state or "disabled"),
+            "reason": str(reason or ""),
+            "hint": hint_text,
+            "detail": hint_text,
+            "label": "未启用（可选）",
+        },
+    )
 
 
 def _validate_body(body: Any) -> tuple:
@@ -99,16 +125,10 @@ def post_agent_chat(request: Request, body: Optional[dict] = None):
         )
     status = str(result.get("status") or "")
     if status == "disabled":
-        return JSONResponse(
-            status_code=409,
-            content={
-                "error": "agent_disabled",
-                "state": result.get("state", "disabled"),
-                "reason": result.get("reason", ""),
-                "hint": result.get("hint", "未启用（可选）：AI 未启用或未配置"),
-                "detail": result.get("hint", "未启用（可选）：AI 未启用或未配置"),
-                "label": "未启用（可选）",
-            },
+        return _agent_disabled_response(
+            result.get("state", "disabled"),
+            result.get("reason", ""),
+            result.get("hint", "未启用（可选）：AI 未启用或未配置"),
         )
     if status == "error":
         confirm_errors = {
@@ -130,6 +150,119 @@ def post_agent_chat(request: Request, body: Optional[dict] = None):
         out["detail"] = result.get("reply", "")
         return JSONResponse(status_code=409, content=out)
     return result
+
+
+def _stream_chat(runtime: Any, payload: Dict[str, str]) -> StreamingResponse:
+    """SSE 流式对话：与同步 /agent/chat 共用同一条 runtime.chat 护栏/闸门路径。
+
+    - 工具进度事件（tool_started / tool_result）在工具真实执行时实时发出，只含工具名与状态，
+      不含参数、凭据、证据原文或未包裹的工具内容；
+    - 最终回复先由运行时对**完整回复**做声明核验（verify_reply_claims），通过后再切成 delta 分片；
+    - done.data 与同步接口成功响应体同形；中途异常发 error 事件并结束（由前端回落同步/降级）。
+    """
+
+    def generate():
+        events: "queue.Queue[Dict[str, Any]]" = queue.Queue()
+        end_marker = {"type": "__end__"}
+        box: Dict[str, Any] = {}
+
+        def emit(event: Dict[str, Any]) -> None:
+            if isinstance(event, dict):
+                events.put(dict(event))
+
+        def runner() -> None:
+            try:
+                box["result"] = runtime.chat(
+                    session_id=payload["session_id"],
+                    message=payload["message"],
+                    confirm_token=payload["confirm_token"],
+                    emit=emit,
+                )
+            except Exception:  # noqa: BLE001 - 内部错误不回显堆栈/路径，改发 error 事件
+                box["failed"] = True
+            finally:
+                events.put(end_marker)
+
+        thread = threading.Thread(target=runner, daemon=True)
+        # 首事件立即发出，建立 SSE 流后再跑工具/模型
+        yield _sse("start", {"type": "start"})
+        thread.start()
+        while True:
+            event = events.get()
+            if event is end_marker:
+                break
+            event_type = str(event.get("type") or "")
+            name = str(event.get("name") or "")
+            if not _SSE_TOOL_NAME_RE.match(name):
+                name = "unknown"
+            if event_type == "tool_started":
+                yield _sse("tool_started", {"type": "tool_started", "name": name})
+            elif event_type == "tool_result":
+                tool_status = "ok" if event.get("status") == "ok" else "error"
+                yield _sse("tool_result", {"type": "tool_result", "name": name, "status": tool_status})
+        result = box.get("result")
+        if not isinstance(result, dict):
+            yield _sse(
+                "error",
+                {
+                    "type": "error",
+                    "error": "internal_error",
+                    "detail": "Agent 处理失败（内部错误详情已隐藏）。",
+                },
+            )
+            return
+        for chunk in chunk_stream_text(str(result.get("reply") or "")):
+            yield _sse("delta", {"type": "delta", "text": chunk})
+        yield _sse("done", {"type": "done", "data": result})
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.post("/agent/chat/stream", summary="枚依助手流式对话（SSE；与同步接口共用同一套护栏与闸门）")
+def post_agent_chat_stream(request: Request, body: Optional[dict] = None):
+    """SSE 流式对话。请求体、鉴权、凭据拒绝与扫描闸门口径与 POST /api/agent/chat 完全一致。
+
+    预检类错误（400 校验 / 409 agent_disabled / 503 runtime_unavailable）在建立流之前
+    以与同步接口相同的 JSON 响应返回；建立流后统一为 HTTP 200 + text/event-stream，
+    确认终态（stopped / rejected / expired / cancelled）放在 done.data 中。
+    """
+    payload, guard = _validate_body(body)
+    if guard is not None or payload is None:
+        return guard
+    runtime = _runtime_of(request)
+    if runtime is None:
+        return JSONResponse(
+            status_code=503,
+            content={"error": "agent_unavailable", "detail": "Agent 运行时不可用", "state": "unavailable"},
+        )
+    if len(str(payload["message"] or "").strip()) > MAX_MESSAGE_CHARS:
+        # 与同步 /api/agent/chat（runtime.chat 的长度校验先于就绪判定）保持同一 400 响应体
+        too_long = {
+            "session_id": payload["session_id"],
+            "status": "error",
+            "reply": "消息过长（上限 %d 字符）。" % MAX_MESSAGE_CHARS,
+            "authorization_notice": "",
+            "requires_confirmation": None,
+            "tool_calls": [],
+            "evidence_refs": [],
+            "degraded": True,
+            "error": "message_too_long",
+            "terminal": "",
+        }
+        too_long["detail"] = too_long["reply"]
+        return JSONResponse(status_code=400, content=too_long)
+    readiness = runtime.readiness()
+    if not readiness.get("available"):
+        return _agent_disabled_response(
+            readiness.get("state", "disabled"),
+            readiness.get("reason", ""),
+            readiness.get("hint", "未启用（可选）：AI 未启用或未配置"),
+        )
+    return _stream_chat(runtime, payload)
 
 
 __all__ = ["router"]
