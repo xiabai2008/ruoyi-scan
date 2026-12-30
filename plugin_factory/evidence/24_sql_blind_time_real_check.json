@@ -388,5 +388,6 @@
   ],
   "version_boundary_source": "官方源码与修复提交 e1cab589f2（2021-05-27「修复两处存在SQL注入漏洞问题」）：SysDeptServiceImpl.selectDeptList 带 @DataScope(deptAlias=\"d\")，v4.6.0/v4.6.1 DataScopeAspect.doBefore 无 clearDataScope，v4.6.2+ 有 clearDataScope 清空外部 params[dataScope]。",
   "behavior_note": "真实 MySQL 中 if(1=1,sleep(3),0) 在查询里按多行求值累计约 30.09s（不是 3s）；默认 10s/20s 会话超时下插件测到超时采样返回 UNKNOWN（不是 SAFE，未把未测到写成安全）；v4.6.2+ clearDataScope 生效后 CONTROL 与 PROBE 均约 0.02s，插件 SAFE。",
-  "conclusion": "时间盲注实测边界与报错注入一致为 v4.6.2：v4.6.0/v4.6.1 仍可被注入（探针延迟约 30s，默认超时下插件 UNKNOWN），v4.6.2/v4.7.8/v4.8.0/v4.8.3 均无延迟且插件 SAFE；最终 affected_versions 定为 >=3.0,<4.6.2。"
+  "conclusion": "时间盲注实测边界与报错注入一致为 v4.6.2：v4.6.0/v4.6.1 仍可被注入（探针延迟约 30s，默认超时下插件 UNKNOWN），v4.6.2/v4.7.8/v4.8.0/v4.8.3 均无延迟且插件 SAFE；最终 affected_versions 定为 >=3.0,<4.6.2。",
+  "sampling_note": "raw_timing 与 current_plugin.evidence 的中位数来自不同采样批次：raw_timing 是插件 verify 之前独立发送的 CONTROL/PROBE 请求（4.6.0/4.6.1 的 PROBE 各 1 次，其余各 3 次），current_plugin.evidence 是插件 verify 内部 measure 的 3 次 CONTROL + 3 次 PROBE 采样；两处中位数可能因此略有差异，属正常采样波动。"
 }

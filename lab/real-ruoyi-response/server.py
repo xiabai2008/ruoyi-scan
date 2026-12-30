@@ -359,10 +359,15 @@ def _route(p):
 
     if path in ("/system/role/list", "/prod-api/system/role/list"):
         # 2026-12-30 按真实 RuoYi 4.x 实测修正：
-        #   - 控制器只有 @PostMapping("/list")；GET /system/role/list 返回
+        #   - 与其它受保护路由一致，GET/POST 都先鉴权；未登录返回 {"code":401,"msg":"认证失败，无法访问系统资源"}
+        #     （真实若依未登录为 302 -> /login；本靶场与 /system/user/list 等路由保持统一未授权响应）。
+        #   - 登录后：控制器只有 @PostMapping("/list")；GET /system/role/list 返回
         #     {"msg":"不支持' GET'请求","code":500}（HTTP 200），不是 GET ?dataScope= 注入。
         #   - 报错注入点在 POST 表单 params[dataScope]；漏洞版本(<4.6.2)返回 XPATH 报错，
         #     修复版本(>=4.6.2 / LAB_MODE=safe / LAB_PROFILE=fixed)返回正常角色列表。
+        denied = require_auth()
+        if denied:
+            return denied
         if method == "GET":
             return json_body({"msg": "不支持' GET'请求", "code": 500})
         scope = str(request.form.get("params[dataScope]") or "")
@@ -384,9 +389,6 @@ def _route(p):
                     "rows": [{"roleId": 1, "roleName": "超级管理员", "roleKey": "admin"}],
                 }
             )
-        denied = require_auth()
-        if denied:
-            return denied
         return json_body(
             {
                 "code": 200,

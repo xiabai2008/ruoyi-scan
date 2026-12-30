@@ -151,6 +151,11 @@ python main.py -u http://127.0.0.1:8081
 | `lab/real-spring/` | 8086 | Spring Actuator 真实响应 + Spring Cloud Config `/application/default` |
 
 验证结果、每插件证据与复跑命令见 [REAL-RESPONSE-V21.md](REAL-RESPONSE-V21.md)。
+
+> 2026-12-30 更新：`lab/real-ruoyi-response/server.py` 增加版本/形态开关（只影响 `/system/role/list` 的 `dataScope` 注入分支，且 GET/POST 都先鉴权）：
+> - 默认（无环境变量）为 v4.6.0 漏洞形态：未登录返回 `{"code":401,"msg":"认证失败，无法访问系统资源","data":null}`；登录后 `GET /system/role/list` 返回 `{"msg":"不支持' GET'请求","code":500}`，`POST /system/role/list` 的 `params[dataScope]` 注入返回 `XPATH syntax error: '~ry~'`；
+> - `LAB_VERSION=4.6.2+`（4.6.2 / 4.7.8 / 4.8.0 / 4.8.3 等）、`LAB_MODE=safe/fixed` 或 `LAB_PROFILE=safe/fixed` → 修复形态：登录后 POST 的 `params[dataScope]` 注入返回正常角色列表 JSON；
+> - `LAB_PROFILE=plus` / `unauth` 保持原有 /`prod-api` job 列表形态，可与上述开关组合；`LAB_PROFILE` 其余值（如默认 `ruoyi`）不改变漏洞默认形态。
 Redis 未授权用真实容器：`docker run -d --rm -p 16379:6379 redis:7-alpine`。
 
 > 这些靶场同样只用于本机/授权测试；SSRF/XXE 靶场只允许回环出站，不会被当成开放代理。
