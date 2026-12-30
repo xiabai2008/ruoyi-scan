@@ -146,9 +146,9 @@ flowchart TD
 | Gateway 路由表泄露（RuoYi-Cloud） | `CloudGatewayRoutesPlugin` | medium | vuln | N/A | N |
 | 任意文件读取 | `FileReadPlugin` | high | vuln | CNVD-2021-01931 | |
 | 定时任务调用目标未校验 | `JobInvokeTargetPlugin` | high | vuln | N/A | |
-| POST 型报错注入（role） | `SqlInjectRolePlugin` | high | vuln | CNVD-2021-01931 | A |
-| POST 型报错注入（dept） | `SqlInjectDeptPlugin` | high | vuln | CNVD-2021-01931 | A |
-| 时间盲注（dept） | `SqlBlindTimePlugin` | high | vuln | CNVD-2021-01931 | A |
+| POST 型报错注入（role） | `SqlInjectRolePlugin` | high | vuln | N/A | A |
+| POST 型报错注入（dept） | `SqlInjectDeptPlugin` | high | vuln | N/A | A |
+| 时间盲注（dept） | `SqlBlindTimePlugin` | high | vuln | N/A | A |
 | 任意文件上传 | `FileUploadPlugin` | high | vuln | N/A | |
 | 定时任务 RCE（未授权访问） | `JobRcePlugin` | high | vuln | N/A | |
 | Thymeleaf/SpEL 模板注入 | `ThymeleafSstiPlugin` | high | vuln | CVE-2023-38286 | |
