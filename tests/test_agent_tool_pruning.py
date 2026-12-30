@@ -428,20 +428,35 @@ def test_runtime_latest_result_without_task_id_has_list_tasks_and_missing_arg_de
 
 
 # ── 第一批缺口回归：普通回复不误降、正文引用提醒片段不剥空 ─────────────────────
+# 第五批返工：声明核验不再依赖 data_question，寒暄等非数据回合同样核验；
+# 无工具证据的寒暄中编造平台统计数字按计数不一致降级，普通寒暄（不含无依据数据声明）仍不误降。
 
 
-def test_runtime_non_data_reply_counts_are_not_claim_mismatch(tmp_path: Path):
+def test_runtime_non_data_reply_claim_verification_and_normal_greeting(tmp_path: Path):
     rt, gateway, _store = make_scripted_runtime(
-        tmp_path,
+        tmp_path / "fabricated",
         [text("你好！我是枚依助手，平台目前共有 84 个插件和 70 多个漏洞类型。")],
     )
     res = rt.chat("", "你好")
-    assert res["status"] == "ok", res
-    assert res["degraded"] is False
-    assert res["error"] == ""
-    assert "84 个插件" in res["reply"]
+    assert res["status"] == "fallback", res
+    assert res["degraded"] is True
+    assert res["error"] == "claim_mismatch"
+    assert "计数不一致" in res["reply"]
+    assert "84 个插件" not in res["reply"]
     assert gateway.call_count == 1
     assert gateway.calls[0]["tools"] == []
+
+    rt_ok, gateway_ok, _store_ok = make_scripted_runtime(
+        tmp_path / "normal",
+        [text("你好！我是枚依助手，可以帮你查询扫描任务、结果与复扫计划。")],
+    )
+    res_ok = rt_ok.chat("", "你好")
+    assert res_ok["status"] == "ok", res_ok
+    assert res_ok["degraded"] is False
+    assert res_ok["error"] == ""
+    assert "枚依助手" in res_ok["reply"]
+    assert gateway_ok.call_count == 1
+    assert gateway_ok.calls[0]["tools"] == []
 
 
 def test_runtime_non_data_reminder_is_not_stripped(tmp_path: Path):

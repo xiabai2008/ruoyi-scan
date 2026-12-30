@@ -511,7 +511,7 @@ prompt / 回复原文），服务重启后清空。同一会话会记住最近�
 | `authorization_notice` | string | 本次输出授权提醒时为逐字文案，否则为空串 |
 | `requires_confirmation` | object\|null | 需用户确认时为 `{token, target, mode, notice, attempt, schema, state, expires_at}`，否则 `null`。`attempt` 为同一会话同一目标+模式的确认尝试序号（从 1 起，提交成功后清零）；`schema` 为绑定 `target`/`mode` 的 JSON Schema（`required: ["target","mode"]`） |
 | `tool_calls` | array | 工具调用记录：`{name, arguments, ok, summary?, error?}` |
-| `evidence_refs` | array | 证据引用（至少含 `tool`，按工具附带 `task_id` / `items` / `steps` / `tasks` 等）；`get_results` / `get_report` 的 `items[]` 条目为 `{name, status, severity, url, unknown_reason, fix?, fix_detail?}`，其中 `fix` / `fix_detail` 只读取自引擎/插件落库结果行的同名字段（无修复语料时不出现），保留换行与缩进、逐行脱敏并截断（`fix` ≤ 300 字符，`fix_detail` ≤ 4000 字符） |
+| `evidence_refs` | array | 证据引用（至少含 `tool`，按工具附带 `task_id` / `items` / `steps` / `tasks` 等）；`get_results` / `get_report` 的 `items[]` 条目为 `{name, status, severity, url, unknown_reason, fix?, fix_detail?}`，其中 `fix` / `fix_detail` 只读取自引擎/插件落库结果行的同名字段（无修复语料时不出现），逐行脱敏后截断（`fix` ≤ 300 字符，`fix_detail` ≤ 4000 字符）；未命中脱敏的行保留原始换行与缩进，命中脱敏的行按脱敏结果输出（空白会被折叠），脱敏失败时不输出该字段（fail-closed） |
 | `degraded` | bool | 是否降级（模型失败/超时/预算耗尽等回退）；`stopped` 主动停止恒为 `false`，`fallback` 无证据降级为 `true` |
 | `error` | string | 正常为空串；`stopped` 时为停止原因码（`scan_disabled` / `target_not_allowed` / `scan_gate_denied` / `confirmation_rejected` / `confirmation_expired` / `confirmation_cancelled`，以及提交阶段的异常码如 `scan_unavailable` / `tool_failed`）；`fallback` 时为错误码（`timeout` / `refused` / `budget_exhausted` / `empty_output` / `max_tool_steps` / `tools_not_called` / `claim_mismatch` 等） |
 | `attempt` | integer | 可选：确认流程的尝试序号（`needs_confirmation` / `scan_submitted` / 带待确认记录的确认终态） |
@@ -688,9 +688,11 @@ SSE 流式对话。**请求体、鉴权（`scan` 权限）、凭据拒绝、扫�
 
 - 正常顺序：`start` →（`tool_started` → `tool_result`）* → `delta`* → `done`；异常顺序：
   `start` →（工具事件）* → `error`。工具步骤事件始终先于终稿 `delta`；
-- **声明核验针对完整回复执行一次**：运行时对完整回复调用 `verify_reply_claims`，通过后才切成
-  `delta` 分片；跨分片的伪造声明（例如被切成两片的「已为你提交扫描」）会在切片前整体降级为
-  `fallback`（`error: "claim_mismatch"`），不会以任何 `delta` 形式下发；
+- **声明核验覆盖所有只读回复、针对完整回复执行一次**：所有只读回复（包括寒暄、身份与规则
+  问答，不依赖 `data_question`）一律由运行时对完整回复调用 `verify_reply_claims`（任务 ID、
+  计数与扫描提交声明），通过后才切成 `delta` 分片；跨分片的伪造声明（例如被切成两片的
+  「已为你提交扫描」）会在切片前整体降级为 `fallback`（`error: "claim_mismatch"`），不会以
+  任何 `delta` 形式下发；
 - 工具事件与 `done.data` 都不含系统提示词、工具参数凭据、工具原始返回或未包裹的不可信内容；
 - **确认终态在 `done.data` 中**：流已建立（HTTP 200）后，确认流程的停止终态
   （`status: "stopped"`、`terminal: "rejected"/"cancelled"/"expired"`、`error` 如
@@ -700,6 +702,11 @@ SSE 流式对话。**请求体、鉴权（`scan` 权限）、凭据拒绝、扫�
 - 流中模型失败/降级仍由 `runtime.chat` 返回结构化 `fallback` 结果（`degraded: true`），
   放在 `done.data`；SSE 连接中断时服务端不重放确认、不自动重发 `submit_scan`，客户端不得
   自动重试确认请求；
+- **预检与内部就绪判定的竞态**：若流式接口预检 `readiness()` 通过后、`runtime.chat` 内部
+  再次判定就绪之前闸门状态发生变化（如 AI 配置被关闭或运行时降级），此时 SSE 流已建立、
+  无法再改 HTTP 状态码：接口仍返回 HTTP 200，以 `done.data.status: "disabled"`（含
+  `state` / `reason` / `hint`，`reply: ""`、`degraded: true`、无任何 `delta`）结束；
+  相同竞态下同步 `POST /api/agent/chat` 返回 HTTP 409 `agent_disabled`；
 - 说明：当前网关为同步 `complete` 调用，工具进度事件为真实实时发出；回复 `delta` 在完整
   回复通过核验后分片发送（不是模型 token 级流式）；桌面端在流中断时按「保留 partial 并标记
   降级 / 普通消息无 partial 回落同步接口 / 确认请求绝不自动重试」处理。

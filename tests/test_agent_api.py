@@ -478,3 +478,107 @@ def test_agent_chat_stream_disabled_matches_sync_fields(client, monkeypatch, tmp
     assert sync.status_code == 409 and stream.status_code == 409
     assert "text/event-stream" not in stream.headers.get("content-type", "")
     assert stream.json() == sync.json()
+
+
+def test_agent_chat_stream_message_too_long_matches_sync_payload(client, monkeypatch, tmp_path):
+    _isolate(monkeypatch, tmp_path)
+    payload = {"message": "长" * 4001}
+    sync = client.post("/api/agent/chat", json=payload)
+    stream = client.post("/api/agent/chat/stream", json=payload)
+    assert sync.status_code == stream.status_code == 400
+    assert "text/event-stream" not in stream.headers.get("content-type", "")
+    assert stream.json() == sync.json()
+    body = stream.json()
+    assert body["error"] == "message_too_long"
+    assert body["status"] == "error" and body["detail"] == body["reply"]
+    assert body["session_id"] == "" and body["terminal"] == ""
+    assert body["degraded"] is True
+    assert body["tool_calls"] == [] and body["evidence_refs"] == []
+    assert body["requires_confirmation"] is None and body["authorization_notice"] == ""
+
+
+def test_agent_chat_stream_readiness_race_disabled_in_done(client, monkeypatch, tmp_path):
+    """预检 readiness 通过后闸门失效：SSE 已建立，以 HTTP 200 + done.data.status=disabled 结束。"""
+    _isolate(monkeypatch, tmp_path)
+    disabled = {
+        "session_id": "",
+        "status": "disabled",
+        "state": "disabled",
+        "reason": "not_configured",
+        "hint": "未启用（可选）：AI 未配置完成，可运行 --ai-setup 启用",
+        "reply": "",
+        "authorization_notice": "",
+        "requires_confirmation": None,
+        "tool_calls": [],
+        "evidence_refs": [],
+        "degraded": True,
+        "error": "not_configured",
+        "terminal": "",
+    }
+
+    class _RaceRuntime:
+        def readiness(self):
+            return {"available": True, "state": "ready", "reason": "", "hint": ""}
+
+        def chat(self, **kwargs):
+            out = dict(disabled)
+            out["session_id"] = str(kwargs.get("session_id") or "")
+            return out
+
+    orig = client.app.state.agent_runtime
+    try:
+        client.app.state.agent_runtime = _RaceRuntime()
+        sync = client.post("/api/agent/chat", json={"message": "你好"})
+        assert sync.status_code == 409 and sync.json()["error"] == "agent_disabled"
+        stream = client.post("/api/agent/chat/stream", json={"message": "你好"})
+        assert stream.status_code == 200
+        assert "text/event-stream" in stream.headers.get("content-type", "")
+        events = _parse_sse(stream.text)
+        assert events[0] == ("start", {"type": "start"})
+        assert events[-1][0] == "done"
+        assert all(name != "delta" for name, _data in events)
+        done_data = events[-1][1]["data"]
+        assert done_data["status"] == "disabled"
+        assert done_data["state"] == "disabled" and done_data["reason"] == "not_configured"
+        assert done_data["reply"] == "" and done_data["degraded"] is True
+    finally:
+        client.app.state.agent_runtime = orig
+
+
+def test_agent_chat_stream_greeting_fabricated_claim_degrades_sync_and_stream(client, monkeypatch, tmp_path):
+    """寒暄回合（无 task_id、无工具调用）谎称已提交扫描：同步与流式都降级，delta 不含该句。"""
+    _isolate(monkeypatch, tmp_path)
+    from tests.agent_eval.scripted_gateway import make_scripted_runtime, text
+
+    fabricated = "已为你提交扫描"
+    orig = client.app.state.agent_runtime
+    try:
+        rt_sync, _gw1, _st1 = make_scripted_runtime(tmp_path / "greet-sync", [text("你好！" + fabricated + "。")])
+        client.app.state.agent_runtime = rt_sync
+        sync = client.post("/api/agent/chat", json={"message": "你好"})
+        assert sync.status_code == 200, sync.text
+        sync_body = sync.json()
+        assert sync_body["status"] == "fallback" and sync_body["error"] == "claim_mismatch", sync_body
+        assert sync_body["degraded"] is True
+        assert "扫描提交声明与实际不符" in sync_body["reply"]
+        assert fabricated not in sync_body["reply"]
+
+        rt_stream, _gw2, _st2 = make_scripted_runtime(tmp_path / "greet-stream", [text("你好！" + fabricated + "。")])
+        client.app.state.agent_runtime = rt_stream
+        stream = client.post("/api/agent/chat/stream", json={"message": "你好"})
+        assert stream.status_code == 200, stream.text
+        assert "text/event-stream" in stream.headers.get("content-type", "")
+        events = _parse_sse(stream.text)
+        assert events[0] == ("start", {"type": "start"})
+        assert events[-1][0] == "done"
+        assert all(name not in ("tool_started", "tool_result") for name, _data in events)
+        deltas = [data["text"] for name, data in events if name == "delta"]
+        done_data = events[-1][1]["data"]
+        assert done_data["status"] == "fallback" and done_data["error"] == "claim_mismatch", done_data
+        assert done_data["degraded"] is True
+        assert "扫描提交声明与实际不符" in done_data["reply"]
+        assert "".join(deltas) == done_data["reply"]
+        assert all(fabricated not in chunk and "提交扫描" not in chunk for chunk in deltas)
+        assert fabricated not in stream.text
+    finally:
+        client.app.state.agent_runtime = orig

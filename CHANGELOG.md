@@ -46,14 +46,17 @@
   - 第五批（流式与修复展示）：新增 `POST /api/agent/chat/stream`（SSE，事件
     `start` / `tool_started` / `tool_result` / `delta` / `done` / `error`），与同步
     `POST /api/agent/chat` 共用同一条 `runtime.chat` 护栏/闸门路径，旧同步接口保持兼容；
-    `verify_reply_claims` 始终针对完整回复执行后再切片（跨片「已为你提交扫描」在切片前整体
-    降级为 `fallback`，不会以 `delta` 下发）；工具事件只含工具名与状态，SSE 不泄露系统提示词、
+    `verify_reply_claims` 对所有只读回复（含寒暄、身份与规则问答，不依赖 `data_question`）
+    针对完整回复执行后再切片（跨片「已为你提交扫描」在切片前整体降级为 `fallback`，不会以
+    `delta` 下发）；工具事件只含工具名与状态，SSE 不泄露系统提示词、
     工具参数凭据或未包裹的不可信内容；网关为同步 `complete` 时工具事件实时、回复分片在完整
     核验后发送。桌面端「枚依助手」改走流式：工具进度展示「正在调用 / 成功 / 失败」（只显示
     工具名与状态，不显示参数/摘要/错误原文）；流中断有 partial 保留并标记降级、无 partial 的
     普通消息回落同步接口、确认请求绝不自动重试。证据引用中的引擎/插件 `fix` / `fix_detail`
-    以只读方式展示（保留换行缩进、逐行脱敏、截断；`<pre>` 只读 diff，无任何写操作或一键修复
-    按钮）；提示词版本升级至 `agent-v1.3.0`。取证：`tests/test_agent_batch5.py`、扩展
+    以只读方式展示（逐行脱敏后截断：未命中脱敏的行保留换行缩进，命中脱敏的行按脱敏结果输出；
+    脱敏失败时不输出语料，fail-closed；`<pre>` 只读 diff，无任何写操作或一键修复按钮）；
+    流式预检后闸门状态变化的竞态在文档中按实际写为 HTTP 200 + `done.data.status: "disabled"`；
+    提示词版本升级至 `agent-v1.3.0`。取证：`tests/test_agent_batch5.py`、扩展
     `tests/test_agent_api.py`、`desktop/tests/Assistant.test.tsx`、`desktop/tests/backend.test.ts`
     与 `scripts/check_agent_e2e.py`（SSE 阶段）。
 

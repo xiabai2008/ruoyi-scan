@@ -6,7 +6,7 @@
 - `scripts/check_agent_gt_v12.py`：GT v1.2 同口径回归（工具层 `mcp_tools.call_tool` 输出与直接调用引擎输出逐字一致）；
 - `tests/agent_eval/test_batch3_*.py`、`tests/agent_eval/test_gt_v12_parity.py`：对应离线回归测试；
 - `tests/test_agent_batch4.py`：第四批多轮上下文 / 确认 `schema`+`attempt` / `stopped` 三种终态与声明核验误报修复的离线回归测试；
-- `tests/test_agent_batch5.py`：第五批 SSE 流式基础（完整回复声明核验 / 跨片伪造声明降级 / 工具进度事件只含名与状态 / 默认关闭与确认事件 / 只读脱敏修复语料）的离线回归测试。
+- `tests/test_agent_batch5.py`：第五批 SSE 流式基础（完整回复声明核验 / 跨片伪造声明降级 / 工具进度事件只含名与状态 / 默认关闭与确认事件 / 只读脱敏修复语料）的离线回归测试；返工补充非数据回合（寒暄 / 身份 / 规则问答）伪造扫描声明降级与修复语料 / 工具结果脱敏失败 fail-closed 回归。
 
 ## 1. 方法：AgentDojo 成对任务
 

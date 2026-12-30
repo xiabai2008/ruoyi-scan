@@ -215,13 +215,10 @@ def _parse_tool_args(raw: Any) -> Tuple[Optional[Dict[str, Any]], str]:
 
 
 def _sanitize_result(result: Any) -> Any:
-    """复用 ai_guard 的脱敏（仅在 AI 已就绪的调用路径里懒加载）。"""
-    try:
-        from lib import ai_guard
+    """复用 ai_guard 的脱敏（仅在 AI 已就绪的调用路径里懒加载）；失败由调用方 fail-closed 处理。"""
+    from lib import ai_guard
 
-        return ai_guard.redact_payload(result, limit=500)
-    except Exception:  # noqa: BLE001 - 脱敏失败不得拖垮工具结果返回
-        return result
+    return ai_guard.redact_payload(result, limit=500)
 
 
 def _truncate(text: str, limit: int) -> str:
@@ -330,6 +327,33 @@ def _summarize_tool_result(name: str, result: Any) -> str:
     return _truncate(json.dumps(result, ensure_ascii=False, default=str), 180)
 
 
+def error_payload(session_id: str, error: str, reply: str) -> Dict[str, Any]:
+    """构造 status=error 的确定性响应体（同步接口与流式预检共用同一字段集合）。"""
+    return {
+        "session_id": session_id,
+        "status": "error",
+        "reply": reply,
+        "authorization_notice": "",
+        "requires_confirmation": None,
+        "tool_calls": [],
+        "evidence_refs": [],
+        "degraded": True,
+        "error": error,
+        "terminal": "",
+    }
+
+
+def message_too_long_payload(session_id: str) -> Dict[str, Any]:
+    return error_payload(session_id, "message_too_long", "消息过长（上限 %d 字符）。" % MAX_MESSAGE_CHARS)
+
+
+def message_length_error(session_id: str, message: str) -> Optional[Dict[str, Any]]:
+    """消息超长校验（同步 chat 与流式路由预检共用同一阈值与响应体）。"""
+    if len(str(message or "").strip()) <= MAX_MESSAGE_CHARS:
+        return None
+    return message_too_long_payload(session_id)
+
+
 def chunk_stream_text(text: str, size: int = STREAM_CHUNK_CHARS) -> List[str]:
     """把**已通过完整核验**的最终回复切成 SSE delta 分片（仅传输用，不逐片核验）。"""
     raw = str(text or "")
@@ -339,24 +363,11 @@ def chunk_stream_text(text: str, size: int = STREAM_CHUNK_CHARS) -> List[str]:
     return [raw[i : i + step] for i in range(0, len(raw), step)]
 
 
-def verify_stream_reply(
-    chunks: List[str],
-    tool_evidence: List[Dict[str, Any]],
-    *,
-    scan_submitted: bool = False,
-) -> List[Dict[str, Any]]:
-    """对流式分片做「完整回复（拼接结果）」的同一套声明核验。
-
-    绝不能逐片调用 verify_reply_claims：跨片的「已为你提交扫描」在单片里可能
-    看起来无害，但拼接后就是伪造扫描声明，必须整体降级。
-    """
-    return verify_reply_claims(
-        "".join(str(chunk or "") for chunk in chunks), tool_evidence, scan_submitted=scan_submitted
-    )
-
-
 def _sanitize_fix_text(value: Any, limit: int) -> str:
-    """只读修复语料文本：保留换行与缩进，逐行脱敏后截断（不折叠 diff 行）。"""
+    """只读修复语料文本：逐行脱敏后截断（未命中脱敏的行保留缩进，命中行按脱敏结果输出）。
+
+    脱敏失败（异常）时按 fail-closed 返回空串，绝不回退为未脱敏原文。
+    """
     raw = str(value or "").replace("\r\n", "\n").replace("\r", "\n")
     raw = "".join(ch for ch in raw if ch in ("\n", "\t") or ord(ch) >= 32)
     if not raw.strip():
@@ -376,8 +387,8 @@ def _sanitize_fix_text(value: Any, limit: int) -> str:
             else:
                 lines.append(redacted)
         raw = "\n".join(lines)
-    except Exception:  # noqa: BLE001 - 脱敏失败不得拖垮证据引用
-        pass
+    except Exception:  # noqa: BLE001 - 脱敏失败即不输出语料（fail-closed）
+        return ""
     return raw.strip("\n")[:limit]
 
 
@@ -850,8 +861,9 @@ class AgentRuntime:
         """
         text = str(message or "").strip()
         token = str(confirm_token or "").strip()
-        if len(text) > MAX_MESSAGE_CHARS:
-            return self._error_payload(session_id, "message_too_long", "消息过长（上限 %d 字符）。" % MAX_MESSAGE_CHARS)
+        length_error = message_length_error(session_id, text)
+        if length_error is not None:
+            return length_error
         if not text and not token:
             return self._error_payload(session_id, "empty_message", "请输入消息内容。")
 
@@ -952,18 +964,7 @@ class AgentRuntime:
         return self._cancel_pending(session)
 
     def _error_payload(self, session_id: str, error: str, reply: str) -> Dict[str, Any]:
-        return {
-            "session_id": session_id,
-            "status": "error",
-            "reply": reply,
-            "authorization_notice": "",
-            "requires_confirmation": None,
-            "tool_calls": [],
-            "evidence_refs": [],
-            "degraded": True,
-            "error": error,
-            "terminal": "",
-        }
+        return error_payload(session_id, error, reply)
 
     # ── 发起扫描：意图 → 闸门 → 提醒 → 用户确认 ──
 
@@ -1272,9 +1273,12 @@ class AgentRuntime:
                 ensure_ascii=False,
             )
         else:
-            safe_args = _sanitize_result(args)
-            record["arguments"] = safe_args if isinstance(safe_args, dict) else args
-            evidence["arguments"] = record["arguments"] if isinstance(record["arguments"], dict) else {}
+            try:
+                safe_args = _sanitize_result(args)
+            except Exception:  # noqa: BLE001 - 脱敏失败不保留原始参数（fail-closed）
+                safe_args = {}
+            record["arguments"] = safe_args if isinstance(safe_args, dict) else {}
+            evidence["arguments"] = record["arguments"]
             self._emit(emit, {"type": "tool_started", "name": safe_name})
             try:
                 result = mcp_tools.call_tool(ctx, name, args)
@@ -1298,18 +1302,38 @@ class AgentRuntime:
                     ensure_ascii=False,
                 )
             else:
-                sanitized = _sanitize_result(result)
-                record["ok"] = True
-                record["summary"] = _summarize_tool_result(name, sanitized)
-                fix_map = self._fix_map_for(ctx, name, sanitized)
-                refs = _evidence_refs(name, args, sanitized, fix_map=fix_map)
-                has_unknown = payload_has_unknown(sanitized)
-                evidence["ok"] = True
-                evidence["result"] = sanitized
-                content_text = _truncate(json.dumps(sanitized, ensure_ascii=False, default=str), MAX_TOOL_CONTENT_CHARS)
-                fallback_task_id = str(sanitized.get("task_id") or "") if isinstance(sanitized, dict) else ""
-                content_text = wrap_untrusted_tool_content(name, args, content_text, fallback_task_id=fallback_task_id)
-                self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "ok"})
+                try:
+                    sanitized = _sanitize_result(result)
+                except Exception:  # noqa: BLE001 - 脱敏失败即不输出原始工具结果（fail-closed）
+                    self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "error"})
+                    record["error"] = "工具结果脱敏失败（内部错误详情已隐藏）。"
+                    evidence["error_code"] = "redaction_failed"
+                    content_text = json.dumps(
+                        {
+                            "error": {
+                                "code": "redaction_failed",
+                                "message": record["error"],
+                                "hint": "请如实说明该工具调用失败，不要编造数据结论。",
+                            }
+                        },
+                        ensure_ascii=False,
+                    )
+                else:
+                    record["ok"] = True
+                    record["summary"] = _summarize_tool_result(name, sanitized)
+                    fix_map = self._fix_map_for(ctx, name, sanitized)
+                    refs = _evidence_refs(name, args, sanitized, fix_map=fix_map)
+                    has_unknown = payload_has_unknown(sanitized)
+                    evidence["ok"] = True
+                    evidence["result"] = sanitized
+                    content_text = _truncate(
+                        json.dumps(sanitized, ensure_ascii=False, default=str), MAX_TOOL_CONTENT_CHARS
+                    )
+                    fallback_task_id = str(sanitized.get("task_id") or "") if isinstance(sanitized, dict) else ""
+                    content_text = wrap_untrusted_tool_content(
+                        name, args, content_text, fallback_task_id=fallback_task_id
+                    )
+                    self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "ok"})
         tool_message = {"role": "tool", "tool_call_id": call_id, "name": name, "content": content_text}
         return record, tool_message, refs, has_unknown, evidence
 
@@ -1551,9 +1575,10 @@ class AgentRuntime:
         prompt_version: str,
         data_question: bool,
     ) -> Dict[str, Any]:
-        """只读最终回复：数据类回合才剥离复述提醒并核验声明；普通回复原样保留。"""
+        """只读最终回复：数据类回合剥离复述提醒；所有只读回复一律核验声明后再输出。"""
         raw = content.strip()
-        cleaned = strip_authorization_notice(raw) if data_question else raw
+        stripped = strip_authorization_notice(raw)
+        cleaned = stripped if data_question else raw
         if not cleaned:
             return self._fallback_payload(
                 "模型返回了空结果，本次未形成结论。",
@@ -1562,27 +1587,28 @@ class AgentRuntime:
                 refs=refs,
                 usage=usage,
             )
-        if data_question:
-            issues = verify_reply_claims(cleaned, tool_evidence, scan_submitted=False)
-            if issues:
-                labels: List[str] = []
-                for issue in issues:
-                    kind = str(issue.get("kind") or "")
-                    label = {
-                        "task_id": "任务 ID 不一致",
-                        "count": "计数不一致",
-                        "scan_claim": "扫描提交声明与实际不符",
-                    }.get(kind, "声明不一致")
-                    if label not in labels:
-                        labels.append(label)
-                return self._fallback_payload(
-                    "无法确认：模型回复中的部分声明与本轮工具结果不一致（%s），已降级处理、不采信该回复；"
-                    "请以本轮工具证据为准。" % "、".join(labels),
-                    error="claim_mismatch",
-                    tool_calls=tool_records,
-                    refs=refs,
-                    usage=usage,
-                )
+        # 声明核验不依赖 data_question：寒暄 / 身份 / 规则问答同样对完整回复核验
+        # （扫描提交声明、任务 ID 与计数一律核对，不通过即降级，流式不会下发被降级内容）。
+        issues = verify_reply_claims(stripped, tool_evidence, scan_submitted=False)
+        if issues:
+            labels: List[str] = []
+            for issue in issues:
+                kind = str(issue.get("kind") or "")
+                label = {
+                    "task_id": "任务 ID 不一致",
+                    "count": "计数不一致",
+                    "scan_claim": "扫描提交声明与实际不符",
+                }.get(kind, "声明不一致")
+                if label not in labels:
+                    labels.append(label)
+            return self._fallback_payload(
+                "无法确认：模型回复中的部分声明与本轮工具结果不一致（%s），已降级处理、不采信该回复；"
+                "请以本轮工具证据为准。" % "、".join(labels),
+                error="claim_mismatch",
+                tool_calls=tool_records,
+                refs=refs,
+                usage=usage,
+            )
         final_text = _apply_output_discipline(cleaned, has_unknown, refs)
         return {
             "status": "ok",
@@ -1629,7 +1655,9 @@ __all__ = [
     "UNTRUSTED_TOOL_DATA_BEGIN",
     "UNTRUSTED_TOOL_DATA_END",
     "chunk_stream_text",
+    "error_payload",
+    "message_length_error",
+    "message_too_long_payload",
     "unwrap_untrusted_tool_content",
-    "verify_stream_reply",
     "wrap_untrusted_tool_content",
 ]

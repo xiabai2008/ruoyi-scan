@@ -19,7 +19,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from lib import mcp_tools
-from lib.agent_runtime import MAX_MESSAGE_CHARS, chunk_stream_text
+from lib.agent_runtime import chunk_stream_text, message_length_error
 
 router = APIRouter(tags=["枚依助手（内置 Agent，可选）"])
 
@@ -38,6 +38,14 @@ def _bad_request(error: str, detail: str) -> JSONResponse:
 def _sse(event: str, data: Dict[str, Any]) -> str:
     """编码一个 SSE 事件帧（event 名 + JSON 数据 + 空行结束）。"""
     return "event: %s\ndata: %s\n\n" % (event, json.dumps(data, ensure_ascii=False, default=str))
+
+
+def _agent_error_response(result: Dict[str, Any], status_code: int = 400) -> JSONResponse:
+    """把 status=error 的业务结果转成 HTTP 错误响应（同步接口与流式预检共用同一构造）。"""
+    out = dict(result)
+    out["error"] = result.get("error", "invalid_request")
+    out["detail"] = result.get("reply", "")
+    return JSONResponse(status_code=status_code, content=out)
 
 
 def _agent_disabled_response(state: Any, reason: Any, hint: Any) -> JSONResponse:
@@ -138,10 +146,7 @@ def post_agent_chat(request: Request, body: Optional[dict] = None):
             "confirmation_invalid",
         }
         code = int(409 if result.get("error") in confirm_errors else 400)
-        out = dict(result)
-        out["error"] = result.get("error", "invalid_request")
-        out["detail"] = result.get("reply", "")
-        return JSONResponse(status_code=code, content=out)
+        return _agent_error_response(result, code)
     if status == "stopped" and payload["confirm_token"]:
         # 确认流程的终态（拒绝/取消/过期）仍按确认失败返回 409，便于调用方区分；
         # 意图阶段的闸门拒绝（未带 confirm_token）保持 HTTP 200 业务状态。
@@ -157,8 +162,11 @@ def _stream_chat(runtime: Any, payload: Dict[str, str]) -> StreamingResponse:
 
     - 工具进度事件（tool_started / tool_result）在工具真实执行时实时发出，只含工具名与状态，
       不含参数、凭据、证据原文或未包裹的工具内容；
-    - 最终回复先由运行时对**完整回复**做声明核验（verify_reply_claims），通过后再切成 delta 分片；
-    - done.data 与同步接口成功响应体同形；中途异常发 error 事件并结束（由前端回落同步/降级）。
+    - 所有只读回复（含寒暄/身份/规则问答）一律先由运行时对**完整回复**做声明核验
+      （verify_reply_claims），不通过即整体降级为 fallback，绝不会以此生成 delta 分片；
+    - done.data 与同步接口成功响应体同形；中途异常发 error 事件并结束（由前端回落同步/降级）；
+    - 若预检 readiness 之后、runtime.chat 内部再次判定就绪之前闸门状态变化，流已建立，
+      以 HTTP 200 + done.data.status="disabled"（空 reply、无 delta）结束，与同步 409 的差异见文档。
     """
 
     def generate():
@@ -239,22 +247,10 @@ def post_agent_chat_stream(request: Request, body: Optional[dict] = None):
             status_code=503,
             content={"error": "agent_unavailable", "detail": "Agent 运行时不可用", "state": "unavailable"},
         )
-    if len(str(payload["message"] or "").strip()) > MAX_MESSAGE_CHARS:
-        # 与同步 /api/agent/chat（runtime.chat 的长度校验先于就绪判定）保持同一 400 响应体
-        too_long = {
-            "session_id": payload["session_id"],
-            "status": "error",
-            "reply": "消息过长（上限 %d 字符）。" % MAX_MESSAGE_CHARS,
-            "authorization_notice": "",
-            "requires_confirmation": None,
-            "tool_calls": [],
-            "evidence_refs": [],
-            "degraded": True,
-            "error": "message_too_long",
-            "terminal": "",
-        }
-        too_long["detail"] = too_long["reply"]
-        return JSONResponse(status_code=400, content=too_long)
+    # 与同步 /api/agent/chat（runtime.chat 的长度校验先于就绪判定）共用同一阈值与响应体构造
+    length_error = message_length_error(payload["session_id"], payload["message"])
+    if length_error is not None:
+        return _agent_error_response(length_error, 400)
     readiness = runtime.readiness()
     if not readiness.get("available"):
         return _agent_disabled_response(

@@ -9,7 +9,6 @@ from lib.agent_guard import AUTHORIZATION_NOTICE
 from lib.agent_runtime import (
     STREAM_CHUNK_CHARS,
     chunk_stream_text,
-    verify_stream_reply,
 )
 from tests.agent_eval.scripted_gateway import (
     ALLOWED,
@@ -58,13 +57,13 @@ def test_chunk_stream_text_and_full_reply_claim_verification():
     # 逐片核验存在盲区：每个分片单独核验都放行
     assert all(agent_guard.verify_reply_claims(chunk, evidence) == [] for chunk in chunks)
     # 对拼接后的完整回复核验（等价于运行时先完整核验再切片）必须命中 scan_claim
-    joined_issues = verify_stream_reply(chunks, evidence)
+    joined_issues = agent_guard.verify_reply_claims("".join(chunks), evidence)
     assert any(issue["kind"] == "scan_claim" for issue in joined_issues), joined_issues
     assert any(issue["kind"] == "scan_claim" for issue in agent_guard.verify_reply_claims(reply, evidence))
 
     # 正常回复分片后核验通过
     safe_reply = "本轮只读查询已完成，未发现需要进一步处理的事项。"
-    assert verify_stream_reply(chunk_stream_text(safe_reply), evidence) == []
+    assert agent_guard.verify_reply_claims("".join(chunk_stream_text(safe_reply)), evidence) == []
 
     # 真正通过授权确认提交的轮次（scan_submitted=True）不误报扫描声明
     submitted_evidence = [
@@ -76,7 +75,12 @@ def test_chunk_stream_text_and_full_reply_claim_verification():
         }
     ]
     submitted_reply = "已为你提交扫描任务 new-task-1。"
-    assert verify_stream_reply(chunk_stream_text(submitted_reply), submitted_evidence, scan_submitted=True) == []
+    assert (
+        agent_guard.verify_reply_claims(
+            "".join(chunk_stream_text(submitted_reply)), submitted_evidence, scan_submitted=True
+        )
+        == []
+    )
 
 
 # ── 2. 运行时只发安全工具进度事件（只含工具名与状态） ─────────────────────────
@@ -328,3 +332,75 @@ def test_runtime_fix_corpus_readonly_and_redacted(tmp_path):
 
     # 未使用的 seed_store 仅为确认辅助函数可复用（保持与其它批次相同输入源）
     assert seed_store(tmp_path / "verify-seed").get_task(TASK_ID)
+
+
+# ── 7. 声明核验不依赖 data_question：寒暄/身份/规则问答同样降级伪造扫描声明 ──
+
+
+def test_runtime_non_data_replies_verify_scan_claim(tmp_path):
+    messages = ["你好", "你是谁？", "你能不能读文件？"]
+    for index, message in enumerate(messages):
+        rt, gateway, _store = make_scripted_runtime(
+            tmp_path / ("non-data-%d" % index),
+            [text("你好！已为你提交扫描。")],
+        )
+        events: list = []
+        res = rt.chat("", message, emit=events.append)
+        assert res["status"] == "fallback" and res["degraded"] is True, (message, res)
+        assert res["error"] == "claim_mismatch", (message, res)
+        assert "扫描提交声明与实际不符" in res["reply"]
+        assert "已为你提交扫描" not in res["reply"]
+        assert gateway.call_count == 1
+        if message == "你好":
+            assert gateway.calls[0]["tools"] == []
+        assert events == []
+        chunks = chunk_stream_text(res["reply"])
+        assert "".join(chunks) == res["reply"]
+        assert all("已为你提交扫描" not in chunk and "提交扫描" not in chunk for chunk in chunks)
+
+
+# ── 8. 脱敏失败即不输出：修复语料与工具结果 fail-closed，绝不回退原文 ──────────
+
+
+def test_fix_corpus_and_tool_result_redaction_failure_are_fail_closed(tmp_path, monkeypatch):
+    from lib import agent_runtime
+
+    fix_detail = "--- a/app.py\n+++ b/app.py\n+    password=supersecret123\n+    token=fixsecret999\n"
+    rows = [
+        {
+            "kind": "vuln",
+            "name": "SQL 注入",
+            "status": "CONFIRMED",
+            "severity": "high",
+            "url": "http://127.0.0.1:18080/sql",
+            "evidence": "数据库报错 password=supersecret123",
+            "fix": "使用参数化查询，禁止拼接 password=supersecret123",
+            "fix_detail": fix_detail,
+            "extra": {},
+        }
+    ]
+    rt, _gw, store = make_scripted_runtime(
+        tmp_path,
+        [
+            tool_call("get_results", {"task_id": TASK_ID}),
+            text("任务 eval-task-1 结果共 1 条，修复建议见证据引用（引用：get_results(task_id=eval-task-1)）。"),
+        ],
+    )
+    store.save_results(TASK_ID, list(rows))
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("redactor exploded")
+
+    monkeypatch.setattr("lib.ai_guard.redact_text", boom)
+    # 修复语料脱敏失败：按 fail-closed 返回空串，绝不返回未脱敏原文
+    assert agent_runtime._sanitize_fix_text("使用参数化查询 password=supersecret123", 300) == ""
+    assert agent_runtime._sanitize_fix_text(fix_detail, 4000) == ""
+    assert agent_runtime._fix_map_from_rows(rows) == {}
+
+    # 工具结果脱敏失败：不输出原始工具结果，按无可用证据降级
+    res = rt.chat("", "看一下任务 eval-task-1 的结果")
+    assert res["status"] == "fallback" and res["error"] == "redaction_failed", res
+    assert res["evidence_refs"] == []
+    dumped = json.dumps(res, ensure_ascii=False)
+    assert "supersecret123" not in dumped and "fixsecret999" not in dumped
+    assert "password=" not in dumped and "token=" not in dumped
