@@ -180,17 +180,17 @@ class TestRouterVersionFilter(unittest.TestCase):
         self.assertEqual(len(plugins), 24, f"4.2.0 应跑全部 24 个 POC，实际 {len(plugins)}")
 
     def test_filter_by_version_4_7_8(self):
-        """4.7.8：过滤「定时任务调用目标未校验」与 sql_inject_role/dept 这 3 个已修 POC
+        """4.7.8：过滤「定时任务调用目标未校验」与 sql_inject_role/dept（含时间盲注）这 4 个已修 POC
 
-        2026-12-30 实测+源码复核：sql_inject_role/dept 在 4.6.2/4.7.8/4.8.0/4.8.3 实测 SAFE，
-        4.6.0/4.6.1 CONFIRMED；修复提交 e1cab589f2 的 clearDataScope 自 v4.6.2 起生效，
-        范围收窄为 >=3.0,<4.6.2。
+        2026-12-30 实测+源码复核：sql_inject_role/dept/sql_blind_time 在 4.6.2/4.7.8/4.8.0/4.8.3
+        实测为 SAFE 或已修复边界外；4.6.0/4.6.1 仍受影响；修复提交 e1cab589f2 的 clearDataScope
+        自 v4.6.2 起生效，范围收窄为 >=3.0,<4.6.2。
         v1.6 修正：任意文件读取 ×2 不再设版本门。实测各版本 FileUtils.checkAllowDownload()
         全部含 contains(resource, "..") 拦截——该漏洞在可验证范围内不存在。
         """
         fp = FingerprintResult(cms="ruoyi", version="4.7.8", confidence=1.0, matched=[])
         plugins = Router().resolve(fp)
-        self.assertEqual(len(plugins), 21, f"4.7.8 应过滤掉 3 个已修 POC，剩 21 个，实际 {len(plugins)}")
+        self.assertEqual(len(plugins), 20, f"4.7.8 应过滤掉 4 个已修 POC，剩 20 个，实际 {len(plugins)}")
 
     def test_filter_by_version_4_6_0(self):
         """4.6.0：全部 POC 适用（注入/上传/任务 RCE 已按源码复核取消上界）"""
@@ -199,16 +199,16 @@ class TestRouterVersionFilter(unittest.TestCase):
         self.assertEqual(len(plugins), 24, f"4.6.0 应跑全部 24 个 POC，实际 {len(plugins)}")
 
     def test_filter_by_version_4_8_3(self):
-        """4.8.3：sql_inject_role/dept 均在 4.6.2 修复被过滤，上传/任务 RCE 仍适用
+        """4.8.3：sql_inject_role/dept/sql_blind_time 均在 4.6.2 修复被过滤，上传/任务 RCE 仍适用
 
-        2026-12-30：新增 CVE-2025-14856 上限 <=4.8.2 在 4.8.3 也被过滤；sql_inject_role
-        与 sql_inject_dept 收窄到 <4.6.2 后在 4.8.3 被过滤（19 → 18 → 17）。
+        2026-12-30：新增 CVE-2025-14856 上限 <=4.8.2 在 4.8.3 也被过滤；sql_inject_role、
+        sql_inject_dept 与时间盲注收窄到 <4.6.2 后在 4.8.3 被过滤（19 → 18 → 17 → 16）。
         v1.6：任意文件读取 ×2 去掉版本门后 +2。
         v1.7：时间盲注（dept）新增 +1。
         """
         fp = FingerprintResult(cms="ruoyi", version="4.8.3", confidence=1.0, matched=[])
         plugins = Router().resolve(fp)
-        self.assertEqual(len(plugins), 17, f"4.8.3 应跑 17 个 POC，实际 {len(plugins)}")
+        self.assertEqual(len(plugins), 16, f"4.8.3 应跑 16 个 POC，实际 {len(plugins)}")
 
     def test_no_version_runs_all(self):
         """版本未识别 → 跑全部 POC（保守策略）"""
@@ -223,9 +223,10 @@ class TestRouterVersionFilter(unittest.TestCase):
         plugin_names = [cls.name for cls in plugins]
         # 4.7.8 不该跑的：任务调用目标（源码确认该版本已加白名单）
         self.assertNotIn("定时任务调用目标未校验", plugin_names)
-        # 2026-12-30 实测+源码复核：sql_inject_role/dept 在 v4.6.2 起修复，4.7.8 不再执行
+        # 2026-12-30 实测+源码复核：sql_inject_role/dept/sql_blind_time 在 v4.6.2 起修复，4.7.8 不再执行
         self.assertNotIn("POST型报错注入（role）", plugin_names)
         self.assertNotIn("POST型报错注入（dept）", plugin_names)
+        self.assertNotIn("时间盲注（dept）", plugin_names)
         # 任意文件读取不再被版本门跳过（v1.6）：让插件自己测、测不到判 SAFE。
         # 4.7.8 应跑的 POC
         self.assertIn("Thymeleaf/SpEL 模板注入", plugin_names)

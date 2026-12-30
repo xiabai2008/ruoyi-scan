@@ -205,3 +205,26 @@ JeecgBoot 部署（R1–R11）的扫描数据，可交叉印证本报告的判�
    未为了让插件命中而放宽任何判定逻辑。
 3. 三条利用链在真实响应靶场上端到端 CONFIRMED，链步骤类插件的 L2 证据来自真实链执行，
    而不是单点 mock。
+
+---
+
+## 附：2026-12-30 更正说明（原文保留，不改上方记录）
+
+上方 2026-12-05 记录（§3.1 第 12 行「`GET /system/role/list?dataScope=...extractvalue...`」响应
+`XPATH syntax error`）与真实 RuoYi 实测不符，原文保留仅作历史参考：
+
+- 真实 RuoYi 4.x 的控制器只有 `@PostMapping("/list")`：`GET /system/role/list` 返回
+  `{"msg":"不支持' GET'请求","code":500}`（HTTP 200），不是 GET query 参数注入；
+- 真实注入点是 `POST /system/role/list` 的表单参数 `params[dataScope]`：
+  - 漏洞版本（官方 v4.6.0/v4.6.1 实测）：注入 `extractvalue` 返回含
+    `XPATH syntax error: '~ry~'` 的报错 JSON；
+  - 修复版本（官方 v4.6.2 起 `DataScopeAspect.clearDataScope` 生效，v4.7.8/v4.8.0/v4.8.3 同）：
+    返回正常角色列表 JSON；
+- `lab/real-ruoyi-response/server.py` 已按上述真实行为修正：`GET /system/role/list` 返回
+  `{"msg":"不支持' GET'请求","code":500}`，`POST` 的 `params[dataScope]` 注入按漏洞/修复形态返回；
+  默认漏洞形态为 v4.6.0 语义，可用 `LAB_MODE=safe` / `LAB_PROFILE=fixed` / `LAB_VERSION=4.6.2+`
+  切换到修复形态（详见 server.py 顶部注释与 `lab/real-ruoyi-response/server.py`）；
+- 相应链接步骤 `plugins/chain/sql_to_rce_steps.py` 已由 GET `dataScope` 改为 POST `params[dataScope]`，
+  实测 4.6.0/4.6.1 CONFIRMED、4.6.2 起 SAFE；`sql_inject_dept` / `sql_blind_time` 的 v4.6.2 修复边界
+  见 `plugin_factory/evidence/23_sql_inject_dept_real_check.json` 与
+  `plugin_factory/evidence/24_sql_blind_time_real_check.json`。

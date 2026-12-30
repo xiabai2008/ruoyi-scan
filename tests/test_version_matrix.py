@@ -27,7 +27,7 @@ def test_all_ruoyi_plugins_have_versions():
 
 
 def test_versioned_pocs_defined():
-    """已知有版本限制的 8 个 POC 范围正确
+    """已知有版本限制的 9 个 POC 范围正确
 
     v1.6 调整：下界从 4.0 放宽到 3.0。RuoYi-Vue（3.x）与单机版（4.x）是
     **两条并行的版本线**，不是前后代关系——3.8.9/3.9.2 的
@@ -46,6 +46,7 @@ def test_versioned_pocs_defined():
         # v4.6.0/v4.6.1 仍受影响；v4.8.0/v4.8.3 实测 SAFE。
         "POST型报错注入（role）": ">=3.0,<4.6.2",
         "POST型报错注入（dept）": ">=3.0,<4.6.2",
+        "时间盲注（dept）": ">=3.0,<4.6.2",
         "缓存监控片段模板表达式注入（SSTI 风险面）": "<=4.8.2",
         "任意文件上传": ">=3.0",
         "任意文件读取（路径穿越）": "",
@@ -58,7 +59,7 @@ def test_versioned_pocs_defined():
         assert getattr(cls, "affected_versions", "") == spec, (
             f"{name} 版本范围应为 {spec}，实际 {getattr(cls, 'affected_versions', '')}"
         )
-    print("PASS test_versioned_pocs_defined: 8 个带版本范围的 POC 校验通过")
+    print("PASS test_versioned_pocs_defined: 9 个带版本范围的 POC 校验通过")
 
 
 def test_old_version_filter():
@@ -81,6 +82,7 @@ def test_new_version_skip_old_pocs():
     names = [getattr(cls, "name", "") for cls in Router().resolve(fp)]
     assert "POST型报错注入（role）" not in names, f"v4.7.8 已修复，不应包含 role 注入 POC: {names}"
     assert "POST型报错注入（dept）" not in names, f"v4.7.8 已修复，不应包含 dept 注入 POC: {names}"
+    assert "时间盲注（dept）" not in names, f"v4.7.8 已修复，不应包含 dept 时间盲注 POC: {names}"
     assert "任意文件上传" in names
     assert "定时任务 RCE（未授权访问）" in names
     # 任务调用目标类 4.7.8 已修，应跳过（该判定有源码依据）
@@ -95,6 +97,7 @@ def test_new_version_skip_old_pocs():
     names2 = [getattr(cls, "name", "") for cls in Router().resolve(fp2)]
     assert "POST型报错注入（role）" not in names2, f"v4.8.3 已修复，不应包含 role 注入 POC: {names2}"
     assert "POST型报错注入（dept）" not in names2, f"v4.8.3 已修复，不应包含 dept 注入 POC: {names2}"
+    assert "时间盲注（dept）" not in names2, f"v4.8.3 已修复，不应包含 dept 时间盲注 POC: {names2}"
     for kept in ("任意文件上传", "定时任务 RCE（未授权访问）"):
         assert kept in names2, f"v4.8.3 应包含 {kept}: {names2}"
     print("PASS test_new_version_skip_old_pocs: v4.7.8 → %d 个插件, v4.8.3 → %d 个" % (len(names), len(names2)))
@@ -153,6 +156,33 @@ def test_sql_inject_dept_range_matches_real_versions():
         names = [getattr(c, "name", "") for c in Router().resolve(fp)]
         assert ("POST型报错注入（dept）" in names) is applicable, (
             f"sql_inject_dept 在 {version} 的适用性应为 {applicable}: {names}"
+        )
+
+
+def test_sql_blind_time_range_matches_real_versions():
+    """回归：sql_blind_time 的版本范围与真实计时复核/源码边界一致
+
+    2026-12-30 真实 RuoYi（官方标签自编译）：v4.6.0/v4.6.1 探针约 30.09s（注入存在，
+    默认 10s 会话超时下插件 UNKNOWN）；v4.6.2/v4.7.8/v4.8.0/v4.8.3 探针约 0.02s，插件 SAFE。
+    """
+    plugins = {getattr(cls, "name", ""): cls for cls in _ruoyi_plugins()}
+    cls = plugins["时间盲注（dept）"]
+    assert getattr(cls, "affected_versions", "") == ">=3.0,<4.6.2"
+    expectations = {
+        "3.9.2": True,
+        "4.6.0": True,
+        "4.6.1": True,
+        "4.6.2": False,
+        "4.7.0": False,
+        "4.7.8": False,
+        "4.8.0": False,
+        "4.8.3": False,
+    }
+    for version, applicable in expectations.items():
+        fp = FingerprintResult(cms="ruoyi", version=version, confidence=1.0, matched=[])
+        names = [getattr(c, "name", "") for c in Router().resolve(fp)]
+        assert ("时间盲注（dept）" in names) is applicable, (
+            f"sql_blind_time 在 {version} 的适用性应为 {applicable}: {names}"
         )
 
 

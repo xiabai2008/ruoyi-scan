@@ -11,7 +11,7 @@
 ## 漏洞影响
 
 ```
-RuoYi >= 4.0, < 4.6.2
+RuoYi >= 3.0, < 4.6.2
 ```
 
 （4.6.0 / 4.6.1 仍受 `params[dataScope]` SQL 注入影响；4.6.2 起 `DataScopeAspect.clearDataScope` 清空外部参数后修复）

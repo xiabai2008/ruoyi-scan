@@ -25,7 +25,36 @@ PORT = int(os.environ.get("LAB_PORT", "8087"))
 # 安全收口：默认仅绑定本机回环，避免带洞靶场暴露到局域网；Docker 内通过 LAB_HOST=0.0.0.0 覆盖
 HOST = os.environ.get("LAB_HOST", "127.0.0.1")
 # ruoyi：4.x 单体形态（无 API 前缀）；plus：RuoYi-Plus 形态（/prod-api 前缀 + 未授权 job 列表）
-PROFILE = os.environ.get("LAB_PROFILE", "ruoyi")
+PROFILE = os.environ.get("LAB_PROFILE", "ruoyi").strip().lower()
+# 版本/模式开关：
+#   - 默认按官方 v4.6.0 漏洞形态（params[dataScope] 报错注入成立）
+#   - LAB_VERSION=4.6.2+ / 4.7.8 / 4.8.0 / 4.8.3 或 LAB_PROFILE=safe/fixed 或 LAB_MODE=safe/fixed
+#     → 修复形态（clearDataScope 生效，/system/role/list 的 POST 注入返回正常列表）
+VERSION = os.environ.get("LAB_VERSION", "").strip()
+MODE = os.environ.get("LAB_MODE", "").strip().lower()
+
+
+def _version_tuple(raw: str):
+    nums = re.findall(r"\d+", raw)
+    if not nums:
+        return None
+    vals = [int(x) for x in nums[:3]]
+    while len(vals) < 3:
+        vals.append(0)
+    return tuple(vals)
+
+
+def _role_sqli_vulnerable() -> bool:
+    """RuoYi < v4.6.2 存在 /system/role/list params[dataScope] 注入（实测边界）。"""
+    if MODE in ("safe", "fixed", "patched") or PROFILE in ("safe", "fixed", "patched"):
+        return False
+    if MODE in ("vuln", "vulnerable"):
+        return True
+    vt = _version_tuple(VERSION)
+    if vt is not None:
+        return vt < (4, 6, 2)
+    return True
+
 
 app = Flask(__name__)
 # 与真实若依一致：Shiro 会话 cookie 名为 JSESSIONID
@@ -328,15 +357,31 @@ def _route(p):
             return denied
         return json_body({"code": 200, "msg": "查询成功", "total": 2, "rows": dept_rows()})
 
-    if path in ("/system/role/list", "/prod-api/system/role/list") and method == "GET":
-        # 报错注入：真实若依把异常消息原样放进 AjaxResult.msg
-        scope = str(request.args.get("dataScope") or "")
-        if "extractvalue" in scope.lower() or "updatexml" in scope.lower():
+    if path in ("/system/role/list", "/prod-api/system/role/list"):
+        # 2026-12-30 按真实 RuoYi 4.x 实测修正：
+        #   - 控制器只有 @PostMapping("/list")；GET /system/role/list 返回
+        #     {"msg":"不支持' GET'请求","code":500}（HTTP 200），不是 GET ?dataScope= 注入。
+        #   - 报错注入点在 POST 表单 params[dataScope]；漏洞版本(<4.6.2)返回 XPATH 报错，
+        #     修复版本(>=4.6.2 / LAB_MODE=safe / LAB_PROFILE=fixed)返回正常角色列表。
+        if method == "GET":
+            return json_body({"msg": "不支持' GET'请求", "code": 500})
+        scope = str(request.form.get("params[dataScope]") or "")
+        is_inject = "extractvalue" in scope.lower() or "updatexml" in scope.lower()
+        if is_inject:
+            if _role_sqli_vulnerable():
+                return json_body(
+                    {
+                        "code": 500,
+                        "msg": "运行时异常:\r\n### Error querying database.  Cause: java.sql.SQLException: XPATH syntax error: '~ry~'",
+                        "data": None,
+                    }
+                )
             return json_body(
                 {
-                    "code": 500,
-                    "msg": "nested exception is java.sql.SQLException: XPATH syntax error: '~ry'",
-                    "data": None,
+                    "code": 200,
+                    "msg": "查询成功",
+                    "total": 1,
+                    "rows": [{"roleId": 1, "roleName": "超级管理员", "roleKey": "admin"}],
                 }
             )
         denied = require_auth()

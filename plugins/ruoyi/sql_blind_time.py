@@ -1,4 +1,4 @@
-"""若依 /system/dept/list 的 params[dataScope] 参数时间盲注检测（CNVD-2021-01931）。
+"""若依 /system/dept/list 的 params[dataScope] 参数时间盲注检测（无公开 CVE/CNVD 编号）。
 
 同端点已有回显型插件（sql_inject_dept），但它的判定依赖 MySQL 报错文案回显
 （`XPATH syntax error` / `运行时异常`）。生产站点普遍关闭报错回显，此时回显型
@@ -40,7 +40,7 @@ class SqlBlindTimePlugin(PluginBase):
     )
     fix = "对 dataScope 参数做白名单校验，禁止拼接 SQL，使用参数化查询"
     fix_detail = (
-        "【升级方案】升级 RuoYi 至 4.6.0+（该版本已修复 params[dataScope] 注入）\n"
+        "【升级方案】升级 RuoYi 至 4.6.2+（该版本已包含 DataScopeAspect.clearDataScope，修复 params[dataScope] 注入）\n"
         "  git pull https://gitee.com/y_project/RuoYi.git\n"
         "  mvn clean package -Pprod\n"
         "【代码修复】修改 SysDeptMapper.xml，对 dataScope 参数做白名单校验：\n"
@@ -64,12 +64,19 @@ class SqlBlindTimePlugin(PluginBase):
         '  -d "params[dataScope]=and if(1=2,sleep(3),0)" \\\n'
         '  --cookie "<高权会话 Cookie>"\n'
         "\n"
-        "# 预期响应：注入请求耗时约 3 秒（对照组为正常耗时），"
-        "说明 if() 条件在服务端被求值 → 存在 SQL 注入"
+        "# 预期响应（漏洞版 v4.6.0/v4.6.1）：探针请求耗时约 30 秒（按多行求值累计；对照组约 0.02 秒），"
+        "说明 if() 条件在服务端被求值 → 存在 SQL 注入；默认 10s 会话超时下插件会判 UNKNOWN 而非 SAFE"
     )
-    # 版本范围依据同 sql_inject_dept.py:44-55 的源码复核结论
-    # （SysDeptController.list 无 @DataScope 注解 → params[dataScope] 直通 mapper 拼接）
-    affected_versions = ">=3.0"
+    # 版本范围（2026-12-30 实测+源码复核修正）：SysDeptServiceImpl.selectDeptList 带有
+    # @DataScope(deptAlias = "d")，v4.6.2 起（官方修复提交 e1cab589f2）DataScopeAspect.doBefore
+    # 先调用 clearDataScope(point) 清空外部 params[dataScope]；v4.6.0/v4.6.1 无该调用。
+    # 真实 RuoYi 复核（2026-12-30，官方标签源码自编译 + JDK8/MySQL，admin 会话）：
+    #   v4.6.0 / v4.6.1：CONTROL 中位 0.01~0.03s；PROBE(if(1=1,sleep(3),0)) 中位 30.09s
+    #     （查询按多行求值累计，不是 3s）；HTTP 200；默认 10s 会话超时下插件因超时判 UNKNOWN
+    #     （不是 SAFE），说明注入存在但耗时超过默认超时。
+    #   v4.6.2 / v4.7.8 / v4.8.0 / v4.8.3：CONTROL 与 PROBE 均约 0.02s，插件 SAFE（clearDataScope 已修复）。
+    # 故范围收窄为 >=3.0,<4.6.2；不得在已修复的 4.6.2+ 上执行本检测。
+    affected_versions = ">=3.0,<4.6.2"
     cvss_vector = "AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N"
     compliance = "等保2.0:8.1.3;OWASP:A03:2021"
     vuln_type = "sqli"
