@@ -9,10 +9,12 @@
 #   fail        safe 模式误报 CONFIRMED（红线）—— 拒绝入库
 #   unverified  vuln 模式未命中（签名靶场未覆盖该漏洞签名）—— 隔离目录待人工复核
 #
-# 入库纪律：
-#   pass       → plugins/{category}/（正式目录）
-#   unverified → plugins/_quarantine/（隔离目录，loader 跳过 _ 前缀目录，人工确认后移入）
+# 入库纪律（v2.8 收口：AI 生成插件不得绕过审核闸门直写 plugins/）：
+#   pass       → plugin_factory/staging/ai/{category}/（隔离暂存区，不写入 plugins/）
+#   unverified → plugin_factory/staging/ai/_quarantine/（隔离暂存区，需人工复核）
 #   fail       → 不落盘插件，仅输出验证报告
+#   任何结论都不会自动写入 plugins/；正式入库必须走 plugin_factory 审核闸门
+#   （独立真值证据 + 多轮一致验证 + review --approve --confirm），人工是最后闸门。
 #
 # 用法：
 #   python main.py --ai "检测若依任意文件读取" --ai-validate
@@ -214,13 +216,38 @@ def validate_ai_plugin(filepath: str, port: int = 0) -> Dict[str, Any]:
     }
 
 
+def _staging_root(project_root: Optional[str] = None) -> str:
+    """AI 生成插件的隔离暂存根（位于 plugin_factory/staging/ai，不进 plugins/）。"""
+    root = project_root if project_root is not None else PROJECT_ROOT
+    return os.path.join(root, "plugin_factory", "staging", "ai")
+
+
+def staging_output_dir(category: str) -> str:
+    """AI 生成的默认落盘目录：隔离暂存区（按框架分目录），永不返回 plugins/。"""
+    from core.loader import known_categories
+
+    if category not in known_categories():
+        raise ValueError("unsupported category: %s" % category)
+    return os.path.join(_staging_root(), category)
+
+
+def _is_under(path: str, root: str) -> bool:
+    try:
+        return os.path.commonpath([os.path.abspath(path), os.path.abspath(root)]) == os.path.abspath(root)
+    except (OSError, ValueError):
+        return False
+
+
 def decide_install_path(filepath: str, category: str, verdict: str) -> Optional[str]:
-    """按验证结论决定插件落盘位置（入库纪律）
+    """按验证结论决定插件暂存位置（收口后不再返回 plugins/ 路径）
+
+    所有结论都落在 plugin_factory/staging/ai/ 隔离暂存区，必须人工复核并走
+    plugin_factory 审核闸门才可能进入 plugins/；本函数永远不返回 plugins/ 下的路径。
 
     Returns:
-        目标路径；fail（误报红线）返回 None（不落盘）
+        暂存路径；fail（误报红线）返回 None（不落盘）
     """
-    # category 参与安装目录拼接：非白名单值（如 ../../）一律不落盘
+    # category 参与目录拼接：非白名单值（如 ../../）一律不落盘
     # 类别从插件包派生（v1.6 WP-R）：写死三元组会让新框架的
     # --plugin-init / AI 生成 / --plugin-check 全部拒绝。
     from core.loader import known_categories
@@ -228,12 +255,17 @@ def decide_install_path(filepath: str, category: str, verdict: str) -> Optional[
 
     if category not in known_categories():
         return None
+    staging_root = _staging_root()
     filename = _to_filename(os.path.splitext(os.path.basename(filepath))[0]) + ".py"
     if verdict == VERDICT_PASS:
-        return os.path.join(PROJECT_ROOT, "plugins", category, filename)
-    if verdict == VERDICT_UNVERIFIED:
-        return os.path.join(PROJECT_ROOT, "plugins", "_quarantine", filename)
-    return None  # fail：不落盘
+        target = os.path.join(staging_root, category, filename)
+    elif verdict == VERDICT_UNVERIFIED:
+        target = os.path.join(staging_root, "_quarantine", filename)
+    else:
+        return None  # fail：不落盘
+    if not _is_under(target, staging_root):
+        return None
+    return target
 
 
 def run_ai_validate_mode(args: Any) -> int:
@@ -277,7 +309,12 @@ def validate_generated_source(name: str, category: str, source: str) -> Dict[str
         report = validate_ai_plugin(tmp_path)
         report["generated"] = True
         target_path = decide_install_path(tmp_path, category, report["verdict"])
+        # 兼容旧字段名：install_path 现在指向隔离暂存路径，不代表已入库
         report["install_path"] = target_path
+        report["staged_path"] = target_path
+        report["requires_review"] = True
+        report["review_gate"] = "plugin_factory.review"
+        report["direct_plugins_install_blocked"] = True
 
         if target_path:
             os.makedirs(os.path.dirname(target_path), exist_ok=True)

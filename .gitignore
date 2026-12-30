@@ -148,6 +148,9 @@ docs/images/desktop-settings.png
 docs/images/desktop-vulndb.png
 scripts/doc_shots.py
 
+# 插件工厂 AI 生成插件的隔离暂存区（未过审核闸门，禁止入库）
+plugin_factory/staging/
+
 # 本地凭据文件（禁止入库；请勿把 key 放在仓库工作树内）
 deepseek_API.txt
 

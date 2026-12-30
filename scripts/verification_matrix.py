@@ -62,6 +62,8 @@ if PROJECT_ROOT not in sys.path:
 #   L2 出处：lab/REAL-SPRING.md 「修复后（增加真实漏洞响应特征判定）11 个全部识别」
 #            lab/REAL-RESPONSE-V21.md 「验证结果（23 个 high/L1 → L2）」
 _L3_PLUGINS = {
+    "plugins/ruoyi/cve_2025_14856_cache_ssti.py",
+    "plugins/ruoyi/cve_2025_46175_authrole_scope.py",
     # 5 CONFIRMED（真实漏洞，非误报）
     "plugins/ruoyi/sql_inject_role.py",
     "plugins/ruoyi/sql_inject_dept.py",

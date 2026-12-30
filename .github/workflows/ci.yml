@@ -53,12 +53,13 @@ jobs:
       - name: Ruff lint
         # tests/ 纳入 lint 门禁：测试代码同样是仓库主体（65 文件），此前不受约束导致
         # 未用导入与导入顺序持续漂移。scripts/ 同理（含 CI 门禁脚本自身）。
+        # plugin_factory/ 纳入现行代码门禁；其 drafts/truth_evidence/evidence 由 pyproject exclude 排除。
         # desktop/ 与 lab/ 不纳入——前者为独立构建产物、后者是本地靶场脚本（可含一次性代码）。
-        run: ruff check common/ core/ lib/ api/ plugins/ chains/ cli/ tests/ scripts/ main.py
+        run: ruff check common/ core/ lib/ api/ plugins/ chains/ cli/ tests/ scripts/ plugin_factory/ main.py
       - name: Ruff format check
         # 2026-12-04 纳入 scripts/、2026-12-05 纳入 tests/：lint 与 format 的覆盖面一致，
         # 避免「过了 lint 却没过 format」的分裂（此前 21 个测试文件长期游离在 format 门禁外）。
-        run: ruff format --check common/ core/ lib/ api/ plugins/ chains/ cli/ scripts/ tests/ main.py
+        run: ruff format --check common/ core/ lib/ api/ plugins/ chains/ cli/ scripts/ tests/ plugin_factory/ main.py
       - name: Mypy type check（common/ + core/ 全量硬门禁，strict 模式）
         # G2 完成：core/ 25 文件全部 strict 清零（350 → 0），软门禁 `|| true` 移除。
         # 新增 core 文件须保持类型完整，回归即 CI 失败。

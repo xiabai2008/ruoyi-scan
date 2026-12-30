@@ -232,6 +232,13 @@ def test_chain3_nacos_unreachable():
     assert result.status == CHAIN_BLOCKED
 
 
+def test_chain_sql_to_rce_version_range():
+    """链 1 的版本边界与 sql_inject_role/dept 实测一致：4.6.0/4.6.1 仍受影响，4.6.2 起修复"""
+    chain_def = get_chain("ruoyi_sql_to_rce")
+    assert chain_def is not None
+    assert chain_def.affected_versions == ">=4.0,<4.6.2"
+
+
 # === 附加测试：链定义校验 ===
 
 

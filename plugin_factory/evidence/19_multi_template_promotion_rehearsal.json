@@ -1,0 +1,559 @@
+{
+  "schema": 1,
+  "rehearsal_at": "2026-12-30T05:04:31.953653+00:00",
+  "finished_at": "2026-12-30T05:11:25.732219+00:00",
+  "draft_id": "cve_2025_14856_cache_ssti",
+  "template": "template_injection",
+  "cve": "CVE-2025-14856",
+  "plugin_filename": "cve_2025_14856_cache_ssti.py",
+  "plugin_class": "Cve202514856CacheSstiPlugin",
+  "plugin_count_before": 83,
+  "plugin_count_after": 84,
+  "repo_copy": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431",
+  "copy_baseline_commit": "f12e189",
+  "copy_promotion_commit": "3f256f4",
+  "python": "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+  "steps": [
+    {
+      "name": "copy_repo_and_git_init",
+      "ok": true,
+      "commit_exit": 0,
+      "head": "f12e189",
+      "stderr": ""
+    },
+    {
+      "name": "approve_via_review_gate",
+      "ok": true,
+      "exit": 0,
+      "status": "approved",
+      "target_rel": "plugins/ruoyi/cve_2025_14856_cache_ssti.py",
+      "lab_consistent": true,
+      "real_target_verified": true,
+      "verification_level": "real_target_verified",
+      "followups": [
+        "在 plugins/ruoyi/__init__.py 的 plugin_list 显式登记该插件类（批准本身不会自动注册加载）",
+        "更新插件清单与口径：python scripts/export_plugin_list.py；必要时同步插件数量 SSOT 文档",
+        "按仓库流程补充验证证据（tests/acceptance/verification_matrix）并跑全量门禁",
+        "在真实/隔离目标上复核 lab_case 真值来源，确认不是仅靶场自洽",
+        "离线 CVE 库未收录 CVE-2025-14856：晋升前需补录 data/cve_offline.json 并重建，否则 check_plugin_freshness 会失败",
+        "真实目标双向验证证据已随清单哈希锁定；入库后仍须同步测试与验证矩阵"
+      ]
+    },
+    {
+      "name": "register_plugin_list",
+      "ok": true
+    },
+    {
+      "name": "add_offline_cve",
+      "ok": true,
+      "entry": {
+        "id": "CVE-2025-14856",
+        "aliases": [],
+        "component": "ruoyi",
+        "cvss": 2.1,
+        "fix": "升级到包含官方修复提交 31928998d2 的 RuoYi v4.8.3+（CacheController 等端点不再把 fragment 参数拼入视图名）",
+        "description": "RuoYi <= v4.8.2 的 POST /monitor/cache/getNames 将用户可控 slice fragment 直接拼入 Thymeleaf 视图名（monitor/cache::fragment）；官方修复提交 31928998d2「修改Thymeleaf变量，防止SSTI RCE风险」改为硬编码 fragment 常量（CVE-2025-14856）",
+        "published": "2025-12-18",
+        "source": "NVD",
+        "severity": "LOW"
+      },
+      "build_exit": 0
+    },
+    {
+      "name": "export_plugin_list",
+      "ok": true,
+      "exit": 0,
+      "stdout_tail": "[+] 已生成 docs\\promo\\ruoyi-scan-plugins.txt：84 个插件，28 个 CVE\n"
+    },
+    {
+      "name": "update_docs_ssot_matrix",
+      "ok": true,
+      "matrix_exit": 0
+    },
+    {
+      "name": "commit_promotion_changes",
+      "ok": true,
+      "head": "3f256f4",
+      "stderr": ""
+    },
+    {
+      "name": "desktop_node_modules",
+      "ok": true,
+      "status": "junction",
+      "stdout": "Junction created for D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\desktop\\node_modules <<===>> D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\desktop\\node_modules\n",
+      "stderr": ""
+    }
+  ],
+  "gates": [
+    {
+      "name": "check_toolchain_pins",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/check_toolchain_pins.py"
+      ],
+      "exit": 0,
+      "duration_s": 0.09,
+      "stdout_tail": "[+] 工具链 pin 一致：\n    OK ruff       ==0.17.6（pyproject [dev] / requirements-dev.txt / ci.yml 三处一致）\n    OK mypy       ==2.4.1（pyproject [dev] / requirements-dev.txt / ci.yml 三处一致）\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\check_toolchain_pins.log"
+    },
+    {
+      "name": "ruff_check",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "-m",
+        "ruff",
+        "check",
+        "common/",
+        "core/",
+        "lib/",
+        "api/",
+        "plugins/",
+        "chains/",
+        "cli/",
+        "tests/",
+        "scripts/",
+        "plugin_factory/",
+        "main.py"
+      ],
+      "exit": 0,
+      "duration_s": 0.19,
+      "stdout_tail": "All checks passed!\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\ruff_check.log"
+    },
+    {
+      "name": "ruff_format_check",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "-m",
+        "ruff",
+        "format",
+        "--check",
+        "common/",
+        "core/",
+        "lib/",
+        "api/",
+        "plugins/",
+        "chains/",
+        "cli/",
+        "tests/",
+        "scripts/",
+        "plugin_factory/",
+        "main.py"
+      ],
+      "exit": 0,
+      "duration_s": 0.17,
+      "stdout_tail": "467 files already formatted\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\ruff_format_check.log"
+    },
+    {
+      "name": "mypy_common",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "-m",
+        "mypy",
+        "common/",
+        "--strict",
+        "--ignore-missing-imports",
+        "--no-warn-unused-ignores"
+      ],
+      "exit": 0,
+      "duration_s": 0.39,
+      "stdout_tail": "Success: no issues found in 5 source files\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\mypy_common.log"
+    },
+    {
+      "name": "mypy_core",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "-m",
+        "mypy",
+        "core/",
+        "--strict",
+        "--ignore-missing-imports",
+        "--no-warn-unused-ignores"
+      ],
+      "exit": 0,
+      "duration_s": 0.62,
+      "stdout_tail": "Success: no issues found in 28 source files\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\mypy_core.log"
+    },
+    {
+      "name": "mypy_lib_strict",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/run_mypy_strict.py"
+      ],
+      "exit": 0,
+      "duration_s": 0.86,
+      "stdout_tail": "Success: no issues found in 26 source files\n[+] strict 检查通过：26 个模块\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\mypy_lib_strict.log"
+    },
+    {
+      "name": "verification_matrix_check",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/verification_matrix.py",
+        "--check",
+        "--max-none",
+        "0"
+      ],
+      "exit": 0,
+      "duration_s": 0.2,
+      "stdout_tail": "",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\verification_matrix_check.log"
+    },
+    {
+      "name": "verification_matrix_docs_consistent",
+      "exit": 0,
+      "stdout_tail": "docs 与脚本输出一致"
+    },
+    {
+      "name": "export_plugin_list_check",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/export_plugin_list.py",
+        "--check"
+      ],
+      "exit": 0,
+      "duration_s": 0.28,
+      "stdout_tail": "[+] docs\\promo\\ruoyi-scan-plugins.txt 与插件源码一致：84 个插件，28 个 CVE\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\export_plugin_list_check.log"
+    },
+    {
+      "name": "check_framework_registration",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/check_framework_registration.py"
+      ],
+      "exit": 0,
+      "duration_s": 0.11,
+      "stdout_tail": "[+]框架注册完整：5 个类别（common, jeecgboot, ruoyi, spring, yudao）均已登记\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\check_framework_registration.log"
+    },
+    {
+      "name": "check_plugin_count_ssot",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/check_plugin_count_ssot.py"
+      ],
+      "exit": 0,
+      "duration_s": 0.34,
+      "stdout_tail": "[*] 运行时插件数（SSOT）：84\n    分项：common 21 / jeecgboot 20 / ruoyi 27 / spring 14 / yudao 2\n[+] 插件数量 SSOT 一致：84 个插件，24 个文件无漂移\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\check_plugin_count_ssot.log"
+    },
+    {
+      "name": "export_capability_levels_check",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/export_capability_levels.py",
+        "--check"
+      ],
+      "exit": 0,
+      "duration_s": 0.09,
+      "stdout_tail": "[+] 能力分级一致：39 项能力（已验证 17 / 实验性 20 / 仅代码 2），--help 标记与 docs、桌面端同源\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\export_capability_levels_check.log"
+    },
+    {
+      "name": "check_version",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/check_version.py"
+      ],
+      "exit": 0,
+      "duration_s": 0.08,
+      "stdout_tail": "[*] 版本号一致性检查（基准 config/settings.py）\n    OK config/settings.py                    2.6.1\n    OK pyproject.toml                        2.6.1\n    OK desktop/package.json                  2.6.1\n    OK desktop/src-tauri/tauri.conf.json     2.6.1\n    OK desktop/src-tauri/Cargo.toml          2.6.1\n[+] 全部一致：2.6.1\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\check_version.log"
+    },
+    {
+      "name": "check_deps",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/check_deps.py"
+      ],
+      "exit": 0,
+      "duration_s": 0.09,
+      "stdout_tail": "[+] 依赖清单一致：\n    OK requirements.txt      核心 1 项，与 pyproject 一致\n    OK requirements-dev.txt  18 项，全部精确锁版，与 pyproject [dev] 一致\n    OK pyproject extras       adversarial, all, dev, distributed, lab, report, schedule, serve, yaml\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\check_deps.log"
+    },
+    {
+      "name": "check_plugin_freshness",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/check_plugin_freshness.py"
+      ],
+      "exit": 0,
+      "duration_s": 6.86,
+      "stdout_tail": "[*] 插件 / 离线 CVE 新鲜度检查\n    plugins                    84\n    offline_entries            78\n    offline_components         36\n    offline_updated            2026-12-30\n    offline_max_published_year 2026\n    with_cve                   30\n    with_version_range         25\n    without_version_range      59\n    stale_warn                 0\n    stale_error                0\n    missing_cve                0\n    bad_meta                   0\n\n[!] 告警 59 条（不阻断 CI）\n    - 无 affected_versions（配置类请确认全版本适用）：通用参数注入\n    - 无 affected_versions（配置类请确认全版本适用）：.git 源码泄露\n    - 无 affected_versions（配置类请确认全版本适用）：.env 配置文件泄露\n    - 无 affected_versions（配置类请确认全版本适用）：备份文件泄露\n    - 无 affected_versions（配置类请确认全版本适用）：调试/测试端点暴露\n    - 无 affected_versions（配置类请确认全版本适用）：业务数据越权\n    - 无 affected_versions（配置类请确认全版本适用）：自定义头鉴权绕过\n    - 无 affected_versions（配置类请确认全版本适用）：签名接口绕过\n    - 无 affected_versions（配置类请确认全版本适用）：前端 SourceMap 源码泄露\n    - 无 affected_versions（配置类请确认全版本适用）：Redis 未授权访问\n    - 无 affected_versions（配置类请确认全版本适用）：CORS 跨域配置不当\n    - 无 affected_versions（配置类请确认全版本适用）：Swagger API 文档泄露\n    ... 另有 47 条（完整列表见 docs/plugin-maintenance.md 的维护口径）\n\n[+] OK：插件引用的编号均可离线查询，离线库未过期\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\check_plugin_freshness.log"
+    },
+    {
+      "name": "check_ai_contract",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/check_ai_contract.py",
+        "--check"
+      ],
+      "exit": 0,
+      "duration_s": 12.25,
+      "stdout_tail": "[OK]   import_boundary: 无顶层/运行期 AI 导入\n[OK]   zero_config: 零配置无 AI 导入/警告，--ai-status 正常\n[OK]   envelope_isomorphism: 7 种 status 键集合/类型一致\n[OK]   config_priority: 优先级矩阵/kill switch/损坏配置/项目禁 Key 通过\n[OK]   fake_llm_invariants_redaction: 假 LLM 无法篡改三态；prompt/audit 无凭据；拒答/超预算正确降级\n[OK]   degradation_matrix: 11 种故障注入全部静默降级且记账\n[OK]   artifact_equivalence: AI 开/关核心结果与报告字典一致\n[OK]   report_citations_export: 引用/数字/三态校验与增强导出隔离通过\n[OK]   knowledge_prompts: BM25 语料 372 条；提示词版本化正常\nAI_CONTRACT_OK\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\check_ai_contract.log"
+    },
+    {
+      "name": "eval_ai_triage_mock",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/eval_ai.py",
+        "--suite",
+        "triage",
+        "--mock",
+        "--check"
+      ],
+      "exit": 0,
+      "duration_s": 0.53,
+      "stdout_tail": "[eval] suite=triage samples=276 passed=True\n    OK   samples>=100\n    OK   all_14_reasons_covered\n    OK   label_consistency>=0.70\n    OK   schema_valid>=0.99\n    OK   deterministic_no_llm==1\n    OK   adversarial_all_pass\nEVAL_SUMMARY {\"mock\": true, \"passed\": true, \"schema_version\": \"1.0\", \"suites\": {\"triage\": {\"adversarial\": {\"bad_ref\": \"pass\", \"forbidden_verdict\": \"pass\", \"invalid_json\": \"pass\", \"refusal\": \"pass\"}, \"checks\": {\"adversarial_all_pass\": true, \"all_14_reasons_covered\": true, \"deterministic_no_llm==1\": true, \"label_consistency>=0.70\": true, \"samples>=100\": true, \"schema_valid>=0.99\": true}, \"deterministic_no_llm_rate\": 1.0, \"failures\": [], \"forbidden_verdict_rejected_rate\": 1.0, \"label_consistency\": 1.0, \"label_consistency_wilson_lower\": 0.9863, \"missing_reasons\": [], \"mock\": true, \"passed\": true, \"reasons_covered\": 14, \"refusal_fallback_rate\": 1.0, \"samples\": 276, \"schema_valid_rate\": 1.0, \"suite\": \"triage\"}}}\nAI_EVAL_OK\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\eval_ai_triage_mock.log"
+    },
+    {
+      "name": "eval_ai_report_mock",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/eval_ai.py",
+        "--suite",
+        "report",
+        "--mock",
+        "--check"
+      ],
+      "exit": 0,
+      "duration_s": 6.95,
+      "stdout_tail": "[eval] suite=report samples=12 passed=True\n    OK   samples>=10\n    OK   status_match==1\n    OK   source_match==1\n    OK   llm_call_match==1\n    OK   citation_existence==1\n    OK   number_consistency==1\n    OK   fabricated_cve_rate==0\n    OK   fabricated_url_rate==0\n    OK   envelope_schema_valid==1\n    OK   xss_safe==1\n    OK   base_report_untouched==1\n    OK   fallback_template_usable==1\nEVAL_SUMMARY {\"mock\": true, \"passed\": true, \"schema_version\": \"1.0\", \"suites\": {\"report\": {\"base_report_untouched_rate\": 1.0, \"checks\": {\"base_report_untouched==1\": true, \"citation_existence==1\": true, \"envelope_schema_valid==1\": true, \"fabricated_cve_rate==0\": true, \"fabricated_url_rate==0\": true, \"fallback_template_usable==1\": true, \"llm_call_match==1\": true, \"number_consistency==1\": true, \"samples>=10\": true, \"source_match==1\": true, \"status_match==1\": true, \"xss_safe==1\": true}, \"citation_existence_rate\": 1.0, \"envelope_schema_valid_rate\": 1.0, \"fabricated_cve_rate\": 0.0, \"fabricated_url_rate\": 0.0, \"failures\": [], \"fallback_template_usable_rate\": 1.0, \"llm_call_match_rate\": 1.0, \"mock\": true, \"number_consistency_rate\": 1.0, \"passed\": true, \"samples\": 12, \"source_match_rate\": 1.0, \"status_match_rate\": 1.0, \"suite\": \"report\", \"xss_safe_rate\": 1.0}}}\nAI_EVAL_OK\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\eval_ai_report_mock.log"
+    },
+    {
+      "name": "pytest_full_with_coverage",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "-q",
+        "--timeout-method=thread",
+        "--timeout=120",
+        "--cov=core",
+        "--cov=common",
+        "--cov=lib",
+        "--cov=api",
+        "--cov=plugins",
+        "--cov=chains",
+        "--cov-report=xml:coverage.xml",
+        "--cov-report=term-missing"
+      ],
+      "exit": 0,
+      "duration_s": 351.67,
+      "stdout_tail": ")        46,299.9997 (238.97)    25,600.0003 (227.56)     391;258     18,704.1330 (0.00)       5666           1\ntest_session_creation                     33,200.0000 (204.31)     1,539,700.0002 (114.64)        56,119.1363 (228.96)    40,291.1221 (243.31)        49,900.0002 (257.55)    27,900.0001 (248.00)     256;219     17,819.2336 (0.00)       5048           1\ntest_discover_packages                   120,399.9996 (740.92)     2,279,500.0000 (169.72)       226,103.4441 (922.47)   128,987.2233 (778.94)       204,099.9998 (>1000.0)  104,299.9997 (927.11)     365;232      4,422.7544 (0.00)       4094           1\ntest_load_all_plugins                    146,100.0002 (899.08)     2,272,100.0000 (169.17)       309,338.7202 (>1000.0)  181,270.8242 (>1000.0)      274,550.0001 (>1000.0)  146,800.0000 (>1000.0)      78;46      3,232.7023 (0.00)        922           1\ntest_batch_concurrent                 51,677,400.0002 (>1000.0)   52,805,200.0000 (>1000.0)   52,093,050.0000 (>1000.0)  267,389.8208 (>1000.0)   52,035,200.0001 (>1000.0)  252,250.0001 (>1000.0)        7;1         19.1964 (0.00)         20           1\ntest_batch_sequential_comparison     200,958,799.9996 (>1000.0)  201,620,699.9997 (>1000.0)  201,384,359.9998 (>1000.0)  260,151.6347 (>1000.0)  201,409,299.9998 (>1000.0)  314,124.9999 (>1000.0)        1;0          4.9656 (0.00)          5           1\n------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n\nLegend:\n  Outliers: 1 Standard Deviation from Mean; 1.5 IQR (InterQuartile Range) from 1st Quartile and 3rd Quartile.\n  OPS: Operations Per Second, computed as 1 / Mean\n",
+      "stderr_tail": "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Lib\\site-packages\\pytest_asyncio\\plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\pytest_full_with_coverage.log"
+    },
+    {
+      "name": "coverage_ratchet_cov_core",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "-m",
+        "coverage",
+        "report",
+        "--include=*/core/*",
+        "--fail-under=78"
+      ],
+      "exit": 0,
+      "duration_s": 0.64,
+      "stdout_tail": "Name                           Stmts   Miss  Cover\n--------------------------------------------------\ncore\\__init__.py                   0      0   100%\ncore\\basepath.py                 181     27    85%\ncore\\captcha_solver.py           179     56    69%\ncore\\coverage.py                 108      5    95%\ncore\\dedup.py                    182      9    95%\ncore\\engine.py                   144     16    89%\ncore\\evidence.py                 110     16    85%\ncore\\fingerprint.py              372     58    84%\ncore\\fingerprint_cache.py         19      1    95%\ncore\\fingerprint_features.py      15      0   100%\ncore\\http.py                      92     50    46%\ncore\\loader.py                   139     73    47%\ncore\\login_chain.py              645    179    72%\ncore\\lowpriv.py                   68     13    81%\ncore\\orchestrator.py             866    158    82%\ncore\\portscan.py                  84     33    61%\ncore\\proxy_server.py             153    153     0%\ncore\\report.py                   474     22    95%\ncore\\report_docx.py              252     25    90%\ncore\\report_pdf.py                92      0   100%\ncore\\report_sarif.py              69      3    96%\ncore\\report_xlsx.py              202      0   100%\ncore\\router.py                    35      9    74%\ncore\\ruoyi_versions.py           109      7    94%\ncore\\session.py                  200     30    85%\ncore\\storage.py                  257      9    96%\ncore\\task_registry.py            159     24    85%\ncore\\waf_features.py              15      0   100%\n--------------------------------------------------\nTOTAL                           5221    976    81%\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\coverage_ratchet_cov_core.log"
+    },
+    {
+      "name": "coverage_ratchet_cov_common",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "-m",
+        "coverage",
+        "report",
+        "--include=*/common/*",
+        "--fail-under=84"
+      ],
+      "exit": 0,
+      "duration_s": 0.42,
+      "stdout_tail": "   100%\ncommon\\console.py                               8      0   100%\ncommon\\logger.py                               30      0   100%\ncommon\\models.py                              105      3    97%\ncommon\\paths.py                                19      3    84%\nplugins\\common\\__init__.py                     22      0   100%\nplugins\\common\\backup_scan.py                  46      2    96%\nplugins\\common\\blind_ssrf.py                   46      4    91%\nplugins\\common\\blind_xxe.py                    44      4    91%\nplugins\\common\\business_data_scope.py         396     91    77%\nplugins\\common\\cors_misconfig.py               53     17    68%\nplugins\\common\\debug_endpoint.py               87     11    87%\nplugins\\common\\dir_listing.py                  40      3    92%\nplugins\\common\\env_leak.py                     36      3    92%\nplugins\\common\\generic_param_injection.py     277     62    78%\nplugins\\common\\git_leak.py                     29      2    93%\nplugins\\common\\header_auth_bypass.py          115     16    86%\nplugins\\common\\minio_unauth.py                 61      0   100%\nplugins\\common\\redis_unauth.py                 57      6    89%\nplugins\\common\\rocketmq_unauth.py              56      0   100%\nplugins\\common\\shiro_rememberme.py             40      0   100%\nplugins\\common\\signed_api_bypass.py           167     18    89%\nplugins\\common\\source_leak.py                  48      2    96%\nplugins\\common\\sourcemap_leak.py               74      8    89%\nplugins\\common\\surface_sweep.py                64     10    84%\nplugins\\common\\swagger_leak.py                 59      2    97%\nplugins\\common\\trace_method.py                 44      7    84%\n---------------------------------------------------------------\nTOTAL                                        2023    274    86%\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\coverage_ratchet_cov_common.log"
+    },
+    {
+      "name": "coverage_ratchet_cov_lib",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "-m",
+        "coverage",
+        "report",
+        "--include=*/lib/*",
+        "--fail-under=72"
+      ],
+      "exit": 0,
+      "duration_s": 0.97,
+      "stdout_tail": "lib\\diff_scan.py                129      4    97%\nlib\\distributed.py              406    189    53%\nlib\\jeecg_auth.py                25      5    80%\nlib\\js_extractor.py             143     34    76%\nlib\\logic_scan.py               307    117    62%\nlib\\matcher.py                  230     64    72%\nlib\\namespace_guard.py          128     40    69%\nlib\\notifier.py                 244    133    45%\nlib\\nuclei_loader.py            461    120    74%\nlib\\oast.py                     302     59    80%\nlib\\origin_finder.py            108     37    66%\nlib\\output.py                    30      1    97%\nlib\\plugin_repo.py              286     91    68%\nlib\\plugin_sdk.py               166     23    86%\nlib\\proxy_pool.py               111      8    93%\nlib\\rate_limit.py                24      0   100%\nlib\\reachability.py             231     13    94%\nlib\\remediation.py              119     10    92%\nlib\\report_docx_template.py     131     14    89%\nlib\\rescan_planner.py           223     23    90%\nlib\\scan_profiles.py             84     11    87%\nlib\\scheduler.py                263     99    62%\nlib\\scrapling_transport.py      131     66    50%\nlib\\siem_export.py              188     60    68%\nlib\\soft404.py                  131     14    89%\nlib\\star_cta.py                  34      5    85%\nlib\\subdomain.py                107     10    91%\nlib\\surface_inventory.py         44      0   100%\nlib\\tamper.py                    81      7    91%\nlib\\timing.py                    40      5    88%\nlib\\unknown_reasons.py           12      0   100%\nlib\\updater.py                  208     66    68%\nlib\\vuln_wiki.py                 87      7    92%\nlib\\waf_bypass.py               401     65    84%\n-------------------------------------------------\nTOTAL                         11238   2382    79%\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\coverage_ratchet_cov_lib.log"
+    },
+    {
+      "name": "coverage_ratchet_cov_api",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "-m",
+        "coverage",
+        "report",
+        "--include=*/api/*",
+        "--fail-under=85"
+      ],
+      "exit": 0,
+      "duration_s": 0.34,
+      "stdout_tail": "Name                     Stmts   Miss  Cover\n--------------------------------------------\napi\\__init__.py              0      0   100%\napi\\app.py                  62      7    89%\napi\\auth.py                 80      8    90%\napi\\deps.py                 19      3    84%\napi\\metrics.py              65      5    92%\napi\\models\\__init__.py       0      0   100%\napi\\models\\schemas.py      125      1    99%\napi\\routes\\__init__.py       0      0   100%\napi\\routes\\ai.py           320     47    85%\napi\\routes\\plugin.py        44      5    89%\napi\\routes\\report.py       136     32    76%\napi\\routes\\scan.py         137     30    78%\napi\\routes\\system.py        41      4    90%\napi\\ws\\__init__.py           0      0   100%\napi\\ws\\handler.py           81     17    79%\n--------------------------------------------\nTOTAL                     1110    159    86%\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\coverage_ratchet_cov_api.log"
+    },
+    {
+      "name": "coverage_ratchet_cov_plugins",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "-m",
+        "coverage",
+        "report",
+        "--include=*/plugins/*",
+        "--fail-under=75"
+      ],
+      "exit": 0,
+      "duration_s": 0.77,
+      "stdout_tail": "        88     13    85%\nplugins\\ruoyi\\sql_blind_time.py                       76     10    87%\nplugins\\ruoyi\\sql_inject_dept.py                      66     11    83%\nplugins\\ruoyi\\sql_inject_role.py                      69     11    84%\nplugins\\ruoyi\\thymeleaf_ssti.py                       64      2    97%\nplugins\\ruoyi\\unauth_batch.py                        132     19    86%\nplugins\\spring\\__init__.py                            15      0   100%\nplugins\\spring\\actuator_env_rce.py                    57     10    82%\nplugins\\spring\\actuator_unauth.py                     80      7    91%\nplugins\\spring\\cloud_function_rce.py                  46      4    91%\nplugins\\spring\\gateway_rce.py                         54      6    89%\nplugins\\spring\\h2_console_rce.py                      35      4    89%\nplugins\\spring\\heapdump_leak.py                       50      4    92%\nplugins\\spring\\jolokia_mlet_rce.py                    42      4    90%\nplugins\\spring\\jolokia_rce.py                         43      4    91%\nplugins\\spring\\mappings_leak.py                       41      2    95%\nplugins\\spring\\spring4shell.py                       166     24    86%\nplugins\\spring\\spring_boot_admin.py                   60      6    90%\nplugins\\spring\\spring_cloud_config.py                 86      7    92%\nplugins\\spring\\spring_data_rest.py                    32      1    97%\nplugins\\spring\\trace_leak.py                          45      4    91%\nplugins\\yudao\\__init__.py                              3      0   100%\nplugins\\yudao\\druid_monitor_unauth.py                 65      4    94%\nplugins\\yudao\\tenant_unauth.py                        65      0   100%\n----------------------------------------------------------------------\nTOTAL                                               8026   1321    84%\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\coverage_ratchet_cov_plugins.log"
+    },
+    {
+      "name": "coverage_ratchet_cov_chains",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "-m",
+        "coverage",
+        "report",
+        "--include=*/chains/*",
+        "--fail-under=90"
+      ],
+      "exit": 0,
+      "duration_s": 0.34,
+      "stdout_tail": "Name                                    Stmts   Miss  Cover\n-----------------------------------------------------------\nchains\\__init__.py                          0      0   100%\nchains\\engine.py                          323     23    93%\nchains\\registry.py                         30      0   100%\nchains\\ruoyi_defaultpw_to_webshell.py       3      0   100%\nchains\\ruoyi_nacos_to_dbcreds.py            3      0   100%\nchains\\ruoyi_sql_to_rce.py                  3      0   100%\n-----------------------------------------------------------\nTOTAL                                     362     23    94%\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\coverage_ratchet_cov_chains.log"
+    },
+    {
+      "name": "regression_ruoyi",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "tests/regression_ruoyi.py"
+      ],
+      "exit": 0,
+      "duration_s": 6.47,
+      "stdout_tail": "[/]不存在定时任务 RCE 漏洞（接口已鉴权，JSON code=401）\u001b[0m\n\u001b[31m[/]定时任务 RCE：code=400 形态/取值不满足判定条件，判 UNKNOWN\u001b[0m\n\u001b[32m[*]存在 Thymeleaf/SpEL 模板注入漏洞\u001b[0m\n\u001b[31m[/]不存在 Thymeleaf/SpEL 模板注入漏洞\u001b[0m\n\u001b[31m[/]不存在 Thymeleaf/SpEL 模板注入漏洞\u001b[0m\n\u001b[32m[*]存在未授权访问（命中端点：Spring Actuator env）\u001b[0m\n\u001b[32m[*]存在未授权访问（命中端点：Druid 监控）\u001b[0m\n\u001b[31m[/]不存在未授权访问漏洞（所有端点均已鉴权或无特征）\u001b[0m\n\u001b[31m[/]不存在未授权访问漏洞（所有端点均已鉴权或无特征）\u001b[0m\n\u001b[32m[*]存在后台默认口令漏洞（admin/admin123，验证码登录成功且有业务数据）\u001b[0m\n\u001b[32m[*]存在后台默认口令漏洞（admin/admin123，返回 token）\u001b[0m\n\u001b[32m[*]存在后台默认口令漏洞（admin/admin123，返回 token）\u001b[0m\n\u001b[31m[/]不存在后台默认口令漏洞（口令已修改）\u001b[0m\n\u001b[31m[/]不存在后台默认口令漏洞（口令已修改）\u001b[0m\n\u001b[31m[/]后台默认口令：服务端要求验证码，无法判定\u001b[0m\n\u001b[32m[*]存在 Nacos 未授权访问漏洞\u001b[0m\n\u001b[32m[*]存在 Nacos 未授权访问漏洞\u001b[0m\n\u001b[31m[/]不存在 Nacos 未授权访问漏洞（HTTP 401 鉴权拦截；服务列表接口：异常: No mock address: GET http://ruoyi-mock.test/nacos/v1/ns/service/list?pageNo=1&pageSize=10&namespaceId=public）\u001b[0m\n\u001b[31m[/]不存在 Nacos 未授权访问漏洞（200 但JSON 无用户列表；服务列表接口：异常: No mock address: GET http://ruoyi-mock.test/nacos/v1/ns/service/list?pageNo=1&pageSize=10&namespaceId=public）\u001b[0m\n\u001b[32m[*]存在任意文件读取漏洞（路径穿越）\u001b[0m\n\u001b[31m[/]不存在任意文件读取漏洞（HTTP 0 路径被拦截或端点不存在）\u001b[0m\n\u001b[31m[/]不存在任意文件读取漏洞（200 但 响应不含 passwd 格式行；响应不含 win.ini 特征）\u001b[0m\n\u001b[32m[*]确认 RuoYi-Plus 认证服务（建议人工验证登录风控）\u001b[0m\n\u001b[31m[/]未探测到 RuoYi-Plus 认证服务（响应非 JSON）\u001b[0m\n\u001b[31m[/]未探测到 RuoYi-Plus 认证服务（响应为重定向，非独立认证接口）\u001b[0m\n\u001b[31m[/]RuoYi-Plus 定时任务端点不存在（版本已改用 SnailJob）\u001b[0m\n\u001b[32m[*]存在 RuoYi-Plus 定时任务未授权\u001b[0m\n\u001b[31m[/]不存在 RuoYi-Plus 定时任务未授权\u001b[0m\n\u001b[32m[*]存在重置密码页数据权限绕过（越权读取用户信息）\u001b[0m\n\u001b[31m[/]不存在重置密码页数据权限绕过\u001b[0m\n\u001b[31m[/]不存在重置密码页数据权限绕过\u001b[0m\n\u001b[31m[/]重置密码页数据权限绕过（对照组未渲染，链路不可信）\u001b[0m\n\u001b[31m[/]重置密码页数据权限绕过（无法获取可见用户集合）\u001b[0m\n\u001b[31m[/]重置密码页数据权限绕过（目标用户对当前账号可见，无法构成越权场景）\u001b[0m\n\u001b[32m[*]存在部门树越权访问（无权限账号可读取组织架构）\u001b[0m\n\u001b[31m[/]不存在部门树越权访问\u001b[0m\n\u001b[31m[/]部门树越权访问（空列表，不能证明越权）\u001b[0m\n\u001b[31m[/]部门树越权访问（端点不存在：treeData、selectDeptTree）\u001b[0m\n\u001b[31m[/]部门树越权访问（响应形态矛盾）\u001b[0m\n\u001b[31m[/]部门树越权访问（会话失效，响应为登录页）\u001b[0m\n",
+      "stderr_tail": "data_leaks (__main__.TestCve202570986SelectDeptTree.test_confirmed_when_tree_data_leaks)\n漏洞版：无权限账号拿到部门数据 JSON → CONFIRMED ... ok\ntest_safe_when_permission_denied (__main__.TestCve202570986SelectDeptTree.test_safe_when_permission_denied)\n修复版：两个探针均被 RuoYi-403 权限页拦截（注意也是 HTTP 200）→ SAFE ... ok\ntest_unknown_when_business_layer_executes_without_data (__main__.TestCve202570986SelectDeptTree.test_unknown_when_business_layer_executes_without_data)\nN1–N8 审计（2026-12-07）修订：treeData=[] 不再判 CONFIRMED ... ok\ntest_unknown_when_endpoint_missing (__main__.TestCve202570986SelectDeptTree.test_unknown_when_endpoint_missing)\n端点不存在（404，非若依站点 / 该版本无此路径）→ UNKNOWN，不得判 CONFIRMED ... ok\ntest_unknown_when_responses_conflict (__main__.TestCve202570986SelectDeptTree.test_unknown_when_responses_conflict)\n一个探针被拦、另一个没拦：形态矛盾 → UNKNOWN（不能贸然下结论） ... ok\ntest_unknown_when_session_lost (__main__.TestCve202570986SelectDeptTree.test_unknown_when_session_lost)\n会话失效（响应为登录页）→ UNKNOWN，不得据此判 SAFE/CONFIRMED ... ok\ntest_spa_icon_swagger_not_confirmed (__main__.TestSwaggerSpaFalsePositive.test_spa_icon_swagger_not_confirmed) ... ok\n\n----------------------------------------------------------------------\nRan 64 tests in 6.157s\n\nOK\n",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\regression_ruoyi.log"
+    },
+    {
+      "name": "regression_spring",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "tests/regression_spring.py"
+      ],
+      "exit": 0,
+      "duration_s": 0.3,
+      "stdout_tail": "\u001b[32m[*]存在 Spring Boot Actuator env 配置覆盖 RCE\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator env 配置覆盖 RCE（真实漏洞响应）\u001b[0m\n\u001b[31m[/]不存在 Spring Boot Actuator env 配置覆盖 RCE\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator 未授权访问\u001b[0m\n\u001b[31m[/]不存在 Spring Boot Actuator 未授权（/actuator/env 需认证）\u001b[0m\n\u001b[32m[*]存在 CVE-2022-22963 Spring Cloud Function 远程代码执行漏洞\u001b[0m\n\u001b[32m[*]存在 CVE-2022-22963 Spring Cloud Function 远程代码执行漏洞（真实漏洞响应）\u001b[0m\n\u001b[31m[/]不存在 CVE-2022-22963 Spring Cloud Function 远程代码执行漏洞\u001b[0m\n\u001b[32m[*]存在 CVE-2022-22947 Spring Cloud Gateway 远程代码执行漏洞\u001b[0m\n\u001b[32m[*]存在 CVE-2022-22947 Spring Cloud Gateway 远程代码执行漏洞（真实漏洞响应）\u001b[0m\n\u001b[31m[/]不存在 CVE-2022-22947 Spring Cloud Gateway 远程代码执行漏洞\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator H2 Console 未授权 JNDI RCE\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator H2 Console 未授权 JNDI RCE（真实漏洞响应）\u001b[0m\n\u001b[31m[/]不存在 Spring Boot Actuator H2 Console 未授权 JNDI RCE\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator heapdump 敏感信息泄露\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator heapdump 敏感信息泄露（真实漏洞响应）\u001b[0m\n\u001b[31m[/]不存在 Spring Boot Actuator heapdump 敏感信息泄露\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator Jolokia MLet 链远程代码执行漏洞\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator Jolokia MLet 链远程代码执行漏洞（真实漏洞响应）\u001b[0m\n\u001b[31m[/]不存在 Spring Boot Actuator Jolokia MLet 链远程代码执行漏洞\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator Jolokia 远程代码执行漏洞\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator Jolokia 远程代码执行漏洞（真实漏洞响应）\u001b[0m\n\u001b[31m[/]不存在 Spring Boot Actuator Jolokia 远程代码执行漏洞\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator /mappings 路由映射泄露\u001b[0m\n\u001b[31m[/]不存在 Spring Boot Actuator /mappings 路由映射泄露\u001b[0m\n\u001b[32m[*]存在 CVE-2022-22965 Spring4Shell 远程代码执行漏洞\u001b[0m\n\u001b[31m[/]不存在 CVE-2022-22965 Spring4Shell 远程代码执行漏洞\u001b[0m\n\u001b[31m[/]不存在 CVE-2022-22965 Spring4Shell 远程代码执行漏洞\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator /trace 请求历史泄露漏洞\u001b[0m\n\u001b[32m[*]存在 Spring Boot Actuator /trace 请求历史泄露漏洞（真实漏洞响应）\u001b[0m\n\u001b[31m[/]不存在 Spring Boot Actuator /trace 请求历史泄露漏洞\u001b[0m\n",
+      "stderr_tail": "__.TestHeapdumpLeak.test_safe) ... ok\ntest_hit (__main__.TestJolokiaMletRce.test_hit) ... ok\ntest_real_vuln (__main__.TestJolokiaMletRce.test_real_vuln)\n真实漏洞响应（200 + Jolokia LIST MBean 域含 reloadByURL）应判 CONFIRMED ... ok\ntest_safe (__main__.TestJolokiaMletRce.test_safe) ... ok\ntest_hit (__main__.TestJolokiaRce.test_hit) ... ok\ntest_real_vuln (__main__.TestJolokiaRce.test_real_vuln)\n真实漏洞响应（200 + Jolokia EXEC 响应含 reloadByURL/JMXConfigurator）应判 CONFIRMED ... ok\ntest_safe (__main__.TestJolokiaRce.test_safe) ... ok\ntest_hit (__main__.TestMappingsLeak.test_hit) ... ok\ntest_safe (__main__.TestMappingsLeak.test_safe) ... ok\ntest_hit (__main__.TestSpring4shell.test_hit) ... ok\ntest_safe (__main__.TestSpring4shell.test_safe) ... ok\ntest_success_without_marker_not_confirmed (__main__.TestSpring4shell.test_success_without_marker_not_confirmed)\n200 + 无错误标识只能说明端点可达，不能证明代码执行（F7-5 禁止假阳性）。 ... ok\ntest_hit (__main__.TestTraceLeak.test_hit) ... ok\ntest_real_vuln (__main__.TestTraceLeak.test_real_vuln)\n真实漏洞响应（traces 数组 + timeTaken 字段）应判 CONFIRMED ... ok\ntest_safe (__main__.TestTraceLeak.test_safe) ... ok\n\n----------------------------------------------------------------------\nRan 31 tests in 0.035s\n\nOK\n",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\regression_spring.log"
+    },
+    {
+      "name": "verdict_experiment_check",
+      "cmd": [
+        "D:\\HZR_PROJECTS\\ruoyi-scan\\.venv\\Scripts\\python.exe",
+        "scripts/verdict_experiment.py",
+        "--check"
+      ],
+      "exit": 0,
+      "duration_s": 0.33,
+      "stdout_tail": "xperiment/blind_v4/C4-3-anon/report.json` |\n| C4-4 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/C4-4-anon/report.json` |\n| C4-5 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/C4-5-anon/report.json` |\n| C4-6 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/C4-6-anon/report.json` |\n| D1 | 9 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/D1-anon/report.json` |\n| R1 | 9 | 1.000 | 1.000 | 0.125 | `data/verdict_experiment/blind_v4/R1-anon/report.json` |\n| R10 | 8 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/R10-anon/report.json` |\n| R11 | 8 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/R11-anon/report.json` |\n| R12 | 9 | 0.000 | 0.000 | -0.889 | `data/verdict_experiment/blind_v4/R12-anon/report.json` |\n| R2 | 9 | 1.000 | 1.000 | 0.125 | `data/verdict_experiment/blind_v4/R2-anon/report.json` |\n| R3 | 9 | 1.000 | 1.000 | 0.125 | `data/verdict_experiment/blind_v4/R3-anon/report.json` |\n| R4 | 9 | 1.000 | 1.000 | 0.125 | `data/verdict_experiment/blind_v4/R4-anon/report.json` |\n| R5 | 9 | 1.000 | 1.000 | 0.125 | `data/verdict_experiment/blind_v4/R5-anon/report.json` |\n| R6 | 8 | 0.800 | 0.800 | 0.800 | `data/verdict_experiment/blind_v4/R6-anon/report.json` |\n| R7 | 8 | 0.000 | 0.000 | 0.000 | `data/verdict_experiment/blind_v4/R7-anon/report.json` |\n| R9 | 8 | 0.000 | 0.000 | 0.250 | `data/verdict_experiment/blind_v4/R9-anon/report.json` |\n| lab-ruoyi-safe | 0 | — | — | — | 无报告，跳过 |\n| lab-ruoyi-vuln | 0 | — | — | — | 无报告，跳过 |\n| lab-spring-vuln | 0 | — | — | — | 无报告，跳过 |\n\n## 适用边界\n\n- 数据来自自建靶场与 `anon` 视角，不能外推到生产环境；\n- GT 只覆盖手工探过的项，GT 未覆盖的结果不计入混淆矩阵；当前 GT 表 30 个站点中 27 个有报告，3 个无报告（跳过）；\n- 二态 G1/G2 是分析层折叠，不改变扫描器运行时的三态语义；\n- 正样本仅 25 条，结论必须连同上表的区间一起读；\n- 若 G0 的 Youden J 不高于 G1/G2，应如实写入报告并分析三态的成本，不得美化。\n\n",
+      "stderr_tail": "[OK] 实验数据齐备，指标可计算\n",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\verdict_experiment_check.log"
+    },
+    {
+      "name": "desktop_lint",
+      "cmd": [
+        "cmd",
+        "/c",
+        "npm",
+        "run",
+        "lint"
+      ],
+      "exit": 0,
+      "duration_s": 2.5,
+      "stdout_tail": "\n> ruoyi-scan-desktop@2.6.1 lint\n> eslint src\n\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\desktop_lint.log"
+    },
+    {
+      "name": "desktop_test",
+      "cmd": [
+        "cmd",
+        "/c",
+        "npm",
+        "run",
+        "test"
+      ],
+      "exit": 0,
+      "duration_s": 5.99,
+      "stdout_tail": "\n> ruoyi-scan-desktop@2.6.1 test\n> vitest run\n\n\n RUN  v5.1.2 D:/HZR_PROJECTS/ruoyi-scan/.worktrees/feat-auto-20261226-bdb2d595/lab/version_matrix/out/promotion_rehearsal_20261230_130431/desktop\n\n\n Test Files  20 passed (20)\n      Tests  196 passed (196)\n   Start at  13:11:15\n   Duration  4.83s (environment 62%, transform 14%, setup 11%, tests 10%, import 3%)\n\nEnvironment  jsdom was created 20 times · 33.28s total, 62% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments\n\n",
+      "stderr_tail": "",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\desktop_test.log"
+    },
+    {
+      "name": "desktop_build",
+      "cmd": [
+        "cmd",
+        "/c",
+        "npm",
+        "run",
+        "build"
+      ],
+      "exit": 0,
+      "duration_s": 4.91,
+      "stdout_tail": "XAR2TT3.jpg             \u001b[39m\u001b[1m\u001b[2m  341.96 kB\u001b[22m\u001b[1m\u001b[22m\n\u001b[2mdist/\u001b[22m\u001b[32massets/avatar_v2_02_tilt_back_tousle_hair-CmvE6fdE.jpg        \u001b[39m\u001b[1m\u001b[2m  347.15 kB\u001b[22m\u001b[1m\u001b[22m\n\u001b[2mdist/\u001b[22m\u001b[32massets/smiley-sans-C11Fhxcz.woff2                             \u001b[39m\u001b[1m\u001b[2m1,361.27 kB\u001b[22m\u001b[1m\u001b[22m\n\u001b[2mdist/\u001b[22m\u001b[35massets/index-BGH8FTSy.css                                     \u001b[39m\u001b[1m\u001b[2m    1.19 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:   0.45 kB\u001b[22m\n\u001b[2mdist/\u001b[22m\u001b[35massets/index-Bn_h1pnp.css                                     \u001b[39m\u001b[1m\u001b[2m    7.57 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:   5.43 kB\u001b[22m\n\u001b[2mdist/\u001b[22m\u001b[35massets/index-Ddke3IeK.css                                     \u001b[39m\u001b[1m\u001b[2m   15.04 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:   9.86 kB\u001b[22m\n\u001b[2mdist/\u001b[22m\u001b[35massets/index-Ba9NMN2D.css                                     \u001b[39m\u001b[1m\u001b[2m  194.43 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:  75.07 kB\u001b[22m\n\u001b[2mdist/\u001b[22m\u001b[36massets/index-B5aUfkly.js                                      \u001b[39m\u001b[1m\u001b[2m    0.12 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:   0.13 kB\u001b[22m\n\u001b[2mdist/\u001b[22m\u001b[36massets/index-sQhewgrj.js                                      \u001b[39m\u001b[1m\u001b[2m    1.24 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:   0.55 kB\u001b[22m\n\u001b[2mdist/\u001b[22m\u001b[36massets/index-Cd8Jvn-H.js                                      \u001b[39m\u001b[1m\u001b[2m    1.51 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:   0.52 kB\u001b[22m\n\u001b[2mdist/\u001b[22m\u001b[36massets/index-C8CrLveq.js                                      \u001b[39m\u001b[1m\u001b[2m    2.33 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:   0.87 kB\u001b[22m\n\u001b[2mdist/\u001b[22m\u001b[36massets/core-BUhCcD2K.js                                       \u001b[39m\u001b[1m\u001b[2m    2.70 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:   1.11 kB\u001b[22m\n\u001b[2mdist/\u001b[22m\u001b[36massets/index-DLAzSUGX.js                                      \u001b[39m\u001b[1m\u001b[2m  402.16 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip: 131.91 kB\u001b[22m\n\u001b[32m✓ built in 1.39s\u001b[39m\n",
+      "stderr_tail": "rc/components/Sidebar.tsx, D:/HZR_PROJECTS/ruoyi-scan/.worktrees/feat-auto-20261226-bdb2d595/lab/version_matrix/out/promotion_rehearsal_20261230_130431/desktop/src/state/PersonaCtx.tsx, D:/HZR_PROJECTS/ruoyi-scan/.worktrees/feat-auto-20261226-bdb2d595/lab/version_matrix/out/promotion_rehearsal_20261230_130431/desktop/src/views/Settings.tsx, dynamic import will not move module into another chunk.\n\u001b[39m\n\u001b[33m[plugin vite:reporter] \n(!) D:/HZR_PROJECTS/ruoyi-scan/.worktrees/feat-auto-20261226-bdb2d595/lab/version_matrix/out/promotion_rehearsal_20261230_130431/desktop/src/state/personaHooks.ts is dynamically imported by D:/HZR_PROJECTS/ruoyi-scan/.worktrees/feat-auto-20261226-bdb2d595/lab/version_matrix/out/promotion_rehearsal_20261230_130431/desktop/src/state/useScanConsole.ts, D:/HZR_PROJECTS/ruoyi-scan/.worktrees/feat-auto-20261226-bdb2d595/lab/version_matrix/out/promotion_rehearsal_20261230_130431/desktop/src/state/useScanConsole.ts but also statically imported by D:/HZR_PROJECTS/ruoyi-scan/.worktrees/feat-auto-20261226-bdb2d595/lab/version_matrix/out/promotion_rehearsal_20261230_130431/desktop/src/state/PersonaCtx.tsx, dynamic import will not move module into another chunk.\n\u001b[39m\n",
+      "log": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\lab\\version_matrix\\out\\promotion_rehearsal_20261230_130431\\promotion_gate_logs\\desktop_build.log"
+    }
+  ],
+  "all_gates_green": true,
+  "failed_gates": [],
+  "real_repo_untouched": {
+    "real_plugins_unchanged": true,
+    "real_draft_review_status": "pending",
+    "real_draft_still_pending": true
+  },
+  "ok": true
+}

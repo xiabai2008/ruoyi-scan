@@ -1,0 +1,393 @@
+{
+  "schema": 1,
+  "checked_at": "2026-12-30T07:40:29.094270+00:00",
+  "plugin": "plugins/ruoyi/sql_blind_time.py",
+  "target_scope": "loopback_only",
+  "affected_versions_before": ">=3.0",
+  "affected_versions_after": ">=3.0,<4.6.2",
+  "payloads": {
+    "control": "and if(1=2,sleep(3),0)",
+    "probe": "and if(1=1,sleep(3),0)"
+  },
+  "method": "官方标签源码自编译 + JDK8 + 独立 MySQL，仅 127.0.0.1；admin 登录真实会话；记录 CONTROL/PROBE 响应时间、HTTP 状态与响应摘录；4.6.0/4.6.1 的 PROBE 单次约 30s 只记录 1 次，其余版本各 3 次；插件判定使用默认 10s 会话超时",
+  "versions": [
+    "4.6.0",
+    "4.6.1",
+    "4.6.2",
+    "4.7.8",
+    "4.8.0",
+    "4.8.3"
+  ],
+  "results": [
+    {
+      "version": "4.6.0",
+      "target": "http://127.0.0.1:18122/",
+      "payloads": {
+        "control": "and if(1=2,sleep(3),0)",
+        "probe": "and if(1=1,sleep(3),0)"
+      },
+      "checks": {
+        "admin_login": {
+          "ok": true,
+          "reason": "ok"
+        },
+        "raw_timing": {
+          "control_samples": [
+            {
+              "elapsed_s": 0.006,
+              "http_status": 200,
+              "length": 2,
+              "excerpt": "[]"
+            },
+            {
+              "elapsed_s": 0.008,
+              "http_status": 200,
+              "length": 2,
+              "excerpt": "[]"
+            },
+            {
+              "elapsed_s": 0.008,
+              "http_status": 200,
+              "length": 2,
+              "excerpt": "[]"
+            }
+          ],
+          "probe_samples": [
+            {
+              "elapsed_s": 30.093,
+              "http_status": 200,
+              "length": 2,
+              "excerpt": "[]"
+            }
+          ],
+          "control_median_s": 0.008,
+          "probe_median_s": 30.093
+        },
+        "current_plugin": {
+          "status": "UNKNOWN",
+          "evidence": "时序差分不足以判定（探测中位数 0.00s / 对照中位数 0.02s，期望延迟 3.0s），且存在超时采样",
+          "unknown_reason": "unreachable",
+          "elapsed_s": 30.1,
+          "session_timeout_s": 10
+        }
+      }
+    },
+    {
+      "version": "4.6.1",
+      "target": "http://127.0.0.1:18126/",
+      "payloads": {
+        "control": "and if(1=2,sleep(3),0)",
+        "probe": "and if(1=1,sleep(3),0)"
+      },
+      "checks": {
+        "admin_login": {
+          "ok": true,
+          "reason": "ok"
+        },
+        "raw_timing": {
+          "control_samples": [
+            {
+              "elapsed_s": 0.046,
+              "http_status": 200,
+              "length": 2,
+              "excerpt": "[]"
+            },
+            {
+              "elapsed_s": 0.023,
+              "http_status": 200,
+              "length": 2,
+              "excerpt": "[]"
+            },
+            {
+              "elapsed_s": 0.03,
+              "http_status": 200,
+              "length": 2,
+              "excerpt": "[]"
+            }
+          ],
+          "probe_samples": [
+            {
+              "elapsed_s": 30.085,
+              "http_status": 200,
+              "length": 2,
+              "excerpt": "[]"
+            }
+          ],
+          "control_median_s": 0.03,
+          "probe_median_s": 30.085
+        },
+        "current_plugin": {
+          "status": "UNKNOWN",
+          "evidence": "时序差分不足以判定（探测中位数 0.00s / 对照中位数 0.00s，期望延迟 3.0s），且存在超时采样",
+          "unknown_reason": "unreachable",
+          "elapsed_s": 30.1,
+          "session_timeout_s": 10
+        }
+      }
+    },
+    {
+      "version": "4.6.2",
+      "target": "http://127.0.0.1:18127/",
+      "payloads": {
+        "control": "and if(1=2,sleep(3),0)",
+        "probe": "and if(1=1,sleep(3),0)"
+      },
+      "checks": {
+        "admin_login": {
+          "ok": true,
+          "reason": "ok"
+        },
+        "raw_timing": {
+          "control_samples": [
+            {
+              "elapsed_s": 0.051,
+              "http_status": 200,
+              "length": 3195,
+              "excerpt": "[{\"searchValue\":null,\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:45:42\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"params\":{},\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":\"0\",\"leader\":\""
+            },
+            {
+              "elapsed_s": 0.014,
+              "http_status": 200,
+              "length": 3195,
+              "excerpt": "[{\"searchValue\":null,\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:45:42\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"params\":{},\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":\"0\",\"leader\":\""
+            },
+            {
+              "elapsed_s": 0.028,
+              "http_status": 200,
+              "length": 3195,
+              "excerpt": "[{\"searchValue\":null,\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:45:42\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"params\":{},\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":\"0\",\"leader\":\""
+            }
+          ],
+          "probe_samples": [
+            {
+              "elapsed_s": 0.01,
+              "http_status": 200,
+              "length": 3195,
+              "excerpt": "[{\"searchValue\":null,\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:45:42\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"params\":{},\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":\"0\",\"leader\":\""
+            },
+            {
+              "elapsed_s": 0.02,
+              "http_status": 200,
+              "length": 3195,
+              "excerpt": "[{\"searchValue\":null,\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:45:42\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"params\":{},\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":\"0\",\"leader\":\""
+            },
+            {
+              "elapsed_s": 0.031,
+              "http_status": 200,
+              "length": 3195,
+              "excerpt": "[{\"searchValue\":null,\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:45:42\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"params\":{},\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":\"0\",\"leader\":\""
+            }
+          ],
+          "control_median_s": 0.028,
+          "probe_median_s": 0.02
+        },
+        "current_plugin": {
+          "status": "SAFE",
+          "evidence": "注入条件下无额外延迟，且对照组与探测组一致（探测中位数 0.02s / 对照中位数 0.02s）",
+          "unknown_reason": "",
+          "elapsed_s": 0.1,
+          "session_timeout_s": 10
+        }
+      }
+    },
+    {
+      "version": "4.7.8",
+      "target": "http://127.0.0.1:18128/",
+      "payloads": {
+        "control": "and if(1=2,sleep(3),0)",
+        "probe": "and if(1=1,sleep(3),0)"
+      },
+      "checks": {
+        "admin_login": {
+          "ok": true,
+          "reason": "ok"
+        },
+        "raw_timing": {
+          "control_samples": [
+            {
+              "elapsed_s": 0.06,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:45:45\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":0,\"leader\":\"若依\",\"phone\":\"15888888888\",\"email\""
+            },
+            {
+              "elapsed_s": 0.031,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:45:45\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":0,\"leader\":\"若依\",\"phone\":\"15888888888\",\"email\""
+            },
+            {
+              "elapsed_s": 0.03,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:45:45\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":0,\"leader\":\"若依\",\"phone\":\"15888888888\",\"email\""
+            }
+          ],
+          "probe_samples": [
+            {
+              "elapsed_s": 0.009,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:45:45\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":0,\"leader\":\"若依\",\"phone\":\"15888888888\",\"email\""
+            },
+            {
+              "elapsed_s": 0.019,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:45:45\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":0,\"leader\":\"若依\",\"phone\":\"15888888888\",\"email\""
+            },
+            {
+              "elapsed_s": 0.03,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:45:45\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":0,\"leader\":\"若依\",\"phone\":\"15888888888\",\"email\""
+            }
+          ],
+          "control_median_s": 0.031,
+          "probe_median_s": 0.019
+        },
+        "current_plugin": {
+          "status": "SAFE",
+          "evidence": "注入条件下无额外延迟，且对照组与探测组一致（探测中位数 0.01s / 对照中位数 0.02s）",
+          "unknown_reason": "",
+          "elapsed_s": 0.1,
+          "session_timeout_s": 10
+        }
+      }
+    },
+    {
+      "version": "4.8.0",
+      "target": "http://127.0.0.1:18102/",
+      "payloads": {
+        "control": "and if(1=2,sleep(3),0)",
+        "probe": "and if(1=1,sleep(3),0)"
+      },
+      "checks": {
+        "admin_login": {
+          "ok": true,
+          "reason": "ok"
+        },
+        "raw_timing": {
+          "control_samples": [
+            {
+              "elapsed_s": 0.061,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"createBy\":\"admin\",\"createTime\":\"2026-12-26 23:16:44\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":0,\"leader\":\"若依\",\"phone\":\"15888888888\",\"email\""
+            },
+            {
+              "elapsed_s": 0.015,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"createBy\":\"admin\",\"createTime\":\"2026-12-26 23:16:44\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":0,\"leader\":\"若依\",\"phone\":\"15888888888\",\"email\""
+            },
+            {
+              "elapsed_s": 0.012,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"createBy\":\"admin\",\"createTime\":\"2026-12-26 23:16:44\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":0,\"leader\":\"若依\",\"phone\":\"15888888888\",\"email\""
+            }
+          ],
+          "probe_samples": [
+            {
+              "elapsed_s": 0.012,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"createBy\":\"admin\",\"createTime\":\"2026-12-26 23:16:44\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":0,\"leader\":\"若依\",\"phone\":\"15888888888\",\"email\""
+            },
+            {
+              "elapsed_s": 0.021,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"createBy\":\"admin\",\"createTime\":\"2026-12-26 23:16:44\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":0,\"leader\":\"若依\",\"phone\":\"15888888888\",\"email\""
+            },
+            {
+              "elapsed_s": 0.029,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"createBy\":\"admin\",\"createTime\":\"2026-12-26 23:16:44\",\"updateBy\":null,\"updateTime\":null,\"remark\":null,\"deptId\":100,\"parentId\":0,\"ancestors\":\"0\",\"deptName\":\"若依科技\",\"orderNum\":0,\"leader\":\"若依\",\"phone\":\"15888888888\",\"email\""
+            }
+          ],
+          "control_median_s": 0.015,
+          "probe_median_s": 0.021
+        },
+        "current_plugin": {
+          "status": "SAFE",
+          "evidence": "注入条件下无额外延迟，且对照组与探测组一致（探测中位数 0.03s / 对照中位数 0.02s）",
+          "unknown_reason": "",
+          "elapsed_s": 0.2,
+          "session_timeout_s": 10
+        }
+      }
+    },
+    {
+      "version": "4.8.3",
+      "target": "http://127.0.0.1:18125/",
+      "payloads": {
+        "control": "and if(1=2,sleep(3),0)",
+        "probe": "and if(1=1,sleep(3),0)"
+      },
+      "checks": {
+        "admin_login": {
+          "ok": true,
+          "reason": "ok"
+        },
+        "raw_timing": {
+          "control_samples": [
+            {
+              "elapsed_s": 0.067,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"ancestors\":\"0\",\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:26:31\",\"delFlag\":\"0\",\"deptId\":100,\"deptName\":\"若依科技\",\"email\":\"ry@qq.com\",\"leader\":\"若依\",\"orderNum\":0,\"parentId\":0,\"parentName\":null,\"phone\":\"15888888888\",\"re"
+            },
+            {
+              "elapsed_s": 0.016,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"ancestors\":\"0\",\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:26:31\",\"delFlag\":\"0\",\"deptId\":100,\"deptName\":\"若依科技\",\"email\":\"ry@qq.com\",\"leader\":\"若依\",\"orderNum\":0,\"parentId\":0,\"parentName\":null,\"phone\":\"15888888888\",\"re"
+            },
+            {
+              "elapsed_s": 0.019,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"ancestors\":\"0\",\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:26:31\",\"delFlag\":\"0\",\"deptId\":100,\"deptName\":\"若依科技\",\"email\":\"ry@qq.com\",\"leader\":\"若依\",\"orderNum\":0,\"parentId\":0,\"parentName\":null,\"phone\":\"15888888888\",\"re"
+            }
+          ],
+          "probe_samples": [
+            {
+              "elapsed_s": 0.013,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"ancestors\":\"0\",\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:26:31\",\"delFlag\":\"0\",\"deptId\":100,\"deptName\":\"若依科技\",\"email\":\"ry@qq.com\",\"leader\":\"若依\",\"orderNum\":0,\"parentId\":0,\"parentName\":null,\"phone\":\"15888888888\",\"re"
+            },
+            {
+              "elapsed_s": 0.015,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"ancestors\":\"0\",\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:26:31\",\"delFlag\":\"0\",\"deptId\":100,\"deptName\":\"若依科技\",\"email\":\"ry@qq.com\",\"leader\":\"若依\",\"orderNum\":0,\"parentId\":0,\"parentName\":null,\"phone\":\"15888888888\",\"re"
+            },
+            {
+              "elapsed_s": 0.015,
+              "http_status": 200,
+              "length": 2865,
+              "excerpt": "[{\"ancestors\":\"0\",\"createBy\":\"admin\",\"createTime\":\"2026-12-30 13:26:31\",\"delFlag\":\"0\",\"deptId\":100,\"deptName\":\"若依科技\",\"email\":\"ry@qq.com\",\"leader\":\"若依\",\"orderNum\":0,\"parentId\":0,\"parentName\":null,\"phone\":\"15888888888\",\"re"
+            }
+          ],
+          "control_median_s": 0.019,
+          "probe_median_s": 0.015
+        },
+        "current_plugin": {
+          "status": "SAFE",
+          "evidence": "注入条件下无额外延迟，且对照组与探测组一致（探测中位数 0.02s / 对照中位数 0.03s）",
+          "unknown_reason": "",
+          "elapsed_s": 0.2,
+          "session_timeout_s": 10
+        }
+      }
+    }
+  ],
+  "version_boundary_source": "官方源码与修复提交 e1cab589f2（2021-05-27「修复两处存在SQL注入漏洞问题」）：SysDeptServiceImpl.selectDeptList 带 @DataScope(deptAlias=\"d\")，v4.6.0/v4.6.1 DataScopeAspect.doBefore 无 clearDataScope，v4.6.2+ 有 clearDataScope 清空外部 params[dataScope]。",
+  "behavior_note": "真实 MySQL 中 if(1=1,sleep(3),0) 在查询里按多行求值累计约 30.09s（不是 3s）；默认 10s/20s 会话超时下插件测到超时采样返回 UNKNOWN（不是 SAFE，未把未测到写成安全）；v4.6.2+ clearDataScope 生效后 CONTROL 与 PROBE 均约 0.02s，插件 SAFE。",
+  "conclusion": "时间盲注实测边界与报错注入一致为 v4.6.2：v4.6.0/v4.6.1 仍可被注入（探针延迟约 30s，默认超时下插件 UNKNOWN），v4.6.2/v4.7.8/v4.8.0/v4.8.3 均无延迟且插件 SAFE；最终 affected_versions 定为 >=3.0,<4.6.2。",
+  "sampling_note": "raw_timing 与 current_plugin.evidence 的中位数来自不同采样批次：raw_timing 是插件 verify 之前独立发送的 CONTROL/PROBE 请求（4.6.0/4.6.1 的 PROBE 各 1 次，其余各 3 次），current_plugin.evidence 是插件 verify 内部 measure 的 3 次 CONTROL + 3 次 PROBE 采样；两处中位数可能因此略有差异，属正常采样波动。"
+}

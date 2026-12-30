@@ -147,3 +147,69 @@
 - [x] Spring：real-spring Flask 靶场验证完成（见 `REAL-SPRING.md`）
 - [x] RuoYi：真实 4.7.8 验证完成
 - [ ] 做深若依 D1-D5：登录链打通 / 多版本适配 / 验证码处理 / real-ruoyi 自动化 / 误报率实测（见 `P0P1P2升级计划.md`）
+
+---
+
+## 2026-12-30 对照说明（后补，以上原始记录未改动）
+
+本节追加于 2026-12-30，不改动上方 2026-07-17 阶段九原始记录。对官方标签源码自编译的
+RuoYi v4.6.0 / v4.6.1 / v4.6.2 / v4.7.8 / v4.8.0 / v4.8.3（JDK8 + 独立 MySQL，仅 127.0.0.1）
+重新复核 `/system/role/list` 的 `params[dataScope]` 报错注入，并原样沿用旧记录载荷
+`and extractvalue(1,concat(0x7e,(select database()),0x7e))`：
+
+| 版本 | 当前插件（admin 会话） | 旧载荷 admin 会话响应 | 未认证 / 旧硬编码 JSESSIONID Cookie |
+|---|---|---|---|
+| 4.6.0 | CONFIRMED（`XPATH syntax error: '~ry_factory_460~'`） | 200，含 XPATH | 重定向 /login，无 XPATH |
+| 4.6.1 | CONFIRMED（`XPATH syntax error: '~ry_factory_461~'`） | 200，含 XPATH | 重定向 /login，无 XPATH |
+| 4.6.2 | SAFE（注入与基线均为正常列表 JSON） | 200，无 XPATH | 重定向 /login，无 XPATH |
+| 4.7.8 | SAFE（注入与基线均为正常列表 JSON 610 字节） | 200，无 XPATH / database() | 重定向 /login（3879 字节登录页），无 XPATH |
+| 4.8.0 | SAFE | 200，无 XPATH | 重定向 /login，无 XPATH |
+| 4.8.3 | SAFE | 200，无 XPATH | 重定向 /login，无 XPATH |
+
+- **源码边界**：`SysRoleServiceImpl.selectRoleList` 带 `@DataScope(deptAlias = "d")`；
+  官方修复提交 `e1cab589f2`（2021-05-27）在 `DataScopeAspect.doBefore` 引入 `clearDataScope(point)`，
+  v4.6.0 / v4.6.1 没有该调用，v4.6.2 起有。修复边界为 **v4.6.2**。
+- **与上方 2026-07-17 旧记录的差异**：旧记录称官方 4.7.8 上 role/dept 注入均 CONFIRMED、响应为
+  `XPATH syntax error: '~ry~'`（HTTP 200，1213 字节，含 MyBatis 堆栈
+  `The error may exist in URL [jar:...ruoyi-system-4.7.8.jar!/mapper/system/...]`）；但本次在官方 4.7.8 上
+  以 admin 会话、未认证请求、旧硬编码 Cookie 三种条件复测均无法复现该报错（正常列表 JSON 或登录页）。
+  旧记录来源**无法确定**：
+  - 「来自行为级仿真靶场 `lab/realistic`」的假设已排除：`lab/realistic/server.py` 与
+    `lab/SCENARIO-AUDIT.md` 于 2026-10-27（提交 `bad7a20`）才入库，晚于旧记录 2026-07-17
+    （提交 `620fa05` / `e8ae309`）；且旧记录响应含 MyBatis jar 路径堆栈行与 1213 字节形态，
+    仿真靶场不会输出 jar 路径行，只有 `XPATH syntax error: '~ry~'` 字面子串一致，推不出其来源；
+  - `lab/VULN-REINTRODUCE.md` 记录的「在真实 4.7.8 环境回退 mapper 制造注入」与旧记录的 MyBatis
+    堆栈形态相符，但同样未经证实，只能作为候选解释之一；
+  - 当时 `sql_inject_role`（提交 `11f154f`）使用硬编码 JSESSIONID，判定规则为
+    `'运行时异常' in text or 'database()' in text`。
+  综上，旧记录不能作为官方 4.7.8 仍受影响的依据；原始记录保留供对照。
+- **处置**：`plugins/ruoyi/sql_inject_role.py` 的 `affected_versions` 维持 `>=3.0,<4.6.2`
+  （4.6.0/4.6.1 CONFIRMED，4.6.2/4.7.8/4.8.0/4.8.3 SAFE）；完整并排证据见
+  `plugin_factory/evidence/21_sql_inject_role_real_check.json`。
+  `sql_inject_dept.py` 与 `chains/ruoyi_sql_to_rce.py` 当时只核对未改；后续已按实测修正，见下方 2026-12-30 补记。
+
+### 2026-12-30 补记：dept 对照与链步骤 dataScope 形态
+
+- 官方标签源码自编译（JDK8 + 独立 MySQL，仅 127.0.0.1）实测 `/system/dept/list` 的 `params[dataScope]` 报错注入
+  （旧记录载荷 `and extractvalue(1, concat(0x7e,(select database()),0x7e))`，admin 会话 / 未认证 / 旧硬编码 Cookie）：
+
+  | 版本 | 当前插件（admin） | 旧载荷 admin 响应 | 未认证 / 旧硬编码 Cookie |
+  |---|---|---|---|
+  | 4.6.0 | CONFIRMED（`XPATH syntax error: '~ry_factory_460~'`） | 200，含 XPATH | 重定向 /login，无 XPATH |
+  | 4.6.1 | CONFIRMED（`XPATH syntax error: '~ry_factory_461~'`） | 200，含 XPATH | 重定向 /login，无 XPATH |
+  | 4.6.2 | SAFE（注入与基线均为正常列表 JSON） | 200，无 XPATH | 重定向 /login，无 XPATH |
+  | 4.7.8 | SAFE（注入与基线均为正常列表 JSON 2865 字节） | 200，无 XPATH | 重定向 /login，无 XPATH |
+  | 4.8.0 | SAFE | 200，无 XPATH | 重定向 /login，无 XPATH |
+  | 4.8.3 | SAFE | 200，无 XPATH | 重定向 /login，无 XPATH |
+
+- **源码边界**：`SysDeptServiceImpl.selectDeptList` 带 `@DataScope(deptAlias = "d")`，与 role 共享
+  `DataScopeAspect.clearDataScope` 边界（v4.6.0/v4.6.1 无，v4.6.2 起有）；修复边界 **v4.6.2**。
+  `plugins/ruoyi/sql_inject_dept.py` 的 `affected_versions` 现为 `>=3.0,<4.6.2`。
+- 旧 2026-07-17 dept 记录（4.7.8 CONFIRMED、`XPATH syntax error: '~ry~'`）与上方 role 旧记录一样无法在官方
+  4.7.8 复现，来源无法确定（仿真靶场假设已因时间线排除；回退 mapper 仅候选），原始记录保留。
+- **链步骤形态实测**：`plugins/chain/sql_to_rce_steps.py` 原用 GET `/system/role/list?dataScope=...`
+  在 4.6.0/4.6.1 均返回 `{"msg":"不支持' GET'请求","code":500}`（判 SAFE，注入不成立）；改为
+  POST `/system/role/list` 的表单参数 `params[dataScope]` 后，4.6.0/4.6.1 实测 CONFIRMED（成功提取库名），
+  4.6.2/4.7.8/4.8.0/4.8.3 实测 SAFE。`chains/ruoyi_sql_to_rce.py` 的 `affected_versions` 同步为
+  `>=4.0,<4.6.2`。
+- 完整证据：`plugin_factory/evidence/23_sql_inject_dept_real_check.json`（含 dept 六版本与链步骤前后实测）。

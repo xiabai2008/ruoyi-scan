@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "id": "lab_cve_2025_14856_cache_ssti",
+  "description": "本地草稿靶场：vuln 模式 expression fragment 返回 500 模板异常 JSON、普通无效 fragment 返回空 200、基线 fragment 返回正常 HTML；safe 模式固定返回基线 HTML（忽略 fragment 参数）",
+  "truth_provenance": "独立真值证据清单 plugin_factory/truth_evidence/cve_2025_14856_cache_ssti/manifest.json：NVD CVE-2025-14856 公告（原文 up to 4.8.1）+ 官方修复提交 31928998d2 补丁 + v4.8.0/v4.8.3 CacheController 源码快照 + 真实目标双向响应抓包（v4.8.2 实测仍可复现，故受影响范围按实测写 <=4.8.2；无更低版本实测证据，不写未验证下限）；靶场自洽与真实目标已验证为两个独立状态。",
+  "truth_evidence": {
+    "manifest": "plugin_factory/truth_evidence/cve_2025_14856_cache_ssti/manifest.json"
+  },
+  "modes": {
+    "vuln": {
+      "expected_status": "CONFIRMED",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/login",
+          "status": 401,
+          "json": {
+            "code": 401,
+            "msg": "请先登录"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/login",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "msg": "操作成功",
+            "token": "eyJhbGciOiJIUzI1NiJ9.ruoyi-lab-signature"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/captcha/captchaImage",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "captchaEnabled": false,
+            "msg": "操作成功"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/monitor/cache/getNames",
+          "status": 500,
+          "content_type": "application/json; charset=utf-8",
+          "json": {
+            "timestamp": "2026-12-27 00:00:00",
+            "status": 500,
+            "error": "Internal Server Error",
+            "path": "/monitor/cache/getNames"
+          },
+          "match": {
+            "form_field": "fragment",
+            "form_contains": "${"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/monitor/cache/getNames",
+          "status": 200,
+          "content_type": "text/html; charset=utf-8",
+          "body": "",
+          "match": {
+            "form_field": "fragment",
+            "form_contains": "factory-invalid-fragment"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/monitor/cache/getNames",
+          "status": 200,
+          "content_type": "text/html; charset=utf-8",
+          "body": "<tr><td>loginRecordCache</td></tr>"
+        }
+      ]
+    },
+    "safe": {
+      "expected_status": "SAFE",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/login",
+          "status": 401,
+          "json": {
+            "code": 401,
+            "msg": "请先登录"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/login",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "msg": "操作成功",
+            "token": "eyJhbGciOiJIUzI1NiJ9.ruoyi-lab-signature"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/captcha/captchaImage",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "captchaEnabled": false,
+            "msg": "操作成功"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/monitor/cache/getNames",
+          "status": 200,
+          "content_type": "text/html; charset=utf-8",
+          "body": "<tr><td>loginRecordCache</td></tr>"
+        }
+      ]
+    }
+  }
+}

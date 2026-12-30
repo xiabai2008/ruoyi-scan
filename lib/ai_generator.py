@@ -3,7 +3,7 @@
 # 设计目标：把「漏洞描述 → 插件骨架」的时间压缩到分钟级（参照 nuclei -ai）。
 #   --ai "<漏洞描述>" --framework ruoyi
 #     → 调用 LLM（OpenAI 兼容 API，requests 直调，零新依赖）
-#     → plugin_sdk.generate_plugin 规整落盘 plugins/<category>/xxx.py
+#     → plugin_sdk.generate_plugin 生成源码并写入 plugin_factory/staging/ai/<category>/ 隔离暂存区（不直接写 plugins/）
 #     → 自动 --plugin-check 验证；失败把错误回灌 LLM 重试（最多 3 轮）
 #
 # 无 API Key 降级：规则模板模式（描述关键词 → PLUGIN_TEMPLATE 变体 → 生成带 TODO 骨架）
@@ -210,7 +210,7 @@ def generate_ai_plugin(
         model: LLM 模型名
         base_url: LLM API 基础地址
         max_retries: 自验证失败最大重试轮数
-        output_dir: 输出目录（默认 plugins/<category>/）
+        output_dir: 输出目录（默认 plugin_factory/staging/ai/<category>/ 隔离暂存区，不写 plugins/）
 
     Returns:
         (文件路径, 是否通过验证, 验证错误列表)
@@ -316,8 +316,10 @@ def _write_source(
     if category not in known_categories():
         raise ValueError("unsupported category: %s" % category)
     if output_dir is None:
-        project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        output_dir = os.path.join(project_root, "plugins", category)
+        # v2.8 收口：默认写入隔离暂存区，绝不直接写入 plugins/；入库必须走审核闸门
+        from lib.ai_validate import staging_output_dir
+
+        output_dir = staging_output_dir(category)
     os.makedirs(output_dir, exist_ok=True)
     from lib.plugin_sdk import _to_filename
 
@@ -375,7 +377,7 @@ def run_ai_generate_mode(args: Any) -> None:
         emit(f"{RED}[!]生成失败: {e}{RESET}")
         return
 
-    emit(f"{GREEN}[*]插件已生成: {filepath}{RESET}")
+    emit(f"{YELLOW}[*]插件已写入隔离暂存区（未进入 plugins/）: {filepath}{RESET}")
     if ok:
         emit(f"{GREEN}[*]插件验证通过（--plugin-check）{RESET}")
     else:
@@ -399,14 +401,23 @@ def run_ai_generate_mode(args: Any) -> None:
         for r in report["reasons"]:
             emit(f"    - {r}")
         target_path = decide_install_path(filepath, category, report["verdict"])
-        if report["verdict"] == VERDICT_PASS:
-            emit(f"{GREEN}[✓]验证通过，插件保留于 {filepath}{RESET}")
+        if report["verdict"] == VERDICT_PASS and target_path:
+            if os.path.abspath(filepath) != os.path.abspath(target_path):
+                os.makedirs(os.path.dirname(target_path), exist_ok=True)
+                os.replace(filepath, target_path)
+                filepath = target_path
+            emit(f"{GREEN}[✓]验证通过，插件保留在隔离暂存区: {filepath}{RESET}")
+            emit(
+                f"{YELLOW}[!]AI 生成插件不会自动入库：需人工复核独立真值证据，并走审核闸门 "
+                f"(scripts/plugin_factory.py review --approve --confirm){RESET}"
+            )
         elif report["verdict"] == VERDICT_UNVERIFIED and target_path:
+            os.makedirs(os.path.dirname(target_path), exist_ok=True)
             os.replace(filepath, target_path)
-            emit(f"{YELLOW}[?]未能验证（靶场未覆盖该签名），已移入隔离目录: {target_path}{RESET}")
-            emit(f"{YELLOW}   人工确认后手动移入 plugins/{category}/{RESET}")
+            emit(f"{YELLOW}[?]未能验证（靶场未覆盖该签名），已移入隔离暂存区: {target_path}{RESET}")
+            emit(f"{YELLOW}   需人工复核并走审核闸门，不能直接放入 plugins/{category}/{RESET}")
         elif report["verdict"] == VERDICT_FAIL:
             os.remove(filepath)
             emit(f"{RED}[✗]误报红线：safe 模式误报 CONFIRMED，插件已拒绝入库并删除{RESET}")
     else:
-        emit(f"{RED}[!]AI 生成代码请人工复核后再用于生产；生成插件未加入 plugin_list，需手动确认{RESET}")
+        emit(f"{RED}[!]AI 生成代码已隔离在暂存区，未进入 plugins/；请人工复核并走审核闸门后再入库{RESET}")

@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "checked_at": "2026-12-26T15:46:12.528569+00:00",
+  "worktree": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595",
+  "branch": "feat/auto-20261226-bdb2d595",
+  "plugin_count_runtime": 82,
+  "static_gates": {
+    "check_toolchain_pins": 0,
+    "ruff_check": 0,
+    "ruff_format_check": 0,
+    "mypy_common_strict": 0,
+    "mypy_core_strict": 0,
+    "mypy_lib_strict": 0,
+    "verification_matrix_check_max_none_0": 0,
+    "verification_matrix_docs_consistent": true,
+    "export_plugin_list_check": 0,
+    "check_framework_registration": 0,
+    "check_plugin_count_ssot": 0,
+    "export_capability_levels_check": 0,
+    "check_version": 0,
+    "check_deps": 0,
+    "check_plugin_freshness": 0,
+    "check_ai_contract": 0,
+    "eval_ai_triage_mock_check": 0,
+    "eval_ai_report_mock_check": 0,
+    "regression_ruoyi": 0,
+    "regression_spring": 0,
+    "verdict_experiment_check": 0
+  },
+  "pytest_full_with_coverage": {
+    "exit": 0,
+    "collected_nodeids": 2346,
+    "timeout_method": "thread",
+    "timeout": 120,
+    "strict_network_env": true,
+    "log": "lab/version_matrix/out/logs/worktree_pytest.log (gitignored)"
+  },
+  "coverage_ratchet": {
+    "core": {
+      "actual": "81%",
+      "fail_under": 78,
+      "exit": 0
+    },
+    "common": {
+      "actual": "86%",
+      "fail_under": 84,
+      "exit": 0
+    },
+    "lib": {
+      "actual": "79%",
+      "fail_under": 72,
+      "exit": 0
+    },
+    "api": {
+      "actual": "86%",
+      "fail_under": 85,
+      "exit": 0
+    },
+    "plugins": {
+      "actual": "84%",
+      "fail_under": 75,
+      "exit": 0
+    },
+    "chains": {
+      "actual": "94%",
+      "fail_under": 90,
+      "exit": 0
+    }
+  },
+  "desktop": {
+    "lint": {
+      "exit": 0,
+      "detail": "eslint src"
+    },
+    "test": {
+      "exit": 0,
+      "detail": "vitest run: 20 files / 196 tests passed"
+    },
+    "build": {
+      "exit": 0,
+      "detail": "tsc --noEmit && vite build"
+    }
+  },
+  "note": "工作树（真实仓库）门禁结果；晋升演练副本结果见 15_promotion_rehearsal.json"
+}

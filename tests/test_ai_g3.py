@@ -92,15 +92,48 @@ class TestGenerateValidate:
         assert any("PluginBase" in r for r in report["reasons"])
 
     def test_decide_install_path_discipline(self):
-        """落盘纪律：pass→正式目录 / unverified→隔离目录 / fail→不落盘"""
-        assert decide_install_path("a/foo.py", "ruoyi", VERDICT_PASS).endswith(
-            "plugins\\ruoyi\\foo.py"
-        ) or decide_install_path("a/foo.py", "ruoyi", VERDICT_PASS).endswith("plugins/ruoyi/foo.py")
-        q = decide_install_path("a/foo.py", "ruoyi", VERDICT_UNVERIFIED)
-        assert "_quarantine" in q
+        """收口纪律：任何结论都只进隔离暂存区，不返回 plugins/ 路径"""
+        from pathlib import Path
+
+        p = Path(decide_install_path("a/foo.py", "ruoyi", VERDICT_PASS))
+        assert p.parts[-4:] == ("plugin_factory", "staging", "ai", "ruoyi") or "staging" in p.parts
+        assert p.name == "foo.py"
+        assert "plugins" not in p.parts
+        q = Path(decide_install_path("a/foo.py", "ruoyi", VERDICT_UNVERIFIED))
+        assert "_quarantine" in q.parts
+        assert "plugins" not in q.parts
         assert decide_install_path("a/foo.py", "ruoyi", VERDICT_FAIL) is None
         # category 非白名单时不得拼出插件目录之外的路径
         assert decide_install_path("a/foo.py", "../../escape", VERDICT_PASS) is None
+
+    def test_validate_generated_source_stages_without_touching_plugins(self, monkeypatch, tmp_path):
+        """validate_generated_source 只能写隔离暂存区，绝不写 plugins/"""
+        from pathlib import Path
+
+        from lib import ai_validate
+
+        monkeypatch.setattr(ai_validate, "PROJECT_ROOT", str(tmp_path))
+        monkeypatch.setattr(
+            ai_validate,
+            "validate_ai_plugin",
+            lambda path: {
+                "verdict": VERDICT_PASS,
+                "plugin": "ai_staged",
+                "vuln_status": "CONFIRMED",
+                "safe_status": "SAFE",
+                "reasons": ["mock"],
+            },
+        )
+        report = ai_validate.validate_generated_source("ai_staged", "ruoyi", "class X: pass\n")
+        assert report["verdict"] == VERDICT_PASS
+        assert report["requires_review"] is True
+        assert report["review_gate"] == "plugin_factory.review"
+        assert report["direct_plugins_install_blocked"] is True
+        staged = Path(report["install_path"])
+        assert staged.is_file()
+        assert "plugin_factory" in staged.parts and "staging" in staged.parts
+        assert "plugins" not in staged.parts
+        assert not (tmp_path / "plugins").exists()
 
 
 class TestTriageUnknowns:

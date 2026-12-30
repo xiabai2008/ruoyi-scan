@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "id": "lab_cve_2025_46175_authrole",
+  "description": "本地草稿靶场：vuln 模式复现 authRole 缺少数据权限校验（低权账号可见自身、但能渲染 admin 的角色分配页）；safe 模式模拟已修复版本（同一低权账号登录仍可用，目标端点返回无权限访问）",
+  "truth_provenance": "独立真值证据清单 plugin_factory/truth_evidence/cve_2025_46175/manifest.json：NVD CVE-2025-46175 描述 + RuoYi 修复提交 f935b2782f4237cdbcc13bdce76703e82c42f4fe 补丁 diff + 4.8.0/修复版源码快照；真实目标双向验证见 real_target_verification.json。注意：靶场自洽与真实目标已验证是两个独立状态。",
+  "truth_evidence": {
+    "manifest": "plugin_factory/truth_evidence/cve_2025_46175/manifest.json"
+  },
+  "modes": {
+    "vuln": {
+      "expected_status": "CONFIRMED",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/login",
+          "status": 401,
+          "json": {
+            "code": 401,
+            "msg": "请先登录"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/login",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "msg": "操作成功",
+            "token": "eyJhbGciOiJIUzI1NiJ9.ruoyi-lab-signature"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/captcha/captchaImage",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "captchaEnabled": false,
+            "msg": "操作成功"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/system/user/list",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "msg": "操作成功",
+            "rows": [
+              {
+                "userId": 2,
+                "userName": "scanner_low"
+              }
+            ],
+            "total": 1
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/system/user/authRole/1",
+          "status": 200,
+          "content_type": "text/html; charset=utf-8",
+          "body": "<!doctype html><html><body><form id=\"form-user-add\"><input name=\"userId\" value=\"1\"/><input name=\"loginName\" value=\"admin\"/></form></body></html>"
+        },
+        {
+          "method": "GET",
+          "path": "/system/user/authRole/2",
+          "status": 200,
+          "content_type": "text/html; charset=utf-8",
+          "body": "<!doctype html><html><body><form id=\"form-user-add\"><input name=\"userId\" value=\"2\"/><input name=\"loginName\" value=\"scanner_low\"/></form></body></html>"
+        }
+      ]
+    },
+    "safe": {
+      "expected_status": "SAFE",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/login",
+          "status": 401,
+          "json": {
+            "code": 401,
+            "msg": "请先登录"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/login",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "msg": "操作成功",
+            "token": "eyJhbGciOiJIUzI1NiJ9.ruoyi-lab-signature"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/captcha/captchaImage",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "captchaEnabled": false,
+            "msg": "操作成功"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/system/user/list",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "msg": "操作成功",
+            "rows": [
+              {
+                "userId": 2,
+                "userName": "scanner_low"
+              }
+            ],
+            "total": 1
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/system/user/authRole/1",
+          "status": 200,
+          "content_type": "text/html; charset=utf-8",
+          "body": "<!doctype html><html><body>没有权限访问用户数据</body></html>"
+        },
+        {
+          "method": "GET",
+          "path": "/system/user/authRole/2",
+          "status": 200,
+          "content_type": "text/html; charset=utf-8",
+          "body": "<!doctype html><html><body><form id=\"form-user-add\"><input name=\"userId\" value=\"2\"/><input name=\"loginName\" value=\"scanner_low\"/></form></body></html>"
+        }
+      ]
+    }
+  }
+}

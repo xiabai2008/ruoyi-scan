@@ -1,0 +1,264 @@
+{
+  "schema": 1,
+  "draft_id": "ruoyi_role_datascope_sqli",
+  "validated_at": "2026-12-30T07:00:09.439879+00:00",
+  "runs_planned": 3,
+  "plugin_sha256": "d5fb141d5a74f5556447bacc63410dbe49abb9e454fcb4090707f32cdef4d80c",
+  "lab_case_sha256": "2e1684caa98ab579d0c16f787d8a5298433cfe27c76fec6e9c3a1f93f98bc11b",
+  "spec_sha256": "36179725422a88d8a17655a73367161486e221da031a520d55c6fec3d4b444df",
+  "expected": {
+    "vuln": "CONFIRMED",
+    "safe": "SAFE"
+  },
+  "truth_provenance": "独立真值证据清单 plugin_factory/truth_evidence/ruoyi_role_datascope_sqli/manifest.json：RuoYi 官方修复提交 e1cab589f2 补丁（自 v4.6.2 起包含 clearDataScope）+ v4.6.0（漏洞）与 v4.8.0（含 clearDataScope 修复）DataScopeAspect 源码快照 + 真实目标双向响应抓包（v4.6.0 CONFIRMED / v4.8.0 SAFE；实测边界 v4.6.0/4.6.1 受影响、v4.6.2 起修复）；靶场自洽与真实目标已验证为两个独立状态。",
+  "contract": {
+    "ok": true,
+    "errors": [],
+    "warnings": []
+  },
+  "ast_policy": {
+    "ok": true,
+    "violations": []
+  },
+  "issues": [],
+  "runs": [
+    {
+      "run": 1,
+      "vuln": {
+        "status": "CONFIRMED",
+        "name": "角色列表数据权限参数报错注入（dataScope）",
+        "url": "http://127.0.0.1:46154/system/role/list",
+        "evidence": "探测账号 admin 的 dataScope 报错注入响应出现 SQL 报错特征，基线响应未出现",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "角色列表数据权限参数报错注入（dataScope）",
+          "cve": "N/A",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": ">=3.0,<4.6.2",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A03:2021",
+          "vuln_type": "sqli",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 266,
+        "ast_violations": [],
+        "mode": "vuln",
+        "target": "http://127.0.0.1:46154/"
+      },
+      "safe": {
+        "status": "SAFE",
+        "name": "角色列表数据权限参数报错注入（dataScope）",
+        "url": "http://127.0.0.1:46172/system/role/list",
+        "evidence": "探测账号 admin 注入请求返回正常列表 JSON，未出现 SQL 报错特征",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "角色列表数据权限参数报错注入（dataScope）",
+          "cve": "N/A",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": ">=3.0,<4.6.2",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A03:2021",
+          "vuln_type": "sqli",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 264,
+        "ast_violations": [],
+        "mode": "safe",
+        "target": "http://127.0.0.1:46172/"
+      },
+      "vuln_match": true,
+      "safe_match": true,
+      "safe_no_false_positive": true
+    },
+    {
+      "run": 2,
+      "vuln": {
+        "status": "CONFIRMED",
+        "name": "角色列表数据权限参数报错注入（dataScope）",
+        "url": "http://127.0.0.1:46190/system/role/list",
+        "evidence": "探测账号 admin 的 dataScope 报错注入响应出现 SQL 报错特征，基线响应未出现",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "角色列表数据权限参数报错注入（dataScope）",
+          "cve": "N/A",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": ">=3.0,<4.6.2",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A03:2021",
+          "vuln_type": "sqli",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 265,
+        "ast_violations": [],
+        "mode": "vuln",
+        "target": "http://127.0.0.1:46190/"
+      },
+      "safe": {
+        "status": "SAFE",
+        "name": "角色列表数据权限参数报错注入（dataScope）",
+        "url": "http://127.0.0.1:46208/system/role/list",
+        "evidence": "探测账号 admin 注入请求返回正常列表 JSON，未出现 SQL 报错特征",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "角色列表数据权限参数报错注入（dataScope）",
+          "cve": "N/A",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": ">=3.0,<4.6.2",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A03:2021",
+          "vuln_type": "sqli",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 297,
+        "ast_violations": [],
+        "mode": "safe",
+        "target": "http://127.0.0.1:46208/"
+      },
+      "vuln_match": true,
+      "safe_match": true,
+      "safe_no_false_positive": true
+    },
+    {
+      "run": 3,
+      "vuln": {
+        "status": "CONFIRMED",
+        "name": "角色列表数据权限参数报错注入（dataScope）",
+        "url": "http://127.0.0.1:46225/system/role/list",
+        "evidence": "探测账号 admin 的 dataScope 报错注入响应出现 SQL 报错特征，基线响应未出现",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "角色列表数据权限参数报错注入（dataScope）",
+          "cve": "N/A",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": ">=3.0,<4.6.2",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A03:2021",
+          "vuln_type": "sqli",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 264,
+        "ast_violations": [],
+        "mode": "vuln",
+        "target": "http://127.0.0.1:46225/"
+      },
+      "safe": {
+        "status": "SAFE",
+        "name": "角色列表数据权限参数报错注入（dataScope）",
+        "url": "http://127.0.0.1:46247/system/role/list",
+        "evidence": "探测账号 admin 注入请求返回正常列表 JSON，未出现 SQL 报错特征",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "角色列表数据权限参数报错注入（dataScope）",
+          "cve": "N/A",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": ">=3.0,<4.6.2",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A03:2021",
+          "vuln_type": "sqli",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 311,
+        "ast_violations": [],
+        "mode": "safe",
+        "target": "http://127.0.0.1:46247/"
+      },
+      "vuln_match": true,
+      "safe_match": true,
+      "safe_no_false_positive": true
+    }
+  ],
+  "verdict": "consistent",
+  "stable": true,
+  "truth_consistent": true,
+  "lab_consistent": true,
+  "real_target_verified": true,
+  "truth_verification": {
+    "lab_consistent": true,
+    "real_target_verified": true,
+    "verification_level": "real_target_verified",
+    "independent_evidence": {
+      "ok": true,
+      "manifest": "plugin_factory/truth_evidence/ruoyi_role_datascope_sqli/manifest.json",
+      "manifest_sha256": "6751d2dd3e43618cbc546168029e3d7ca27b8d8b47ae483a7c527035c97fac7f",
+      "evidence_count": 4,
+      "kinds": [
+        "fix_diff",
+        "source_snapshot",
+        "source_snapshot",
+        "real_response"
+      ],
+      "sources": [
+        {
+          "id": "ruoyi_fix_e1cab589f2",
+          "kind": "fix_diff",
+          "source": "RuoYi 官方修复提交 e1cab589f2（「修复两处存在SQL注入漏洞问题」，自 v4.6.2 起包含；v4.6.0/v4.6.1 尚未包含）",
+          "url": "https://github.com/yangzongzhuan/RuoYi/commit/e1cab589f2",
+          "file": "fix_commit_e1cab589f2.json",
+          "sha256": "c0a70a7dc18ca7e4c11beef9f9c567c844b4a1c61e41cdbfca54a05858d126cb",
+          "fetched_at": "2026-12-27",
+          "summary": "DataScopeAspect.doBefore 在执行 handleDataScope 前调用 clearDataScope(point) 清空 BaseEntity.params['dataScope']，阻止外部 params[dataScope] 进入 ${params.dataScope}；同一提交另一处修复 SysDeptMapper.updateDeptStatus 的 ${ancestors} 拼接（对应 CVE-2023-49371）。本探针针对前者（/dataScope 列表注入，无专属 CVE 编号）。"
+        },
+        {
+          "id": "datascope_aspect_v4_6_0",
+          "kind": "source_snapshot",
+          "source": "RuoYi 官方标签 v4.6.0 DataScopeAspect.java",
+          "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.6.0/ruoyi-framework/src/main/java/com/ruoyi/framework/aspectj/DataScopeAspect.java",
+          "file": "DataScopeAspect_v4.6.0.java",
+          "sha256": "745ffae06bd9bad75e4a44906896ecf63bf34e68945628fe4632ed9a6bd89a57",
+          "fetched_at": "2026-12-27",
+          "summary": "v4.6.0 doBefore 只调用 handleDataScope(point)，未清空请求参数 params[dataScope]。"
+        },
+        {
+          "id": "datascope_aspect_v4_8_0",
+          "kind": "source_snapshot",
+          "source": "RuoYi 官方标签 v4.8.0 DataScopeAspect.java",
+          "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.8.0/ruoyi-framework/src/main/java/com/ruoyi/framework/aspectj/DataScopeAspect.java",
+          "file": "DataScopeAspect_v4.8.0.java",
+          "sha256": "c1850193d8bbde163492bb37262da1554c3f514fe750cd4bd61217f7892cd5bc",
+          "fetched_at": "2026-12-27",
+          "summary": "v4.8.0 已包含 clearDataScope：doBefore 先 clearDataScope(point) 再 handleDataScope，params[dataScope] 注入被清除。"
+        },
+        {
+          "id": "real_target_verification",
+          "kind": "real_response",
+          "source": "本地真实 RuoYi v4.6.0（官方标签 v4.6.0，params[dataScope] 注入漏洞版）vs v4.8.0（含官方修复提交 e1cab589f2 的 clearDataScope）真实响应抓包 + 草稿插件沙箱判定；实测边界 v4.6.2 起修复（4.6.0/4.6.1 仍受影响，见 evidence/23）",
+          "url": "",
+          "file": "real_target_verification.json",
+          "sha256": "04e20021ac2844e57be1de7e9190a6522f2d1f00b9903fe24fa052a633dbcca5",
+          "fetched_at": "2026-12-30",
+          "summary": "漏洞版 127.0.0.1:18122（v4.6.0）：POST /system/role/list 注入 params[dataScope] 返回含 XPATH syntax error: '~ry_factory_460~' 的报错 JSON，基线返回正常列表 JSON；直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18102（v4.8.0）：注入与基线均返回相同正常列表 JSON（无报错特征），直接抓包与草稿插件均 SAFE；verified=true，双向成立。实测边界：v4.6.0/v4.6.1 CONFIRMED，v4.6.2 起 clearDataScope 修复。"
+        }
+      ],
+      "independent_source_count": 2,
+      "real_target_verified": true,
+      "verification_level": "real_target_verified",
+      "reasons": []
+    },
+    "review_blockers": []
+  },
+  "note": "自动验证只证明与 lab_case 真值一致（靶场自洽）；不证明真实目标可复现，真值需人工审核独立证据"
+}

@@ -208,6 +208,20 @@ if __name__ == "__main__":
     print("ALL_E7_TESTS_PASS")
 
 
+def test_write_source_default_output_is_staging(monkeypatch, tmp_path):
+    """不传 output_dir 时写入隔离暂存区，绝不直接写 plugins/"""
+    from pathlib import Path
+
+    from lib import ai_validate
+
+    monkeypatch.setattr(ai_validate, "PROJECT_ROOT", str(tmp_path))
+    p = Path(_write_source("默认暂存测试", "ruoyi", "# x\n"))
+    assert p.is_file()
+    assert "plugin_factory" in p.parts and "staging" in p.parts
+    assert "plugins" not in p.parts
+    assert not (tmp_path / "plugins").exists()
+
+
 def test_run_ai_generate_mode_uses_framework_dest(monkeypatch):
     """--framework 改名后，--ai 不能再静默回退到 ruoyi（参数 dest 回归）。"""
     from lib import ai_generator

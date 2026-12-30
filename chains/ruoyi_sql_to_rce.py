@@ -18,9 +18,14 @@ CHAIN = ChainDef(
     display_name="SQL注入 → 文件读取配置 → 定时任务 RCE",
     description="通过 SQL 注入提取数据库名，任意文件读取获取配置凭证，验证定时任务 RCE 接口未授权",
     severity="high",
-    # 版本边界取链内关键步骤（步骤 1）的最严范围：params[dataScope] SQL 注入在 4.6.0 已修复，
-    # 步骤 1 on_fail=abort 决定整链适用性，故上界必须与 sql_inject_role 的 >=4.0,<4.6 对齐（原 <4.7 高估）
-    affected_versions=">=4.0,<4.6",
+    # 版本边界取链内关键步骤（步骤 1）的最严范围：params[dataScope] SQL 注入在 v4.6.0/v4.6.1 仍受影响，
+    # 官方修复提交 e1cab589f2 的 clearDataScope 自 v4.6.2 起生效（实测 4.6.2 起 SAFE）；步骤 1
+    # on_fail=abort 决定整链适用性，故上界与实测边界对齐为 <4.6.2。
+    # 2026-12-30 实测：原步骤用 GET /system/role/list 的 dataScope 参数在 4.6.0/4.6.1 均返回
+    # {"msg":"不支持' GET'请求","code":500}（判 SAFE），该形态不成立；现改为 POST
+    # params[dataScope] 形态（与 sql_inject_role 一致），并在 4.6.0/4.6.1 实测 CONFIRMED、
+    # 4.6.2/4.7.8 实测 SAFE。
+    affected_versions=">=4.0,<4.6.2",
     meta={
         "chain_type": "sql_to_rce",
         "references": [

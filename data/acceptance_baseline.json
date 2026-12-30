@@ -41,7 +41,9 @@
         "Gateway 路由表泄露（RuoYi-Cloud）",
         "Nacos 控制台默认口令（RuoYi-Cloud）",
         "Nacos 3.x 管理 API 鉴权绕过",
-        "RuoYi 注册功能开放（批量赋值前置条件）"
+        "RuoYi 注册功能开放（批量赋值前置条件）",
+        "角色分配页数据权限绕过（authRole）",
+        "缓存监控片段模板表达式注入（SSTI 风险面）"
       ],
       "auth_login": "admin:admin123",
       "surface_account": "scanner_low:LowPriv_2026"

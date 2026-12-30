@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "draft_id": "cnvd_2021_01931_file_read",
+  "cve": "CNVD-2021-01931",
+  "generated_at": "2026-12-27",
+  "updated_at": "2026-12-27",
+  "note": "独立真值证据清单：所有文件哈希锁定；review 闸门强制核对。含公开公告/官方修复提交 diff、源码快照与真实目标双向响应抓包。",
+  "evidence": [
+    {
+      "id": "public_cnvd_2021_01931",
+      "kind": "advisory",
+      "source": "公开漏洞资料：CNVD-2021-01931（GitHub Vulnerability-Wiki 存档的复现说明）",
+      "url": "https://github.com/mgcfish/Vulnerability-Wiki/blob/master/docs-base/docs/webapp/若依管理系统-后台任意文件读取-CNVD-2021-01931.md",
+      "file": "public_disclosure.md",
+      "fetched_at": "2026-12-27",
+      "summary": "CNVD-2021-01931：RuoYi < v4.5.1 登录后台后可通过 /common/download/resource?resource=/profile/../../../../etc/passwd 读取服务器任意文件。",
+      "sha256": "965c5c9b580da1543ae22d40e1b01d063d31ddfc592f5da479743bb559239bfa"
+    },
+    {
+      "id": "ruoyi_fix_18f6366f2e",
+      "kind": "fix_diff",
+      "source": "RuoYi 官方修复提交 18f6366f2e（2020-11-17「阻止任意文件下载漏洞」）",
+      "url": "https://github.com/yangzongzhuan/RuoYi/commit/18f6366f2e",
+      "file": "fix_commit_18f6366f2e.json",
+      "fetched_at": "2026-12-27",
+      "summary": "CommonController.resourceDownload 增加 FileUtils.checkAllowDownload(resource) 调用；FileUtils 新增 checkAllowDownload，拒绝含 .. 的路径并校验 MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION；新增 FileTypeUtils。",
+      "sha256": "972af499d001faf4558740ca13dd67e716ce7902d12ec8e8dfdd2e5fbd78a573"
+    },
+    {
+      "id": "commoncontroller_v4_5_0",
+      "kind": "source_snapshot",
+      "source": "RuoYi 官方标签 v4.5.0 CommonController.java",
+      "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.5.0/ruoyi-admin/src/main/java/com/ruoyi/web/controller/common/CommonController.java",
+      "file": "CommonController_v4.5.0.java",
+      "fetched_at": "2026-12-27",
+      "summary": "v4.5.0 resourceDownload 直接 localPath + substringAfter(resource, /profile) 后 writeBytes，无路径穿越校验。",
+      "sha256": "d63fe57f63b93213634f22b0c44d27dec34272352939a7e12792c3cd86775ae9"
+    },
+    {
+      "id": "fileutils_v4_5_0",
+      "kind": "source_snapshot",
+      "source": "RuoYi 官方标签 v4.5.0 FileUtils.java",
+      "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.5.0/ruoyi-common/src/main/java/com/ruoyi/common/utils/file/FileUtils.java",
+      "file": "FileUtils_v4.5.0.java",
+      "fetched_at": "2026-12-27",
+      "summary": "v4.5.0 FileUtils 尚无 checkAllowDownload 方法。",
+      "sha256": "b04d0711f3e0becd5048edec69d8b173341168878eb53c1e0b43c08863f02dec"
+    },
+    {
+      "id": "commoncontroller_v4_5_1",
+      "kind": "source_snapshot",
+      "source": "RuoYi 官方标签 v4.5.1 CommonController.java",
+      "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.5.1/ruoyi-admin/src/main/java/com/ruoyi/web/controller/common/CommonController.java",
+      "file": "CommonController_v4.5.1.java",
+      "fetched_at": "2026-12-27",
+      "summary": "v4.5.1 resourceDownload 在写入前调用 FileUtils.checkAllowDownload(resource)。",
+      "sha256": "990fd4eca8ba1b3f838c0327e9e34cde5cf54ebeabd4f24299e5bee3369b9747"
+    },
+    {
+      "id": "fileutils_v4_5_1",
+      "kind": "source_snapshot",
+      "source": "RuoYi 官方标签 v4.5.1 FileUtils.java",
+      "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.5.1/ruoyi-common/src/main/java/com/ruoyi/common/utils/file/FileUtils.java",
+      "file": "FileUtils_v4.5.1.java",
+      "fetched_at": "2026-12-27",
+      "summary": "v4.5.1 FileUtils 新增 checkAllowDownload：包含 .. 返回 false；扩展名需在默认白名单内。",
+      "sha256": "76a95fceb1c6e559f9dc1ca3b3e2151f1cc2a8453b2ccd1f2ac71775a934b4dc"
+    },
+    {
+      "id": "real_target_verification",
+      "kind": "real_response",
+      "source": "本地真实 RuoYi v4.5.0（官方标签 v4.5.0，路径穿越漏洞版）vs v4.5.1（官方标签 v4.5.1，含官方修复提交 18f6366f2e，checkAllowDownload 拦截 ..）真实响应抓包 + 草稿插件沙箱判定",
+      "url": "",
+      "file": "real_target_verification.json",
+      "fetched_at": "2026-12-27",
+      "summary": "漏洞版 127.0.0.1:18120：/common/download/resource 路径穿越读取到约定标记 RUOYI_FACTORY_TRAVERSAL_MARKER_20261227（HTTP 200 application/octet-stream），直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18121：返回空响应，直接抓包与草稿插件均 SAFE；verified=true，双向成立。",
+      "sha256": "51a464600534fd650938fd631035fe1fd1ef8e2406bd4b3d32cb0f7eb70a6bcd"
+    }
+  ]
+}

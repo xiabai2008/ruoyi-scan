@@ -884,6 +884,15 @@
       "note": "RuoYi <=4.8.0 resetPwd 缺少数据权限校验，普通用户可越权读取任意用户信息"
     },
     {
+      "range": "<=4.8.0",
+      "cve": "CVE-2025-46175",
+      "fix": "升级至包含修复提交 f935b278 的 RuoYi 版本",
+      "cvss": 7.5,
+      "published": "2025-11-26",
+      "source": "NVD",
+      "note": "RuoYi <=4.8.0 authRole 缺少 checkUserDataScope 数据权限校验，可越权读取不可见用户登录名"
+    },
+    {
       "range": "<=4.8.2",
       "cve": "CVE-2025-70986",
       "fix": "升级至 RuoYi 4.8.3+，并核对官方公告",
@@ -918,6 +927,15 @@
       "published": "2026-11-23",
       "source": "NVD",
       "note": "RuoYi <=4.8.3 角色管理 view.html renderUserCards 反射型 XSS"
+    },
+    {
+      "range": "<=4.8.2",
+      "cve": "CVE-2025-14856",
+      "fix": "升级到包含官方修复提交 31928998d2 的 RuoYi v4.8.3+（CacheController 等端点不再把 fragment 参数拼入视图名）",
+      "cvss": 2.1,
+      "published": "2025-12-18",
+      "source": "NVD",
+      "note": "RuoYi <=4.8.2 POST /monitor/cache/getNames 的 fragment 拼入 Thymeleaf 视图名（CVE-2025-14856；NVD 原文 up to 4.8.1，本机 v4.8.2 实测仍复现；仅验证到视图名表达式解析，未验证 RCE）"
     },
     {
       "range": "*",

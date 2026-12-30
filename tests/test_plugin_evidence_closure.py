@@ -230,6 +230,30 @@ def test_chain_sql_inject_extract_safe_on_clean_response():
     assert res.status == STATUS_SAFE, res.status
 
 
+def test_chain_sql_inject_extract_uses_post_params_datascope_and_strips_tilde():
+    """回归：链步骤必须用 POST params[dataScope]（GET dataScope 在真实 4.6.0/4.6.1 不支持）"""
+    from plugins.chain.sql_to_rce_steps import SQLInjectExtractPlugin
+
+    class RecordingSession:
+        def __init__(self):
+            self.calls = []
+
+        def post(self, url, **kwargs):
+            self.calls.append(("post", url, kwargs))
+            return FakeResp("XPATH syntax error: '~ry_factory_460~'", 200)
+
+        def get(self, url, **kwargs):
+            self.calls.append(("get", url, kwargs))
+            return FakeResp('{"msg":"不支持\' GET\'请求","code":500}', 200)
+
+    sess = RecordingSession()
+    res = SQLInjectExtractPlugin().verify("http://target/", sess)
+    assert res.status == STATUS_CONFIRMED, res.status
+    assert res.extra.get("db_name") == "ry_factory_460"
+    assert len(sess.calls) == 1 and sess.calls[0][0] == "post", sess.calls
+    assert "params[dataScope]" in (sess.calls[0][2].get("data") or {}), sess.calls
+
+
 # ── 链 1 步骤 2：配置文件读取（同文件）──────────────────────────────────────
 
 

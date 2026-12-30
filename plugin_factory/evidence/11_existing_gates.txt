@@ -1,0 +1,81 @@
+=== [1] python scripts/check_plugin_count_ssot.py ===
+[*] 运行时插件数（SSOT）：82
+    分项：common 21 / jeecgboot 20 / ruoyi 25 / spring 14 / yudao 2
+[+] 插件数量 SSOT 一致：82 个插件，24 个文件无漂移
+exit=0
+=== [2] python scripts/export_plugin_list.py --check ===
+[+] docs\promo\ruoyi-scan-plugins.txt 与插件源码一致：82 个插件，26 个 CVE
+exit=0
+=== [3] python scripts/check_plugin_freshness.py ===
+[*] 插件 / 离线 CVE 新鲜度检查
+    plugins                    82
+    offline_entries            76
+    offline_components         36
+    offline_updated            2026-12-06
+    offline_max_published_year 2026
+    with_cve                   28
+    with_version_range         23
+    without_version_range      59
+    stale_warn                 0
+    stale_error                0
+    missing_cve                0
+    bad_meta                   0
+
+[!] 告警 59 条（不阻断 CI）
+    - 无 affected_versions（配置类请确认全版本适用）：通用参数注入
+    - 无 affected_versions（配置类请确认全版本适用）：.git 源码泄露
+    - 无 affected_versions（配置类请确认全版本适用）：.env 配置文件泄露
+    - 无 affected_versions（配置类请确认全版本适用）：备份文件泄露
+    - 无 affected_versions（配置类请确认全版本适用）：调试/测试端点暴露
+    - 无 affected_versions（配置类请确认全版本适用）：业务数据越权
+    - 无 affected_versions（配置类请确认全版本适用）：自定义头鉴权绕过
+    - 无 affected_versions（配置类请确认全版本适用）：签名接口绕过
+    - 无 affected_versions（配置类请确认全版本适用）：前端 SourceMap 源码泄露
+    - 无 affected_versions（配置类请确认全版本适用）：Redis 未授权访问
+    - 无 affected_versions（配置类请确认全版本适用）：CORS 跨域配置不当
+    - 无 affected_versions（配置类请确认全版本适用）：Swagger API 文档泄露
+    ... 另有 47 条（完整列表见 docs/plugin-maintenance.md 的维护口径）
+
+[+] OK：插件引用的编号均可离线查询，离线库未过期
+exit=0
+=== [4] python scripts/verification_matrix.py --check --max-none 0 ===
+exit=0
+=== [5] python scripts/check_framework_registration.py ===
+[+]框架注册完整：5 个类别（common, jeecgboot, ruoyi, spring, yudao）均已登记
+exit=0
+=== [6] python scripts/export_capability_levels.py --check ===
+[+] 能力分级一致：39 项能力（已验证 17 / 实验性 20 / 仅代码 2），--help 标记与 docs、桌面端同源
+exit=0
+=== [7] python scripts/check_version.py ===
+[*] 版本号一致性检查（基准 config/settings.py）
+    OK config/settings.py                    2.6.1
+    OK pyproject.toml                        2.6.1
+    OK desktop/package.json                  2.6.1
+    OK desktop/src-tauri/tauri.conf.json     2.6.1
+    OK desktop/src-tauri/Cargo.toml          2.6.1
+[+] 全部一致：2.6.1
+exit=0
+=== [8] python scripts/check_deps.py ===
+[+] 依赖清单一致：
+    OK requirements.txt      核心 1 项，与 pyproject 一致
+    OK requirements-dev.txt  18 项，全部精确锁版，与 pyproject [dev] 一致
+    OK pyproject extras       adversarial, all, dev, distributed, lab, report, schedule, serve, yaml
+exit=0
+=== [9] python scripts/check_ai_contract.py --check ===
+[OK]   import_boundary: 无顶层/运行期 AI 导入
+[OK]   zero_config: 零配置无 AI 导入/警告，--ai-status 正常
+[OK]   envelope_isomorphism: 7 种 status 键集合/类型一致
+[OK]   config_priority: 优先级矩阵/kill switch/损坏配置/项目禁 Key 通过
+[OK]   fake_llm_invariants_redaction: 假 LLM 无法篡改三态；prompt/audit 无凭据；拒答/超预算正确降级
+[OK]   degradation_matrix: 11 种故障注入全部静默降级且记账
+[OK]   artifact_equivalence: AI 开/关核心结果与报告字典一致
+[OK]   report_citations_export: 引用/数字/三态校验与增强导出隔离通过
+[OK]   knowledge_prompts: BM25 语料 368 条；提示词版本化正常
+AI_CONTRACT_OK
+exit=0
+=== [10] ruff check scripts/plugin_factory.py tests/test_plugin_factory.py plugin_factory/*.py ===
+All checks passed!
+exit=0
+=== [11] ruff format --check scripts/plugin_factory.py tests/test_plugin_factory.py plugin_factory/*.py ===
+12 files already formatted
+exit=0

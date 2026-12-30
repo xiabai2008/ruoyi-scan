@@ -1,0 +1,36 @@
+{
+  "draft_id": "template_fallback_demo",
+  "draft_dir": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\plugin_factory\\drafts\\template_fallback_demo",
+  "plugin": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\plugin_factory\\drafts\\template_fallback_demo\\plugin.py",
+  "lab_case": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\plugin_factory\\drafts\\template_fallback_demo\\lab_case.json",
+  "contract_ok": true,
+  "contract_errors": [],
+  "contract_warnings": [
+    "含 4 个 TODO 标记，请完善检测逻辑"
+  ],
+  "ast_ok": true,
+  "ast_violations": [],
+  "needs_human_completion": [
+    "实现 probe 端点、正负信号与三态判定（当前 verify 仅返回 UNKNOWN）",
+    "补充 lab_case vuln/safe 响应与 expected_status",
+    "说明真值来源并在真实目标/版本上复核"
+  ],
+  "generation": {
+    "mode": "template_fallback",
+    "ai_used": false,
+    "ai_status": "unavailable",
+    "ai_detail": {
+      "status": "unavailable",
+      "reason": "not_configured",
+      "detail": "未设置 RUOYI_AI_MODEL"
+    },
+    "fallback": true,
+    "template_version": "v1"
+  },
+  "lab_case_incomplete": true,
+  "hashes": {
+    "plugin.py": "41e407a6f46b619307d820a759387d97c0a7cbfce3e1cbb49b6e55de931889a4",
+    "lab_case.json": "175cbe2d13b541aa60907271a491297de76ad33c64569c14e54f178a6be45df4",
+    "spec.json": "355bbdb6221d1a58e2c2bf7c4bd62c5b82d15e406a37ae295b32bd993046f0c3"
+  }
+}

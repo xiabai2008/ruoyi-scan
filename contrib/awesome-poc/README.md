@@ -14,7 +14,7 @@ Awesome-POC 是中文安全社区最主流的 POC 汇编仓库，收录大量后
 | 文档 | 漏洞 | 影响版本 | POC 来源（已实证） |
 |------|------|---------|------------------|
 | `若依管理系统 后台定时任务 RCE.md` | invokeTarget 调用目标注入 → RCE（4.7.0 前白名单缺失） | >=4.0, <4.7 | `plugins/ruoyi/job_rce.py`（签名靶场验证） |
-| `若依管理系统 SQL注入（params dataScope）.md` | /system/role/list 与 /system/dept/list 的 dataScope 报错注入 | >=4.0, <4.6 | `plugins/ruoyi/sql_inject_role.py`（签名靶场验证） |
+| `若依管理系统 SQL注入（params dataScope）.md` | /system/role/list 与 /system/dept/list 的 dataScope 报错注入 | >=3.0, <4.6.2 | `plugins/ruoyi/sql_inject_role.py`（签名靶场验证） |
 
 已存在不重复投：`Web应用漏洞/若依管理系统 后台任意文件读取 CNVD-2021-01931.md`（上游已有）。
 

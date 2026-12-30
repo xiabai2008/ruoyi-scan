@@ -11,10 +11,10 @@
 ## 漏洞影响
 
 ```
-RuoYi >= 4.0, < 4.6
+RuoYi >= 3.0, < 4.6.2
 ```
 
-（4.6.0 版本对 `params[dataScope]` 做了白名单校验修复）
+（4.6.0 / 4.6.1 仍受 `params[dataScope]` SQL 注入影响；4.6.2 起 `DataScopeAspect.clearDataScope` 清空外部参数后修复）
 
 ## 网络测绘
 
@@ -56,7 +56,7 @@ params[dataScope]=and extractvalue(1, concat(0x7e,(select database()),0x7e))
 
 ### 修复方案
 
-- 升级至 RuoYi 4.6.0+
+- 升级至 RuoYi 4.6.2+
 - 代码层面：对 `dataScope` 做白名单校验，禁止 `extractvalue` / `updatexml` / `concat` 等敏感函数
 - WAF 层面：拦截 `dataScope` 参数中的 SQL 注入特征
 

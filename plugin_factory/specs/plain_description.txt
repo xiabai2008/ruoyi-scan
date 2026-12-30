@@ -1,0 +1,1 @@
+CVE-2025-46175：RuoYi 4.8.0 的 SysUserController.authRole 方法缺少 checkUserDataScope 权限校验，低权限账号可能越权查看角色分配页。这里只有一段自然语言描述，没有提供结构化探针、正负信号与靶场真值，模板草稿应当明确标注需要人工补全，不能自动给出 CONFIRMED 判定。

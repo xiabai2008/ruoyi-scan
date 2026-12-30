@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "checked_at": "2026-12-26T15:41:41.324971+00:00",
+  "closure": "AI 生成插件直写 plugins/ 已收口到 plugin_factory/staging/ai/ 隔离暂存区（入库须走审核闸门）",
+  "decide_install_path": {
+    "pass": "plugin_factory/staging/ai/ruoyi/foo.py",
+    "unverified": "plugin_factory/staging/ai/_quarantine/foo.py",
+    "fail": null,
+    "invalid_category": null
+  },
+  "staging_output_dir_ruoyi": "plugin_factory/staging/ai/ruoyi",
+  "ai_validate_has_plugins_write_path": false,
+  "ai_generator_default_staging": true,
+  "validate_generated_source_marks": [
+    "requires_review",
+    "review_gate",
+    "direct_plugins_install_blocked"
+  ],
+  "tests": {
+    "files": [
+      "tests/test_plugin_factory.py",
+      "tests/test_ai_g3.py",
+      "tests/test_ai_generator.py",
+      "tests/test_ai_guard.py"
+    ],
+    "command": "python -m pytest tests/test_plugin_factory.py tests/test_ai_g3.py tests/test_ai_generator.py tests/test_ai_guard.py -q --timeout=120",
+    "result": "48 passed (exit=0)",
+    "evidence": "plugin_factory/evidence/09_pytest_plugin_factory.txt"
+  }
+}

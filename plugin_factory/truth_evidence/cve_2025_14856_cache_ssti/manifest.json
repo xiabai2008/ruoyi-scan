@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "draft_id": "cve_2025_14856_cache_ssti",
+  "cve": "CVE-2025-14856",
+  "generated_at": "2026-12-27",
+  "updated_at": "2026-12-30",
+  "note": "独立真值证据清单：所有文件哈希锁定；review 闸门强制核对。含 NVD 公告（原文 up to 4.8.1）、官方修复提交 diff、v4.8.0/v4.8.3 源码快照与真实 v4.8.2/v4.8.3 双向响应抓包；v4.8.2 实测仍复现，受影响范围按实测写 <=4.8.2，无更低版本实测证据不写未验证下限。",
+  "evidence": [
+    {
+      "id": "nvd_cve_2025_14856",
+      "kind": "advisory",
+      "source": "NVD API 2.0（CVE-2025-14856，CNA vuldb）",
+      "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2025-14856",
+      "file": "nvd_cve_2025_14856.json",
+      "fetched_at": "2026-12-27",
+      "summary": "NVD 描述：RuoYi up to 4.8.1 的 /monitor/cache/getnames 对 fragment 参数处理导致 code injection（CVSS 4.0 2.1 LOW，PR:L）；参考公开利用资料。",
+      "sha256": "72c4a2f1e1cecba2c9f854d9399c239ad9a3ac3c4132751b90421dd6212fa1ec"
+    },
+    {
+      "id": "ruoyi_fix_31928998d2",
+      "kind": "fix_diff",
+      "source": "RuoYi 官方修复提交 31928998d2（2026-01-06「修改Thymeleaf变量，防止SSTI RCE风险」，包含于 v4.8.3）",
+      "url": "https://github.com/yangzongzhuan/RuoYi/commit/31928998d2",
+      "file": "fix_commit_31928998d2.json",
+      "fetched_at": "2026-12-27",
+      "summary": "CacheController.getCacheNames/getCacheKeys/getCacheValue 与 DemoFormController.localRefreshTask 移除用户可控 fragment 参数，改为固定视图片段常量（fragment-cache-names / fragment-cache-kyes / fragment-cache-value 等）。",
+      "sha256": "d3da57e3d480b2f2dc02bd663586ca3461ce5c9becd4a38a703d015f3dfa6c8b"
+    },
+    {
+      "id": "cachecontroller_v4_8_0",
+      "kind": "source_snapshot",
+      "source": "RuoYi 官方标签 v4.8.0 CacheController.java",
+      "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.8.0/ruoyi-admin/src/main/java/com/ruoyi/web/controller/monitor/CacheController.java",
+      "file": "CacheController_v4.8.0.java",
+      "fetched_at": "2026-12-27",
+      "summary": "v4.8.0 getCacheNames/getCacheKeys/getCacheValue 返回 prefix + '/cache::' + fragment，fragment 来自用户请求参数。",
+      "sha256": "370394e7a633857f66a73483a975d9116d0cd0e84c8543f959a5cdf42dbbf7a2"
+    },
+    {
+      "id": "cachecontroller_v4_8_3",
+      "kind": "source_snapshot",
+      "source": "RuoYi 官方标签 v4.8.3 CacheController.java",
+      "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.8.3/ruoyi-admin/src/main/java/com/ruoyi/web/controller/monitor/CacheController.java",
+      "file": "CacheController_v4.8.3.java",
+      "fetched_at": "2026-12-27",
+      "summary": "v4.8.3 已按修复提交改为固定 fragment 常量，不再拼接用户参数。",
+      "sha256": "5e2b691904b1424d10beb1222ead84b955bef52afde3bdde8c7fd1ae5e841069"
+    },
+    {
+      "id": "real_target_verification",
+      "kind": "real_response",
+      "source": "本地真实 RuoYi v4.8.2（官方标签 v4.8.2，fragment 拼入 Thymeleaf 视图名）vs 官方 v4.8.3（含修复提交 31928998d2，硬编码 fragment 常量）真实响应抓包 + 草稿插件沙箱判定",
+      "url": "",
+      "file": "real_target_verification.json",
+      "fetched_at": "2026-12-30",
+      "summary": "漏洞版 127.0.0.1:18124（官方 v4.8.2；NVD 原文 up to 4.8.1，本机实测仍复现）：__${7*7}__ fragment 触发 HTTP 500 JSON 错误页，基线 fragment 返回 200 正常缓存列表 HTML、普通无效 fragment 返回 200 空体；直接抓包与草稿插件均 CONFIRMED。修复版 127.0.0.1:18125（官方 v4.8.3，含修复提交 31928998d2）：表达式 fragment 响应与基线完全一致（200 相同 HTML，body 哈希一致），直接抓包与草稿插件均 SAFE；verified=true，双向成立。仅证明用户输入进入视图名解析，不等同于证明 RCE。",
+      "sha256": "460e0c2b8be6ce872c7086be46e4f0d354e33edec55cc646ff10934440dc900b"
+    }
+  ]
+}
