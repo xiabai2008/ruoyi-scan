@@ -47,7 +47,8 @@ class SqlInjectRolePlugin(PluginBase):
     # 真实 RuoYi 复核（2026-12-30，官方源码自编译 + JDK8/MySQL，admin 会话）：
     #   v4.6.0 CONFIRMED；v4.6.1 CONFIRMED；v4.6.2 SAFE；v4.7.8 SAFE；v4.8.0 SAFE；v4.8.3 SAFE
     #   （注入响应与基线一致，不再出现 XPATH syntax error）。2026-07-17 旧记录称 4.7.8 仍 CONFIRMED，
-    #   与官方 4.7.8 复测矛盾（旧记录文本与 lab/realistic 仿真响应一致），详见 lab/REAL-RUOYI.md 末尾对照。
+    #   与官方 4.7.8 复测矛盾；旧记录来源无法确定（仿真靶场假设因时间线不符已排除，
+    #   lab/VULN-REINTRODUCE.md 的回退 mapper 仅候选），详见 lab/REAL-RUOYI.md 末尾对照。
     # 旧注释误以为 @DataScope 在 Controller 上、声称 4.8.3 仍成立，已按实测纠正；
     # 不得在已修复的 4.6.2+ 上执行本检测。
     # v1.6：下界从 4.0 放宽到 3.0 —— RuoYi-Vue（3.x）与单机版（4.x）是**两条并行的版本线**，

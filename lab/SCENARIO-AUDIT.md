@@ -62,6 +62,8 @@
 
 效果：`resolve(4.7.8)` 11 → 15 个插件；`resolve(4.8.0)` 11 → 15；`4.8.2 / 4.8.3` 9 → 13。
 
+> 过时说明（2026-12-30 追加）：本节关于「4.6.2–4.8.3 注入仍成立」「SysRoleController.list 没有 @DataScope」的源码判断已被后续源码快照与真实复测推翻——`@DataScope` 位于 `SysRoleServiceImpl.selectRoleList`，`DataScopeAspect.clearDataScope` 自 v4.6.2 起执行；官方 v4.6.2/4.7.8/4.8.0/4.8.3 实测 `sql_inject_role` 均为 SAFE。现行口径见 `lab/REAL-RUOYI.md` 的 2026-12-30 对照说明。
+
 ### D. 重定向环打印完整 traceback
 
 `lib/soft404.py` 对预期的网络异常用 `warning(exc_info=True)`，用户看到 Python 堆栈会以为工具有 bug。

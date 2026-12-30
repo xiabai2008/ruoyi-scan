@@ -400,10 +400,13 @@ python -m pytest tests/test_plugin_factory.py tests/test_ai_g3.py tests/test_ai_
   v4.8.0（18102）`SAFE`；v4.8.3（18125）`SAFE`（注入响应与基线一致，无 XPATH 报错差分）；
 - 旧记录对照：`lab/REAL-RUOYI.md`（2026-07-17）曾记录官方 4.7.8 role/dept 注入 CONFIRMED、响应
   `XPATH syntax error: '~ry~'`；本轮按旧载荷原样在官方 4.7.8 上以 admin 会话、未认证请求、旧硬编码
-  JSESSIONID Cookie 三种条件复测均未复现（正常列表 JSON / 重定向登录页）。旧记录核心报错文本与行为级仿真靶场
-  `lab/realistic/server.py` 的预置响应一致，`lab/SCENARIO-AUDIT.md` 记录真实 4.7.8 Docker 登录墙下注入类为
-  UNKNOWN；旧记录很可能来自仿真靶场或当时的非官方/修改构建（旧插件提交 11f154f 还使用硬编码 Cookie 与
-  `'database()' in text` 易被载荷回显命中），原始记录保留并在 `lab/REAL-RUOYI.md` 末尾追加对照说明；
+  JSESSIONID Cookie 三种条件复测均未复现（正常列表 JSON / 重定向登录页）。旧记录来源**无法确定**：
+  行为级仿真靶场假设已排除（`lab/realistic/server.py` 与 `lab/SCENARIO-AUDIT.md` 于 2026-10-27 提交
+  `bad7a20` 才入库，晚于 2026-07-17 旧记录（`620fa05`/`e8ae309`）；旧记录响应含 MyBatis jar 路径堆栈行
+  与 1213 字节形态，仿真靶场不会输出 jar 路径行，仅 `XPATH syntax error: '~ry~'` 字面子串一致）；`lab/VULN-REINTRODUCE.md`
+  记载的「在真实 4.7.8 环境回退 mapper 制造注入」与旧记录堆栈形态相符，但未经证实，只能作为候选；
+  当时旧插件（提交 11f154f）判定规则为 `'运行时异常' in text or 'database()' in text`。原始记录保留并在
+  `lab/REAL-RUOYI.md` 末尾追加对照说明；
 - 源码边界：`SysRoleServiceImpl.selectRoleList` 带有 `@DataScope`，`DataScopeAspect.doBefore` 自 v4.6.2 起
   调用 `clearDataScope` 清空外部 `params[dataScope]`；v4.6.0/v4.6.1 无此调用，v4.6.2+ 有；修复边界 v4.6.2；
 - 修改：`affected_versions` 定为 `>=3.0,<4.6.2`（覆盖仍受影响的 4.6.0/4.6.1，不跳过 4.7.x 已修复版本）；

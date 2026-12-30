@@ -170,14 +170,19 @@ RuoYi v4.6.0 / v4.6.1 / v4.6.2 / v4.7.8 / v4.8.0 / v4.8.3（JDK8 + 独立 MySQL�
   官方修复提交 `e1cab589f2`（2021-05-27）在 `DataScopeAspect.doBefore` 引入 `clearDataScope(point)`，
   v4.6.0 / v4.6.1 没有该调用，v4.6.2 起有。修复边界为 **v4.6.2**。
 - **与上方 2026-07-17 旧记录的差异**：旧记录称官方 4.7.8 上 role/dept 注入均 CONFIRMED、响应为
-  `XPATH syntax error: '~ry~'`（HTTP 200，1213 字节）；但本次在官方 4.7.8 上以 admin 会话、
-  未认证请求、旧硬编码 Cookie 三种条件复测均无法复现该报错（正常列表 JSON 或登录页）。
-  旧记录的核心报错文本与行为级仿真靶场 `lab/realistic/server.py` 的预置响应
-  `XPATH syntax error: '~ry~'` 完全一致；`lab/SCENARIO-AUDIT.md` 也记录真实 4.7.8 Docker 栈在
-  登录墙下注入类应落 UNKNOWN 而非 CONFIRMED；且当时 `sql_inject_role`（提交 `11f154f`）使用
-  硬编码 JSESSIONID，判定规则为 `'database()' in text`（可被载荷回显命中）。
-  因此旧记录很可能来自行为级仿真靶场或当时的非官方/修改构建，具体旧环境已无法追溯；
-  不能作为官方 4.7.8 仍受影响的依据，原始记录保留供对照。
+  `XPATH syntax error: '~ry~'`（HTTP 200，1213 字节，含 MyBatis 堆栈
+  `The error may exist in URL [jar:...ruoyi-system-4.7.8.jar!/mapper/system/...]`）；但本次在官方 4.7.8 上
+  以 admin 会话、未认证请求、旧硬编码 Cookie 三种条件复测均无法复现该报错（正常列表 JSON 或登录页）。
+  旧记录来源**无法确定**：
+  - 「来自行为级仿真靶场 `lab/realistic`」的假设已排除：`lab/realistic/server.py` 与
+    `lab/SCENARIO-AUDIT.md` 于 2026-10-27（提交 `bad7a20`）才入库，晚于旧记录 2026-07-17
+    （提交 `620fa05` / `e8ae309`）；且旧记录响应含 MyBatis jar 路径堆栈行与 1213 字节形态，
+    仿真靶场不会输出 jar 路径行，只有 `XPATH syntax error: '~ry~'` 字面子串一致，推不出其来源；
+  - `lab/VULN-REINTRODUCE.md` 记录的「在真实 4.7.8 环境回退 mapper 制造注入」与旧记录的 MyBatis
+    堆栈形态相符，但同样未经证实，只能作为候选解释之一；
+  - 当时 `sql_inject_role`（提交 `11f154f`）使用硬编码 JSESSIONID，判定规则为
+    `'运行时异常' in text or 'database()' in text`。
+  综上，旧记录不能作为官方 4.7.8 仍受影响的依据；原始记录保留供对照。
 - **处置**：`plugins/ruoyi/sql_inject_role.py` 的 `affected_versions` 维持 `>=3.0,<4.6.2`
   （4.6.0/4.6.1 CONFIRMED，4.6.2/4.7.8/4.8.0/4.8.3 SAFE）；完整并排证据见
   `plugin_factory/evidence/21_sql_inject_role_real_check.json`。

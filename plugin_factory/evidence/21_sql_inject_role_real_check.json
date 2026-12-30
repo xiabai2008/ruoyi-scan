@@ -9,7 +9,7 @@
     "source": "lab/REAL-RUOYI.md（2026-07-17 阶段九记录，原文保留未改）",
     "version": "4.7.8",
     "claimed_status": "CONFIRMED",
-    "claimed_response": "HTTP 200，1213 字节，XPATH syntax error: '~ry~'，泄露 database() = ry",
+    "claimed_response": "HTTP 200，1213 字节，含 MyBatis 堆栈 The error may exist in URL [jar:...ruoyi-system-4.7.8.jar!/mapper/system/...]，XPATH syntax error: '~ry~'，泄露 database() = ry",
     "note": "旧记录未写明账号条件；当时 sql_inject_role（提交 11f154f）使用硬编码 JSESSIONID Cookie 且判定规则为 '运行时异常' in text or 'database()' in text"
   },
   "recheck": {
@@ -235,14 +235,14 @@
   },
   "version_boundary_source": "官方源码与修复提交 e1cab589f2（2021-05-27「修复两处存在SQL注入漏洞问题」）：v4.6.0/v4.6.1 DataScopeAspect.doBefore 无 clearDataScope；v4.6.2/v4.7.0/v4.7.8/v4.8.0/v4.8.3 有 clearDataScope，且 SysRoleServiceImpl.selectRoleList 带 @DataScope(deptAlias=\"d\")，切面会清空外部 params[dataScope]。",
   "conclusion": "确认 sql_inject_role 的修复边界为 v4.6.2：4.6.0/4.6.1 仍 CONFIRMED，4.6.2、4.7.8、4.8.0、4.8.3 均 SAFE。最终 affected_versions 保持 >=3.0,<4.6.2。",
-  "old_record_conflict_explanation": "官方 4.7.8 实测无法复现旧记录的 CONFIRMED：admin 登录/未认证/旧硬编码 Cookie 三种条件下均没有 XPATH 报错或 SQL 异常；旧记录的 'XPATH syntax error: ~ry~' 与仓库行为级仿真靶场 lab/realistic/server.py 的预置响应文本一致，而 lab/SCENARIO-AUDIT.md 也记录真实 4.7.8 Docker 栈在登录墙下注入类结果应为 UNKNOWN 而非 CONFIRMED。旧记录很可能来自行为级仿真靶场或非官方/修改过的构建，不能作为官方 4.7.8 仍受影响的证据；原始记录已保留并在 lab/REAL-RUOYI.md 末尾追加对照说明。",
+  "old_record_conflict_explanation": "官方 4.7.8 实测无法复现旧记录的 CONFIRMED：admin 登录/未认证/旧硬编码 Cookie 三种条件下均没有 XPATH 报错或 SQL 异常（正常列表 JSON 或登录页）。旧记录来源无法确定：(1) 「来自行为级仿真靶场 lab/realistic」假设已排除——lab/realistic/server.py 与 lab/SCENARIO-AUDIT.md 于 2026-10-27（提交 bad7a20）才入库，晚于旧记录 2026-07-17（提交 620fa05/e8ae309）；且旧记录响应含 The error may exist in URL [jar:...ruoyi-system-4.7.8.jar!/mapper/system/...] 堆栈行与 1213 字节真实 MyBatis 形态，仿真靶场不会输出 jar 路径行，仅 XPATH 字面子串一致不能推出其来源；(2) lab/VULN-REINTRODUCE.md 记载的「在真实 4.7.8 环境回退 mapper 制造注入」与旧记录的 MyBatis 堆栈形态相符，但同样未经证实，只能作为候选；(3) 当时旧插件（提交 11f154f）使用硬编码 JSESSIONID，判定规则为 '运行时异常' in text or 'database()' in text。综上，旧记录不能作为官方 4.7.8 仍受影响的依据；原始记录已保留并在 lab/REAL-RUOYI.md 末尾追加对照说明。",
   "old_vs_new": [
     {
       "version": "4.7.8",
       "old_record_status": "CONFIRMED (2026-07-17 lab/REAL-RUOYI.md)",
       "new_real_status": "SAFE",
       "match": false,
-      "note": "官方 4.7.8 自编译复测 SAFE；旧记录无法在官方 tag 复现（详见 old_record_conflict_explanation 与 lab/REAL-RUOYI.md 末尾对照）"
+      "note": "官方 4.7.8 自编译复测 SAFE；旧记录无法在官方 tag 复现，旧记录来源无法确定（仿真靶场假设因时间线不符已排除；lab/VULN-REINTRODUCE.md 的回退 mapper 仅候选）"
     },
     {
       "version": "4.6.0",
