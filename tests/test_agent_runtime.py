@@ -190,8 +190,9 @@ def test_readonly_tool_loops_and_engine_consistency(tmp_path):
         first_payload = srv.requests[0]["json"]
         assert AUTHORIZATION_NOTICE in first_payload["messages"][0]["content"]
         tool_names = [t["function"]["name"] for t in first_payload["tools"]]
-        assert "submit_scan" not in tool_names
-        assert "list_tasks" in tool_names and "fingerprint" in tool_names
+        # 按轮裁剪：首轮只问「有哪些扫描任务」，因此只声明 list_tasks
+        assert tool_names == ["list_tasks"]
+        assert "submit_scan" not in tool_names and "fingerprint" not in tool_names
 
         # 复扫计划与直接调用确定性规划器逐项一致（从模型收到的 tool 消息里取出）
         plan_turn = next(

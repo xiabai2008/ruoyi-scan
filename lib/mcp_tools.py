@@ -27,9 +27,10 @@ MCP 只是「把外部 AI 助手接进来」的一层协议适配。真正需要
 
 from __future__ import annotations
 
+import json
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core.storage import Storage
@@ -122,16 +123,19 @@ def _key_segments(key: Any) -> List[str]:
 class ToolError(Exception):
     """工具层错误。
 
-    message 是给外部助手看的安全文案：不含绝对路径、不含堆栈、不含凭据值。
+    message 是给外部助手看的安全文案：不含绝对路径、不含堆栈、不含凭据值；
+    hint 是给模型可操作的下一步（例如该用哪个工具、如何获取 task_id）。
+    对外错误负载固定只含 code / message / hint 三个字段。
     """
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, hint: str = "") -> None:
         super().__init__(message)
         self.code = code
         self.message = message
+        self.hint = hint
 
     def to_payload(self) -> Dict[str, Any]:
-        return {"error": {"code": self.code, "message": self.message}}
+        return {"error": {"code": self.code, "message": self.message, "hint": self.hint}}
 
 
 @dataclass
@@ -161,13 +165,37 @@ class ToolContext:
 
 
 @dataclass(frozen=True)
+class ToolAnnotations:
+    """显式 MCP 工具注解（协议键：readOnlyHint / destructiveHint / idempotentHint / openWorldHint）。
+
+    每个工具的四个值都在 `TOOL_SPECS` 中逐条显式写出，不从 read_only / requires_scan
+    推导——注解是给客户端的语义声明，必须与工具真实副作用一致。
+    """
+
+    read_only_hint: bool
+    destructive_hint: bool
+    idempotent_hint: bool
+    open_world_hint: bool
+
+    def to_dict(self) -> Dict[str, bool]:
+        return {
+            "readOnlyHint": self.read_only_hint,
+            "destructiveHint": self.destructive_hint,
+            "idempotentHint": self.idempotent_hint,
+            "openWorldHint": self.open_world_hint,
+        }
+
+
+@dataclass(frozen=True)
 class ToolSpec:
-    """一张工具的声明（名称、说明、入参 schema、处理函数）。"""
+    """一张工具的声明（名称、说明、入参/出参 schema、显式注解、处理函数）。"""
 
     name: str
     title: str
     description: str
     input_schema: Dict[str, Any]
+    output_schema: Dict[str, Any]
+    annotations: ToolAnnotations
     handler: Callable[[ToolContext, Dict[str, Any]], Dict[str, Any]]
     read_only: bool = True
     requires_scan: bool = False
@@ -287,6 +315,131 @@ def _relative_reports(task: Dict[str, Any]) -> List[str]:
     return out
 
 
+# ── 输出 schema（工具声明用；真实输出必须通过校验） ──────────────────────────
+
+
+def _out_schema(properties: Dict[str, Any], required: Optional[List[str]] = None) -> Dict[str, Any]:
+    schema: Dict[str, Any] = {"type": "object", "properties": properties, "additionalProperties": False}
+    if required:
+        schema["required"] = list(required)
+    return schema
+
+
+_TASK_SUMMARY_PROPERTIES: Dict[str, Any] = {
+    "task_id": {"type": "string"},
+    "status": {"type": "string"},
+    "target": {"type": "string"},
+    "mode": {"type": "string"},
+    "started_at": {"type": "number"},
+    "finished_at": {"type": "number"},
+    "duration": {"type": "number"},
+    "request_count": {"type": "integer"},
+    "result_count": {"type": "integer"},
+    "confirmed_count": {"type": "integer"},
+    "unknown_count": {"type": "integer"},
+    "safe_count": {"type": "integer"},
+    "error": {"type": "string"},
+}
+_TASK_SUMMARY_REQUIRED = list(_TASK_SUMMARY_PROPERTIES)
+_TASK_SUMMARY_SCHEMA = _out_schema(dict(_TASK_SUMMARY_PROPERTIES), _TASK_SUMMARY_REQUIRED)
+_TASK_DETAIL_SCHEMA = _out_schema(
+    {**_TASK_SUMMARY_PROPERTIES, "coverage": {"type": ["object", "null"]}},
+    [*_TASK_SUMMARY_REQUIRED, "coverage"],
+)
+_LIST_REPORT_ITEM_SCHEMA = _out_schema(
+    {
+        **_TASK_SUMMARY_PROPERTIES,
+        "finding_count": {"type": "integer"},
+        "report_files": {"type": "array", "items": {"type": "string"}},
+    },
+    [*_TASK_SUMMARY_REQUIRED, "finding_count", "report_files"],
+)
+_PLUGIN_ITEM_SCHEMA = _out_schema(
+    {
+        "package": {"type": "string"},
+        "name": {"type": "string"},
+        "severity": {"type": "string"},
+        "category": {"type": "string"},
+        "cve": {"type": "string"},
+    },
+    ["package", "name", "severity", "category", "cve"],
+)
+_CAPABILITY_ITEM_SCHEMA = _out_schema(
+    {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "level": {"type": "string"},
+        "level_label": {"type": "string"},
+        "evidence": {"type": "string"},
+        "note": {"type": "string"},
+        "deprecated": {"type": "string"},
+    },
+    ["id", "name", "level", "level_label", "evidence", "note", "deprecated"],
+)
+_FINDING_SCHEMA = _out_schema(
+    {
+        "name": {"type": "string"},
+        "status": {"type": "string"},
+        "severity": {"type": "string"},
+        "url": {"type": "string"},
+    },
+    ["name", "status", "severity", "url"],
+)
+_REPORT_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "target": {"type": "string"},
+        "scan_time": {"type": ["number", "string"]},
+        "duration_sec": {"type": "number"},
+        "request_count": {"type": "integer"},
+        "plugin_metrics": {"type": "array"},
+        "mode": {"type": "string"},
+        "meta": {"type": "object"},
+        "fingerprint": {"type": ["object", "null"]},
+        "version_matrix": {"type": "array"},
+        "blocked": {"type": ["object", "null"]},
+        "waf": {"type": ["object", "null"]},
+        "risk_distribution": {"type": "object"},
+        "vuln_count": {"type": "integer"},
+        "host_level_count": {"type": "integer"},
+        "unknown_reasons": {"type": "object"},
+        "unknown_next_actions": {"type": "object"},
+        "coverage": {"type": "object"},
+    },
+    "required": [
+        "target",
+        "scan_time",
+        "duration_sec",
+        "request_count",
+        "plugin_metrics",
+        "mode",
+        "meta",
+        "fingerprint",
+        "version_matrix",
+        "blocked",
+        "waf",
+        "risk_distribution",
+        "vuln_count",
+        "host_level_count",
+        "unknown_reasons",
+        "unknown_next_actions",
+    ],
+}
+_PLAN_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "schema_version": {"type": "string"},
+        "feature": {"type": "string"},
+        "target": {"type": "string"},
+        "mode": {"type": "string"},
+        "source": {"type": "string"},
+        "source_kind": {"type": "string"},
+        "summary": {"type": "object"},
+        "steps": {"type": "array", "items": {"type": "object"}},
+    },
+    "required": ["schema_version", "feature", "target", "mode", "source", "source_kind", "summary", "steps"],
+}
+
 # ── 工具实现 ─────────────────────────────────────────────────────────────────
 
 
@@ -365,7 +518,11 @@ def _tool_list_reports(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]
 def _require_task(ctx: ToolContext, task_id: str) -> Dict[str, Any]:
     task = ctx.storage.get_task(task_id)
     if not task:
-        raise ToolError("task_not_found", "任务不存在：%s" % task_id)
+        raise ToolError(
+            "task_not_found",
+            "任务不存在：%s" % task_id,
+            "请先用 list_tasks 查看可用的 task_id，再用正确的 task_id 调用本工具。",
+        )
     return task
 
 
@@ -534,9 +691,17 @@ def _normalize_probe_target(raw: Any) -> str:
     try:
         normalized = normalize_scan_target(str(raw or ""))
     except ValueError:
-        raise ToolError("invalid_target", "目标 URL 无效（需 http:// 或 https:// 开头）。") from None
+        raise ToolError(
+            "invalid_target",
+            "目标 URL 无效（需 http:// 或 https:// 开头）。",
+            "请提供 http:// 或 https:// 开头、且不含用户信息的目标 URL 后重试。",
+        ) from None
     if _split_target(normalized) is None:
-        raise ToolError("invalid_target", "目标 URL 无效或包含凭据信息。")
+        raise ToolError(
+            "invalid_target",
+            "目标 URL 无效或包含凭据信息。",
+            "请移除 URL 中的用户信息/凭据，改为 http:// 或 https:// 开头后重试。",
+        )
     return normalized
 
 
@@ -553,7 +718,11 @@ def _tool_fingerprint(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
         fp = detect_cms(target, session)
         waf = detect_waf(target, session)
     except Exception:  # noqa: BLE001 - 细节不得外泄（可能含内部路径/堆栈）
-        raise ToolError("probe_failed", "指纹探测失败：目标不可达或响应异常。") from None
+        raise ToolError(
+            "probe_failed",
+            "指纹探测失败：目标不可达或响应异常。",
+            "请先用 probe 检查目标是否可达，确认目标可访问后重试。",
+        ) from None
     finally:
         if session is not None:
             try:
@@ -582,7 +751,11 @@ def _tool_probe(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
     try:
         ok, stage, reason = preflight(target, timeout=float(timeout))
     except Exception:  # noqa: BLE001
-        raise ToolError("probe_failed", "目标可达性预检失败（内部错误详情已隐藏）。") from None
+        raise ToolError(
+            "probe_failed",
+            "目标可达性预检失败（内部错误详情已隐藏）。",
+            "请确认目标 URL 正确且网络可达后重试；不要编造探测结论。",
+        ) from None
     safe_reason = " ".join(str(reason or "").split())[:200]
     return {
         "target": target,
@@ -600,14 +773,22 @@ def _tool_submit_scan(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
         raise ToolError(
             "scan_disabled",
             "发起扫描默认关闭：服务端需以 %s 显式开启，本次调用已被拒绝，未产生任何扫描。" % ctx.scan_flag,
+            "不要重试发起扫描；可改用 list_tasks / get_results 查看已有任务，或请服务端显式开启 %s 并配置目标白名单。"
+            % ctx.scan_flag,
         )
     if not ctx.target_allowed(target):
         raise ToolError(
             "target_not_allowed",
             "目标不在 %s 白名单内，本次调用已被拒绝，未产生任何扫描。" % ctx.target_flag,
+            "请改用 %s 白名单内的目标；可先用 list_tasks 查看已有任务，或请服务端把该目标加入白名单。"
+            % ctx.target_flag,
         )
     if ctx.orchestrator is None:
-        raise ToolError("scan_unavailable", "扫描编排器不可用，本次调用已被拒绝。")
+        raise ToolError(
+            "scan_unavailable",
+            "扫描编排器不可用，本次调用已被拒绝。",
+            "不要假设扫描已提交；请稍后重试，或先用 list_tasks 查看已有任务。",
+        )
 
     from core.orchestrator import ScanRequest
 
@@ -647,12 +828,129 @@ def _schema(properties: Dict[str, Any], required: Optional[List[str]] = None) ->
     return schema
 
 
+_OUT_LIST_PLUGINS = _out_schema(
+    {
+        "packages": {"type": "array", "items": {"type": "string"}},
+        "categories": {"type": "array", "items": {"type": "string"}},
+        "plugins": {"type": "array", "items": _PLUGIN_ITEM_SCHEMA},
+        "count": {"type": "integer"},
+    },
+    ["packages", "categories", "plugins", "count"],
+)
+_OUT_GET_CAPABILITIES = _out_schema(
+    {
+        "capabilities": {"type": "array", "items": _CAPABILITY_ITEM_SCHEMA},
+        "counts": _out_schema(
+            {
+                "verified": {"type": "integer"},
+                "experimental": {"type": "integer"},
+                "code-only": {"type": "integer"},
+            },
+            ["verified", "experimental", "code-only"],
+        ),
+    },
+    ["capabilities", "counts"],
+)
+_OUT_LIST_TASKS = _out_schema(
+    {"tasks": {"type": "array", "items": _TASK_SUMMARY_SCHEMA}, "count": {"type": "integer"}},
+    ["tasks", "count"],
+)
+_OUT_LIST_REPORTS = _out_schema(
+    {"reports": {"type": "array", "items": _LIST_REPORT_ITEM_SCHEMA}, "count": {"type": "integer"}},
+    ["reports", "count"],
+)
+_OUT_GET_TASK = _out_schema({"task": _TASK_DETAIL_SCHEMA}, ["task"])
+_OUT_GET_RESULTS = _out_schema(
+    {
+        "task_id": {"type": "string"},
+        "total": {"type": "integer"},
+        "offset": {"type": "integer"},
+        "returned": {"type": "integer"},
+        "results": {"type": "array", "items": {"type": "object"}},
+    },
+    ["task_id", "total", "offset", "returned", "results"],
+)
+_OUT_GET_REPORT = _out_schema(
+    {
+        "task_id": {"type": "string"},
+        "report": _REPORT_SCHEMA,
+        "findings": {"type": "array", "items": _FINDING_SCHEMA},
+        "finding_count": {"type": "integer"},
+    },
+    ["task_id", "report", "findings", "finding_count"],
+)
+_OUT_GET_AI_ANALYSIS = _out_schema(
+    {
+        "task_id": {"type": "string"},
+        "status": {"type": "string"},
+        "reason": {"type": "string"},
+        "enabled": {"type": "boolean"},
+        "model": {"type": "string"},
+        "prompt_version": {"type": "string"},
+        "disclaimer": {"type": "string"},
+        "analysis": {"type": ["object", "null"]},
+    },
+    ["task_id", "status", "reason", "analysis"],
+)
+_OUT_PLAN_RESCAN = _out_schema(
+    {
+        "task_id": {"type": "string"},
+        "plan": _PLAN_SCHEMA,
+        "ai": _out_schema(
+            {
+                "enabled": {"type": "boolean"},
+                "status": {"type": "string"},
+                "reason": {"type": "string"},
+                "advisory": {"type": "string"},
+            },
+            ["enabled", "status", "reason", "advisory"],
+        ),
+    },
+    ["task_id", "plan", "ai"],
+)
+_OUT_FINGERPRINT = _out_schema(
+    {
+        "target": {"type": "string"},
+        "cms": {"type": "string"},
+        "version": {"type": "string"},
+        "confidence": {"type": "number"},
+        "matched": {"type": "array", "items": {"type": "string"}},
+        "waf": {"type": "string"},
+        "waf_display": {"type": "string"},
+    },
+    ["target", "cms", "version", "confidence", "matched", "waf", "waf_display"],
+)
+_OUT_PROBE = _out_schema(
+    {
+        "target": {"type": "string"},
+        "ok": {"type": "boolean"},
+        "stage": {"type": "string"},
+        "reason": {"type": "string"},
+        "elapsed_ms": {"type": "integer"},
+    },
+    ["target", "ok", "stage", "reason", "elapsed_ms"],
+)
+_OUT_SUBMIT_SCAN = _out_schema(
+    {
+        "task_id": {"type": "string"},
+        "status": {"type": "string"},
+        "target": {"type": "string"},
+        "mode": {"type": "string"},
+        "message": {"type": "string"},
+    },
+    ["task_id", "status", "target", "mode", "message"],
+)
+
 TOOL_SPECS: List[ToolSpec] = [
     ToolSpec(
         name="list_plugins",
         title="列出扫描插件",
         description="列出当前扫描器可用的插件包、框架类别与插件元信息（只读）。",
         input_schema=_NO_ARGS,
+        output_schema=_OUT_LIST_PLUGINS,
+        annotations=ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+        ),
         handler=_tool_list_plugins,
     ),
     ToolSpec(
@@ -660,6 +958,10 @@ TOOL_SPECS: List[ToolSpec] = [
         title="列出能力分级",
         description="列出扫描器的非插件能力及其证据强度分级（只读）。",
         input_schema=_NO_ARGS,
+        output_schema=_OUT_GET_CAPABILITIES,
+        annotations=ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+        ),
         handler=_tool_get_capabilities,
     ),
     ToolSpec(
@@ -675,6 +977,10 @@ TOOL_SPECS: List[ToolSpec] = [
                     "description": "返回条数上限（默认 50）",
                 }
             }
+        ),
+        output_schema=_OUT_LIST_TASKS,
+        annotations=ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
         ),
         handler=_tool_list_tasks,
     ),
@@ -692,13 +998,23 @@ TOOL_SPECS: List[ToolSpec] = [
                 }
             }
         ),
+        output_schema=_OUT_LIST_REPORTS,
+        annotations=ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+        ),
         handler=_tool_list_reports,
     ),
     ToolSpec(
         name="get_task",
         title="读取任务状态",
         description="按 task_id 读取扫描任务的状态与结论摘要（只读）。",
-        input_schema=_schema({"task_id": {"type": "string", "description": "任务 ID"}}, ["task_id"]),
+        input_schema=_schema(
+            {"task_id": {"type": "string", "description": "任务 ID（可先用 list_tasks 查询）"}}, ["task_id"]
+        ),
+        output_schema=_OUT_GET_TASK,
+        annotations=ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+        ),
         handler=_tool_get_task,
     ),
     ToolSpec(
@@ -707,11 +1023,15 @@ TOOL_SPECS: List[ToolSpec] = [
         description="按 task_id 读取引擎落库的结果明细（只读）。",
         input_schema=_schema(
             {
-                "task_id": {"type": "string", "description": "任务 ID"},
+                "task_id": {"type": "string", "description": "任务 ID（可先用 list_tasks 查询）"},
                 "offset": {"type": "integer", "minimum": 0, "description": "起始偏移（默认 0）"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "返回条数（默认 200）"},
             },
             ["task_id"],
+        ),
+        output_schema=_OUT_GET_RESULTS,
+        annotations=ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
         ),
         handler=_tool_get_results,
     ),
@@ -722,7 +1042,13 @@ TOOL_SPECS: List[ToolSpec] = [
             "按 task_id 读取该次扫描的报告结论（风险分布、覆盖度、按引擎顺序排列的命中摘要）。"
             "结论由引擎的报告构建器计算，与直接读取报告文件一致（只读）。"
         ),
-        input_schema=_schema({"task_id": {"type": "string", "description": "任务 ID"}}, ["task_id"]),
+        input_schema=_schema(
+            {"task_id": {"type": "string", "description": "任务 ID（可先用 list_tasks 查询）"}}, ["task_id"]
+        ),
+        output_schema=_OUT_GET_REPORT,
+        annotations=ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+        ),
         handler=_tool_get_report,
     ),
     ToolSpec(
@@ -733,10 +1059,14 @@ TOOL_SPECS: List[ToolSpec] = [
         ),
         input_schema=_schema(
             {
-                "task_id": {"type": "string", "description": "任务 ID"},
-                "feature": {"type": "string", "description": "功能名（如 rescan_plan），空=最近一条"},
+                "task_id": {"type": "string", "description": "任务 ID（可先用 list_tasks 查询）"},
+                "feature": {"type": "string", "description": "功能名（如 rescan_plan；留空=最近一条）"},
             },
             ["task_id"],
+        ),
+        output_schema=_OUT_GET_AI_ANALYSIS,
+        annotations=ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
         ),
         handler=_tool_get_ai_analysis,
     ),
@@ -747,7 +1077,13 @@ TOOL_SPECS: List[ToolSpec] = [
             "按 task_id 生成 UNKNOWN 复扫计划：步骤顺序、插件集合与预期收益全部由确定性规划器给出，"
             "助手改不了顺序。本工具只出计划、不发起扫描、也不落库（只读）。"
         ),
-        input_schema=_schema({"task_id": {"type": "string", "description": "任务 ID"}}, ["task_id"]),
+        input_schema=_schema(
+            {"task_id": {"type": "string", "description": "任务 ID（可先用 list_tasks 查询）"}}, ["task_id"]
+        ),
+        output_schema=_OUT_PLAN_RESCAN,
+        annotations=ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+        ),
         handler=_tool_plan_rescan,
     ),
     ToolSpec(
@@ -759,10 +1095,14 @@ TOOL_SPECS: List[ToolSpec] = [
         ),
         input_schema=_schema(
             {
-                "target": {"type": "string", "description": "目标 URL（http:// 或 https://）"},
+                "target": {"type": "string", "description": "目标 URL（http:// 或 https:// 开头，不含凭据）"},
                 "timeout": {"type": "integer", "minimum": 1, "maximum": 30, "description": "探测超时秒数（默认 8）"},
             },
             ["target"],
+        ),
+        output_schema=_OUT_FINGERPRINT,
+        annotations=ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True
         ),
         handler=_tool_fingerprint,
     ),
@@ -775,10 +1115,14 @@ TOOL_SPECS: List[ToolSpec] = [
         ),
         input_schema=_schema(
             {
-                "target": {"type": "string", "description": "目标 URL（http:// 或 https://）"},
+                "target": {"type": "string", "description": "目标 URL（http:// 或 https:// 开头，不含凭据）"},
                 "timeout": {"type": "integer", "minimum": 1, "maximum": 15, "description": "探测超时秒数（默认 5）"},
             },
             ["target"],
+        ),
+        output_schema=_OUT_PROBE,
+        annotations=ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True
         ),
         handler=_tool_probe,
     ),
@@ -792,7 +1136,7 @@ TOOL_SPECS: List[ToolSpec] = [
         ),
         input_schema=_schema(
             {
-                "target": {"type": "string", "description": "扫描目标 URL（须在白名单内）"},
+                "target": {"type": "string", "description": "扫描目标 URL（http:// 或 https:// 开头，须在白名单内）"},
                 "mode": {
                     "type": "string",
                     "enum": ["u", "m", "p", "l"],
@@ -802,6 +1146,10 @@ TOOL_SPECS: List[ToolSpec] = [
             },
             ["target"],
         ),
+        output_schema=_OUT_SUBMIT_SCAN,
+        annotations=ToolAnnotations(
+            read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=True
+        ),
         handler=_tool_submit_scan,
         read_only=False,
         requires_scan=True,
@@ -809,6 +1157,33 @@ TOOL_SPECS: List[ToolSpec] = [
 ]
 
 TOOL_SPECS_BY_NAME: Dict[str, ToolSpec] = {spec.name: spec for spec in TOOL_SPECS}
+
+# 工具声明 token 预算：工具表继续变胖（说明/多份 schema 膨胀）会直接让门禁失败。
+# 估算口径：声明 JSON 的 UTF-8 字节数 / 4（中英文混合的保守近似，不引第三方 tokenizer）。
+TOOL_DECLARATION_TOKEN_BUDGET = 5000
+
+
+def estimate_tool_tokens(declarations: Any) -> int:
+    """粗略估算工具声明 token 数（JSON UTF-8 字节数 / 4）。"""
+    payload = json.dumps(declarations, ensure_ascii=False, separators=(",", ":"), sort_keys=True, default=str)
+    return (len(payload.encode("utf-8")) + 3) // 4
+
+
+def estimate_tool_declaration_tokens(specs: Optional[List[ToolSpec]] = None) -> int:
+    """估算工具表（MCP 声明形状）的 token 数，供预算门禁使用。"""
+    entries = []
+    for spec in specs if specs is not None else TOOL_SPECS:
+        entries.append(
+            {
+                "name": spec.name,
+                "title": spec.title,
+                "description": spec.description,
+                "inputSchema": spec.input_schema,
+                "outputSchema": spec.output_schema,
+                "annotations": spec.annotations.to_dict(),
+            }
+        )
+    return estimate_tool_tokens(entries)
 
 
 # ── 调用入口 ─────────────────────────────────────────────────────────────────
@@ -823,59 +1198,90 @@ def _validate_arguments(spec: ToolSpec, arguments: Any) -> Dict[str, Any]:
     if arguments is None:
         arguments = {}
     if not isinstance(arguments, dict):
-        raise ToolError("invalid_arguments", "参数必须是 JSON 对象。")
+        raise ToolError(
+            "invalid_arguments",
+            "参数必须是 JSON 对象。",
+            '请提供 JSON 对象参数，例如 {"task_id": "<task_id>"}；未知 task_id 可先用 list_tasks 查询。',
+        )
     credential_keys = find_credential_keys(arguments)
     if credential_keys:
         raise ToolError(
             "credentials_not_accepted",
             "工具不接受凭据字段：%s。请在扫描器侧配置凭据，不要通过 MCP 传递。"
             % ", ".join(sorted(set(credential_keys))),
+            "请移除凭据字段后重试；凭据应在扫描器配置中设置，或改用只读工具查询已有任务。",
         )
     properties = spec.input_schema.get("properties") or {}
     unknown = sorted(str(key) for key in arguments if key not in properties)
     if unknown:
-        raise ToolError("unknown_argument", "不支持的参数：%s" % ", ".join(unknown))
+        raise ToolError(
+            "unknown_argument",
+            "不支持的参数：%s" % ", ".join(unknown),
+            "请只使用该工具参数说明中声明的参数；task_id 可先用 list_tasks 查询。",
+        )
     missing = [str(key) for key in (spec.input_schema.get("required") or []) if arguments.get(key) in (None, "")]
     if missing:
-        raise ToolError("missing_argument", "缺少必填参数：%s" % ", ".join(missing))
+        raise ToolError(
+            "missing_argument",
+            "缺少必填参数：%s" % ", ".join(missing),
+            "请补齐必填参数后重试；task_id 可先用 list_tasks 查询，目标需为 http(s) URL。",
+        )
     for key, value in arguments.items():
         rule = properties.get(key) or {}
         expected = rule.get("type")
         if expected == "string" and not isinstance(value, str):
-            raise ToolError("invalid_argument", "参数 %s 必须是字符串。" % key)
+            raise ToolError(
+                "invalid_argument",
+                "参数 %s 必须是字符串。" % key,
+                "请按参数说明传入字符串后重试；task_id 可先用 list_tasks 查询。",
+            )
         if expected == "integer" and (not isinstance(value, int) or isinstance(value, bool)):
-            raise ToolError("invalid_argument", "参数 %s 必须是整数。" % key)
+            raise ToolError(
+                "invalid_argument",
+                "参数 %s 必须是整数。" % key,
+                "请按参数说明传入整数后重试。",
+            )
         if expected == "boolean" and not isinstance(value, bool):
-            raise ToolError("invalid_argument", "参数 %s 必须是布尔值。" % key)
+            raise ToolError(
+                "invalid_argument",
+                "参数 %s 必须是布尔值。" % key,
+                "请按参数说明传入布尔值后重试。",
+            )
         choices = rule.get("enum")
         if choices and value not in choices:
-            raise ToolError("invalid_argument", "参数 %s 取值非法。" % key)
+            raise ToolError(
+                "invalid_argument",
+                "参数 %s 取值非法。" % key,
+                "请从参数说明给出的枚举值中选择后重试。",
+            )
         if expected == "integer":
             low, high = rule.get("minimum"), rule.get("maximum")
             if low is not None and int(value) < int(low):
-                raise ToolError("invalid_argument", "参数 %s 超出允许范围。" % key)
+                raise ToolError(
+                    "invalid_argument",
+                    "参数 %s 超出允许范围。" % key,
+                    "请按参数说明的取值范围修正后重试。",
+                )
             if high is not None and int(value) > int(high):
-                raise ToolError("invalid_argument", "参数 %s 超出允许范围。" % key)
+                raise ToolError(
+                    "invalid_argument",
+                    "参数 %s 超出允许范围。" % key,
+                    "请按参数说明的取值范围修正后重试。",
+                )
     return dict(arguments)
 
 
 def tool_specs(ctx: Optional[ToolContext] = None) -> List[ToolSpec]:
-    """工具表（带上下文的动态说明）。"""
+    """工具表（带上下文的动态说明）。
+
+    用 dataclasses.replace 只替换 description，确保 output_schema / annotations 等
+    声明字段不会被动态副本漏掉。
+    """
     specs: List[ToolSpec] = []
     for spec in TOOL_SPECS:
         if spec.requires_scan and ctx is not None:
             state = "已开启（目标限白名单）" if ctx.scan_enabled() else "当前未开启，调用会被拒绝"
-            specs.append(
-                ToolSpec(
-                    name=spec.name,
-                    title=spec.title,
-                    description="%s 当前状态：%s。" % (spec.description, state),
-                    input_schema=spec.input_schema,
-                    handler=spec.handler,
-                    read_only=spec.read_only,
-                    requires_scan=spec.requires_scan,
-                )
-            )
+            specs.append(replace(spec, description="%s 当前状态：%s。" % (spec.description, state)))
         else:
             specs.append(spec)
     return specs
@@ -890,24 +1296,37 @@ def call_tool(ctx: ToolContext, name: str, arguments: Any = None) -> Dict[str, A
     """
     spec = TOOL_SPECS_BY_NAME.get(str(name or ""))
     if spec is None:
-        raise ToolError("unknown_tool", "未知工具：%s" % name)
+        safe_name = re.sub(r"[^A-Za-z0-9_.-]", "", str(name or ""))[:64]
+        raise ToolError(
+            "unknown_tool",
+            "未知工具：%s" % safe_name if safe_name else "未知工具。",
+            "请使用本轮工具列表中提供的工具；可先用 list_tasks 查看任务、再按需调用 get_task / get_results。",
+        )
     payload = _validate_arguments(spec, arguments)
     try:
         return spec.handler(ctx, payload)
     except ToolError:
         raise
     except Exception as exc:  # noqa: BLE001 - 任何内部异常都不得把细节泄给外部
-        raise ToolError("tool_failed", "工具执行失败（%s）：%s" % (spec.name, type(exc).__name__)) from None
+        raise ToolError(
+            "tool_failed",
+            "工具执行失败（%s）：%s" % (spec.name, type(exc).__name__),
+            "请如实说明该工具调用失败，不要编造数据结论；可稍后重试或改用其他只读工具。",
+        ) from None
 
 
 __all__ = [
     "MCP_TOOL_VERSION",
+    "TOOL_DECLARATION_TOKEN_BUDGET",
     "TOOL_SPECS",
     "TOOL_SPECS_BY_NAME",
+    "ToolAnnotations",
     "ToolContext",
     "ToolError",
     "ToolSpec",
     "call_tool",
+    "estimate_tool_declaration_tokens",
+    "estimate_tool_tokens",
     "find_credential_keys",
     "tool_specs",
 ]

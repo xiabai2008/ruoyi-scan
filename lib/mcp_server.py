@@ -22,7 +22,7 @@
 安全边界（与工具层一致，传输层不得放宽）
 ========================================
 - 错误一律由本模块自己构造：SDK 默认会把异常 `str(e)` 回显给客户端，
-  那样会漏出绝对路径与堆栈。本模块只回显「错误码 + 一句人话」。
+  那样会漏出绝对路径与堆栈。本模块只回显「错误码 + 一句人话 + 可操作提示（hint）」。
 - 工具入参不用 SDK 的 schema 校验（`validate_input=False`）：改用工具层自己的校验，
   这样「参数里含凭据」能**先于** schema 报错被拦下，且错误文案只含键名。
 """
@@ -40,7 +40,7 @@ MCP_SERVER_NAME = "ruoyi-scan"
 _INSTRUCTIONS = (
     "若依（RuoYi）专项漏洞扫描器的 MCP 工具集。默认只读：可列出插件与能力分级、"
     "列出扫描任务与报告、按 task_id 读取结果与报告结论、生成 UNKNOWN 复扫计划。"
-    "判定与排序由引擎给出，助手不能改写判定。发起扫描的��具默认关闭，"
+    "判定与排序由引擎给出，助手不能改写判定。发起扫描的工具默认关闭，"
     "需服务端显式开启且目标在白名单内。"
 )
 
@@ -50,19 +50,21 @@ class McpUnavailable(RuntimeError):
 
 
 def _to_tool(spec: mcp_tools.ToolSpec):
-    """工具声明 → MCP Tool（含 readOnly 标注，便于客户端侧区分只读/主动）。"""
+    """工具声明 → MCP Tool：注解直接取 ToolSpec 显式声明，并输出 outputSchema。"""
     from mcp import types
 
+    hints = spec.annotations
     return types.Tool(
         name=spec.name,
         title=spec.title,
         description=spec.description,
         inputSchema=spec.input_schema,
+        outputSchema=spec.output_schema,
         annotations=types.ToolAnnotations(
-            readOnlyHint=spec.read_only,
-            destructiveHint=False,
-            idempotentHint=True,
-            openWorldHint=bool(spec.requires_scan),
+            readOnlyHint=hints.read_only_hint,
+            destructiveHint=hints.destructive_hint,
+            idempotentHint=hints.idempotent_hint,
+            openWorldHint=hints.open_world_hint,
         ),
     )
 
@@ -100,7 +102,13 @@ def build_server(ctx: mcp_tools.ToolContext):
             return _error_result(exc.to_payload())
         except Exception:  # noqa: BLE001 - 兜底：内部异常不得把细节泄给外部
             return _error_result(
-                {"error": {"code": "internal_error", "message": "工具执行失败（内部错误详情已隐藏）。"}}
+                {
+                    "error": {
+                        "code": "internal_error",
+                        "message": "工具执行失败（内部错误详情已隐藏）。",
+                        "hint": "请如实说明工具执行失败，不要编造数据结论；可稍后重试或改用其他只读工具。",
+                    }
+                }
             )
 
     return server

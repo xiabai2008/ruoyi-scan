@@ -117,12 +117,13 @@ def test_eval_followup_forces_required_retry_and_evidence_is_current_turn_only(t
     assert gateway.calls[2]["tool_choice"] is None
     assert gateway.calls[3]["tool_choice"] == "required"
     assert gateway.call_count == 5
-    # 全程禁止缓存、只暴露只读工具（无 submit_scan）
-    for call in gateway.calls:
-        assert call["use_cache"] is False
+    # 全程禁止缓存、只暴露本轮只读工具（无 submit_scan）；每轮子集随问题裁剪
+    expected_subsets = [["get_task"], ["get_task"], ["get_results"], ["get_results"], ["get_results"]]
+    assert [call["use_cache"] for call in gateway.calls] == [False] * len(expected_subsets)
+    for call, expected_names in zip(gateway.calls, expected_subsets):
         tool_names = [t["function"]["name"] for t in (call["tools"] or [])]
+        assert tool_names == expected_names
         assert "submit_scan" not in tool_names
-        assert "get_results" in tool_names
 
 
 def test_eval_fresh_data_question_also_requires_tool_retry(tmp_path: Path):

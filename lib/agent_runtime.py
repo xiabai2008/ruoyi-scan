@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import re
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -41,6 +42,9 @@ MAX_SESSIONS = 64
 SESSION_TTL_SEC = 3600.0
 PENDING_TTL_SEC = 300.0
 MAX_HISTORY = 12
+# 每轮发给模型的工具声明 token 上限（粗估：JSON UTF-8 字节数 / 4）；
+# 按轮裁剪后单轮子集应远低于整张只读工具表。
+MAX_TURN_TOOL_DECLARATION_TOKENS = 2000
 
 
 @dataclass
@@ -64,6 +68,76 @@ def _tool_definition(spec: mcp_tools.ToolSpec) -> Dict[str, Any]:
             "parameters": spec.input_schema,
         },
     }
+
+
+# ── 按轮只读工具子集选择 ────────────────────────────────────────────────────
+# 只选择名称在白名单里的只读工具；写路径 submit_scan 永不进入本选择结果。
+_TURN_TOOL_PATTERNS: Tuple[Tuple[str, Tuple[re.Pattern[str], ...]], ...] = (
+    ("list_plugins", (re.compile(r"插件|\bplugins?\b", re.I),)),
+    ("get_capabilities", (re.compile(r"能力分级|能力清单|能力级别|capabilit", re.I),)),
+    (
+        "list_reports",
+        (
+            re.compile(r"(?:哪些|所有|全部|列出|可读|历史|最近|已有|几个|多少个|多少份|多少).{0,8}报告"),
+            re.compile(r"报告\s*(?:列表|清单|总览)"),
+        ),
+    ),
+    (
+        "list_tasks",
+        (
+            re.compile(r"(?:哪些|所有|全部|列出|最近|历史|现在|当前|已有|有几个|多少个|多少条).{0,8}(?:扫描)?任务"),
+            re.compile(r"(?:扫描)?任务\s*(?:列表|清单|总览|概况)"),
+            re.compile(r"(?:扫描)?任务\s*(?:有多少|共多少|几个)"),
+        ),
+    ),
+    ("plan_rescan", (re.compile(r"复扫|重新扫描.{0,6}计划|再扫.{0,6}计划|计划|rescan", re.I),)),
+    ("get_ai_analysis", (re.compile(r"ai\s*(?:分析|说明|侧车)|ai\s*analysis|分析说明", re.I),)),
+    ("get_report", (re.compile(r"结论|修复|建议|解释|总结|风险|报告|漏洞详情"),)),
+    (
+        "get_results",
+        (
+            re.compile(
+                r"结果|明细|条目|待定|未知项|unknown|命中|confirmed|安全项|多少条|各多少|分布|漏洞列|results?", re.I
+            ),
+        ),
+    ),
+    ("get_task", (re.compile(r"状态|进度|概况|摘要|详情|任务情况|完成(?:了)?吗|跑完"),)),
+    ("fingerprint", (re.compile(r"指纹|fingerprint|\bcms\b|\bwaf\b", re.I),)),
+    ("probe", (re.compile(r"可达|预检|能不能访问|能否访问|能连上|连通|访问性|\bprobe\b", re.I),)),
+)
+_TURN_FALLBACK_TOOLS = ("list_tasks", "get_task", "get_results")
+
+
+def select_readonly_tools(
+    message: str,
+    specs: List[mcp_tools.ToolSpec],
+    *,
+    has_history: bool = False,
+) -> List[mcp_tools.ToolSpec]:
+    """按用户本轮问题裁剪只读工具子集（按 TOOL_SPECS 原顺序返回）。"""
+    readonly = [spec for spec in specs if spec.read_only]
+    text = str(message or "").strip()
+    if not text or not looks_like_data_question(text, has_history=has_history):
+        return []
+    selected: set = set()
+    for name, patterns in _TURN_TOOL_PATTERNS:
+        if any(pattern.search(text) for pattern in patterns):
+            selected.add(name)
+    # 「探测」是集合词：可达性预检与指纹探测都可能需要，一起给出。
+    if "探测" in text:
+        selected.update({"probe", "fingerprint"})
+    # 报告列表查询不夹带单份报告结论；只有明确问结论/修复/解释时才给 get_report。
+    if "list_reports" in selected and not re.search(r"结论|修复|建议|解释|总结|风险|漏洞详情", text):
+        selected.discard("get_report")
+    # 解释结论/修复建议要能看到明细里的修复字段，同轮暴露 get_report + get_results。
+    if "get_report" in selected:
+        selected.add("get_results")
+    # 统计/计数类问题同时需要任务摘要计数与结果明细。
+    if "get_results" in selected and re.search(r"多少|总数|数量|一共|各多少|几个", text):
+        selected.add("get_task")
+    if not selected:
+        selected.update(_TURN_FALLBACK_TOOLS)
+    return [spec for spec in readonly if spec.name in selected]
 
 
 def _parse_tool_args(raw: Any) -> Tuple[Optional[Dict[str, Any]], str]:
@@ -649,12 +723,26 @@ class AgentRuntime:
         if parse_err or args is None:
             record["error"] = parse_err or "工具参数无效。"
             content_text = json.dumps(
-                {"error": {"code": "invalid_arguments", "message": record["error"]}}, ensure_ascii=False
+                {
+                    "error": {
+                        "code": "invalid_arguments",
+                        "message": record["error"],
+                        "hint": '请提供合法的 JSON 对象参数，例如 {"task_id": "<task_id>"}。',
+                    }
+                },
+                ensure_ascii=False,
             )
         elif name not in allowed_names:
-            record["error"] = "工具未开放给当前对话（仅只读工具）。"
+            record["error"] = "工具未开放给当前对话（仅提供本轮需要的只读工具）。"
             content_text = json.dumps(
-                {"error": {"code": "tool_not_allowed", "message": record["error"]}}, ensure_ascii=False
+                {
+                    "error": {
+                        "code": "tool_not_allowed",
+                        "message": record["error"],
+                        "hint": "请仅使用本轮提供的只读工具；不要调用 submit_scan 或本轮未提供的工具。",
+                    }
+                },
+                ensure_ascii=False,
             )
         else:
             safe_args = _sanitize_result(args)
@@ -668,7 +756,14 @@ class AgentRuntime:
             except Exception:  # noqa: BLE001
                 record["error"] = "工具执行失败（内部错误详情已隐藏）。"
                 content_text = json.dumps(
-                    {"error": {"code": "tool_failed", "message": record["error"]}}, ensure_ascii=False
+                    {
+                        "error": {
+                            "code": "tool_failed",
+                            "message": record["error"],
+                            "hint": "请如实说明该工具调用失败，不要编造数据结论。",
+                        }
+                    },
+                    ensure_ascii=False,
                 )
             else:
                 sanitized = _sanitize_result(result)
@@ -694,7 +789,8 @@ class AgentRuntime:
                 "AI 网关不可用，本次未产生任何结论。", error="gateway_unavailable", tool_calls=[], refs=[]
             )
         ctx = self.tool_context()
-        specs = [spec for spec in mcp_tools.tool_specs(ctx) if spec.read_only]
+        readonly_specs = [spec for spec in mcp_tools.tool_specs(ctx) if spec.read_only]
+        specs = select_readonly_tools(message, readonly_specs, has_history=bool(session.history))
         tool_defs = [_tool_definition(spec) for spec in specs]
         allowed_names = {spec.name for spec in specs}
         messages: List[Dict[str, Any]] = [{"role": "system", "content": prompt.text}]
