@@ -1,5 +1,8 @@
 {
   "schema": 1,
   "draft_id": "ruoyi_role_datascope_sqli",
-  "status": "pending"
+  "status": "rejected",
+  "reviewer": "user-approved",
+  "reason": "用户决定关闭（不入库）：与现有 plugins/ruoyi/sql_inject_role.py 功能重复（同 POST /system/role/list、同 params[dataScope]、同 extractvalue 报错载荷、同 >=3.0,<4.6.2 范围），dept 侧已有 sql_inject_dept.py 覆盖，无独立检测价值。",
+  "rejected_at": "2026-12-30T08:20:04.725602+00:00"
 }

@@ -1,5 +1,8 @@
 {
   "schema": 1,
   "draft_id": "cnvd_2021_01931_file_read",
-  "status": "pending"
+  "status": "rejected",
+  "reviewer": "user-approved",
+  "reason": "用户决定关闭（不入库）：与现有 file_read.py / file_read_path.py 重复（同 CNVD-2021-01931 /common/download/resource 路径穿越），且探针只检测靶场预置标记文件 RUOYI_FACTORY_TRAVERSAL_MARKER_20261227，真实目标无该标记会返回 SAFE，无独立交付价值。",
+  "rejected_at": "2026-12-30T08:20:05.252930+00:00"
 }
