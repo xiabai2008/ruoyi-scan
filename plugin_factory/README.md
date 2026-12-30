@@ -317,7 +317,7 @@ python -m pytest tests/test_plugin_factory.py tests/test_ai_g3.py tests/test_ai_
 | 草稿 / 模板 | 漏洞点 / CVE | 独立真值证据（manifest 哈希锁定） | 真实复核（仅 127.0.0.1） | 3 轮 validate |
 |---|---|---|---|---|
 | `cnvd_2021_01931_file_read` / `path_traversal_read` | RuoYi < v4.5.1 `GET /common/download/resource` 的 `resource` 参数路径穿越读取任意文件（CNVD-2021-01931）；修复 v4.5.1 `FileUtils.checkAllowDownload` 拦截 `..` + 扩展名白名单 | 公开复现资料 + 官方修复提交 `18f6366f2e` diff + v4.5.0/v4.5.1 `CommonController`/`FileUtils` 源码快照 + 真实双向响应抓包 | 漏洞版 v4.5.0（18120）：读到约定标记，直接抓包与插件均 CONFIRMED；修复版 v4.5.1（18121）：空响应，均 SAFE | 3 轮 `consistent`/`stable`，vuln CONFIRMED、safe SAFE 零误报 |
-| `ruoyi_role_datascope_sqli` / `error_sqli` | RuoYi < v4.7.0 只读接口 `POST /system/role/list` 的 `params[dataScope]` 报错注入；无专属 CVE，官方修复提交 `e1cab589f2` 在 `DataScopeAspect.doBefore` 加入 `clearDataScope`（同提交另一处 `ancestors` 拼接对应 CVE-2023-49371） | 官方修复提交 `e1cab589f2` diff + v4.6.0/v4.8.0 `DataScopeAspect` 源码快照 + 真实双向响应抓包 | 漏洞版 v4.6.0（18122）：注入响应含 `XPATH syntax error: '~ry_factory_460~'`，基线为正常列表，抓包与插件均 CONFIRMED；修复版 v4.8.0（18102）：注入与基线均返回正常列表 JSON，均 SAFE | 3 轮 `consistent`/`stable`，vuln CONFIRMED、safe SAFE 零误报 |
+| `ruoyi_role_datascope_sqli` / `error_sqli` | RuoYi < v4.6.2 只读接口 `POST /system/role/list` 的 `params[dataScope]` 报错注入；无专属 CVE，官方修复提交 `e1cab589f2` 自 v4.6.2 起在 `DataScopeAspect.doBefore` 生效 `clearDataScope`（同提交另一处 `ancestors` 拼接对应 CVE-2023-49371）；实测边界 v4.6.0/v4.6.1 仍受影响、v4.6.2 起修复 | 官方修复提交 `e1cab589f2` diff + v4.6.0/v4.8.0 `DataScopeAspect` 源码快照 + 真实双向响应抓包 | 漏洞版 v4.6.0（18122）：注入响应含 `XPATH syntax error: '~ry_factory_460~'`，基线为正常列表，抓包与插件均 CONFIRMED；修复版 v4.8.0（18102）：注入与基线均返回正常列表 JSON，均 SAFE | 3 轮 `consistent`/`stable`，vuln CONFIRMED、safe SAFE 零误报 |
 | `cve_2025_14856_cache_ssti` / `template_injection`（已入库） | RuoYi <= v4.8.2 `POST /monitor/cache/getNames` 将可控 `fragment` 拼入 Thymeleaf 视图名（CVE-2025-14856）；NVD 原文 up to 4.8.1，本机 v4.8.2 实测仍复现故按实测写 `<=4.8.2`（删除无证据下限 `>=3.0`）；修复提交 `31928998d2`（随 v4.8.3 发布）改为硬编码 fragment 常量 | NVD CVE-2025-14856 公告 + 官方修复提交 `31928998d2` diff + v4.8.0/v4.8.3 `CacheController` 源码快照 + 真实 v4.8.2/v4.8.3 双向响应抓包 | 漏洞版官方 v4.8.2（18124）：`__${7*7}__` 触发 HTTP 500，基线/普通无效 fragment 不触发，抓包与插件均 CONFIRMED；修复版官方 v4.8.3（18125）：表达式 fragment 响应与基线完全一致，均 SAFE | 3 轮 `consistent`/`stable`，vuln CONFIRMED、safe SAFE 零误报 |
 
 局限：SSTI 探针只用无害算术表达式，证明的是用户输入进入视图名解析（v4.8.x 的 Thymeleaf 防护抛
@@ -411,10 +411,13 @@ python -m pytest tests/test_plugin_factory.py tests/test_ai_g3.py tests/test_ai_
   调用 `clearDataScope` 清空外部 `params[dataScope]`；v4.6.0/v4.6.1 无此调用，v4.6.2+ 有；修复边界 v4.6.2；
 - 修改：`affected_versions` 定为 `>=3.0,<4.6.2`（覆盖仍受影响的 4.6.0/4.6.1，不跳过 4.7.x 已修复版本）；
   修正模块 docstring/升级建议（4.6.2+）/注释；判定逻辑未改；测试更新 `test_version_matrix.py`（含新增版本
-  适用性回归）与 `test_ruoyi_versions.py` 的 4.7.8/4.8.3 计数断言（23→22、19→18）；
-- 未改动但需后续决定：`sql_inject_dept.py` 存在同样过时注释/范围（未在本次核对），`chains/ruoyi_sql_to_rce.py`
-  仍写「SQL 注入在 4.6.0 已修复」并把范围设为 `>=4.0,<4.6`（与实测 v4.6.0 仍受影响、修复边界 v4.6.2 矛盾）。
-  完整新旧并排真实核对证据：`plugin_factory/evidence/21_sql_inject_role_real_check.json`。
+  适用性回归）与 `test_ruoyi_versions.py` 的 4.7.8/4.8.3 计数断言；
+- 后续已统一口径（2026-12-30 追加）：`sql_inject_dept.py` 在真实 4.6.0/4.6.1/4.6.2/4.7.8/4.8.0/4.8.3 实测
+  为 4.6.0/4.6.1 CONFIRMED、4.6.2 起 SAFE，`affected_versions` 收窄为 `>=3.0,<4.6.2`；`chains/ruoyi_sql_to_rce.py`
+  的 GET `dataScope` 形态在 4.6.0/4.6.1 只返回「不支持' GET'请求」而判 SAFE，已改为 POST `params[dataScope]`
+  并实测 4.6.0/4.6.1 CONFIRMED、4.6.2 起 SAFE，链范围同步为 `>=4.0,<4.6.2`；文档口径同步见
+  `docs/version-matrix.md`、`contrib/awesome-poc/`、`lab/version_matrix/ANALYSIS.md`；完整证据：
+  `plugin_factory/evidence/21_sql_inject_role_real_check.json` 与 `plugin_factory/evidence/23_sql_inject_dept_real_check.json`。
 
 ### 8.4 本轮门禁
 

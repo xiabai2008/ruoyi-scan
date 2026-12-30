@@ -186,4 +186,30 @@ RuoYi v4.6.0 / v4.6.1 / v4.6.2 / v4.7.8 / v4.8.0 / v4.8.3（JDK8 + 独立 MySQL�
 - **处置**：`plugins/ruoyi/sql_inject_role.py` 的 `affected_versions` 维持 `>=3.0,<4.6.2`
   （4.6.0/4.6.1 CONFIRMED，4.6.2/4.7.8/4.8.0/4.8.3 SAFE）；完整并排证据见
   `plugin_factory/evidence/21_sql_inject_role_real_check.json`。
-  `sql_inject_dept.py` 与 `chains/ruoyi_sql_to_rce.py` 本次只核对、未改动。
+  `sql_inject_dept.py` 与 `chains/ruoyi_sql_to_rce.py` 当时只核对未改；后续已按实测修正，见下方 2026-12-30 补记。
+
+### 2026-12-30 补记：dept 对照与链步骤 dataScope 形态
+
+- 官方标签源码自编译（JDK8 + 独立 MySQL，仅 127.0.0.1）实测 `/system/dept/list` 的 `params[dataScope]` 报错注入
+  （旧记录载荷 `and extractvalue(1, concat(0x7e,(select database()),0x7e))`，admin 会话 / 未认证 / 旧硬编码 Cookie）：
+
+  | 版本 | 当前插件（admin） | 旧载荷 admin 响应 | 未认证 / 旧硬编码 Cookie |
+  |---|---|---|---|
+  | 4.6.0 | CONFIRMED（`XPATH syntax error: '~ry_factory_460~'`） | 200，含 XPATH | 重定向 /login，无 XPATH |
+  | 4.6.1 | CONFIRMED（`XPATH syntax error: '~ry_factory_461~'`） | 200，含 XPATH | 重定向 /login，无 XPATH |
+  | 4.6.2 | SAFE（注入与基线均为正常列表 JSON） | 200，无 XPATH | 重定向 /login，无 XPATH |
+  | 4.7.8 | SAFE（注入与基线均为正常列表 JSON 2865 字节） | 200，无 XPATH | 重定向 /login，无 XPATH |
+  | 4.8.0 | SAFE | 200，无 XPATH | 重定向 /login，无 XPATH |
+  | 4.8.3 | SAFE | 200，无 XPATH | 重定向 /login，无 XPATH |
+
+- **源码边界**：`SysDeptServiceImpl.selectDeptList` 带 `@DataScope(deptAlias = "d")`，与 role 共享
+  `DataScopeAspect.clearDataScope` 边界（v4.6.0/v4.6.1 无，v4.6.2 起有）；修复边界 **v4.6.2**。
+  `plugins/ruoyi/sql_inject_dept.py` 的 `affected_versions` 现为 `>=3.0,<4.6.2`。
+- 旧 2026-07-17 dept 记录（4.7.8 CONFIRMED、`XPATH syntax error: '~ry~'`）与上方 role 旧记录一样无法在官方
+  4.7.8 复现，来源无法确定（仿真靶场假设已因时间线排除；回退 mapper 仅候选），原始记录保留。
+- **链步骤形态实测**：`plugins/chain/sql_to_rce_steps.py` 原用 GET `/system/role/list?dataScope=...`
+  在 4.6.0/4.6.1 均返回 `{"msg":"不支持' GET'请求","code":500}`（判 SAFE，注入不成立）；改为
+  POST `/system/role/list` 的表单参数 `params[dataScope]` 后，4.6.0/4.6.1 实测 CONFIRMED（成功提取库名），
+  4.6.2/4.7.8/4.8.0/4.8.3 实测 SAFE。`chains/ruoyi_sql_to_rce.py` 的 `affected_versions` 同步为
+  `>=4.0,<4.6.2`。
+- 完整证据：`plugin_factory/evidence/23_sql_inject_dept_real_check.json`（含 dept 六版本与链步骤前后实测）。

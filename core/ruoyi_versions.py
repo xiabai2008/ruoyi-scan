@@ -228,13 +228,15 @@ def version_in_range(version: str, range_spec: str) -> bool:
 #
 # 关键版本节点：
 #   4.2.0  - params[dataScope] SQL 注入存在
-#   4.6.0  - 修复 params[dataScope] SQL 注入；加强 /common/upload 扩展名校验
+#   4.6.0 / 4.6.1 - 仍受 params[dataScope] SQL 注入影响；加强 /common/upload 扩展名校验
+#   4.6.2  - 修复 params[dataScope] SQL 注入（DataScopeAspect.clearDataScope）
 #   4.7.0  - 收紧 /monitor/job/edit 白名单；修复路径穿越
 #   4.7.8  - 最新稳定版（本靶场使用）
 #   5.x    - RuoYi-Vue（前后端分离，JWT 鉴权，接口前缀 /prod-api/）
 RUOYI_VERSION_MILESTONES = {
     "4.2.0": "params[dataScope] SQL 注入存在；/common/upload 扩展名校验弱",
-    "4.6.0": "修复 params[dataScope] SQL 注入；加强 /common/upload 扩展名校验",
+    "4.6.0": "仍受 params[dataScope] SQL 注入影响（4.6.0/4.6.1）；加强 /common/upload 扩展名校验",
+    "4.6.2": "修复 params[dataScope] SQL 注入（DataScopeAspect.clearDataScope）",
     "4.7.0": "收紧 /monitor/job/edit 白名单；修复路径穿越",
     "4.7.8": "当前最新单机稳定版（本靶场使用）",
     "5.0.0": "RuoYi-Vue 前后端分离，JWT 鉴权，接口前缀 /prod-api/",

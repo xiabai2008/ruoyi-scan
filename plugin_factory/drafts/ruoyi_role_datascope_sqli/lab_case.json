@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "lab_ruoyi_role_datascope_sqli",
   "description": "本地草稿靶场：vuln 模式仅当 params[dataScope] 非空时返回含 XPATH syntax error 的 500 错误页，空载荷返回正常列表；safe 模式任意载荷均返回正常列表 JSON",
-  "truth_provenance": "独立真值证据清单 plugin_factory/truth_evidence/ruoyi_role_datascope_sqli/manifest.json：RuoYi 官方修复提交 e1cab589f2 补丁 + v4.6.0（漏洞）与 v4.8.0（含 clearDataScope 修复）DataScopeAspect 源码快照 + 真实目标双向响应抓包；靶场自洽与真实目标已验证为两个独立状态。",
+  "truth_provenance": "独立真值证据清单 plugin_factory/truth_evidence/ruoyi_role_datascope_sqli/manifest.json：RuoYi 官方修复提交 e1cab589f2 补丁（自 v4.6.2 起包含 clearDataScope）+ v4.6.0（漏洞）与 v4.8.0（含 clearDataScope 修复）DataScopeAspect 源码快照 + 真实目标双向响应抓包（v4.6.0 CONFIRMED / v4.8.0 SAFE；实测边界 v4.6.0/4.6.1 受影响、v4.6.2 起修复）；靶场自洽与真实目标已验证为两个独立状态。",
   "truth_evidence": {
     "manifest": "plugin_factory/truth_evidence/ruoyi_role_datascope_sqli/manifest.json"
   },

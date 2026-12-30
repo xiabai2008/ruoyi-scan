@@ -1,4 +1,4 @@
-"""若依 /system/dept/list 的 params[dataScope] 参数 SQL 报错注入检测（CNVD-2021-01931）。"""
+"""若依 /system/dept/list 的 params[dataScope] 参数 SQL 报错注入检测（无公开 CVE/CNVD 编号）。"""
 
 # SQL 报错注入（dept）：/system/dept/list 的 params[dataScope] 参数 extractvalue 报错注入
 from common.models import STATUS_CONFIRMED, STATUS_SAFE, STATUS_UNKNOWN, ScanResult
@@ -21,7 +21,7 @@ class SqlInjectDeptPlugin(PluginBase):
     fix = "对 dataScope 参数做白名单校验，禁止拼接 SQL，使用参数化查询"
     # D18：修复详情（具体代码 diff + 升级版本）
     fix_detail = (
-        "【升级方案】升级 RuoYi 至 4.6.0+（该版本已修复 params[dataScope] 注入）\n"
+        "【升级方案】升级 RuoYi 至 4.6.2+（该版本已包含 DataScopeAspect.clearDataScope，修复 params[dataScope] 注入）\n"
         "  git pull https://gitee.com/y_project/RuoYi.git\n"
         "  mvn clean package -Pprod\n"
         "【代码修复】修改 SysDeptMapper.xml，对 dataScope 参数做白名单校验：\n"
@@ -42,18 +42,21 @@ class SqlInjectDeptPlugin(PluginBase):
         "\n"
         '# 预期响应：HTTP 500 + 响应体含 "XPATH syntax error"（extractvalue 求值报错特征），或差分命中的 "运行时异常"'
     )
-    # 版本范围（源码复核 4.6.2–4.8.3）：SysDeptController.list 没有 @DataScope 注解，
-    # DataScopeAspect.clearDataScope 不会执行，外部传入的 params[dataScope] 会原样进入
-    # SysDeptMapper 的 ${params.dataScope} —— 该注入在 4.8.3 上仍然成立。
-    # 原范围 <4.6 会把真实 4.7.8/4.8.x 目标直接跳过（版本过滤反而造成漏报）。
-    # 依据：lab/version_matrix/src/v4.8.3 源码 + lab/REAL-RUOYI.md（4.7.8 实测 CONFIRMED）。
+    # 版本范围（2026-12-30 实测+源码复核修正）：SysDeptServiceImpl.selectDeptList 带有
+    # @DataScope(deptAlias = "d")，因此 DataScopeAspect 会执行；v4.6.2 起（官方修复提交
+    # e1cab589f2「修复两处存在SQL注入漏洞问题」）doBefore 先调用 clearDataScope(point) 清空
+    # 外部传入的 params[dataScope]，不再进入 SysDeptMapper 的 ${params.dataScope}。
+    # 源码边界：v4.6.0 / v4.6.1 的 doBefore 无 clearDataScope，v4.6.2 / v4.7.0 / v4.7.8 / v4.8.0 / v4.8.3 有。
+    # 真实 RuoYi 复核（2026-12-30，官方标签源码自编译 + JDK8/MySQL，admin 会话）：
+    #   v4.6.0 CONFIRMED；v4.6.1 CONFIRMED；v4.6.2 SAFE；v4.7.8 SAFE；v4.8.0 SAFE；v4.8.3 SAFE
+    #   （未认证/旧硬编码 Cookie 均重定向登录页，无 XPATH）。旧注释误以为 @DataScope 在 Controller 上、
+    #   声称 4.8.3 仍成立，已按实测纠正；不得在已修复的 4.6.2+ 上执行本检测。
     # v1.6：下界从 4.0 放宽到 3.0 —— RuoYi-Vue（3.x）与单机版（4.x）是**两条并行的版本线**，
     # 不是前后代关系。3.8.9 / 3.9.2 的同一批接口路径实测全部存在：
     #   /prod-api/common/download/resource、/monitor/job/edit、/common/upload、/system/user/list
     # 原 `>=4.0` 把这条线上最常见的分支整片跳过（盲测 v4：R6 3.9.2 与 R7 3.8.9 各有 9 个插件
     # 被 version_matrix 标为 applicable=False，含文件读取/上传/定时任务/SQL 注入）。
-    # 这与本文件上方注释记录的「原范围过窄造成漏报」是同一类问题，只是当时只考虑了 4.x 内部。
-    affected_versions = ">=3.0"
+    affected_versions = ">=3.0,<4.6.2"
     # D12：CVSS v3.1 + 合规映射
     cvss_vector = "AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N"
     compliance = "等保2.0:8.1.3;OWASP:A03:2021"

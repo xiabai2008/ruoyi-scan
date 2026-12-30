@@ -441,6 +441,8 @@ v4.6.2（4.7.0 白名单生效前的最后版本）已加入矩阵：源码核�
 数字与源码边界完全吻合。回归测试 `test_router_candidates_not_version_filtered`
 与 `test_build_version_matrix_marks_skipped` 锁定该语义。
 
+> 口径更正（2026-12-30 追加，原文保留）：上表「>=4.0,<4.6 的两个 SQL 注入插件」「<4.6 的 2 个」是当时旧口径的历史统计。按官方源码与真实复测（v4.6.0/v4.6.1 仍受影响、v4.6.2 起 `clearDataScope` 修复），当前口径为 sql_inject_role/dept `>=3.0,<4.6.2`、`ruoyi_sql_to_rce` `>=4.0,<4.6.2`；见 `lab/REAL-RUOYI.md` 的 2026-12-30 对照与 `plugin_factory/evidence/23_sql_inject_dept_real_check.json`。
+
 ## 八、第三条曲线达成：定时任务 invokeTarget 白名单（2026-09-19）
 
 ### 8.1 先纠正上一轮的一个错误结论

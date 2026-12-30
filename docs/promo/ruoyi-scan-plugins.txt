@@ -103,7 +103,7 @@
 
  016  高危  漏洞
       名称：POST型报错注入（dept）
-      影响版本：>=3.0
+      影响版本：>=3.0,<4.6.2
       说明：/system/dept/list 的 params[dataScope] 参数拼接 extractvalue 报错注入，泄露 database()
       修复：对 dataScope 参数做白名单校验，禁止拼接 SQL，使用参数化查询
 

@@ -3,13 +3,13 @@
   "draft_id": "ruoyi_role_datascope_sqli",
   "cve": "N/A",
   "generated_at": "2026-12-27",
-  "updated_at": "2026-12-27",
-  "note": "独立真值证据清单：所有文件哈希锁定；review 闸门强制核对。含公开公告/官方修复提交 diff、源码快照与真实目标双向响应抓包。",
+  "updated_at": "2026-12-30",
+  "note": "独立真值证据清单：所有文件哈希锁定；review 闸门强制核对。含官方修复提交 diff（自 v4.6.2 起包含）、v4.6.0/v4.8.0 源码快照与真实 v4.6.0/v4.8.0 双向响应抓包；实测边界 v4.6.2。",
   "evidence": [
     {
       "id": "ruoyi_fix_e1cab589f2",
       "kind": "fix_diff",
-      "source": "RuoYi 官方修复提交 e1cab589f2（「修复两处存在SQL注入漏洞问题」，包含于 v4.7.0）",
+      "source": "RuoYi 官方修复提交 e1cab589f2（「修复两处存在SQL注入漏洞问题」，自 v4.6.2 起包含；v4.6.0/v4.6.1 尚未包含）",
       "url": "https://github.com/yangzongzhuan/RuoYi/commit/e1cab589f2",
       "file": "fix_commit_e1cab589f2.json",
       "fetched_at": "2026-12-27",
@@ -39,12 +39,12 @@
     {
       "id": "real_target_verification",
       "kind": "real_response",
-      "source": "本地真实 RuoYi v4.6.0（官方标签 v4.6.0，params[dataScope] 注入漏洞版）vs v4.8.0（含官方修复提交 e1cab589f2 的 clearDataScope）真实响应抓包 + 草稿插件沙箱判定",
+      "source": "本地真实 RuoYi v4.6.0（官方标签 v4.6.0，params[dataScope] 注入漏洞版）vs v4.8.0（含官方修复提交 e1cab589f2 的 clearDataScope）真实响应抓包 + 草稿插件沙箱判定；实测边界 v4.6.2 起修复（4.6.0/4.6.1 仍受影响，见 evidence/23）",
       "url": "",
       "file": "real_target_verification.json",
-      "fetched_at": "2026-12-27",
-      "summary": "漏洞版 127.0.0.1:18122：POST /system/role/list 注入 params[dataScope] 返回含 XPATH syntax error: '~ry_factory_460~' 的报错 JSON，基线返回正常列表 JSON；直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18102：注入与基线均返回相同正常列表 JSON（无报错特征），直接抓包与草稿插件均 SAFE；verified=true，双向成立。",
-      "sha256": "62862f0967cdfce592f9b64a798d25a960f1b771ad3c132407ae987323702931"
+      "fetched_at": "2026-12-30",
+      "summary": "漏洞版 127.0.0.1:18122（v4.6.0）：POST /system/role/list 注入 params[dataScope] 返回含 XPATH syntax error: '~ry_factory_460~' 的报错 JSON，基线返回正常列表 JSON；直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18102（v4.8.0）：注入与基线均返回相同正常列表 JSON（无报错特征），直接抓包与草稿插件均 SAFE；verified=true，双向成立。实测边界：v4.6.0/v4.6.1 CONFIRMED，v4.6.2 起 clearDataScope 修复。",
+      "sha256": "04e20021ac2844e57be1de7e9190a6522f2d1f00b9903fe24fa052a633dbcca5"
     }
   ]
 }

@@ -260,7 +260,7 @@ flowchart TD
 
 | 链名 | 步骤 | 版本边界 |
 |------|------|----------|
-| `ruoyi_sql_to_rce` | SQL 注入提库名（abort）→ 文件读取配置（continue）→ 定时任务 RCE 验证（continue） | `>=4.0,<4.6` |
+| `ruoyi_sql_to_rce` | SQL 注入提库名（abort）→ 文件读取配置（continue）→ 定时任务 RCE 验证（continue） | `>=4.0,<4.6.2` |
 | `ruoyi_defaultpw_to_webshell` | 默认口令登录（abort）→ 文件上传探针验证（continue） | 全版本（口令未改） |
 | `ruoyi_nacos_to_dbcreds` | Nacos 未授权（abort）→ 配置提取与数据库凭证（continue） | 全版本（Nacos 无认证） |
 
