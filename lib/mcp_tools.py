@@ -28,6 +28,7 @@ MCP 只是「把外部 AI 助手接进来」的一层协议适配。真正需要
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -144,6 +145,9 @@ class ToolContext:
     allow_scan: bool = False
     # 目标白名单：只有显式列出的目标才允许发起扫描
     allow_targets: Tuple[str, ...] = ()
+    # 拒绝文案里引用的开关名：MCP 与内置 Agent 各管各的配置，共用工具层但口径独立
+    scan_flag: str = "--mcp-allow-scan"
+    target_flag: str = "--mcp-allow-target"
 
     def scan_enabled(self) -> bool:
         """主动工具是否已显式开启。"""
@@ -523,18 +527,84 @@ def _tool_plan_rescan(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _normalize_probe_target(raw: Any) -> str:
+    """在线探测目标归一化（拒绝 userinfo 形式，避免把凭据塞进 URL）。"""
+    from core.http import normalize_scan_target
+
+    try:
+        normalized = normalize_scan_target(str(raw or ""))
+    except ValueError:
+        raise ToolError("invalid_target", "目标 URL 无效（需 http:// 或 https:// 开头）。") from None
+    if _split_target(normalized) is None:
+        raise ToolError("invalid_target", "目标 URL 无效或包含凭据信息。")
+    return normalized
+
+
+def _tool_fingerprint(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+    """在线指纹探测（只读轻量探测，不写入任务表；不接受任意路径/凭据）。"""
+    from core.fingerprint import detect_cms, detect_waf
+    from core.session import SessionManager
+
+    target = _normalize_probe_target(args.get("target"))
+    timeout = int(args.get("timeout") or 8)
+    session = None
+    try:
+        session = SessionManager(timeout=timeout)
+        fp = detect_cms(target, session)
+        waf = detect_waf(target, session)
+    except Exception:  # noqa: BLE001 - 细节不得外泄（可能含内部路径/堆栈）
+        raise ToolError("probe_failed", "指纹探测失败：目标不可达或响应异常。") from None
+    finally:
+        if session is not None:
+            try:
+                session.close()
+            except Exception:  # noqa: BLE001
+                pass
+    matched = getattr(fp, "matched", None)
+    return {
+        "target": target,
+        "cms": str(getattr(fp, "cms", "") or ""),
+        "version": str(getattr(fp, "version", "") or ""),
+        "confidence": round(float(getattr(fp, "confidence", 0.0) or 0.0), 2),
+        "matched": [str(item)[:120] for item in list(matched or [])[:20]] if isinstance(matched, (list, tuple)) else [],
+        "waf": str((waf or {}).get("waf", "") or "") if isinstance(waf, dict) else "",
+        "waf_display": str((waf or {}).get("display", "") or "") if isinstance(waf, dict) else "",
+    }
+
+
+def _tool_probe(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+    """目标可达性预检（只读；不可达也是 200 语义的 ok=false，不伪装网络错误）。"""
+    from core.http import preflight
+
+    target = _normalize_probe_target(args.get("target"))
+    timeout = int(args.get("timeout") or 5)
+    started = time.time()
+    try:
+        ok, stage, reason = preflight(target, timeout=float(timeout))
+    except Exception:  # noqa: BLE001
+        raise ToolError("probe_failed", "目标可达性预检失败（内部错误详情已隐藏）。") from None
+    safe_reason = " ".join(str(reason or "").split())[:200]
+    return {
+        "target": target,
+        "ok": bool(ok),
+        "stage": str(stage or "")[:40],
+        "reason": safe_reason,
+        "elapsed_ms": round((time.time() - started) * 1000),
+    }
+
+
 def _tool_submit_scan(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
     """发起扫描（默认关闭；必须显式开启且目标在白名单内）。"""
     target = str(args.get("target") or "").strip()
     if not ctx.scan_enabled():
         raise ToolError(
             "scan_disabled",
-            "发起扫描默认关闭：服务端需以 --mcp-allow-scan 显式开启，本次调用已被拒绝，未产生任何扫描。",
+            "发起扫描默认关闭：服务端需以 %s 显式开启，本次调用已被拒绝，未产生任何扫描。" % ctx.scan_flag,
         )
     if not ctx.target_allowed(target):
         raise ToolError(
             "target_not_allowed",
-            "目标不在 --mcp-allow-target 白名单内，本次调用已被拒绝，未产生任何扫描。",
+            "目标不在 %s 白名单内，本次调用已被拒绝，未产生任何扫描。" % ctx.target_flag,
         )
     if ctx.orchestrator is None:
         raise ToolError("scan_unavailable", "扫描编排器不可用，本次调用已被拒绝。")
@@ -679,6 +749,38 @@ TOOL_SPECS: List[ToolSpec] = [
         ),
         input_schema=_schema({"task_id": {"type": "string", "description": "任务 ID"}}, ["task_id"]),
         handler=_tool_plan_rescan,
+    ),
+    ToolSpec(
+        name="fingerprint",
+        title="在线指纹探测",
+        description=(
+            "对目标做轻量在线指纹探测（CMS 与 WAF，只读、不写入任务表）。"
+            "只接受目标 URL 与超时秒数，不接受文件路径或凭据。"
+        ),
+        input_schema=_schema(
+            {
+                "target": {"type": "string", "description": "目标 URL（http:// 或 https://）"},
+                "timeout": {"type": "integer", "minimum": 1, "maximum": 30, "description": "探测超时秒数（默认 8）"},
+            },
+            ["target"],
+        ),
+        handler=_tool_fingerprint,
+    ),
+    ToolSpec(
+        name="probe",
+        title="目标可达性预检",
+        description=(
+            "对目标做扫描前可达性预检（TCP 可连 + HTTP 有响应；只读、不发起扫描）。"
+            "只接受目标 URL 与超时秒数，不接受文件路径或凭据。"
+        ),
+        input_schema=_schema(
+            {
+                "target": {"type": "string", "description": "目标 URL（http:// 或 https://）"},
+                "timeout": {"type": "integer", "minimum": 1, "maximum": 15, "description": "探测超时秒数（默认 5）"},
+            },
+            ["target"],
+        ),
+        handler=_tool_probe,
     ),
     ToolSpec(
         name="submit_scan",

@@ -5,13 +5,14 @@ export type Verdict = "CONFIRMED" | "SAFE" | "UNKNOWN";
 export type Severity = "CRITICAL" | "HIGH" | "MED" | "LOW";
 
 export const NAV = [
-  { id: "overview", num: "1", label: "总览", icon: "overview" },
-  { id: "livescan", num: "2", label: "扫描现场", icon: "scan" },
-  { id: "vulndb", num: "3", label: "漏洞库", icon: "vulndb" },
-  { id: "assets", num: "4", label: "资产管理", icon: "assets" },
-  { id: "reports", num: "5", label: "报告中心", icon: "reports" },
-  { id: "schedules", num: "6", label: "定时任务", icon: "schedules" },
-  { id: "settings", num: "7", label: "设置", icon: "settings" },
+  { id: "assistant", num: "1", label: "枚依助手", icon: "assistant" },
+  { id: "overview", num: "2", label: "总览", icon: "overview" },
+  { id: "livescan", num: "3", label: "扫描现场", icon: "scan" },
+  { id: "vulndb", num: "4", label: "漏洞库", icon: "vulndb" },
+  { id: "assets", num: "5", label: "资产管理", icon: "assets" },
+  { id: "reports", num: "6", label: "报告中心", icon: "reports" },
+  { id: "schedules", num: "7", label: "定时任务", icon: "schedules" },
+  { id: "settings", num: "8", label: "设置", icon: "settings" },
 ] as const satisfies readonly { id: string; num: string; label: string; icon: IconName }[];
 
 export type ViewId = (typeof NAV)[number]["id"];

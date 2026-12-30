@@ -80,7 +80,8 @@ describe("CommandPalette", () => {
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(mocks.app.current.setCmdOpen).toHaveBeenCalledWith(false);
-    expect(mocks.app.current.setView).toHaveBeenCalledWith("livescan");
+    // v2.9 导航第一项是「枚依助手」，第二项是「总览」（原第一项）
+    expect(mocks.app.current.setView).toHaveBeenCalledWith("overview");
   });
 
   it("新建扫描命令打开全局弹窗", () => {

@@ -331,6 +331,35 @@ def _add_mcp_flags(parser) -> None:
     )
 
 
+def _add_agent_flags(parser) -> None:
+    """v2.9 内置 Agent（枚依助手）：对话入口 + 独立的扫描闸门配置。
+
+    与 MCP 的 --mcp-allow-scan / --mcp-allow-target 同口径但配置各管各的：
+    Agent 面向本机用户，MCP 面向外部助手。
+    """
+    group = parser.add_argument_group("E12 枚依助手（内置 Agent）[实验性]")
+    group.add_argument(
+        "--agent",
+        action="store_true",
+        default=False,
+        help="[实验性]启动内置 Agent 对话（枚依助手；需 AI 已启用且已配置，未启用时显示「未启用（可选）」）",
+    )
+    group = parser.add_argument_group("E13 枚依助手发起扫描 [实验性]")
+    group.add_argument(
+        "--agent-allow-scan",
+        action="store_true",
+        default=False,
+        help="[实验性]显式允许内置 Agent 发起扫描（默认关闭；仍受 --agent-allow-target 白名单限制；与 MCP 配置独立）",
+    )
+    group.add_argument(
+        "--agent-allow-target",
+        action="append",
+        default=None,
+        metavar="URL",
+        help="[实验性]允许内置 Agent 发起扫描的目标白名单（可多次指定；scheme+host+port 必须一致）",
+    )
+
+
 def build_parser():
     """构建参数解析（-h/-u/-m/-p/-l 向后兼容，新增能力用长参数）"""
     # 禁用 argparse 内置 -h：自建 dest="help" 参数，帮助输出对齐原脚本（print_help）。
@@ -697,6 +726,7 @@ def build_parser():
     group.add_argument("--distributed-timeout", type=int, default=600, help="分布式超时")
     _add_ai_optional_flags(parser)
     _add_mcp_flags(parser)
+    _add_agent_flags(parser)
 
     return parser
 
@@ -945,6 +975,7 @@ def main(argv=None):
             args.remediation,
             args.distributed,
             args.nuclei_validate,
+            getattr(args, "agent", False),
         ]
     )
     # 显式 -h 或未指定任何可执行模式 → 打印帮助并退出

@@ -29,7 +29,7 @@ describe("Sidebar", () => {
     };
   });
 
-  it("渲染全部 7 个导航项", () => {
+  it("渲染全部 8 个导航项", () => {
     render(<Sidebar />);
     for (const item of NAV) {
       expect(screen.getByText(item.label)).toBeInTheDocument();

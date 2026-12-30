@@ -308,6 +308,76 @@ export interface RescanPlanResult {
   ai: RescanAiInfo;
 }
 
+/* ---------- v2.9 内置 Agent（枚依助手） ---------- */
+
+export interface AgentToolInfo {
+  name: string;
+  title: string;
+  read_only: boolean;
+  requires_scan?: boolean;
+}
+
+export interface AgentScanGate {
+  allow_scan: boolean;
+  allow_targets: string[];
+}
+
+export interface AgentStatus {
+  feature: string;
+  state: string;
+  available: boolean;
+  enabled: boolean;
+  configured: boolean;
+  reason: string;
+  label: string;
+  hint: string;
+  model: string;
+  provider: string;
+  profile: string;
+  scan_gate: AgentScanGate;
+  tools: AgentToolInfo[];
+  authorization_notice?: string;
+}
+
+export interface AgentToolCallRecord {
+  name: string;
+  arguments?: Record<string, unknown>;
+  ok: boolean;
+  error?: string;
+  summary?: string;
+}
+
+export interface AgentEvidenceRef {
+  tool: string;
+  task_id?: string;
+  items?: Array<Record<string, unknown>>;
+  steps?: Array<Record<string, unknown>>;
+  tasks?: Array<Record<string, unknown>>;
+  status?: string;
+  [key: string]: unknown;
+}
+
+export interface AgentConfirmation {
+  token: string;
+  target: string;
+  mode: string;
+  notice: string;
+}
+
+export interface AgentChatResponse {
+  session_id: string;
+  status: string;
+  reply: string;
+  authorization_notice: string;
+  requires_confirmation: AgentConfirmation | null;
+  tool_calls: AgentToolCallRecord[];
+  evidence_refs: AgentEvidenceRef[];
+  degraded: boolean;
+  error: string;
+  usage?: Record<string, number>;
+  prompt_version?: string;
+}
+
 /* ---------- API 客户端 ---------- */
 
 /** localStorage 不可用（SSR / 沙箱 webview）时的会话内兜底，避免所有 API 调用在读取配置时直接抛错 */
@@ -502,6 +572,11 @@ export const api = {
     http<RescanPlanResult>("/api/plan/rescan", { method: "POST", body: JSON.stringify(body) }, 90_000),
   getRescanPlan: (taskId: string) =>
     http<RescanPlanResult>(`/api/plan/rescan/${encodeURIComponent(taskId)}`, undefined, 15_000),
+
+  /* v2.9 内置 Agent（枚依助手）：状态 + 对话（未启用时返回未启用态/409） */
+  agentStatus: () => http<AgentStatus>("/api/agent/status", undefined, 8_000),
+  agentChat: (body: { session_id?: string; message?: string; confirm_token?: string }) =>
+    http<AgentChatResponse>("/api/agent/chat", { method: "POST", body: JSON.stringify(body) }, 130_000),
 };
 
 /* ---------- Prometheus 指标解析 ---------- */

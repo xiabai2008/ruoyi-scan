@@ -103,6 +103,8 @@ def test_tool_table_shape():
         "get_report",
         "get_ai_analysis",
         "plan_rescan",
+        "fingerprint",
+        "probe",
         "submit_scan",
     ]
     active = [spec.name for spec in mcp_tools.TOOL_SPECS if not spec.read_only]
@@ -253,6 +255,95 @@ def test_get_capabilities_reports_levels(ctx):
     ids = {item["id"] for item in got["capabilities"]}
     assert "mcp-server-readonly" in ids
     assert "mcp-scan-tool" in ids
+
+
+def test_fingerprint_and_probe_tools(monkeypatch, ctx):
+    """在线指纹 / 可达性预检：只读工具，返回安全字段且不写任务表。"""
+    import core.fingerprint as fp_mod
+    import core.http as http_mod
+    import core.session as session_mod
+
+    class _Session:
+        closed = False
+
+        def __init__(self, timeout=8):
+            self.timeout = timeout
+
+        def close(self):
+            self.closed = True
+
+    class _Fp:
+        cms = "ruoyi"
+        version = "4.8.0"
+        confidence = 0.97
+        matched = ["title", "logo"]
+
+    sessions = []
+
+    def _make_session(timeout=8):
+        s = _Session(timeout)
+        sessions.append(s)
+        return s
+
+    monkeypatch.setattr(session_mod, "SessionManager", _make_session)
+    monkeypatch.setattr(fp_mod, "detect_cms", lambda target, session: _Fp())
+    monkeypatch.setattr(fp_mod, "detect_waf", lambda target, session: {"waf": "none", "display": "未识别"})
+    got = mcp_tools.call_tool(ctx, "fingerprint", {"target": "127.0.0.1:18080", "timeout": 3})
+    assert got["target"] == "http://127.0.0.1:18080/"
+    assert got["cms"] == "ruoyi" and got["confidence"] == 0.97
+    assert got["waf"] == "none" and sessions and sessions[0].closed is True
+
+    monkeypatch.setattr(http_mod, "preflight", lambda target, timeout=5.0: (False, "tcp", "连接被拒"))
+    probed = mcp_tools.call_tool(ctx, "probe", {"target": "127.0.0.1:18080", "timeout": 2})
+    assert probed["ok"] is False and probed["stage"] == "tcp" and probed["reason"] == "连接被拒"
+    assert ctx.storage.list_tasks() and len(ctx.storage.list_tasks()) == 1
+
+
+def test_fingerprint_and_probe_reject_bad_target_and_hide_errors(monkeypatch, ctx):
+    with pytest.raises(mcp_tools.ToolError) as excinfo:
+        mcp_tools.call_tool(ctx, "probe", {"target": "ftp://example.com/"})
+    assert excinfo.value.code == "invalid_target"
+    with pytest.raises(mcp_tools.ToolError) as excinfo2:
+        mcp_tools.call_tool(ctx, "fingerprint", {"target": "http://user:pass@127.0.0.1:18080/"})
+    assert excinfo2.value.code == "invalid_target"
+    with pytest.raises(mcp_tools.ToolError) as excinfo3:
+        mcp_tools.call_tool(ctx, "probe", {"target": "http://127.0.0.1:18080/", "timeout": 99})
+    assert excinfo3.value.code == "invalid_argument"
+
+    import core.fingerprint as fp_mod
+    import core.session as session_mod
+
+    class _Session:
+        def close(self):
+            pass
+
+    monkeypatch.setattr(session_mod, "SessionManager", lambda timeout=8: _Session())
+
+    def _boom(target, session):
+        raise RuntimeError("internal path C:/secret/config.yml")
+
+    monkeypatch.setattr(fp_mod, "detect_cms", _boom)
+    with pytest.raises(mcp_tools.ToolError) as excinfo4:
+        mcp_tools.call_tool(ctx, "fingerprint", {"target": "127.0.0.1:18080"})
+    assert excinfo4.value.code == "probe_failed"
+    assert "secret" not in excinfo4.value.message and "Traceback" not in excinfo4.value.message
+
+
+def test_tool_layer_gate_messages_use_context_flags(storage):
+    """MCP 与 Agent 共用工具层，但拒绝文案里的开关名各用各的。"""
+    fake = _FakeOrchestrator()
+    agent_ctx = mcp_tools.ToolContext(
+        storage=storage,
+        orchestrator=fake,
+        allow_scan=True,
+        allow_targets=(),
+        scan_flag="--agent-allow-scan",
+        target_flag="--agent-allow-target",
+    )
+    with pytest.raises(mcp_tools.ToolError) as excinfo:
+        mcp_tools.call_tool(agent_ctx, "submit_scan", {"target": "http://127.0.0.1:18080/"})
+    assert "--agent-allow-target" in excinfo.value.message
+    assert fake.requests == []
 
 
 # ── 主动工具 ─────────────────────────────────────────────────────────────────

@@ -2,6 +2,7 @@
  * 图标：24 网格、2px 描边，全部内联 SVG（与原型 ui.js 的图标集一一对应），不引图标库。
  */
 const ICONS = {
+  assistant: '<path d="M4 5.5h16v10.5H9.5L5 19.5V16H4z"/><path d="M8 9.5h8M8 12.5h5"/>',
   overview: '<path d="M3 13a9 9 0 0 1 18 0"/><path d="M12 13l4.5-4.5"/><path d="M3 13h3M18 13h3"/>',
   scan: '<circle cx="12" cy="12" r="7.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><path d="M12 12h.01"/>',
   vulndb: '<path d="M12 3l7.5 3v5.5c0 4.4-3 7.6-7.5 9.5c-4.5-1.9-7.5-5.1-7.5-9.5V6z"/><path d="M12 8.5v4"/><path d="M12 15.8h.01"/>',

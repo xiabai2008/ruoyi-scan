@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
-const NAV_LABELS = ["总览", "扫描现场", "漏洞库", "资产管理", "报告中心", "定时任务", "设置"];
+const NAV_LABELS = ["枚依助手", "总览", "扫描现场", "漏洞库", "资产管理", "报告中心", "定时任务", "设置"];
 const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 
 const MIME = {

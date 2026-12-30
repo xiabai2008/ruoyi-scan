@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api import metrics
 from api.auth import ApiKeyMiddleware, get_api_key_from_env
-from api.routes import ai, plan, plugin, report, scan, system
+from api.routes import agent, ai, plan, plugin, report, scan, system
 from api.ws.handler import scan_ws
 from common.logger import get_logger
 from core.orchestrator import ScanOrchestrator
@@ -43,7 +43,14 @@ async def lifespan(app: FastAPI):
 
 
 def create_app(
-    api_key: str = "", cors_origins: list = None, db_path: str = "", schedule_expr: str = "", schedule_target: str = ""
+    api_key: str = "",
+    cors_origins: list = None,
+    db_path: str = "",
+    schedule_expr: str = "",
+    schedule_target: str = "",
+    agent_allow_scan: bool = False,
+    agent_allow_targets: list = None,
+    agent_allow_target: list = None,
 ) -> FastAPI:
     """创建 FastAPI 应用实例
 
@@ -114,7 +121,25 @@ def create_app(
         except Exception:
             logger.warning("定时扫描任务注册失败（表达式或目标无效），调度器继续运行", exc_info=True)
 
+    # v2.9 内置 Agent（枚依助手）：与 MCP 共用 lib/mcp_tools 工具层，扫描闸门配置独立
+    from lib.agent_runtime import AgentRuntime
+
+    raw_targets: list = []
+    for value in (agent_allow_targets, agent_allow_target):
+        if isinstance(value, str):
+            raw_targets.append(value)
+        elif value:
+            raw_targets.extend(str(item) for item in value)
+    agent_runtime = AgentRuntime(
+        storage,
+        registry=registry,
+        orchestrator=orchestrator,
+        allow_scan=bool(agent_allow_scan),
+        allow_targets=tuple(raw_targets),
+    )
+
     # 挂载到 app.state（路由通过 Depends 访问）
+    app.state.agent_runtime = agent_runtime
     app.state.registry = registry
     app.state.orchestrator = orchestrator
     app.state.storage = storage
@@ -130,6 +155,8 @@ def create_app(
     app.include_router(ai.router, prefix="/api")
     # v2.8：复扫规划（确定性排序 + 可选 AI 说明；落库后可读回）
     app.include_router(plan.router, prefix="/api")
+    # v2.9 内置 Agent（枚依助手）
+    app.include_router(agent.router, prefix="/api")
     # E9：定时扫描任务路由
     app.include_router(scan.schedule_router, prefix="/api")
     # D16：Prometheus 指标端点
