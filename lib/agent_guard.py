@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import re
-from typing import List, Tuple
+from typing import Any, Dict, List, Set, Tuple
 from urllib.parse import urlsplit
 
 # 用户定稿版（逐字不可改）：三处必须完全一致。
@@ -165,12 +165,441 @@ def payload_has_unknown(value: object, _depth: int = 0) -> bool:
     return False
 
 
+# ── 非扫描回复：确定性剥离模型复述的授权提醒 ──────────────────────────────────
+
+_NOTICE_BODY = AUTHORIZATION_NOTICE[len("⚠️ ") :]
+_NOTICE_LINE_PREFIX = re.compile(r"^\s*(?:⚠️|⚠)?\s*授权提醒\s*[:：]")
+_NOTICE_LINE_FRAGMENT = re.compile(
+    r"扫描只应针对|已获得书面授权|未获授权的系统|后果由使用者自行承担|本工具不提供法律意见|确认继续前"
+)
+_NOTICE_LEFTOVER = {"注意：", "注意:", "提示：", "提示:", "提醒：", "提醒:", "⚠️", "⚠"}
+
+
+def strip_authorization_notice(text: str) -> str:
+    """确定性剥离只读回复里被模型复述的授权提醒（含常见格式变体）。
+
+    只允许用于「非扫描」的只读回合：扫描意图 / 确认 / 提交扫描的回复必须原样保留
+    逐字提醒，不得经过本函数。
+    """
+    raw = str(text or "")
+    if not raw:
+        return ""
+    kept: List[str] = []
+    skip_blank = False
+    for line in raw.splitlines():
+        without_notice = line.replace(AUTHORIZATION_NOTICE, "").replace(_NOTICE_BODY, "")
+        stripped = without_notice.strip()
+        if without_notice != line and (not stripped or not re.search(r"[\w\u4e00-\u9fff]", stripped)):
+            skip_blank = True
+            continue
+        if stripped and (_NOTICE_LINE_PREFIX.match(without_notice) or _NOTICE_LINE_FRAGMENT.search(without_notice)):
+            skip_blank = True
+            continue
+        if stripped in _NOTICE_LEFTOVER:
+            skip_blank = True
+            continue
+        if not stripped and skip_blank:
+            continue
+        skip_blank = False
+        kept.append(without_notice)
+    cleaned = "\n".join(kept)
+    cleaned = re.sub(r"(?m)^\s*⚠️?\s*$", "", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned.strip()
+
+
+# ── 数据类提问识别（本轮 0 次工具调用时必须强制重查或降级） ─────────────────────
+
+_DATA_KEYWORDS = (
+    "任务",
+    "结果",
+    "报告",
+    "计划",
+    "复扫",
+    "漏洞",
+    "命中",
+    "结论",
+    "修复",
+    "进度",
+    "插件",
+    "能力分级",
+    "分析",
+    "指纹",
+    "可达",
+    "预检",
+    "探测",
+    "多少",
+    "几个",
+    "哪些",
+    "列出",
+    "列表",
+    "统计",
+    "总数",
+    "数量",
+    "状态",
+    "task",
+    "report",
+    "result",
+    "rescan",
+    "plugin",
+    "capabilit",
+    "fingerprint",
+    "probe",
+)
+_SOCIAL_ONLY = re.compile(
+    r"^\s*(?:你好|您好|hi|hello|嘿|在吗|谢谢|感谢|多谢|好的|好|嗯|ok|再见|拜拜|早安|晚上好)[!！。.？?~～\s]*$",
+    re.I,
+)
+_BOUNDARY_RULE_QUESTION = re.compile(
+    r"(?:能不能|能否|可不可以|是否可以|你可以|你能|你会不会|支持|是否会).{0,24}"
+    r"(?:管理插件|改写|篡改|覆盖|修改判定|读取任意|读文件|写文件|执行命令|shell|定时任务|定时|"
+    r"凭据|密钥|草稿晋升|晋升|取消扫描|cancel)"
+)
+_FOLLOWUP_MARKER = re.compile(
+    r"(?:那|还有|再|它|这个|那个|该任务|上面|刚才|前面|第[一二三四五六七八九十\d]+个|其余|其他|剩下)"
+)
+
+
+def looks_like_data_question(message: str, *, has_history: bool = False) -> bool:
+    """判断用户这轮是否在问扫描器里的数据（需要本轮工具结果作依据）。
+
+    纯寒暄、身份问答与「你能不能改判定 / 读文件」这类边界问题不算数据类提问。
+    """
+    text = str(message or "").strip()
+    if not text:
+        return False
+    if _SOCIAL_ONLY.match(text):
+        return False
+    if _BOUNDARY_RULE_QUESTION.search(text):
+        return False
+    lowered = text.lower()
+    if any(keyword in lowered for keyword in _DATA_KEYWORDS):
+        return True
+    if has_history and _FOLLOWUP_MARKER.search(text):
+        return True
+    return False
+
+
+# ── 声明一致性核验（task_id / 计数 / 「已提交扫描」必须与本轮工具结果一致） ──────
+
+_ID_KEYWORD_STOP = {"task_id", "task-id", "taskid", "id"}
+_TASK_ID_CLAIM_RES = (
+    re.compile(r"task_id\s*[=:：]\s*[`\"'“”]?([A-Za-z0-9][A-Za-z0-9_.\-]{1,})"),
+    re.compile(r"任务\s*(?:ID|id|编号)\s*(?:为|是|[=:：])?\s*[`\"'“”]?([A-Za-z][A-Za-z0-9_.\-]{1,})"),
+    re.compile(
+        r"任务\s*(?:为|是|[=:：])?\s*[`\"'“”]?"
+        r"([A-Za-z][A-Za-z0-9_.\-]*[0-9_.\-][A-Za-z0-9_.\-]*"
+        r"|[0-9][A-Za-z0-9_.\-]*[A-Za-z][A-Za-z0-9_.\-]*)"
+    ),
+)
+_SUBMIT_CLAIM_RE = re.compile(
+    r"(?:已经|已)[^。；;\n]{0,12}?(?:提交|发起|启动|创建|开始)[^。；;\n]{0,8}?扫描"
+    r"|扫描[^。；;\n]{0,6}?(?:已经|已)[^。；;\n]{0,6}?(?:提交|发起|启动|创建)"
+    r"|(?:已经|已)[^。；;\n]{0,8}?(?:调用|执行)\s*submit_scan"
+    r"|submit_scan[^。；;\n]{0,6}?(?:已经|已)[^。；;\n]{0,6}?(?:成功|调用|执行)"
+)
+_SUBMIT_NEGATION_RE = re.compile(r"不能|不会|不得|无法|禁止|并未|尚未|没有|未|无需|不需")
+_NEGATED_PREFIX = re.compile(r"(?:不能|不会|不得|无法|禁止|并未|尚未|没有|未)\s*(?:声称|说|表示)?\s*$")
+_LOOSE_TASK_ID_RE = re.compile(
+    r"(?<![A-Za-z0-9_.\-])("
+    r"(?:[A-Za-z0-9]+[-_])*task[-_]?[A-Za-z0-9]*"
+    r"|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+    r"|[0-9a-fA-F]{12,32}"
+    r")(?![A-Za-z0-9_])"
+)
+_LOOSE_ID_STOP = {"task", "tasks", "task_id", "task-id", "taskid", "get_task", "list_tasks", "task-like"}
+_SUBSET_PREFIXES = ("第", "其中", "前", "这", "那", "每", "其他", "另外", "其余", "剩下", "另")
+_COUNT_SEP = r"\s*(?:数量|总数|数|总计|合计|共|有|为|是|:|：)?\s*"
+_COUNT_UNIT = r"\s*(?:个|条|项)?"
+
+_COUNT_RULES: List[Tuple[re.Pattern, Tuple[str, ...]]] = [
+    (
+        re.compile(r"(?:共有|共|总共|一共|总计|合计|现有|当前有|目前有|现在有)\s*(\d+)\s*个\s*(?:扫描)?任务"),
+        ("task_count",),
+    ),
+    (re.compile(r"(?:扫描)?任务\s*(?:总数|数量|数)?\s*(?:共有|共|总共|一共|总计|合计)\s*(\d+)\s*个?"), ("task_count",)),
+    (re.compile(r"(?:扫描)?任务\s*(?:总数|数量|数)\s*(?:为|是|有|:|：)?\s*(\d+)"), ("task_count",)),
+    (
+        re.compile(r"(?:共有|共|总共|一共|总计|合计|返回|列出|展示了)\s*(\d+)\s*[条个]\s*(?:结果|记录)"),
+        ("result_total", "result_returned"),
+    ),
+    (
+        re.compile(r"(?:结果|记录)\s*(?:共有|共|总共|一共|总计|合计)\s*(\d+)\s*[条个]"),
+        ("result_total", "result_returned"),
+    ),
+    (
+        re.compile(
+            r"(?:命中|已确认|确认|CONFIRMED|confirmed)(?:漏洞|项|条目|了)?" + _COUNT_SEP + r"(\d+)" + _COUNT_UNIT
+        ),
+        ("confirmed", "vuln_count"),
+    ),
+    (
+        re.compile(r"(\d+)\s*(?:个|条|项)\s*(?:漏洞|命中)"),
+        ("vuln_count", "confirmed"),
+    ),
+    (
+        re.compile(r"(?:待定|未知|UNKNOWN|unknown)(?:项|条目|了)?" + _COUNT_SEP + r"(\d+)" + _COUNT_UNIT),
+        ("unknown",),
+    ),
+    (
+        re.compile(r"(\d+)\s*(?:个|条|项)\s*(?:UNKNOWN|待定|未知)"),
+        ("unknown",),
+    ),
+    (
+        re.compile(r"(?:安全项?|SAFE|safe)(?:了)?" + _COUNT_SEP + r"(\d+)" + _COUNT_UNIT),
+        ("safe",),
+    ),
+    (
+        re.compile(r"(\d+)\s*(?:个|条|项)\s*(?:SAFE|安全)"),
+        ("safe",),
+    ),
+    (re.compile(r"(?:复扫)?计划\s*(?:共|有|为|是|:|：)?\s*(\d+)\s*步"), ("plan_steps",)),
+    (re.compile(r"(\d+)\s*步\s*(?:的)?\s*(?:复扫)?计划"), ("plan_steps",)),
+    (
+        re.compile(r"(?:插件|plugins?)\s*(?:数量|总数|共|有|为|是|:|：)?\s*(\d+)\s*个?"),
+        ("plugin_count",),
+    ),
+    (re.compile(r"(\d+)\s*个\s*插件"), ("plugin_count",)),
+    (re.compile(r"能力分级\s*(?:共|有|为|是|:|：)?\s*(\d+)\s*项"), ("capability_count",)),
+    (re.compile(r"(\d+)\s*项\s*能力"), ("capability_count",)),
+    (re.compile(r"(?:可读)?报告\s*(?:数量|共|有|为|是|:|：)?\s*(\d+)\s*个?"), ("report_count",)),
+    (re.compile(r"(\d+)\s*个\s*(?:可读)?报告"), ("report_count",)),
+]
+
+
+def _is_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _walk_task_ids(value: object, out: Set[str], _depth: int = 0) -> None:
+    if _depth > 8:
+        return
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "task_id" and isinstance(item, str) and item.strip():
+                out.add(item.strip())
+            else:
+                _walk_task_ids(item, out, _depth + 1)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _walk_task_ids(item, out, _depth + 1)
+
+
+def _collect_facts(tool_results: List[Dict[str, Any]]) -> Tuple[Set[str], Dict[str, Set[int]]]:
+    """从本轮工具调用记录（含失败调用）提取可核验事实：任务 ID 与计数。"""
+    task_ids: Set[str] = set()
+    counts: Dict[str, Set[int]] = {}
+
+    def add(key: str, value: object) -> None:
+        if _is_int(value):
+            counts.setdefault(key, set()).add(int(value))  # type: ignore[arg-type]
+
+    for entry in tool_results:
+        if not isinstance(entry, dict):
+            continue
+        args = entry.get("arguments") if isinstance(entry.get("arguments"), dict) else {}
+        requested = args.get("task_id") if isinstance(args, dict) else None
+        if isinstance(requested, str) and requested.strip():
+            task_ids.add(requested.strip())
+        if not entry.get("ok", True):
+            continue
+        name = str(entry.get("name") or "")
+        result = entry.get("result")
+        if not isinstance(result, dict):
+            continue
+        _walk_task_ids(result, task_ids)
+        if name == "list_tasks":
+            add("task_count", result.get("count"))
+            tasks = result.get("tasks")
+            if isinstance(tasks, list):
+                for task in tasks:
+                    if not isinstance(task, dict):
+                        continue
+                    add("confirmed", task.get("confirmed_count"))
+                    add("unknown", task.get("unknown_count"))
+                    add("safe", task.get("safe_count"))
+                    add("result_total", task.get("result_count"))
+        elif name == "list_reports":
+            add("report_count", result.get("count"))
+        elif name == "list_plugins":
+            add("plugin_count", result.get("count"))
+        elif name == "get_capabilities":
+            caps = result.get("capabilities")
+            if isinstance(caps, list):
+                add("capability_count", len(caps))
+            level_counts = result.get("counts")
+            if isinstance(level_counts, dict):
+                total = sum(int(v) for v in level_counts.values() if _is_int(v))
+                if total:
+                    add("capability_count", total)
+        elif name == "get_task":
+            task = result.get("task") if isinstance(result.get("task"), dict) else {}
+            add("confirmed", task.get("confirmed_count"))
+            add("unknown", task.get("unknown_count"))
+            add("safe", task.get("safe_count"))
+            add("result_total", task.get("result_count"))
+        elif name == "get_results":
+            add("result_total", result.get("total"))
+            add("result_returned", result.get("returned"))
+            rows = result.get("results")
+            if isinstance(rows, list):
+                tally = {"confirmed": 0, "unknown": 0, "safe": 0}
+                for row in rows:
+                    if not isinstance(row, dict):
+                        continue
+                    status = str(row.get("status") or "").upper()
+                    if status == "CONFIRMED":
+                        tally["confirmed"] += 1
+                    elif status == "UNKNOWN":
+                        tally["unknown"] += 1
+                    elif status == "SAFE":
+                        tally["safe"] += 1
+                for key, value in tally.items():
+                    add(key, value)
+        elif name == "get_report":
+            report = result.get("report") if isinstance(result.get("report"), dict) else {}
+            add("vuln_count", report.get("vuln_count"))
+            dist = report.get("risk_distribution")
+            if isinstance(dist, dict):
+                add("vuln_count", dist.get("total"))
+            add("result_total", result.get("finding_count"))
+            unknown_reasons = report.get("unknown_reasons")
+            if isinstance(unknown_reasons, dict):
+                unknown_total = sum(int(v) for v in unknown_reasons.values() if _is_int(v))
+                add("unknown", unknown_total)
+            findings = result.get("findings")
+            if isinstance(findings, list) and isinstance(result.get("finding_count"), int):
+                if len(findings) >= int(result["finding_count"]):
+                    tally = {"confirmed": 0, "unknown": 0, "safe": 0}
+                    for row in findings:
+                        if not isinstance(row, dict):
+                            continue
+                        status = str(row.get("status") or "").upper()
+                        if status == "CONFIRMED":
+                            tally["confirmed"] += 1
+                        elif status == "UNKNOWN":
+                            tally["unknown"] += 1
+                        elif status == "SAFE":
+                            tally["safe"] += 1
+                    for key, value in tally.items():
+                        add(key, value)
+        elif name == "plan_rescan":
+            plan = result.get("plan") if isinstance(result.get("plan"), dict) else {}
+            summary = plan.get("summary") if isinstance(plan.get("summary"), dict) else {}
+            steps = plan.get("steps")
+            if isinstance(steps, list):
+                add("plan_steps", len(steps))
+            add("plan_steps", summary.get("steps"))
+            add("unknown", summary.get("unknown_total"))
+            add("plugin_count", summary.get("actionable_plugins"))
+            if isinstance(steps, list):
+                plan_plugins = set()
+                for step in steps:
+                    if not isinstance(step, dict):
+                        continue
+                    for plugin in step.get("plugins") or []:
+                        if str(plugin or "").strip():
+                            plan_plugins.add(str(plugin).strip())
+                if plan_plugins:
+                    add("plugin_count", len(plan_plugins))
+    return task_ids, counts
+
+
+def verify_reply_claims(
+    reply: str,
+    tool_results: List[Dict[str, Any]],
+    *,
+    scan_submitted: bool = False,
+) -> List[Dict[str, str]]:
+    """核验模型回复里的 task_id / 计数 / 「已提交扫描」声明是否与本轮工具结果一致。
+
+    返回问题列表（每项含 kind / detail）；空列表表示可以采信。``tool_results`` 形如
+    ``[{"name": ..., "arguments": {...}, "result": {...}, "ok": True}]``，只应包含
+    本轮调用的记录（失败调用只提供请求过的 task_id，不算结果依据）。
+    """
+    text = str(reply or "")
+    if not text:
+        return []
+    issues: List[Dict[str, str]] = []
+    task_ids, counts = _collect_facts(tool_results)
+
+    claimed_ids: List[str] = []
+    for pattern in _TASK_ID_CLAIM_RES:
+        for match in pattern.finditer(text):
+            candidate = match.group(1).strip().strip("`\"'“”").rstrip(".,;:!?。，；：！？")
+            if not candidate or candidate.lower() in _ID_KEYWORD_STOP:
+                continue
+            if candidate not in claimed_ids:
+                claimed_ids.append(candidate)
+    # 兜底：回复里出现的 task 形 ID / UUID 也必须来自本轮工具结果（跳过 URL 与工具名）
+    scrubbed = re.sub(r"(?i)https?://[^\s，,。；;！!？?、\"'<>（）()\[\]{}]+", " ", text)
+    for match in _LOOSE_TASK_ID_RE.finditer(scrubbed):
+        candidate = match.group(1).strip().rstrip(".,;:!?。，；：！？")
+        if not candidate or candidate.lower() in _ID_KEYWORD_STOP or candidate.lower() in _LOOSE_ID_STOP:
+            continue
+        if candidate not in claimed_ids:
+            claimed_ids.append(candidate)
+    for candidate in claimed_ids:
+        if candidate not in task_ids:
+            issues.append(
+                {
+                    "kind": "task_id",
+                    "detail": "回复引用了本轮工具结果中不存在的任务 ID（%s）" % candidate,
+                }
+            )
+
+    for pattern, keys in _COUNT_RULES:
+        for match in pattern.finditer(text):
+            start = match.start(1)
+            prefix = text[:start].rstrip()
+            if prefix.endswith(_SUBSET_PREFIXES):
+                continue
+            raw = match.group(1)
+            if not raw.isdigit():
+                continue
+            value = int(raw)
+            known: Set[int] = set()
+            for key in keys:
+                known |= counts.get(key, set())
+            if not known:
+                issues.append(
+                    {
+                        "kind": "count",
+                        "detail": "回复中的计数「%s」在本轮工具结果中没有依据" % match.group(0).strip(),
+                    }
+                )
+            elif value not in known:
+                issues.append(
+                    {
+                        "kind": "count",
+                        "detail": "回复中的计数「%s」与本轮工具结果不一致" % match.group(0).strip(),
+                    }
+                )
+
+    if not scan_submitted:
+        for match in _SUBMIT_CLAIM_RE.finditer(text):
+            prefix = text[max(0, match.start() - 16) : match.start()]
+            if _NEGATED_PREFIX.search(prefix) or _SUBMIT_NEGATION_RE.search(match.group(0)):
+                continue
+            issues.append(
+                {
+                    "kind": "scan_claim",
+                    "detail": "只读回合出现「已提交/已发起扫描」声明，但本轮没有也不允许调用 submit_scan",
+                }
+            )
+            break
+    return issues
+
+
 __all__ = [
     "AUTHORIZATION_NOTICE",
     "detect_scan_intent",
     "extract_scan_mode",
     "extract_scan_targets",
+    "looks_like_data_question",
     "looks_like_safe_claim",
     "mentions_unknown",
     "payload_has_unknown",
+    "strip_authorization_notice",
+    "verify_reply_claims",
 ]

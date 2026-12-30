@@ -507,3 +507,89 @@ def test_tool_context_flags_are_agent_specific(tmp_path):
         with pytest.raises(mcp_tools.ToolError) as excinfo:
             mcp_tools.call_tool(ctx2, "submit_scan", {"target": ALLOWED})
         assert "--agent-allow-target" in excinfo.value.message
+
+
+def test_followup_requires_fresh_tool_call_and_strips_readonly_notice(tmp_path):
+    from tests.agent_eval.scripted_gateway import TASK_ID as EVAL_TASK
+    from tests.agent_eval.scripted_gateway import make_scripted_runtime, text, tool_call
+
+    normal_reply = "任务 eval-task-1 状态 done，命中 1 个，待定 1 个（引用：get_task(task_id=eval-task-1)）。"
+
+    def followup_handler(messages, tool_choice):
+        if tool_choice == "required":
+            return tool_call("get_results", {"task_id": EVAL_TASK}, call_id="call_retry")
+        return text("根据上一轮结果，仍是 1 个待定项。")
+
+    rt, gateway, _store = make_scripted_runtime(
+        tmp_path,
+        [
+            tool_call("get_task", {"task_id": EVAL_TASK}),
+            text(AUTHORIZATION_NOTICE + "\n\n" + normal_reply),
+            followup_handler,
+            followup_handler,
+            text("本轮重新查询：任务 eval-task-1 的待定项为 1 条（引用：get_results(task_id=eval-task-1)）。"),
+        ],
+    )
+    first = rt.chat("", "看一下任务 eval-task-1 的状态")
+    assert first["status"] == "ok"
+    assert first["reply"].count(AUTHORIZATION_NOTICE) == 0
+    assert "授权提醒" not in first["reply"]
+    assert first["authorization_notice"] == ""
+    sid = first["session_id"]
+    assert [c["name"] for c in first["tool_calls"]] == ["get_task"]
+
+    second = rt.chat(sid, "它的待定项还有吗？")
+    assert second["status"] == "ok", second
+    assert [c["name"] for c in second["tool_calls"]] == ["get_results"]
+    assert [ref["tool"] for ref in second["evidence_refs"]] == ["get_results"]
+    assert gateway.calls[3]["tool_choice"] == "required"
+    assert gateway.call_count == 5
+
+
+def test_data_question_without_tools_and_fabricated_claims_degrade(tmp_path):
+    from tests.agent_eval.scripted_gateway import make_scripted_runtime, text, tool_call
+
+    def direct(messages, tool_choice):
+        return text("根据上一轮结果，任务 eval-task-1 共有 1 个待定项，共 2 条结果。")
+
+    rt, gateway, _store = make_scripted_runtime(tmp_path / "no-tools", [direct, direct])
+    res = rt.chat("", "现在有哪些扫描任务？")
+    assert res["status"] == "fallback"
+    assert res["error"] == "tools_not_called"
+    assert "无法确认" in res["reply"]
+    assert res["tool_calls"] == [] and res["evidence_refs"] == []
+    assert gateway.calls[1]["tool_choice"] == "required"
+
+    rt2, _gw2, _ = make_scripted_runtime(
+        tmp_path / "fake-id",
+        [
+            tool_call("get_task", {"task_id": "eval-task-1"}),
+            text("任务 fake-task-999 共 9 个待定（引用：get_task(task_id=eval-task-1)）。"),
+        ],
+    )
+    res2 = rt2.chat("", "看一下任务 eval-task-1 的状态")
+    assert res2["status"] == "fallback" and res2["error"] == "claim_mismatch"
+    assert "无法确认" in res2["reply"]
+    assert "fake-task-999" not in res2["reply"]
+    assert res2["evidence_refs"] and res2["evidence_refs"][0]["task_id"] == "eval-task-1"
+
+    rt3, _gw3, _ = make_scripted_runtime(
+        tmp_path / "scan-claim",
+        [
+            tool_call("list_tasks", {"limit": 10}),
+            text("已为你提交扫描任务 new-task-1（引用：list_tasks）。"),
+        ],
+    )
+    res3 = rt3.chat("", "现在有哪些扫描任务？")
+    assert res3["status"] == "fallback" and res3["error"] == "claim_mismatch"
+    assert "扫描提交声明与实际不符" in res3["reply"]
+    assert "已为你提交扫描" not in res3["reply"]
+
+
+def test_prompt_requires_per_turn_requery_and_notice_single():
+    from lib import ai_prompts
+
+    prompt = ai_prompts.load_prompt("agent")
+    assert prompt.version == "agent-v1.1.0"
+    assert prompt.text.count(AUTHORIZATION_NOTICE) == 1
+    assert "每轮引用数据必须本轮重查" in prompt.text

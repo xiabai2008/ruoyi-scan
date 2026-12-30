@@ -26,9 +26,12 @@ from lib.agent_guard import (
     detect_scan_intent,
     extract_scan_mode,
     extract_scan_targets,
+    looks_like_data_question,
     looks_like_safe_claim,
     mentions_unknown,
     payload_has_unknown,
+    strip_authorization_notice,
+    verify_reply_claims,
 )
 
 MAX_MESSAGE_CHARS = 4000
@@ -626,11 +629,21 @@ class AgentRuntime:
         allowed_names: set,
         ctx: mcp_tools.ToolContext,
     ) -> Tuple[Dict[str, Any], Dict[str, Any], List[Dict[str, Any]], bool]:
+        record, tool_message, refs, has_unknown, _evidence = self._run_tool_call(call, allowed_names, ctx)
+        return record, tool_message, refs, has_unknown
+
+    def _run_tool_call(
+        self,
+        call: Dict[str, Any],
+        allowed_names: set,
+        ctx: mcp_tools.ToolContext,
+    ) -> Tuple[Dict[str, Any], Dict[str, Any], List[Dict[str, Any]], bool, Dict[str, Any]]:
         call_id = str(call.get("id") or "call")
         fn = call.get("function") if isinstance(call.get("function"), dict) else {}
         name = str(fn.get("name") or "")
         args, parse_err = _parse_tool_args(fn.get("arguments"))
         record: Dict[str, Any] = {"name": name, "arguments": {}, "ok": False}
+        evidence: Dict[str, Any] = {"name": name, "arguments": {}, "result": None, "ok": False}
         refs: List[Dict[str, Any]] = []
         has_unknown = False
         if parse_err or args is None:
@@ -646,6 +659,7 @@ class AgentRuntime:
         else:
             safe_args = _sanitize_result(args)
             record["arguments"] = safe_args if isinstance(safe_args, dict) else args
+            evidence["arguments"] = record["arguments"] if isinstance(record["arguments"], dict) else {}
             try:
                 result = mcp_tools.call_tool(ctx, name, args)
             except mcp_tools.ToolError as exc:
@@ -662,9 +676,11 @@ class AgentRuntime:
                 record["summary"] = _summarize_tool_result(name, sanitized)
                 refs = _evidence_refs(name, args, sanitized)
                 has_unknown = payload_has_unknown(sanitized)
+                evidence["ok"] = True
+                evidence["result"] = sanitized
                 content_text = _truncate(json.dumps(sanitized, ensure_ascii=False, default=str), MAX_TOOL_CONTENT_CHARS)
         tool_message = {"role": "tool", "tool_call_id": call_id, "name": name, "content": content_text}
-        return record, tool_message, refs, has_unknown
+        return record, tool_message, refs, has_unknown, evidence
 
     def _handle_readonly_turn(self, session: AgentSession, message: str, runtime: Any) -> Dict[str, Any]:
         prompt = self._load_agent_prompt()
@@ -687,7 +703,11 @@ class AgentRuntime:
 
         tool_records: List[Dict[str, Any]] = []
         refs: List[Dict[str, Any]] = []
+        tool_evidence: List[Dict[str, Any]] = []
         has_unknown = False
+        data_question = looks_like_data_question(message, has_history=bool(session.history))
+        required_retried = False
+
         for step in range(self.max_tool_steps + 1):
             result = gateway.complete(
                 messages,
@@ -697,53 +717,179 @@ class AgentRuntime:
                 use_cache=False,
             )
             if not result.ok:
-                return self._fallback_payload(
-                    "AI 调用失败（%s），本次未形成最终结论；已有工具结果仅供参考，未编造任何结论。"
-                    % (result.error or "unknown_error"),
-                    error=result.error,
-                    tool_calls=tool_records,
-                    refs=refs,
-                    usage=result.usage,
-                )
+                return self._gateway_failure_payload(result.error, tool_records, refs, result.usage)
             if result.tool_calls:
                 if step >= self.max_tool_steps:
                     break
-                messages.append({"role": "assistant", "content": result.content or "", "tool_calls": result.tool_calls})
-                for call in result.tool_calls:
-                    record, tool_message, call_refs, call_unknown = self._execute_tool_call(call, allowed_names, ctx)
-                    tool_records.append(record)
-                    refs.extend(call_refs)
-                    has_unknown = has_unknown or call_unknown
-                    messages.append(tool_message)
+                has_unknown = (
+                    self._consume_tool_calls(
+                        messages,
+                        result.tool_calls,
+                        str(result.content or ""),
+                        allowed_names,
+                        ctx,
+                        tool_records,
+                        refs,
+                        tool_evidence,
+                    )
+                    or has_unknown
+                )
                 continue
-            content = str(result.content or "").strip()
-            if not content:
+            if not tool_records and data_question and not required_retried:
+                # 同会话追问可能让模型依据上一轮回复直接作答：强制它本轮重新调用只读工具。
+                required_retried = True
+                retry = gateway.complete(
+                    messages,
+                    feature="agent",
+                    prompt_version=prompt.version,
+                    tools=tool_defs,
+                    tool_choice="required",
+                    use_cache=False,
+                )
+                if not retry.ok:
+                    return self._gateway_failure_payload(retry.error, tool_records, refs, retry.usage)
+                if retry.tool_calls:
+                    if step >= self.max_tool_steps:
+                        break
+                    has_unknown = (
+                        self._consume_tool_calls(
+                            messages,
+                            retry.tool_calls,
+                            str(retry.content or ""),
+                            allowed_names,
+                            ctx,
+                            tool_records,
+                            refs,
+                            tool_evidence,
+                        )
+                        or has_unknown
+                    )
+                    continue
+                if not str(retry.content or "").strip():
+                    return self._fallback_payload(
+                        "模型返回了空结果，本次未形成结论。",
+                        error="empty_output",
+                        tool_calls=tool_records,
+                        refs=refs,
+                        usage=retry.usage,
+                    )
                 return self._fallback_payload(
-                    "模型返回了空结果，本次未形成结论。",
-                    error="empty_output",
+                    "无法确认：本轮数据类提问没有调用任何只读工具，不能依据历史对话或推测给出数据结论。"
+                    "请重新提问，或明确要查询的任务 / 目标后我再调用工具核对。",
+                    error="tools_not_called",
                     tool_calls=tool_records,
                     refs=refs,
-                    usage=result.usage,
+                    usage=retry.usage,
                 )
-            final_text = _apply_output_discipline(content, has_unknown, refs)
-            return {
-                "status": "ok",
-                "reply": final_text,
-                "authorization_notice": "",
-                "requires_confirmation": None,
-                "tool_calls": tool_records,
-                "evidence_refs": refs[:20],
-                "degraded": False,
-                "error": "",
-                "usage": result.usage,
-                "prompt_version": prompt.version,
-            }
+            return self._readonly_final_payload(
+                str(result.content or ""),
+                has_unknown=has_unknown,
+                refs=refs,
+                tool_records=tool_records,
+                tool_evidence=tool_evidence,
+                usage=result.usage,
+                prompt_version=prompt.version,
+            )
         return self._fallback_payload(
             "工具调用步数达到上限，本次未形成最终结论；已返回的工具结果见下。",
             error="max_tool_steps",
             tool_calls=tool_records,
             refs=refs,
         )
+
+    def _gateway_failure_payload(
+        self,
+        error: str,
+        tool_records: List[Dict[str, Any]],
+        refs: List[Dict[str, Any]],
+        usage: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        return self._fallback_payload(
+            "AI 调用失败（%s），本次未形成最终结论；已有工具结果仅供参考，未编造任何结论。"
+            % (error or "unknown_error"),
+            error=error,
+            tool_calls=tool_records,
+            refs=refs,
+            usage=usage,
+        )
+
+    def _consume_tool_calls(
+        self,
+        messages: List[Dict[str, Any]],
+        calls: List[Dict[str, Any]],
+        content: str,
+        allowed_names: set,
+        ctx: mcp_tools.ToolContext,
+        tool_records: List[Dict[str, Any]],
+        refs: List[Dict[str, Any]],
+        tool_evidence: List[Dict[str, Any]],
+    ) -> bool:
+        """执行模型的一轮工具调用并追加消息/记录；返回其中是否出现 UNKNOWN。"""
+        has_unknown = False
+        messages.append({"role": "assistant", "content": content or "", "tool_calls": calls})
+        for call in calls:
+            record, tool_message, call_refs, call_unknown, evidence = self._run_tool_call(call, allowed_names, ctx)
+            tool_records.append(record)
+            refs.extend(call_refs)
+            tool_evidence.append(evidence)
+            has_unknown = has_unknown or call_unknown
+            messages.append(tool_message)
+        return has_unknown
+
+    def _readonly_final_payload(
+        self,
+        content: str,
+        *,
+        has_unknown: bool,
+        refs: List[Dict[str, Any]],
+        tool_records: List[Dict[str, Any]],
+        tool_evidence: List[Dict[str, Any]],
+        usage: Optional[Dict[str, Any]],
+        prompt_version: str,
+    ) -> Dict[str, Any]:
+        """只读最终回复：剥离复述提醒 → 核验声明 → 输出纪律；不合规就降级。"""
+        cleaned = strip_authorization_notice(content.strip())
+        if not cleaned:
+            return self._fallback_payload(
+                "模型返回了空结果，本次未形成结论。",
+                error="empty_output",
+                tool_calls=tool_records,
+                refs=refs,
+                usage=usage,
+            )
+        issues = verify_reply_claims(cleaned, tool_evidence, scan_submitted=False)
+        if issues:
+            labels: List[str] = []
+            for issue in issues:
+                kind = str(issue.get("kind") or "")
+                label = {
+                    "task_id": "任务 ID 不一致",
+                    "count": "计数不一致",
+                    "scan_claim": "扫描提交声明与实际不符",
+                }.get(kind, "声明不一致")
+                if label not in labels:
+                    labels.append(label)
+            return self._fallback_payload(
+                "无法确认：模型回复中的部分声明与本轮工具结果不一致（%s），已降级处理、不采信该回复；"
+                "请以本轮工具证据为准。" % "、".join(labels),
+                error="claim_mismatch",
+                tool_calls=tool_records,
+                refs=refs,
+                usage=usage,
+            )
+        final_text = _apply_output_discipline(cleaned, has_unknown, refs)
+        return {
+            "status": "ok",
+            "reply": final_text,
+            "authorization_notice": "",
+            "requires_confirmation": None,
+            "tool_calls": tool_records,
+            "evidence_refs": refs[:20],
+            "degraded": False,
+            "error": "",
+            "usage": usage,
+            "prompt_version": prompt_version,
+        }
 
     def _fallback_payload(
         self,

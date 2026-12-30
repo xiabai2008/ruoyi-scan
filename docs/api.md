@@ -417,10 +417,10 @@ scheme + host + port 必须一致，路径按前缀匹配）。
 | `reason` | string | 未就绪原因（就绪时为空串）；常见值：`disabled_by_kill_switch` / `disabled_by_config` / `not_configured` / `missing_key` / `invalid_config` / `missing_dependency` / `unavailable` |
 | `label` | string | 就绪为 `"可用"`，否则为 `"未启用（可选）"` |
 | `hint` | string | 一行状态说明（未就绪时以「未启用（可选）」开头） |
-| `model` / `provider` / `profile` | string | 生效模型 / 提供方 / 档位（未配置时可能为空串或默认值） |
+| `model` / `provider` / `profile` | string | 生效模型 / 提供方 / 档位（未配置时可能为空串或默认值）；运行时不可用（`reason: "runtime_unavailable"`）时响应不含该字段 |
 | `scan_gate` | object | `{"allow_scan": bool, "allow_targets": string[]}`，来自 Agent 启动参数 |
 | `tools` | array | 共享工具层清单，每项 `{name, title, read_only, requires_scan}` |
-| `authorization_notice` | string | 逐字授权提醒文案 |
+| `authorization_notice` | string | 逐字授权提醒文案；运行时不可用（`reason: "runtime_unavailable"`）时响应不含该字段 |
 
 **示例（已就绪）**：
 
@@ -472,6 +472,11 @@ scheme + host + port 必须一致，路径按前缀匹配）。
 
 > 上例 `tools` 仅截取两项示意；实际返回共享工具层的完整清单（11 个只读工具 +
 > 受闸门保护的 `submit_scan`，无 `cancel_scan`）。
+>
+> 说明：当 Agent 运行时不可用（`state: "unavailable"`、`reason: "runtime_unavailable"`）时，
+> 响应只含 `feature` / `state` / `available` / `enabled` / `configured` / `reason` /
+> `label` / `hint` / `scan_gate` / `tools`，**不含** `model` / `provider` / `profile` /
+> `authorization_notice` 字段。
 
 ### POST /api/agent/chat
 
@@ -502,9 +507,9 @@ prompt / 回复原文），服务重启后清空。
 | `tool_calls` | array | 工具调用记录：`{name, arguments, ok, summary?, error?}` |
 | `evidence_refs` | array | 证据引用（至少含 `tool`，按工具附带 `task_id` / `items` / `steps` / `tasks` 等） |
 | `degraded` | bool | 是否降级（模型失败/超时/预算耗尽等回退） |
-| `error` | string | 正常为空串；降级时为错误码（如 `timeout` / `refused` / `budget_exhausted` / `empty_output` / `max_tool_steps`），确认时闸门不通过为 `scan_gate_denied` |
+| `error` | string | 正常为空串；降级时为错误码（如 `timeout` / `refused` / `budget_exhausted` / `empty_output` / `max_tool_steps` / `tools_not_called` / `claim_mismatch`），确认时闸门不通过为 `scan_gate_denied` |
 | `usage` | object | 可选：`{calls, input_tokens, output_tokens, estimated_cost}` |
-| `prompt_version` | string | 可选：只读回答成功时为提示词版本（如 `agent-v1.0.0`） |
+| `prompt_version` | string | 可选：只读回答成功时为提示词版本（如 `agent-v1.1.0`） |
 
 **`status` 取值与含义**：
 
@@ -517,6 +522,7 @@ prompt / 回复原文），服务重启后清空。
 | `scan_denied` | 未开启 `--agent-allow-scan`（或确认时闸门已不通过）：明确拒绝、**不产生任何扫描**；`reply` 以授权提醒开头 |
 | `target_not_allowed` | 目标不在 `--agent-allow-target` 白名单内：明确拒绝、**不产生任何扫描**；`reply` 以授权提醒开头 |
 | `scan_submitted` | 用户确认后闸门再次通过，已调用 `submit_scan` 并提交扫描；`reply` 再次输出授权提醒，`tool_calls` 含 `submit_scan`，`evidence_refs` 含新任务 `task_id` |
+| `error` | 请求 / 确认错误，以 HTTP 400 / 409 错误响应返回（如 `message_too_long` / `empty_message` / `confirmation_invalid`）；响应体含 `error` 与 `detail`，不产生 AI 结论、不发起扫描 |
 
 **扫描闸门与授权提醒**：
 
@@ -554,7 +560,7 @@ curl -s -X POST http://127.0.0.1:8000/api/agent/chat \
   "degraded": false,
   "error": "",
   "usage": { "calls": 2, "input_tokens": 0, "output_tokens": 0, "estimated_cost": 0 },
-  "prompt_version": "agent-v1.0.0"
+  "prompt_version": "agent-v1.1.0"
 }
 ```
 
@@ -608,8 +614,8 @@ curl -s -X POST http://127.0.0.1:8000/api/agent/chat \
 | 500 | `internal_error` | 内部错误（细节已隐藏，不回显堆栈与路径） |
 | 503 | `agent_unavailable` | Agent 运行时不可用（`state: "unavailable"`） |
 
-> `scan_denied` / `target_not_allowed` 属于 HTTP 200 响应里的业务 `status`；仅令牌类失败
-> （`confirmation_invalid`）以 409 错误返回。
+> `scan_denied` / `target_not_allowed` 属于 HTTP 200 响应里的业务 `status`；`error` 属于
+> HTTP 400 / 409 错误响应体（如 `message_too_long` / `confirmation_invalid`）。
 
 **零配置 / 未启用示例**：
 
