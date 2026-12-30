@@ -1,0 +1,113 @@
+{
+  "sha": "e1cab589f2acf4e835ad5ab310bdbe71f2dd646d",
+  "node_id": "MDY6Q29tbWl0MjE1Njg5NzgxOmUxY2FiNTg5ZjJhY2Y0ZTgzNWFkNWFiMzEwYmRiZTcxZjJkZDY0NmQ=",
+  "commit": {
+    "author": {
+      "name": "RuoYi",
+      "email": "yzz_ivy@163.com",
+      "date": "2021-05-27T06:17:34Z"
+    },
+    "committer": {
+      "name": "RuoYi",
+      "email": "yzz_ivy@163.com",
+      "date": "2021-05-27T06:17:34Z"
+    },
+    "message": "修复两处存在SQL注入漏洞问题",
+    "tree": {
+      "sha": "8ea4750137481d1c41919bd353f9a61b3b19f2ac",
+      "url": "https://api.github.com/repos/yangzongzhuan/RuoYi/git/trees/8ea4750137481d1c41919bd353f9a61b3b19f2ac"
+    },
+    "url": "https://api.github.com/repos/yangzongzhuan/RuoYi/git/commits/e1cab589f2acf4e835ad5ab310bdbe71f2dd646d",
+    "comment_count": 0,
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  },
+  "url": "https://api.github.com/repos/yangzongzhuan/RuoYi/commits/e1cab589f2acf4e835ad5ab310bdbe71f2dd646d",
+  "html_url": "https://github.com/yangzongzhuan/RuoYi/commit/e1cab589f2acf4e835ad5ab310bdbe71f2dd646d",
+  "comments_url": "https://api.github.com/repos/yangzongzhuan/RuoYi/commits/e1cab589f2acf4e835ad5ab310bdbe71f2dd646d/comments",
+  "author": {
+    "login": "yangzongzhuan",
+    "id": 19240310,
+    "node_id": "MDQ6VXNlcjE5MjQwMzEw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/19240310?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/yangzongzhuan",
+    "html_url": "https://github.com/yangzongzhuan",
+    "followers_url": "https://api.github.com/users/yangzongzhuan/followers",
+    "following_url": "https://api.github.com/users/yangzongzhuan/following{/other_user}",
+    "gists_url": "https://api.github.com/users/yangzongzhuan/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/yangzongzhuan/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/yangzongzhuan/subscriptions",
+    "organizations_url": "https://api.github.com/users/yangzongzhuan/orgs",
+    "repos_url": "https://api.github.com/users/yangzongzhuan/repos",
+    "events_url": "https://api.github.com/users/yangzongzhuan/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/yangzongzhuan/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "committer": {
+    "login": "yangzongzhuan",
+    "id": 19240310,
+    "node_id": "MDQ6VXNlcjE5MjQwMzEw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/19240310?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/yangzongzhuan",
+    "html_url": "https://github.com/yangzongzhuan",
+    "followers_url": "https://api.github.com/users/yangzongzhuan/followers",
+    "following_url": "https://api.github.com/users/yangzongzhuan/following{/other_user}",
+    "gists_url": "https://api.github.com/users/yangzongzhuan/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/yangzongzhuan/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/yangzongzhuan/subscriptions",
+    "organizations_url": "https://api.github.com/users/yangzongzhuan/orgs",
+    "repos_url": "https://api.github.com/users/yangzongzhuan/repos",
+    "events_url": "https://api.github.com/users/yangzongzhuan/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/yangzongzhuan/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "parents": [
+    {
+      "sha": "dfe7c1a4a3935f934dfe426bd674b94aabd5a924",
+      "url": "https://api.github.com/repos/yangzongzhuan/RuoYi/commits/dfe7c1a4a3935f934dfe426bd674b94aabd5a924",
+      "html_url": "https://github.com/yangzongzhuan/RuoYi/commit/dfe7c1a4a3935f934dfe426bd674b94aabd5a924"
+    }
+  ],
+  "stats": {
+    "total": 16,
+    "additions": 15,
+    "deletions": 1
+  },
+  "files": [
+    {
+      "sha": "e1d2e68766f1a096ece071879671d1d159ae0aa4",
+      "filename": "ruoyi-framework/src/main/java/com/ruoyi/framework/aspectj/DataScopeAspect.java",
+      "status": "modified",
+      "additions": 14,
+      "deletions": 0,
+      "changes": 14,
+      "blob_url": "https://github.com/yangzongzhuan/RuoYi/blob/e1cab589f2acf4e835ad5ab310bdbe71f2dd646d/ruoyi-framework%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fframework%2Faspectj%2FDataScopeAspect.java",
+      "raw_url": "https://github.com/yangzongzhuan/RuoYi/raw/e1cab589f2acf4e835ad5ab310bdbe71f2dd646d/ruoyi-framework%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fframework%2Faspectj%2FDataScopeAspect.java",
+      "contents_url": "https://api.github.com/repos/yangzongzhuan/RuoYi/contents/ruoyi-framework%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fframework%2Faspectj%2FDataScopeAspect.java?ref=e1cab589f2acf4e835ad5ab310bdbe71f2dd646d",
+      "patch": "@@ -63,6 +63,7 @@ public void dataScopePointCut()\n     @Before(\"dataScopePointCut()\")\r\n     public void doBefore(JoinPoint point) throws Throwable\r\n     {\r\n+        clearDataScope(point);\r\n         handleDataScope(point);\r\n     }\r\n \r\n@@ -163,4 +164,17 @@ private DataScope getAnnotationLog(JoinPoint joinPoint)\n         }\r\n         return null;\r\n     }\r\n+\r\n+    /**\r\n+     * 拼接权限sql前先清空params.dataScope参数防止注入\r\n+     */\r\n+    private void clearDataScope(final JoinPoint joinPoint)\r\n+    {\r\n+        Object params = joinPoint.getArgs()[0];\r\n+        if (StringUtils.isNotNull(params) && params instanceof BaseEntity)\r\n+        {\r\n+            BaseEntity baseEntity = (BaseEntity) params;\r\n+            baseEntity.getParams().put(DATA_SCOPE, \"\");\r\n+        }\r\n+    }\r\n }\r"
+    },
+    {
+      "sha": "08aa3486a0f4e4c8607f101ed03f68b8e25e7761",
+      "filename": "ruoyi-system/src/main/resources/mapper/system/SysDeptMapper.xml",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1,
+      "changes": 2,
+      "blob_url": "https://github.com/yangzongzhuan/RuoYi/blob/e1cab589f2acf4e835ad5ab310bdbe71f2dd646d/ruoyi-system%2Fsrc%2Fmain%2Fresources%2Fmapper%2Fsystem%2FSysDeptMapper.xml",
+      "raw_url": "https://github.com/yangzongzhuan/RuoYi/raw/e1cab589f2acf4e835ad5ab310bdbe71f2dd646d/ruoyi-system%2Fsrc%2Fmain%2Fresources%2Fmapper%2Fsystem%2FSysDeptMapper.xml",
+      "contents_url": "https://api.github.com/repos/yangzongzhuan/RuoYi/contents/ruoyi-system%2Fsrc%2Fmain%2Fresources%2Fmapper%2Fsystem%2FSysDeptMapper.xml?ref=e1cab589f2acf4e835ad5ab310bdbe71f2dd646d",
+      "patch": "@@ -152,7 +152,7 @@ PUBLIC \"-//mybatis.org//DTD Mapper 3.0//EN\"\n  \t        <if test=\"updateBy != null and updateBy != ''\">update_by = #{updateBy},</if>\r\n  \t        update_time = sysdate()\r\n         </set>\r\n- \t    where dept_id in (${ancestors})\r\n+ \t    where find_in_set(#{deptId}, ancestors)\r\n \t</update>\r\n \r\n </mapper> \n\\ No newline at end of file"
+    }
+  ]
+}

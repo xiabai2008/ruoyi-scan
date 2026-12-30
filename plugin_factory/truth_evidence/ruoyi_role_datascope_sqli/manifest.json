@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "draft_id": "ruoyi_role_datascope_sqli",
+  "cve": "N/A",
+  "generated_at": "2026-12-27",
+  "updated_at": "2026-12-27",
+  "note": "独立真值证据清单：所有文件哈希锁定；review 闸门强制核对。含公开公告/官方修复提交 diff、源码快照与真实目标双向响应抓包。",
+  "evidence": [
+    {
+      "id": "ruoyi_fix_e1cab589f2",
+      "kind": "fix_diff",
+      "source": "RuoYi 官方修复提交 e1cab589f2（「修复两处存在SQL注入漏洞问题」，包含于 v4.7.0）",
+      "url": "https://github.com/yangzongzhuan/RuoYi/commit/e1cab589f2",
+      "file": "fix_commit_e1cab589f2.json",
+      "fetched_at": "2026-12-27",
+      "summary": "DataScopeAspect.doBefore 在执行 handleDataScope 前调用 clearDataScope(point) 清空 BaseEntity.params['dataScope']，阻止外部 params[dataScope] 进入 ${params.dataScope}；同一提交另一处修复 SysDeptMapper.updateDeptStatus 的 ${ancestors} 拼接（对应 CVE-2023-49371）。本探针针对前者（/dataScope 列表注入，无专属 CVE 编号）。",
+      "sha256": "c0a70a7dc18ca7e4c11beef9f9c567c844b4a1c61e41cdbfca54a05858d126cb"
+    },
+    {
+      "id": "datascope_aspect_v4_6_0",
+      "kind": "source_snapshot",
+      "source": "RuoYi 官方标签 v4.6.0 DataScopeAspect.java",
+      "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.6.0/ruoyi-framework/src/main/java/com/ruoyi/framework/aspectj/DataScopeAspect.java",
+      "file": "DataScopeAspect_v4.6.0.java",
+      "fetched_at": "2026-12-27",
+      "summary": "v4.6.0 doBefore 只调用 handleDataScope(point)，未清空请求参数 params[dataScope]。",
+      "sha256": "745ffae06bd9bad75e4a44906896ecf63bf34e68945628fe4632ed9a6bd89a57"
+    },
+    {
+      "id": "datascope_aspect_v4_8_0",
+      "kind": "source_snapshot",
+      "source": "RuoYi 官方标签 v4.8.0 DataScopeAspect.java",
+      "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.8.0/ruoyi-framework/src/main/java/com/ruoyi/framework/aspectj/DataScopeAspect.java",
+      "file": "DataScopeAspect_v4.8.0.java",
+      "fetched_at": "2026-12-27",
+      "summary": "v4.8.0 已包含 clearDataScope：doBefore 先 clearDataScope(point) 再 handleDataScope，params[dataScope] 注入被清除。",
+      "sha256": "c1850193d8bbde163492bb37262da1554c3f514fe750cd4bd61217f7892cd5bc"
+    },
+    {
+      "id": "real_target_verification",
+      "kind": "real_response",
+      "source": "本地真实 RuoYi v4.6.0（官方标签 v4.6.0，params[dataScope] 注入漏洞版）vs v4.8.0（含官方修复提交 e1cab589f2 的 clearDataScope）真实响应抓包 + 草稿插件沙箱判定",
+      "url": "",
+      "file": "real_target_verification.json",
+      "fetched_at": "2026-12-27",
+      "summary": "漏洞版 127.0.0.1:18122：POST /system/role/list 注入 params[dataScope] 返回含 XPATH syntax error: '~ry_factory_460~' 的报错 JSON，基线返回正常列表 JSON；直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18102：注入与基线均返回相同正常列表 JSON（无报错特征），直接抓包与草稿插件均 SAFE；verified=true，双向成立。",
+      "sha256": "62862f0967cdfce592f9b64a798d25a960f1b771ad3c132407ae987323702931"
+    }
+  ]
+}

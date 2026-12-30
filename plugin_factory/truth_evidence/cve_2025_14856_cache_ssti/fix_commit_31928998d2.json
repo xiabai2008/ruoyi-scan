@@ -1,0 +1,137 @@
+{
+  "sha": "31928998d2eb37d574d6f21ffa4e39e4169bafb9",
+  "node_id": "C_kwDODNsqNdoAKDMxOTI4OTk4ZDJlYjM3ZDU3NGQ2ZjIxZmZhNGUzOWU0MTY5YmFmYjk",
+  "commit": {
+    "author": {
+      "name": "RuoYi",
+      "email": "yzz_ivy@163.com",
+      "date": "2026-01-06T05:04:19Z"
+    },
+    "committer": {
+      "name": "RuoYi",
+      "email": "yzz_ivy@163.com",
+      "date": "2026-01-06T05:04:19Z"
+    },
+    "message": "修改Thymeleaf变量，防止SSTI RCE风险",
+    "tree": {
+      "sha": "dc25d3a4a0111a18532bef3635339459682f7a1a",
+      "url": "https://api.github.com/repos/yangzongzhuan/RuoYi/git/trees/dc25d3a4a0111a18532bef3635339459682f7a1a"
+    },
+    "url": "https://api.github.com/repos/yangzongzhuan/RuoYi/git/commits/31928998d2eb37d574d6f21ffa4e39e4169bafb9",
+    "comment_count": 0,
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  },
+  "url": "https://api.github.com/repos/yangzongzhuan/RuoYi/commits/31928998d2eb37d574d6f21ffa4e39e4169bafb9",
+  "html_url": "https://github.com/yangzongzhuan/RuoYi/commit/31928998d2eb37d574d6f21ffa4e39e4169bafb9",
+  "comments_url": "https://api.github.com/repos/yangzongzhuan/RuoYi/commits/31928998d2eb37d574d6f21ffa4e39e4169bafb9/comments",
+  "author": {
+    "login": "yangzongzhuan",
+    "id": 19240310,
+    "node_id": "MDQ6VXNlcjE5MjQwMzEw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/19240310?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/yangzongzhuan",
+    "html_url": "https://github.com/yangzongzhuan",
+    "followers_url": "https://api.github.com/users/yangzongzhuan/followers",
+    "following_url": "https://api.github.com/users/yangzongzhuan/following{/other_user}",
+    "gists_url": "https://api.github.com/users/yangzongzhuan/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/yangzongzhuan/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/yangzongzhuan/subscriptions",
+    "organizations_url": "https://api.github.com/users/yangzongzhuan/orgs",
+    "repos_url": "https://api.github.com/users/yangzongzhuan/repos",
+    "events_url": "https://api.github.com/users/yangzongzhuan/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/yangzongzhuan/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "committer": {
+    "login": "yangzongzhuan",
+    "id": 19240310,
+    "node_id": "MDQ6VXNlcjE5MjQwMzEw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/19240310?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/yangzongzhuan",
+    "html_url": "https://github.com/yangzongzhuan",
+    "followers_url": "https://api.github.com/users/yangzongzhuan/followers",
+    "following_url": "https://api.github.com/users/yangzongzhuan/following{/other_user}",
+    "gists_url": "https://api.github.com/users/yangzongzhuan/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/yangzongzhuan/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/yangzongzhuan/subscriptions",
+    "organizations_url": "https://api.github.com/users/yangzongzhuan/orgs",
+    "repos_url": "https://api.github.com/users/yangzongzhuan/repos",
+    "events_url": "https://api.github.com/users/yangzongzhuan/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/yangzongzhuan/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "parents": [
+    {
+      "sha": "57f4363df37d2c93f34a013bddc1b9216c410337",
+      "url": "https://api.github.com/repos/yangzongzhuan/RuoYi/commits/57f4363df37d2c93f34a013bddc1b9216c410337",
+      "html_url": "https://github.com/yangzongzhuan/RuoYi/commit/57f4363df37d2c93f34a013bddc1b9216c410337"
+    }
+  ],
+  "stats": {
+    "total": 28,
+    "additions": 11,
+    "deletions": 17
+  },
+  "files": [
+    {
+      "sha": "5e02baa7e2f9e97dc1480cdd21e9cbbd628c80ae",
+      "filename": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/demo/controller/DemoFormController.java",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 2,
+      "changes": 4,
+      "blob_url": "https://github.com/yangzongzhuan/RuoYi/blob/31928998d2eb37d574d6f21ffa4e39e4169bafb9/ruoyi-admin%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fweb%2Fcontroller%2Fdemo%2Fcontroller%2FDemoFormController.java",
+      "raw_url": "https://github.com/yangzongzhuan/RuoYi/raw/31928998d2eb37d574d6f21ffa4e39e4169bafb9/ruoyi-admin%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fweb%2Fcontroller%2Fdemo%2Fcontroller%2FDemoFormController.java",
+      "contents_url": "https://api.github.com/repos/yangzongzhuan/RuoYi/contents/ruoyi-admin%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fweb%2Fcontroller%2Fdemo%2Fcontroller%2FDemoFormController.java?ref=31928998d2eb37d574d6f21ffa4e39e4169bafb9",
+      "patch": "@@ -273,7 +273,7 @@ public String localRefresh(ModelMap mmap)\n      * @param taskName 任务名称\r\n      */\r\n     @PostMapping(\"/localrefresh/task\")\r\n-    public String localRefreshTask(String fragment, String taskName, ModelMap mmap)\r\n+    public String localRefreshTask(String taskName, ModelMap mmap)\r\n     {\r\n         JSONArray list = new JSONArray();\r\n         JSONObject item = new JSONObject();\r\n@@ -287,7 +287,7 @@ public String localRefreshTask(String fragment, String taskName, ModelMap mmap)\n         item.put(\"date\", \"2018.06.12\");\r\n         list.add(item);\r\n         mmap.put(\"tasks\", list);\r\n-        return prefix + \"/localrefresh::\" + fragment;\r\n+        return prefix + \"/localrefresh::fragment-tasklist\";\r\n     }\r\n \r\n     /**\r"
+    },
+    {
+      "sha": "f8ec6dec395a33b5c3a5952f75079a13ffd98e38",
+      "filename": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/monitor/CacheController.java",
+      "status": "modified",
+      "additions": 6,
+      "deletions": 6,
+      "changes": 12,
+      "blob_url": "https://github.com/yangzongzhuan/RuoYi/blob/31928998d2eb37d574d6f21ffa4e39e4169bafb9/ruoyi-admin%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fweb%2Fcontroller%2Fmonitor%2FCacheController.java",
+      "raw_url": "https://github.com/yangzongzhuan/RuoYi/raw/31928998d2eb37d574d6f21ffa4e39e4169bafb9/ruoyi-admin%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fweb%2Fcontroller%2Fmonitor%2FCacheController.java",
+      "contents_url": "https://api.github.com/repos/yangzongzhuan/RuoYi/contents/ruoyi-admin%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fweb%2Fcontroller%2Fmonitor%2FCacheController.java?ref=31928998d2eb37d574d6f21ffa4e39e4169bafb9",
+      "patch": "@@ -36,29 +36,29 @@ public String cache(ModelMap mmap)\n \r\n     @RequiresPermissions(\"monitor:cache:view\")\r\n     @PostMapping(\"/getNames\")\r\n-    public String getCacheNames(String fragment, ModelMap mmap)\r\n+    public String getCacheNames(ModelMap mmap)\r\n     {\r\n         mmap.put(\"cacheNames\", cacheService.getCacheNames());\r\n-        return prefix + \"/cache::\" + fragment;\r\n+        return prefix + \"/cache::fragment-cache-names\";\r\n     }\r\n \r\n     @RequiresPermissions(\"monitor:cache:view\")\r\n     @PostMapping(\"/getKeys\")\r\n-    public String getCacheKeys(String fragment, String cacheName, ModelMap mmap)\r\n+    public String getCacheKeys(String cacheName, ModelMap mmap)\r\n     {\r\n         mmap.put(\"cacheName\", cacheName);\r\n         mmap.put(\"cacheKeys\", cacheService.getCacheKeys(cacheName));\r\n-        return prefix + \"/cache::\" + fragment;\r\n+        return prefix + \"/cache::fragment-cache-kyes\";\r\n     }\r\n \r\n     @RequiresPermissions(\"monitor:cache:view\")\r\n     @PostMapping(\"/getValue\")\r\n-    public String getCacheValue(String fragment, String cacheName, String cacheKey, ModelMap mmap)\r\n+    public String getCacheValue(String cacheName, String cacheKey, ModelMap mmap)\r\n     {\r\n         mmap.put(\"cacheName\", cacheName);\r\n         mmap.put(\"cacheKey\", cacheKey);\r\n         mmap.put(\"cacheValue\", cacheService.getCacheValue(cacheName, cacheKey));\r\n-        return prefix + \"/cache::\" + fragment;\r\n+        return prefix + \"/cache::fragment-cache-value\";\r\n     }\r\n \r\n     @RequiresPermissions(\"monitor:cache:view\")\r"
+    },
+    {
+      "sha": "799b66f5c20ba40803e42f4356931d4533eb8bfe",
+      "filename": "ruoyi-admin/src/main/resources/templates/demo/form/localrefresh.html",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 2,
+      "changes": 3,
+      "blob_url": "https://github.com/yangzongzhuan/RuoYi/blob/31928998d2eb37d574d6f21ffa4e39e4169bafb9/ruoyi-admin%2Fsrc%2Fmain%2Fresources%2Ftemplates%2Fdemo%2Fform%2Flocalrefresh.html",
+      "raw_url": "https://github.com/yangzongzhuan/RuoYi/raw/31928998d2eb37d574d6f21ffa4e39e4169bafb9/ruoyi-admin%2Fsrc%2Fmain%2Fresources%2Ftemplates%2Fdemo%2Fform%2Flocalrefresh.html",
+      "contents_url": "https://api.github.com/repos/yangzongzhuan/RuoYi/contents/ruoyi-admin%2Fsrc%2Fmain%2Fresources%2Ftemplates%2Fdemo%2Fform%2Flocalrefresh.html?ref=31928998d2eb37d574d6f21ffa4e39e4169bafb9",
+      "patch": "@@ -48,8 +48,7 @@ <h3>任务列表</h3>\n \t\t\t\ttype: \"post\",\r\n \t\t\t\turl: ctx + \"demo/form/localrefresh/task\",\r\n \t\t\t\tdata: {\r\n-\t\t\t\t\t\"taskName\": $(\"#task-name\").val(),\r\n-\t\t\t\t\t\"fragment\":'fragment-tasklist'\r\n+\t\t\t\t\t\"taskName\": $(\"#task-name\").val()\r\n \t\t\t\t},\r\n \t\t\t\tsuccess: function(data) {\r\n \t\t\t\t\t$(\"#tasklist\").html(data);\r"
+    },
+    {
+      "sha": "d392c9a6cb499c82d1dc31c25ffdb70ca7e0c960",
+      "filename": "ruoyi-admin/src/main/resources/templates/monitor/cache/cache.html",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 7,
+      "changes": 9,
+      "blob_url": "https://github.com/yangzongzhuan/RuoYi/blob/31928998d2eb37d574d6f21ffa4e39e4169bafb9/ruoyi-admin%2Fsrc%2Fmain%2Fresources%2Ftemplates%2Fmonitor%2Fcache%2Fcache.html",
+      "raw_url": "https://github.com/yangzongzhuan/RuoYi/raw/31928998d2eb37d574d6f21ffa4e39e4169bafb9/ruoyi-admin%2Fsrc%2Fmain%2Fresources%2Ftemplates%2Fmonitor%2Fcache%2Fcache.html",
+      "contents_url": "https://api.github.com/repos/yangzongzhuan/RuoYi/contents/ruoyi-admin%2Fsrc%2Fmain%2Fresources%2Ftemplates%2Fmonitor%2Fcache%2Fcache.html?ref=31928998d2eb37d574d6f21ffa4e39e4169bafb9",
+      "patch": "@@ -105,9 +105,6 @@ <h5><i class=\"fa fa-file-text\"></i> 缓存内容</h5>\n     $.ajax({\r\n         type: \"post\",\r\n         url: prefix + \"/getNames\",\r\n-        data: {\r\n-            \"fragment\": 'fragment-cache-names'\r\n-        },\r\n         success: function(data) {\r\n             $(\"#cacheNames\").html(data);\r\n             $.modal.msgSuccess(\"刷新缓存列表成功\");\r\n@@ -121,8 +118,7 @@ <h5><i class=\"fa fa-file-text\"></i> 缓存内容</h5>\n         type: \"post\",\r\n         url: prefix + \"/getKeys\",\r\n         data: {\r\n-            \"cacheName\": _cacheName,\r\n-            \"fragment\": 'fragment-cache-kyes'\r\n+            \"cacheName\": _cacheName\r\n         },\r\n         success: function(data) {\r\n             $(\"#cacheKeys\").html(data);\r\n@@ -140,8 +136,7 @@ <h5><i class=\"fa fa-file-text\"></i> 缓存内容</h5>\n         url: prefix + \"/getValue\",\r\n         data: {\r\n             \"cacheName\": cacheName,\r\n-            \"cacheKey\": cacheKey,\r\n-            \"fragment\": 'fragment-cache-value'\r\n+            \"cacheKey\": cacheKey\r\n         },\r\n         success: function(data) {\r\n             $(\"#cacheValue\").html(data);\r"
+    }
+  ]
+}

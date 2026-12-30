@@ -161,6 +161,13 @@ data = ["*.txt", "*.json"]
 [tool.ruff]
 line-length = 120
 target-version = "py38"
+# 草稿/证据目录是待审核产物与原始抓包快照，不是分发代码；格式化它们会改变验证哈希
+extend-exclude = [
+    "plugin_factory/drafts",
+    "plugin_factory/truth_evidence",
+    "plugin_factory/evidence",
+    "plugin_factory/staging",
+]
 
 [tool.ruff.lint]
 # 仅启用关键规则：错误(E) / pyflakes(F) / 警告(W) / 导入排序(I) / 命名(N)

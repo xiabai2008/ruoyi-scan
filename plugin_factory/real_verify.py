@@ -1,5 +1,11 @@
 """真实目标复核：仅允许回环地址，抓取真实 HTTP 响应并执行草稿插件。
 
+按 spec.template 分派四类探针的真实响应抓取：
+  - authz_scope_check（低权账号差分越权页）
+  - path_traversal_read（登录后下载接口路径穿越）
+  - error_sqli（只读列表 dataScope 报错注入差分）
+  - template_injection（模板 fragment 表达式进入视图名解析）
+
 产出的 real_target_verification.json 作为「真实响应抓包」独立证据写入
 plugin_factory/truth_evidence/<draft_id>/，区分：
   - 靶场自洽（lab_consistent）：本地签名靶场 vuln/safe 与草稿真值一致；
@@ -15,7 +21,7 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
 from plugin_factory import sandbox
@@ -54,6 +60,17 @@ def _snippet(text: str, needle: str = "", context: int = 220) -> str:
     return raw[: context * 2]
 
 
+def _http_evidence(resp: Any, *, needle: str = "", excerpt_len: int = 400) -> Dict[str, Any]:
+    body = str(getattr(resp, "text", "") or "")
+    headers = getattr(resp, "headers", {}) or {}
+    return {
+        "http_status": int(getattr(resp, "status_code", 0) or 0),
+        "content_type": str(headers.get("Content-Type", "") or ""),
+        "body_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(),
+        "body_excerpt": _snippet(body, needle) if needle else body[:excerpt_len],
+    }
+
+
 def _page_evidence(path: str, resp: Any) -> Dict[str, Any]:
     body = str(getattr(resp, "text", "") or "")
     form_found = FORM_MARKER in body
@@ -72,22 +89,8 @@ def _page_evidence(path: str, resp: Any) -> Dict[str, Any]:
     }
 
 
-def capture_real_target(
-    target: str,
-    account: str,
-    *,
-    timeout: float = 15.0,
-    target_user_id: int = DEFAULT_TARGET_USER_ID,
-) -> Dict[str, Any]:
-    """以低权账号登录真实目标，抓取用户列表与 authRole 页面真实响应。"""
-    from core.http import join_url
-    from core.login_chain import isolated_auth_session
-
-    base = ensure_loopback(target)
-    user, sep, password = str(account or "").partition(":")
-    if not sep or not user or not password:
-        raise ValueError("surface_account 必须是 user:pass")
-    result: Dict[str, Any] = {
+def _new_result(base: str, user: str) -> Dict[str, Any]:
+    return {
         "target": base,
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "account": user,
@@ -95,6 +98,28 @@ def capture_real_target(
         "direct_evidence": "",
         "responses": {},
     }
+
+
+def _split_account(account: str) -> tuple[str, str, str]:
+    user, sep, password = str(account or "").partition(":")
+    if not sep or not user or not password:
+        raise ValueError("surface_account 必须是 user:pass")
+    return user, sep, password
+
+
+def _capture_authz_scope(
+    base: str,
+    user: str,
+    password: str,
+    *,
+    timeout: float,
+    account: str,
+    target_user_id: int,
+) -> Dict[str, Any]:
+    from core.http import join_url
+    from core.login_chain import isolated_auth_session
+
+    result = _new_result(base, user)
     with isolated_auth_session(base, user, password, timeout=timeout, parent=None) as (session, ok_login, reason):
         result["login"] = {
             "ok": bool(ok_login),
@@ -114,7 +139,7 @@ def capture_real_target(
             return result
         content_type = str(list_resp.headers.get("Content-Type", "") or "")
         list_body = str(list_resp.text or "")
-        visible: list[int] = []
+        visible: List[int] = []
         if "application/json" in content_type.lower():
             try:
                 payload = list_resp.json()
@@ -167,10 +192,258 @@ def capture_real_target(
         return result
 
 
+def _capture_path_traversal(
+    base: str,
+    user: str,
+    password: str,
+    *,
+    timeout: float,
+    probe: Dict[str, Any],
+) -> Dict[str, Any]:
+    from core.http import join_url
+    from core.login_chain import isolated_auth_session
+
+    result = _new_result(base, user)
+    endpoint = str(probe.get("endpoint", "/common/download/resource"))
+    param = str(probe.get("param_name", "resource"))
+    payload = str(probe.get("payload", ""))
+    marker = str(probe.get("marker", ""))
+    with isolated_auth_session(base, user, password, timeout=timeout, parent=None) as (session, ok_login, reason):
+        result["login"] = {
+            "ok": bool(ok_login),
+            "reason": str(reason),
+            "auth_base": str(getattr(session, "auth_base", "") or ""),
+            "auth_login_url": str(getattr(session, "auth_login_url", "") or ""),
+        }
+        if not ok_login:
+            result["direct_evidence"] = f"探测账号登录失败: {reason}"
+            return result
+        url = join_url(base, endpoint)
+        request_url = f"{url}?{param}={payload}"
+        try:
+            resp = session.get(request_url)
+        except Exception as exc:  # noqa: BLE001
+            result["direct_evidence"] = f"路径穿越请求异常: {type(exc).__name__}: {exc}"
+            return result
+        body = str(resp.text or "")
+        marker_found = bool(marker) and marker in body
+        result["responses"]["download"] = {
+            "path": endpoint,
+            "request": request_url,
+            "marker": marker,
+            "marker_found": marker_found,
+            **_http_evidence(resp, needle=marker if marker_found else "", excerpt_len=300),
+        }
+        if marker_found:
+            result["direct_status"] = "CONFIRMED"
+            result["direct_evidence"] = f"探测账号 {user} 通过下载接口路径穿越读取到约定标记内容"
+        elif "formLogin" in body or "请先登录" in body:
+            result["direct_evidence"] = "下载接口返回登录页，会话未生效，无法判定"
+        else:
+            result["direct_status"] = "SAFE"
+            result["direct_evidence"] = "路径穿越请求未返回约定标记（路径穿越被拦截或无回显）"
+        return result
+
+
+def _normal_list_json(text: str) -> bool:
+    try:
+        payload = json.loads(text)
+    except Exception:
+        return False
+    if not isinstance(payload, dict):
+        return False
+    return payload.get("code") in (0, 200) and ("rows" in payload or "total" in payload)
+
+
+def _capture_error_sqli(
+    base: str,
+    user: str,
+    password: str,
+    *,
+    timeout: float,
+    probe: Dict[str, Any],
+) -> Dict[str, Any]:
+    from core.http import join_url
+    from core.login_chain import isolated_auth_session
+
+    result = _new_result(base, user)
+    endpoint = str(probe.get("endpoint", "/system/role/list"))
+    param = str(probe.get("param_name", "params[dataScope]"))
+    payload = str(probe.get("payload", ""))
+    markers = [str(x) for x in (probe.get("error_markers") or ["XPATH syntax error"])]
+    with isolated_auth_session(base, user, password, timeout=timeout, parent=None) as (session, ok_login, reason):
+        result["login"] = {
+            "ok": bool(ok_login),
+            "reason": str(reason),
+            "auth_base": str(getattr(session, "auth_base", "") or ""),
+            "auth_login_url": str(getattr(session, "auth_login_url", "") or ""),
+        }
+        if not ok_login:
+            result["direct_evidence"] = f"探测账号登录失败: {reason}"
+            return result
+        url = join_url(base, endpoint)
+        headers = {
+            "Accept": "application/json, text/javascript, */*; q=0.01",
+            "X-Requested-With": "XMLHttpRequest",
+            "Content-Type": "application/x-www-form-urlencoded",
+        }
+        try:
+            control_resp = session.post(url, headers=headers, data={param: ""})
+            inject_resp = session.post(url, headers=headers, data={param: payload})
+        except Exception as exc:  # noqa: BLE001
+            result["direct_evidence"] = f"SQL 注入探针请求异常: {type(exc).__name__}: {exc}"
+            return result
+        control_text = str(control_resp.text or "")
+        inject_text = str(inject_resp.text or "")
+        result["responses"]["control"] = {
+            "path": endpoint,
+            "payload": "",
+            "markers_found": [m for m in markers if m in control_text],
+            **_http_evidence(control_resp, excerpt_len=300),
+        }
+        result["responses"]["inject"] = {
+            "path": endpoint,
+            "payload": payload,
+            "markers_found": [m for m in markers if m in inject_text],
+            **_http_evidence(inject_resp, needle="XPATH syntax error", excerpt_len=400),
+        }
+        if "formLogin" in control_text or "请先登录" in control_text:
+            result["direct_evidence"] = "列表接口返回登录页，会话未生效，无法判定"
+            return result
+        control_hit = any(m in control_text for m in markers)
+        inject_hit = any(m in inject_text for m in markers)
+        if inject_hit and not control_hit:
+            result["direct_status"] = "CONFIRMED"
+            result["direct_evidence"] = "注入请求响应出现 SQL 报错特征，基线响应未出现"
+        elif _normal_list_json(control_text) and _normal_list_json(inject_text):
+            result["direct_status"] = "SAFE"
+            result["direct_evidence"] = "注入请求返回正常列表 JSON，未出现 SQL 报错特征"
+        else:
+            result["direct_evidence"] = "注入响应缺少可判定特征，形态不确定"
+        return result
+
+
+def _capture_template_injection(
+    base: str,
+    user: str,
+    password: str,
+    *,
+    timeout: float,
+    probe: Dict[str, Any],
+) -> Dict[str, Any]:
+    from core.http import join_url
+    from core.login_chain import isolated_auth_session
+
+    result = _new_result(base, user)
+    endpoint = str(probe.get("endpoint", "/monitor/cache/getNames"))
+    param = str(probe.get("param_name", "fragment"))
+    baseline = str(probe.get("baseline_value", "fragment-cache-names"))
+    invalid = str(probe.get("invalid_value", "factory-invalid-fragment"))
+    payload = str(probe.get("payload", ""))
+    markers = [str(x) for x in (probe.get("error_markers") or ["TemplateProcessingException"])]
+    with isolated_auth_session(base, user, password, timeout=timeout, parent=None) as (session, ok_login, reason):
+        result["login"] = {
+            "ok": bool(ok_login),
+            "reason": str(reason),
+            "auth_base": str(getattr(session, "auth_base", "") or ""),
+            "auth_login_url": str(getattr(session, "auth_login_url", "") or ""),
+        }
+        if not ok_login:
+            result["direct_evidence"] = f"探测账号登录失败: {reason}"
+            return result
+        url = join_url(base, endpoint)
+        headers = {
+            "X-Requested-With": "XMLHttpRequest",
+            "Content-Type": "application/x-www-form-urlencoded",
+        }
+        try:
+            control_resp = session.post(url, headers=headers, data={param: baseline})
+            inject_resp = session.post(url, headers=headers, data={param: payload})
+            invalid_resp = session.post(url, headers=headers, data={param: invalid})
+        except Exception as exc:  # noqa: BLE001
+            result["direct_evidence"] = f"模板片段探针请求异常: {type(exc).__name__}: {exc}"
+            return result
+        control_text = str(control_resp.text or "")
+        inject_text = str(inject_resp.text or "")
+        result["responses"]["baseline"] = {
+            "path": endpoint,
+            "param": baseline,
+            **_http_evidence(control_resp, excerpt_len=300),
+        }
+        result["responses"]["inject"] = {
+            "path": endpoint,
+            "param": payload,
+            "markers_found": [m for m in markers if m in inject_text],
+            **_http_evidence(inject_resp, excerpt_len=400),
+        }
+        result["responses"]["invalid_literal"] = {
+            "path": endpoint,
+            "param": invalid,
+            **_http_evidence(invalid_resp, excerpt_len=200),
+        }
+        if "formLogin" in control_text or "请先登录" in control_text:
+            result["direct_evidence"] = "模板片段接口返回登录页，会话未生效，无法判定"
+            return result
+        control_hit = any(m in control_text for m in markers)
+        inject_hit = any(m in inject_text for m in markers)
+        if inject_hit and not control_hit:
+            result["direct_status"] = "CONFIRMED"
+            result["direct_evidence"] = "表达式 fragment 响应出现模板解析异常特征"
+        elif inject_resp.status_code >= 500 and control_resp.status_code < 400 and invalid_resp.status_code < 500:
+            result["direct_status"] = "CONFIRMED"
+            result["direct_evidence"] = (
+                f"表达式 fragment 触发 HTTP {inject_resp.status_code}，"
+                "基线 fragment 与普通无效 fragment 均未触发，用户输入进入视图名解析"
+            )
+        elif inject_resp.status_code == control_resp.status_code and inject_text == control_text and bool(control_text):
+            result["direct_status"] = "SAFE"
+            result["direct_evidence"] = "表达式 fragment 被忽略，响应与基线 fragment 完全一致"
+        else:
+            result["direct_evidence"] = "表达式 fragment 响应形态不明确，无法判定"
+        return result
+
+
+def capture_real_target(
+    target: str,
+    account: str,
+    *,
+    template: str = "authz_scope_check",
+    probe: Optional[Dict[str, Any]] = None,
+    timeout: float = 15.0,
+    target_user_id: int = DEFAULT_TARGET_USER_ID,
+) -> Dict[str, Any]:
+    """按模板类型登录真实目标并抓取关键真实响应。"""
+    base = ensure_loopback(target)
+    user, _sep, password = _split_account(account)
+    probe = probe or {}
+    if template == "path_traversal_read":
+        return _capture_path_traversal(base, user, password, timeout=timeout, probe=probe)
+    if template == "error_sqli":
+        return _capture_error_sqli(base, user, password, timeout=timeout, probe=probe)
+    if template == "template_injection":
+        return _capture_template_injection(base, user, password, timeout=timeout, probe=probe)
+    return _capture_authz_scope(
+        base,
+        user,
+        password,
+        timeout=timeout,
+        account=account,
+        target_user_id=target_user_id,
+    )
+
+
 def run_draft_plugin(plugin_path: Path, target: str, account: str, *, timeout: float = 90.0) -> Dict[str, Any]:
     """在沙箱子进程中用草稿插件对真实目标执行一次判定。"""
     base = ensure_loopback(target)
     return sandbox.run_plugin(plugin_path, base, timeout=timeout, surface_account=account)
+
+
+_TEMPLATE_VERIFY_METHODS = {
+    "authz_scope_check": "真实 RuoYi 4.8.0（官方源码编译，JDK8 + MySQL8）漏洞版 vs 打入修复提交 f935b278 的修复版",
+    "path_traversal_read": "真实 RuoYi v4.5.0（路径穿越漏洞版）vs v4.5.1（官方修复版，checkAllowDownload 拦截 ..）",
+    "error_sqli": "真实 RuoYi v4.6.0（params[dataScope] 注入漏洞版）vs v4.8.0（含 clearDataScope 修复）",
+    "template_injection": "真实 RuoYi v4.8.0（fragment 拼接视图名）vs v4.8.0 + 官方修复提交 31928998d2（硬编码 fragment 常量）",
+}
 
 
 def build_real_verification(
@@ -181,35 +454,55 @@ def build_real_verification(
     surface_account: str,
     vulnerable_target: Optional[str] = None,
     vulnerable_version: str = "4.8.0",
+    vulnerable_source: str = "RuoYi 官方标签 v4.8.0（GitHub archive）",
     fixed_target: Optional[str] = None,
     fixed_version: str = "4.8.0+fix(f935b278)",
+    fixed_source: str = "RuoYi v4.8.0 源码 + 修复提交 f935b2782f4237cdbcc13bdce76703e82c42f4fe",
+    template: str = "authz_scope_check",
+    probe: Optional[Dict[str, Any]] = None,
     out_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """分别抓取漏洞版/修复版真实响应 + 草稿插件判定，生成独立证据 JSON。"""
+    probe = probe or {}
     parts: Dict[str, Any] = {
         "schema": 1,
         "cve": cve,
         "draft_id": draft_id,
+        "template": template,
         "plugin_sha256": hashlib.sha256(Path(plugin_path).read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "target_scope": "loopback_only",
-        "verify_method": "真实 RuoYi 4.8.0（官方源码编译，JDK8 + MySQL8）漏洞版 vs 打入修复提交 f935b278 的修复版",
+        "verify_method": _TEMPLATE_VERIFY_METHODS.get(template, _TEMPLATE_VERIFY_METHODS["authz_scope_check"]),
         "evidence_role": "real_response",
         "verified": False,
         "tier": "C_real_bidirectional",
         "limitations": [
             "仅本地回环地址验证（127.0.0.1），未访问任何外部目标",
-            "使用本地独立 MySQL 测试库与扫描探测专用低权账号；为使自动化登录可复现，登录链使用项目自带验证码 OCR",
+            "使用本地独立 MySQL 测试库与探测账号；为使自动化登录可复现，登录链使用项目自带验证码 OCR",
             "真实响应抓包仅保存状态码/关键标记/脱敏摘要与 body 哈希，不保存完整会话 Cookie 与账号口令",
-            "修复版采用官方修复提交 f935b278 提交点的 SysUserController.java（相对 v4.8.0 还包含版本间加入的 @RequiresPermissions 标注），并给探测角色补授 system:user:edit 以建立对照组；只把补丁单行 checkUserDataScope 打到 4.8.0 时，官方实现会因 PermissionContextHolder 为空把非超管全部拒绝，插件会保守判 UNKNOWN 而非 SAFE",
         ],
     }
+    if template == "authz_scope_check":
+        parts["limitations"].append(
+            "修复版采用官方修复提交 f935b278 提交点的 SysUserController.java（相对 v4.8.0 还包含版本间加入的 @RequiresPermissions 标注），并给探测角色补授 system:user:edit 以建立对照组；只把补丁单行 checkUserDataScope 打到 4.8.0 时，官方实现会因 PermissionContextHolder 为空把非超管全部拒绝，插件会保守判 UNKNOWN 而非 SAFE"
+        )
+    if template == "template_injection":
+        parts["limitations"].append(
+            "探测使用无害算术表达式载荷；v4.8.0 的 Thymeleaf 对视图名表达式有内置防护并抛 TemplateProcessingException（HTTP 500），未修复特征以基线/普通无效 fragment 均不触发该异常为准，不等同于已证明命令执行"
+        )
+    target_user_id = int(probe.get("target_user_id", DEFAULT_TARGET_USER_ID))
     if vulnerable_target:
-        vuln_capture = capture_real_target(vulnerable_target, surface_account)
+        vuln_capture = capture_real_target(
+            vulnerable_target,
+            surface_account,
+            template=template,
+            probe=probe,
+            target_user_id=target_user_id,
+        )
         vuln_plugin = run_draft_plugin(plugin_path, vulnerable_target, surface_account)
         parts["vulnerable"] = {
             "version": vulnerable_version,
-            "source": "RuoYi 官方标签 v4.8.0（GitHub archive）",
+            "source": vulnerable_source,
             "target": vuln_capture["target"],
             "expected": "CONFIRMED",
             "http_capture": vuln_capture,
@@ -220,11 +513,17 @@ def build_real_verification(
             "plugin_blocked_events": vuln_plugin.get("blocked_events") or [],
         }
     if fixed_target:
-        fixed_capture = capture_real_target(fixed_target, surface_account)
+        fixed_capture = capture_real_target(
+            fixed_target,
+            surface_account,
+            template=template,
+            probe=probe,
+            target_user_id=target_user_id,
+        )
         fixed_plugin = run_draft_plugin(plugin_path, fixed_target, surface_account)
         parts["fixed"] = {
             "version": fixed_version,
-            "source": "RuoYi v4.8.0 源码 + 修复提交 f935b2782f4237cdbcc13bdce76703e82c42f4fe",
+            "source": fixed_source,
             "target": fixed_capture["target"],
             "expected": "SAFE",
             "http_capture": fixed_capture,

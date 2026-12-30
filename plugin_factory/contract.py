@@ -10,7 +10,7 @@ from typing import Any, Dict, List
 SEVERITIES = ("high", "medium", "low")
 CATEGORIES = ("vuln", "brute", "recon", "info")
 EXPECTED_STATUSES = ("CONFIRMED", "SAFE", "UNKNOWN")
-_SUPPORTED_TEMPLATES = ("authz_scope_check",)
+_SUPPORTED_TEMPLATES = ("authz_scope_check", "path_traversal_read", "error_sqli", "template_injection")
 
 
 def validate_spec(spec: Any) -> List[str]:
@@ -56,24 +56,36 @@ def validate_spec(spec: Any) -> List[str]:
 
     probe = spec.get("probe")
     if isinstance(probe, dict):
-        for key in ("endpoint_template", "visible_list_path" if template == "authz_scope_check" else "path"):
-            if not str(probe.get(key, "") or "").strip():
+        required_probe_keys = {
+            "authz_scope_check": ("endpoint_template", "visible_list_path", "form_marker", "denied_marker"),
+            "path_traversal_read": ("endpoint", "param_name", "payload", "marker"),
+            "error_sqli": ("endpoint", "param_name", "payload", "error_markers"),
+            "template_injection": (
+                "endpoint",
+                "param_name",
+                "baseline_value",
+                "invalid_value",
+                "payload",
+                "error_markers",
+            ),
+        }.get(template, ())
+        for key in required_probe_keys:
+            value = probe.get(key)
+            if key == "error_markers":
+                if not isinstance(value, list) or not value or not all(str(x).strip() for x in value):
+                    errors.append("probe.error_markers 必须是非空字符串列表")
+            elif not str(value or "").strip():
                 errors.append(f"probe 缺少字段: {key}")
-        if template == "authz_scope_check":
-            for key in ("form_marker", "denied_marker"):
-                if not str(probe.get(key, "") or "").strip():
-                    errors.append(f"probe 缺少字段: {key}")
-            if not isinstance(probe.get("target_user_id", 0), int):
-                errors.append("probe.target_user_id 必须是整数")
+        if template == "authz_scope_check" and not isinstance(probe.get("target_user_id", 0), int):
+            errors.append("probe.target_user_id 必须是整数")
     else:
         errors.append("spec.probe 必须是对象")
 
     validation = spec.get("validation")
     if isinstance(validation, dict):
-        if template == "authz_scope_check":
-            account = str(validation.get("surface_account", "") or "")
-            if ":" not in account:
-                errors.append("validation.surface_account 需为 user:pass（低权账号验证依赖）")
+        account = str(validation.get("surface_account", "") or "")
+        if ":" not in account:
+            errors.append("validation.surface_account 需为 user:pass（需登录探针的账号验证依赖）")
     else:
         errors.append("spec.validation 必须是对象")
 

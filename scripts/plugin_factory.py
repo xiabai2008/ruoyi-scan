@@ -109,19 +109,18 @@ def cmd_real_verify(args) -> int:
     if not plugin_path.is_file():
         print(f"[FAIL] 草稿插件不存在: {plugin_path}", file=sys.stderr)
         return 1
-    surface_account = args.surface_account
-    if not surface_account:
-        spec_path = draft_dir / "spec.json"
-        try:
-            spec = json.loads(spec_path.read_text(encoding="utf-8"))
-            surface_account = str((spec.get("validation") or {}).get("surface_account", "") or "")
-        except (OSError, ValueError):
-            surface_account = ""
-    cve = ""
+    spec: dict = {}
     try:
-        cve = str(json.loads((draft_dir / "spec.json").read_text(encoding="utf-8")).get("cve", "") or "")
+        spec = json.loads((draft_dir / "spec.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        cve = ""
+        spec = {}
+    surface_account = args.surface_account or str((spec.get("validation") or {}).get("surface_account", "") or "")
+    cve = str(spec.get("cve", "") or "")
+    extra_kwargs: dict = {}
+    if args.vulnerable_source:
+        extra_kwargs["vulnerable_source"] = args.vulnerable_source
+    if args.fixed_source:
+        extra_kwargs["fixed_source"] = args.fixed_source
     try:
         result = build_real_verification(
             draft_id=args.draft_id,
@@ -132,7 +131,10 @@ def cmd_real_verify(args) -> int:
             vulnerable_version=args.vulnerable_version,
             fixed_target=args.fixed_target,
             fixed_version=args.fixed_version,
+            template=str(spec.get("template", "authz_scope_check") or "authz_scope_check"),
+            probe=spec.get("probe") if isinstance(spec.get("probe"), dict) else {},
             out_path=Path(args.out) if args.out else None,
+            **extra_kwargs,
         )
     except Exception as exc:  # noqa: BLE001 - CLI 需要可读失败
         print(f"[FAIL] real-verify 失败: {type(exc).__name__}: {exc}", file=sys.stderr)
@@ -233,6 +235,13 @@ def cmd_selftest(_args) -> int:
             print(f"[FAIL] 缺少已生成草稿: {source_draft}", file=sys.stderr)
             return 1
         shutil.copytree(source_draft, drafts / "cve_2025_46175")
+        # 真实草稿可能已正式入库（review.json=approved）；自检在临时副本里重置为 pending 以演练完整批准链路。
+        pending_state = {"schema": 1, "draft_id": "cve_2025_46175", "status": "pending"}
+        (drafts / "cve_2025_46175" / "review.json").write_text(
+            json.dumps(pending_state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        real_plugin = REPO / "plugins" / "ruoyi" / "cve_2025_46175_authrole_scope.py"
+        real_plugin_before = real_plugin.read_bytes() if real_plugin.is_file() else None
 
         refused = {}
         try:
@@ -307,9 +316,8 @@ def cmd_selftest(_args) -> int:
             "verification_level": approved.get("verification_level"),
             "truth_verification": approved.get("truth_verification"),
         }
-        results["repo_plugins_untouched"] = not (
-            REPO / "plugins" / "ruoyi" / "cve_2025_46175_authrole_scope.py"
-        ).exists()
+        real_plugin_after = real_plugin.read_bytes() if real_plugin.is_file() else None
+        results["repo_plugins_untouched"] = real_plugin_before == real_plugin_after
 
         fallback = drafting.create_draft(
             REPO / "plugin_factory" / "specs" / "plain_description.txt",
@@ -364,6 +372,7 @@ def cmd_review(args) -> int:
                 reason=args.reason,
                 confirm=args.confirm,
                 dest_root=Path(args.dest_root) if args.dest_root else None,
+                allow_replace=bool(getattr(args, "allow_replace", False)),
             )
         else:
             result = reject_draft(args.draft_id, reviewer=args.reviewer, reason=args.reason)
@@ -409,10 +418,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_real.add_argument("draft_id")
     p_real.add_argument("--vulnerable-target", default=None, help="漏洞版本地回环地址，如 http://127.0.0.1:18102/")
     p_real.add_argument("--vulnerable-version", default="4.8.0")
+    p_real.add_argument("--vulnerable-source", default="", help="漏洞版来源说明（默认按模板口径）")
     p_real.add_argument("--fixed-target", default=None, help="修复版本地回环地址，如 http://127.0.0.1:18103/")
     p_real.add_argument("--fixed-version", default="4.8.0+fix(f935b278)")
+    p_real.add_argument("--fixed-source", default="", help="修复版来源说明（默认按模板口径）")
     p_real.add_argument(
-        "--surface-account", default="", help="低权账号 user:pass（默认取 spec.validation.surface_account）"
+        "--surface-account", default="", help="探测账号 user:pass（默认取 spec.validation.surface_account）"
     )
     p_real.add_argument("--out", default=None, help="输出真实证据 JSON 路径")
     p_real.set_defaults(func=cmd_real_verify)
@@ -434,6 +445,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_review.add_argument("--reason", default="", help="审核理由（必填）")
     p_review.add_argument("--confirm", action="store_true", help="显式确认入库动作")
     p_review.add_argument("--dest-root", default=None, help="入库目标仓库根（默认当前仓库；可用于隔离演练）")
+    p_review.add_argument(
+        "--allow-replace",
+        action="store_true",
+        help="允许替换已存在目标插件（仅当新旧插件去掉文档字符串后 AST 完全一致，判定逻辑未变）",
+    )
     p_review.set_defaults(func=cmd_review)
     return parser
 

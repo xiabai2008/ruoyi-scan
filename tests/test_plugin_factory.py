@@ -13,6 +13,11 @@ from plugin_factory.drafting import REPO_ROOT
 
 SPEC_PATH = REPO_ROOT / "plugin_factory" / "specs" / "cve_2025_46175.json"
 PLAIN_PATH = REPO_ROOT / "plugin_factory" / "specs" / "plain_description.txt"
+NEW_TEMPLATE_SPECS = [
+    ("cnvd_2021_01931_file_read", "path_traversal_read"),
+    ("ruoyi_role_datascope_sqli", "error_sqli"),
+    ("cve_2025_14856_cache_ssti", "template_injection"),
+]
 
 
 def _create(tmp_path: Path, **kwargs):
@@ -98,6 +103,50 @@ class TestDraftGeneration:
         spec, meta = ai_assist.propose_spec("some description")
         assert spec is None
         assert meta["status"] == "unavailable"
+
+
+class TestMultiTemplateDrafts:
+    @pytest.mark.parametrize("draft_id,template", NEW_TEMPLATE_SPECS)
+    def test_new_template_specs_generate_and_validate_in_lab(self, tmp_path, draft_id, template):
+        spec_path = REPO_ROOT / "plugin_factory" / "specs" / f"{draft_id}.json"
+        result = drafting.create_draft(spec_path, drafts_root=tmp_path / "drafts")
+        assert result["contract_ok"] is True
+        assert result["ast_ok"] is True
+        assert result["needs_human_completion"] == []
+        plugin_text = (Path(result["draft_dir"]) / "plugin.py").read_text(encoding="utf-8")
+        assert "plugin_factory 模板草稿（未审核，不进入 plugins/）" in plugin_text
+        validation = validate.validate_draft(draft_id, runs=3, drafts_root=tmp_path / "drafts")
+        assert validation["verdict"] == "consistent"
+        assert validation["stable"] is True
+        assert validation["lab_consistent"] is True
+        assert validation["real_target_verified"] is True
+        assert validation["truth_verification"]["independent_evidence"]["ok"] is True
+
+    def test_lifecycle_docstrings_distinguish_draft_and_admitted(self, tmp_path):
+        admitted = drafting.create_draft(SPEC_PATH, drafts_root=tmp_path / "admitted")
+        admitted_text = (Path(admitted["draft_dir"]) / "plugin.py").read_text(encoding="utf-8")
+        assert "已审核入库插件（plugins/ruoyi/）" in admitted_text
+        assert "检测插件（已审核入库）" in admitted_text
+        assert "plugin_factory 模板草稿" not in admitted_text
+        draft = drafting.create_draft(
+            SPEC_PATH.parent / "cnvd_2021_01931_file_read.json", drafts_root=tmp_path / "draft"
+        )
+        draft_text = (Path(draft["draft_dir"]) / "plugin.py").read_text(encoding="utf-8")
+        assert "plugin_factory 模板草稿（未审核，不进入 plugins/）" in draft_text
+        assert "检测插件（plugin_factory 草稿）" in draft_text
+        assert "已审核入库" not in draft_text
+
+    def test_contract_requires_template_specific_probe_fields(self):
+        spec = json.loads(
+            (REPO_ROOT / "plugin_factory" / "specs" / "cnvd_2021_01931_file_read.json").read_text(encoding="utf-8")
+        )
+        spec["probe"].pop("marker")
+        assert any("probe 缺少字段: marker" in item for item in contract.validate_spec(spec))
+        spec2 = json.loads(
+            (REPO_ROOT / "plugin_factory" / "specs" / "cve_2025_14856_cache_ssti.json").read_text(encoding="utf-8")
+        )
+        spec2["probe"]["error_markers"] = []
+        assert any("probe.error_markers" in item for item in contract.validate_spec(spec2))
 
 
 class TestSandboxBoundary:
@@ -294,6 +343,51 @@ class TestValidationAndReviewGate:
                 confirm=True,
                 dest_root=staging,
                 drafts_root=drafts_root,
+            )
+
+    def test_allow_replace_only_for_docstring_changes(self, tmp_path):
+        drafts_root, _ = _create(tmp_path)
+        validate.validate_draft("cve_2025_46175", runs=3, drafts_root=drafts_root)
+        plugin_path = drafts_root / "cve_2025_46175" / "plugin.py"
+        new_source = plugin_path.read_text(encoding="utf-8")
+        old_source = new_source.replace(
+            "已审核入库插件（plugins/ruoyi/）", "plugin_factory 模板草稿（未审核，不进入 plugins/）"
+        ).replace("检测插件（已审核入库）", "检测插件（plugin_factory 草稿）")
+        staging = tmp_path / "staging-replace"
+        target = staging / "plugins" / "ruoyi" / "cve_2025_46175_authrole_scope.py"
+        target.parent.mkdir(parents=True)
+        target.write_text(old_source, encoding="utf-8")
+        with pytest.raises(review.ReviewError, match="已存在"):
+            review.approve_draft(
+                "cve_2025_46175",
+                reviewer="tester",
+                reason="ok",
+                confirm=True,
+                dest_root=staging,
+                drafts_root=drafts_root,
+            )
+        approved = review.approve_draft(
+            "cve_2025_46175",
+            reviewer="tester",
+            reason="docstring only",
+            confirm=True,
+            dest_root=staging,
+            drafts_root=drafts_root,
+            allow_replace=True,
+        )
+        assert approved["docstring_only_replacement"] is True
+        assert target.read_text(encoding="utf-8") == new_source
+        assert any("文档字符串级替换" in item for item in approved["followups"])
+        target.write_text(new_source + "\nEXTRA = 1\n", encoding="utf-8")
+        with pytest.raises(review.ReviewError, match="AST 不一致"):
+            review.approve_draft(
+                "cve_2025_46175",
+                reviewer="tester",
+                reason="logic changed",
+                confirm=True,
+                dest_root=staging,
+                drafts_root=drafts_root,
+                allow_replace=True,
             )
 
     def test_reject_and_path_traversal(self, tmp_path):

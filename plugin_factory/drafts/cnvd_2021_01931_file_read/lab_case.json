@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "id": "lab_cnvd_2021_01931_file_read",
+  "description": "本地草稿靶场：vuln 模式 /common/download/resource 返回越界标记文件内容；safe 模式返回空响应模拟 checkAllowDownload 拒绝",
+  "truth_provenance": "独立真值证据清单 plugin_factory/truth_evidence/cnvd_2021_01931_file_read/manifest.json：CNVD-2021-01931 公开公告/复现资料 + 官方修复提交 18f6366f2e 补丁 + v4.5.0/v4.5.1 源码快照 + 真实目标双向响应抓包；靶场自洽与真实目标已验证为两个独立状态。",
+  "truth_evidence": {
+    "manifest": "plugin_factory/truth_evidence/cnvd_2021_01931_file_read/manifest.json"
+  },
+  "modes": {
+    "vuln": {
+      "expected_status": "CONFIRMED",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/login",
+          "status": 401,
+          "json": {
+            "code": 401,
+            "msg": "请先登录"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/login",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "msg": "操作成功",
+            "token": "eyJhbGciOiJIUzI1NiJ9.ruoyi-lab-signature"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/captcha/captchaImage",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "captchaEnabled": false,
+            "msg": "操作成功"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/common/download/resource",
+          "status": 200,
+          "content_type": "application/octet-stream",
+          "body": "RUOYI_FACTORY_TRAVERSAL_MARKER_20261227\n"
+        }
+      ]
+    },
+    "safe": {
+      "expected_status": "SAFE",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/login",
+          "status": 401,
+          "json": {
+            "code": 401,
+            "msg": "请先登录"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/login",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "msg": "操作成功",
+            "token": "eyJhbGciOiJIUzI1NiJ9.ruoyi-lab-signature"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/captcha/captchaImage",
+          "status": 200,
+          "json": {
+            "code": 200,
+            "captchaEnabled": false,
+            "msg": "操作成功"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/common/download/resource",
+          "status": 200,
+          "content_type": "text/plain; charset=utf-8",
+          "body": ""
+        }
+      ]
+    }
+  }
+}

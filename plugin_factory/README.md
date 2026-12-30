@@ -1,5 +1,9 @@
 # 插件工厂可行性验证（独立真值 + 真实复核 + 晋升演练）
 
+> 2026-12-30 更新：模板从 1 类扩为 4 类（`authz_scope_check` / `path_traversal_read` / `error_sqli` /
+> `template_injection`），新增三类草稿与独立证据（均保持 `pending` 未入库）；同时修正已入库
+> CVE-2025-46175 插件的模块/类文档字符串（去 docstring 后 AST 与旧版一致，判定逻辑未变）。
+>
 > 2026-12-27 更新：用户已批准 CVE-2025-46175 草稿正式入库并确定 CVSS 按实测 `PR:L`；
 > 已在真实工作树走完「重新验证（3 轮 + 真实抓包重录）→ review --approve --confirm →
 > 注册 plugin_list → 补录离线 CVE 库 → 清单 82→83 → SSOT/文档/验证矩阵/测试 → 全量门禁 → 本地提交」。
@@ -29,7 +33,8 @@
 - **`lib/ai_validate.py` 直写 plugins/ 已收口**：AI 生成插件的默认落盘位置与通过结论全部改为
   `plugin_factory/staging/ai/` 隔离暂存区，任何结论都不再返回/写入 `plugins/`；正式入库必须走
   `plugin_factory` 审核闸门。原有三态验证与降级行为保留，测试同步更新。
-- **仍不建议直接投入完整产品**：模板仍只覆盖 `authz_scope_check` 一类；AI 真实模型调用仍未跑；
+- **仍不建议直接投入完整产品**：模板已覆盖 4 类（数据权限越权 / 路径穿越 / 报错 SQLi / 模板表达式注入），
+  其他类别（未授权、上传、反序列化等）仍未覆盖；AI 真实模型调用仍未跑；
   沙箱是 AST + 子进程 + audit hook 的工具链级隔离（非 OS 级）；真实复核是本地自建官方实例，不是外部
   真实客户目标；修复版采用提交点整文件（含版本间权限注解），细节见 §3.3 局限。
 
@@ -257,7 +262,8 @@ NVD 官方向量 `PR:N` 保留在 `truth_evidence` 清单并注明差异。
 - 模板产物格式符合 ruff format；既有 82 插件与默认行为未被破坏。
 
 **不成立 / 尚未验证（卡点）**：
-1. **模板覆盖仍单一**：只有 `authz_scope_check` 一类；SQLi/SSTI/文件读取/未授权等类别需各自模板与独立真值。
+1. **模板覆盖有限**：已覆盖 4 类（`authz_scope_check` / `path_traversal_read` / `error_sqli` /
+   `template_injection`），未授权、文件上传、反序列化等类别仍需各自模板与独立真值；新增三类草稿仍在审核闸门前（pending）。
 2. **AI 真实调用未跑**：仍只有「未配置降级」与 mock 结构化输出证据。
 3. **沙箱非 OS 级强隔离**：Windows 无内存限制；只读允许范围偏宽（受控代码目录）；不保证原生级绕过。
 4. **审核闸门是工具链级**：有仓库写权限的人仍可手工复制文件或伪造证据，但清单哈希/路径/状态检查已
@@ -290,7 +296,7 @@ python scripts/plugin_factory.py draft --spec plugin_factory/specs/plain_descrip
 python scripts/plugin_factory.py validate template_fallback_demo --runs 1   # 预期 exit 1 (inconsistent)
 python scripts/plugin_factory.py review cve_2025_46175 --approve --reviewer reviewer-a --reason "lab consistent"  # 预期拒绝：缺 --confirm
 python scripts/plugin_factory.py selftest
-python scripts/plugin_factory.py rehearse-promotion   # 临时副本完整晋升 + 全量门禁（真实仓库不变）
+python scripts/plugin_factory.py rehearse-promotion --draft-id cve_2025_14856_cache_ssti   # 临时副本完整晋升 + 全量门禁（真实仓库不变）
 python -m pytest tests/test_plugin_factory.py tests/test_ai_g3.py tests/test_ai_generator.py -q
 ```
 
@@ -301,3 +307,62 @@ python -m pytest tests/test_plugin_factory.py tests/test_ai_g3.py tests/test_ai_
 独立证据原件在 `plugin_factory/truth_evidence/cve_2025_46175/`。
 注意：不要对 `plugin_factory/drafts/` 跑 `ruff format`（草稿是待审核产物，格式化会改变验证哈希；
 如误改需重新 validate；模板已保证生成的插件本身符合格式门禁）。
+
+## 7. 多模板扩展与文案修正（2026-12-30）
+
+### 7.1 三类新模板（草稿均保持 pending，未入库）
+
+| 草稿 / 模板 | 漏洞点 / CVE | 独立真值证据（manifest 哈希锁定） | 真实复核（仅 127.0.0.1） | 3 轮 validate |
+|---|---|---|---|---|
+| `cnvd_2021_01931_file_read` / `path_traversal_read` | RuoYi < v4.5.1 `GET /common/download/resource` 的 `resource` 参数路径穿越读取任意文件（CNVD-2021-01931）；修复 v4.5.1 `FileUtils.checkAllowDownload` 拦截 `..` + 扩展名白名单 | 公开复现资料 + 官方修复提交 `18f6366f2e` diff + v4.5.0/v4.5.1 `CommonController`/`FileUtils` 源码快照 + 真实双向响应抓包 | 漏洞版 v4.5.0（18120）：读到约定标记，直接抓包与插件均 CONFIRMED；修复版 v4.5.1（18121）：空响应，均 SAFE | 3 轮 `consistent`/`stable`，vuln CONFIRMED、safe SAFE 零误报 |
+| `ruoyi_role_datascope_sqli` / `error_sqli` | RuoYi < v4.7.0 只读接口 `POST /system/role/list` 的 `params[dataScope]` 报错注入；无专属 CVE，官方修复提交 `e1cab589f2` 在 `DataScopeAspect.doBefore` 加入 `clearDataScope`（同提交另一处 `ancestors` 拼接对应 CVE-2023-49371） | 官方修复提交 `e1cab589f2` diff + v4.6.0/v4.8.0 `DataScopeAspect` 源码快照 + 真实双向响应抓包 | 漏洞版 v4.6.0（18122）：注入响应含 `XPATH syntax error: '~ry_factory_460~'`，基线为正常列表，抓包与插件均 CONFIRMED；修复版 v4.8.0（18102）：注入与基线均返回正常列表 JSON，均 SAFE | 3 轮 `consistent`/`stable`，vuln CONFIRMED、safe SAFE 零误报 |
+| `cve_2025_14856_cache_ssti` / `template_injection` | RuoYi <= v4.8.2 `POST /monitor/cache/getNames` 将可控 `fragment` 拼入 Thymeleaf 视图名（CVE-2025-14856）；修复提交 `31928998d2` 改为硬编码 fragment 常量 | NVD CVE-2025-14856 公告 + 官方修复提交 `31928998d2` diff + v4.8.0/v4.8.3 `CacheController` 源码快照 + 真实双向响应抓包 | 漏洞版 v4.8.0（18102）：`__${7*7}__` 触发 HTTP 500，基线/普通无效 fragment 不触发，抓包与插件均 CONFIRMED；修复版 v4.8.0+补丁（18123）：表达式 fragment 响应与基线完全一致，均 SAFE | 3 轮 `consistent`/`stable`，vuln CONFIRMED、safe SAFE 零误报 |
+
+局限：SSTI 探针只用无害算术表达式，证明的是用户输入进入视图名解析（v4.8.0 的 Thymeleaf 防护抛
+`TemplateProcessingException` / HTTP 500），不等同于已证明 RCE；SQLi 类别无专属 CVE，以官方修复提交为独立来源；
+三类真实复核均为本地自建的官方版本实例（JDK8 + 独立 MySQL，回环地址），不是外部客户目标。
+
+### 7.2 已入库 CVE-2025-46175 文案修正（判定逻辑未变）
+
+- 之前由草稿直接入库的插件模块/类文档字符串仍写「plugin_factory 模板草稿（未审核，不进入 plugins/）」，与已入库事实不符；
+- 现在 `spec.lifecycle="admitted"`，模板 `_status_strings` 按生命周期输出「已审核入库插件（plugins/ruoyi/）」/「检测插件（已审核入库）」；
+  草稿生命周期仍输出「plugin_factory 模板草稿（未审核，不进入 plugins/）」/「plugin_factory 草稿」；
+- 审核闸门新增 `--allow-replace`：仅当目标已存在且去掉 Module/Class/Function docstring 后 AST 完全一致才允许替换，
+  否则拒绝；批准记录写入 `docstring_only_replacement: true`。本次替换 `git diff` 仅模块与类两处 docstring；
+- 修正后重跑真实 RuoYi 4.8.0 双向抓包（漏洞版 18102 CONFIRMED / 修复版 18103 SAFE）、更新证据清单哈希与 3 轮 validate
+  （`consistent`/`stable`/`real_target_verified=true`），再经 `review --approve --allow-replace --confirm` 重新批准，
+  审核 reason 写明「文案修正、判定逻辑未变」。真实插件数仍为 83。
+
+### 7.3 新模板晋升演练（仓库副本，真实仓库不变）
+
+演练对象：待审核的新模板草稿 `cve_2025_14856_cache_ssti`（`template_injection`）。
+演练器：`python scripts/plugin_factory.py rehearse-promotion --draft-id cve_2025_14856_cache_ssti`；
+副本位于 gitignored `lab/version_matrix/out/promotion_rehearsal_20261230_130431`，
+证据：`plugin_factory/evidence/19_multi_template_promotion_rehearsal.json`。
+
+- 结果：`ok=true`、`all_gates_green=true`、`failed_gates=[]`；8 个步骤全部 ok、31 项门禁全部 exit=0；
+  副本基线提交 `f12e189` → 晋升提交 `3f256f4`；
+- 审核闸门在副本中批准 `cve_2025_14856_cache_ssti`，目标 `plugins/ruoyi/cve_2025_14856_cache_ssti.py`，
+  `lab_consistent=true`、`real_target_verified=true`、`verification_level=real_target_verified`；
+- 离线库补录 `CVE-2025-14856`（`published=2025-12-18`、`source=NVD`、`cvss=2.1` LOW，对应 NVD CVSS 4.0 baseScore），
+  `component_cve_map.json` + `build_offline_cve.py --merge` 与 `export_plugin_list.py`（84 个插件，28 个 CVE）通过；
+  副本内插件计数 83→84、ruoyi 26→27，测试数量断言、验收基线、验证矩阵与晋升测试同步更新；
+- 真实仓库核对：`real_plugins_unchanged=true`（真实 plugins/ 无新增插件）、真实草稿 `review.json` 仍为 `pending`。
+
+> 演练第一次运行只暴露了晋升生成测试文件的引号风格未过 `ruff format --check`（已改为双引号生成），
+> 其余 30 项门禁与全部晋升步骤一次通过；第二次完整运行全绿。
+
+### 7.4 ruff 覆盖 `plugin_factory/` 的配置说明
+
+- `.github/workflows/ci.yml`：ruff check 与 ruff format --check 目标列表加入 `plugin_factory/`（原先只覆盖 common/core/lib/api/plugins/chains/cli/tests/scripts/main.py），
+  让插件工厂代码与仓库其它代码受同一 lint/format 门禁约束；本地门禁与晋升演练 `lint_targets` 同步加入 `plugin_factory/`。
+- `pyproject.toml`：新增 `[tool.ruff] extend-exclude` 排除 `plugin_factory/drafts`、`truth_evidence`、`evidence`、`staging`。
+  原因：草稿是待审核产物（格式化会改变验证哈希，README 已明确禁止直接格式化）、证据目录含原始公开资料/抓包快照，均非分发代码；
+  排除后 `plugin_factory/` 的现行代码仍被完整纳入 lint/format。
+
+### 7.5 本轮门禁与本地提交
+
+- 真实工作树门禁：ruff check/format（含 `plugin_factory/`）、mypy common/core strict + `run_mypy_strict.py`、
+  仓库静态门禁脚本、AI 契约/评测 mock、全量 pytest + 6 项覆盖率棘轮、回归脚本、桌面端 lint/test/build，
+  结果见 `plugin_factory/evidence/20_worktree_gates_20261230.json`。
+- 改动仅在分支 `feat/auto-20261226-bdb2d595` 本地提交，不 push、不合并 main、不打 tag、不发布。

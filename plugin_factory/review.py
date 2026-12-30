@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -27,6 +28,22 @@ _SAFE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_]{0,63}$")
 
 class ReviewError(Exception):
     """审核闸门拒绝（CLI 捕获后返回非 0）。"""
+
+
+def _ast_without_docstrings(source: str) -> str:
+    """去掉模块/类/函数文档字符串后的 AST dump（用于判定「仅文案修正」）。"""
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            body = getattr(node, "body", None)
+            if (
+                body
+                and isinstance(body[0], ast.Expr)
+                and isinstance(body[0].value, ast.Constant)
+                and isinstance(body[0].value.value, str)
+            ):
+                node.body = body[1:]
+    return ast.dump(tree, include_attributes=False)
 
 
 def _require_safe_id(draft_id: str) -> str:
@@ -122,6 +139,7 @@ def approve_draft(
     confirm: bool,
     dest_root: Optional[Path] = None,
     drafts_root: Optional[Path] = None,
+    allow_replace: bool = False,
 ) -> Dict[str, Any]:
     draft_dir = _draft_dir(draft_id, drafts_root)
     if confirm is not True:
@@ -136,7 +154,7 @@ def approve_draft(
     review_state = _read_json(draft_dir / "review.json", "review.json")
     if review_state.get("status") == "rejected":
         raise ReviewError("草稿已被拒绝（rejected），不能直接批准；请重新起草新草稿")
-    if review_state.get("status") == "approved":
+    if review_state.get("status") == "approved" and not allow_replace:
         raise ReviewError("草稿已批准过，拒绝重复入库")
 
     report = _read_json(draft_dir / "draft_report.json", "draft_report.json")
@@ -218,12 +236,28 @@ def approve_draft(
     target_path = target_dir / filename
     if not contract.is_within_root(target_path, plugins_root):
         raise ReviewError("目标路径逃逸 plugins 目录")
+    replaced_existing = False
     if target_path.exists():
-        raise ReviewError(f"目标插件已存在，拒绝覆盖: {target_path}")
+        if not allow_replace:
+            raise ReviewError(f"目标插件已存在，拒绝覆盖: {target_path}")
+        try:
+            existing_source = target_path.read_text(encoding="utf-8")
+            same_logic = _ast_without_docstrings(existing_source) == _ast_without_docstrings(source)
+        except (OSError, SyntaxError) as exc:
+            raise ReviewError(f"无法比较已存在插件与新草稿 AST，拒绝覆盖: {exc}") from exc
+        if not same_logic:
+            raise ReviewError(
+                "目标插件已存在且除文档字符串外 AST 不一致（判定逻辑有改动），拒绝覆盖；"
+                "请先人工审核并显式删除旧文件或改用新插件名"
+            )
+        replaced_existing = True
     target_dir.mkdir(parents=True, exist_ok=True)
     try:
-        with open(target_path, "x", encoding="utf-8") as fh:
-            fh.write(source)
+        if replaced_existing:
+            target_path.write_text(source, encoding="utf-8")
+        else:
+            with open(target_path, "x", encoding="utf-8") as fh:
+                fh.write(source)
     except FileExistsError as exc:
         raise ReviewError(f"目标插件已存在（并发写入），拒绝覆盖: {target_path}") from exc
 
@@ -241,6 +275,8 @@ def approve_draft(
         )
     real_target_verified = bool(fresh_truth.get("real_target_verified"))
     verification_level = str(fresh_truth.get("verification_level", "none"))
+    if replaced_existing:
+        followups.append("本次为已存在插件的文档字符串级替换（AST 去 docstring 后一致），判定逻辑未变")
     if real_target_verified:
         followups.append("真实目标双向验证证据已随清单哈希锁定；入库后仍须同步测试与验证矩阵")
     else:
@@ -263,6 +299,7 @@ def approve_draft(
         "hashes": snapshot,
         "validation_verdict": validation.get("verdict"),
         "validation_runs": len(runs),
+        "docstring_only_replacement": replaced_existing,
         # 两个状态分开记录：靶场自洽 与 真实目标已验证
         "lab_consistent": True,
         "real_target_verified": real_target_verified,

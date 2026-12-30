@@ -21,6 +21,7 @@ def main() -> int:
         sys.path.insert(0, root)
     os.environ["LAB_MODE"] = args.mode
     from flask import Response
+    from flask import request as flask_request
 
     import lab.server as lab_mod
 
@@ -34,11 +35,30 @@ def main() -> int:
             method = str(route.get("method", "GET")).upper()
             path = str(route.get("path", ""))
             if path:
-                lookup[(method, path)] = route
+                lookup.setdefault((method, path), []).append(route)
         original_dispatch = lab_mod.dispatch
 
+        def route_matches(route):
+            match = route.get("match")
+            if not isinstance(match, dict):
+                return True
+            field = str(match.get("form_field", "") or "")
+            needle = str(match.get("form_contains", "") or "")
+            if field and needle:
+                value = str(flask_request.form.get(field, "") or "")
+                if needle not in value:
+                    return False
+            query_key = str(match.get("query_field", "") or "")
+            query_needle = str(match.get("query_contains", "") or "")
+            if query_key and query_needle:
+                value = str(flask_request.args.get(query_key, "") or "")
+                if query_needle not in value:
+                    return False
+            return True
+
         def dispatch_with_case(path, method):
-            route = lookup.get((str(method).upper(), path))
+            candidates = lookup.get((str(method).upper(), path)) or []
+            route = next((item for item in candidates if route_matches(item)), None)
             if route is None:
                 return original_dispatch(path, method)
             status = int(route.get("status", 200))

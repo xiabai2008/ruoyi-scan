@@ -2,8 +2,9 @@
   "schema": 1,
   "cve": "CVE-2025-46175",
   "draft_id": "cve_2025_46175",
-  "plugin_sha256": "6b92f210ecfffb8f12dffe7bdea5caa23d5dd0d6780ab016421076870bec17f2",
-  "captured_at": "2026-12-27T07:34:16.987085+00:00",
+  "template": "authz_scope_check",
+  "plugin_sha256": "f282ed87c34fea05448c49fc1c3177ace63b874871d3996029704d7e8946e59c",
+  "captured_at": "2026-12-27T09:44:57.160433+00:00",
   "target_scope": "loopback_only",
   "verify_method": "真实 RuoYi 4.8.0（官方源码编译，JDK8 + MySQL8）漏洞版 vs 打入修复提交 f935b278 的修复版",
   "evidence_role": "real_response",
@@ -11,18 +12,18 @@
   "tier": "C_real_bidirectional",
   "limitations": [
     "仅本地回环地址验证（127.0.0.1），未访问任何外部目标",
-    "使用本地独立 MySQL 测试库与扫描探测专用低权账号；为使自动化登录可复现，登录链使用项目自带验证码 OCR",
+    "使用本地独立 MySQL 测试库与探测账号；为使自动化登录可复现，登录链使用项目自带验证码 OCR",
     "真实响应抓包仅保存状态码/关键标记/脱敏摘要与 body 哈希，不保存完整会话 Cookie 与账号口令",
     "修复版采用官方修复提交 f935b278 提交点的 SysUserController.java（相对 v4.8.0 还包含版本间加入的 @RequiresPermissions 标注），并给探测角色补授 system:user:edit 以建立对照组；只把补丁单行 checkUserDataScope 打到 4.8.0 时，官方实现会因 PermissionContextHolder 为空把非超管全部拒绝，插件会保守判 UNKNOWN 而非 SAFE"
   ],
   "vulnerable": {
     "version": "4.8.0",
-    "source": "RuoYi 官方标签 v4.8.0（GitHub archive）",
+    "source": "RuoYi 官方标签 v4.8.0（官方源码编译，JDK8 + MySQL8）",
     "target": "http://127.0.0.1:18102/",
     "expected": "CONFIRMED",
     "http_capture": {
       "target": "http://127.0.0.1:18102/",
-      "captured_at": "2026-12-27T07:34:17.008113+00:00",
+      "captured_at": "2026-12-27T09:44:57.183826+00:00",
       "account": "scanner_low",
       "direct_status": "CONFIRMED",
       "direct_evidence": "低权账号 scanner_low（可见用户 [2, 100]）越权渲染不可见用户 userId=1 的角色分配页，泄露登录名 admin",
@@ -78,7 +79,7 @@
     "expected": "SAFE",
     "http_capture": {
       "target": "http://127.0.0.1:18103/",
-      "captured_at": "2026-12-27T07:34:20.010757+00:00",
+      "captured_at": "2026-12-27T09:44:59.484535+00:00",
       "account": "scanner_low",
       "direct_status": "SAFE",
       "direct_evidence": "低权账号 scanner_low 访问不可见用户 userId=1 被拒：没有权限访问用户数据",

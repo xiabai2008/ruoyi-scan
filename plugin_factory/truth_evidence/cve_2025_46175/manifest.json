@@ -3,7 +3,7 @@
   "draft_id": "cve_2025_46175",
   "cve": "CVE-2025-46175",
   "generated_at": "2026-12-26",
-  "updated_at": "2026-12-26",
+  "updated_at": "2026-12-27",
   "note": "独立真值证据清单：所有文件哈希锁定；review 闸门强制核对。含补丁 diff、NVD 公告、真实源码快照与真实目标双向响应抓包。",
   "evidence": [
     {
@@ -62,9 +62,9 @@
       "source": "本地真实 RuoYi 4.8.0（官方 v4.8.0 漏洞版 vs 修复提交 f935b278 提交点修复版，JDK8 + 独立 MySQL8，仅 127.0.0.1）真实响应抓包 + 草稿插件沙箱判定",
       "url": "",
       "file": "real_target_verification.json",
-      "fetched_at": "2026-12-26",
-      "summary": "漏洞版 127.0.0.1:18102：/system/user/authRole/1 返回 200 HTML（form id=form-user-add，loginName=admin），直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18103：返回 200 error/service 页含「没有权限访问用户数据！」，对照组正常渲染，直接抓包与草稿插件均 SAFE；verified=true，双向成立。",
-      "sha256": "b376b2760ec64489dca623633c749967c5b830d167f98688c991d411b02553f0"
+      "fetched_at": "2026-12-27",
+      "summary": "漏洞版 127.0.0.1:18102：/system/user/authRole/1 返回 200 HTML（form id=form-user-add，loginName=admin），直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18103：返回 200 error/service 页含「没有权限访问用户数据！」（对照组正常渲染），直接抓包与草稿插件均 SAFE；verified=true，双向成立。2026-12-27 文案修正后以同一真实目标重抓。",
+      "sha256": "4dcefa14943632ba1453d76cc14e0915a1dbc995419e2697a50f2937e399121b"
     }
   ]
 }

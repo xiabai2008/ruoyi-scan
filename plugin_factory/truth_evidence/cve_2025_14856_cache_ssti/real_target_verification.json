@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "cve": "CVE-2025-14856",
+  "draft_id": "cve_2025_14856_cache_ssti",
+  "template": "template_injection",
+  "plugin_sha256": "f18d5bef21552d1598bdcd7a88dfb1eae52f8d8c9fd92990c717fc76476647b4",
+  "captured_at": "2026-12-27T09:42:47.936525+00:00",
+  "target_scope": "loopback_only",
+  "verify_method": "真实 RuoYi v4.8.0（fragment 拼接视图名）vs v4.8.0 + 官方修复提交 31928998d2（硬编码 fragment 常量）",
+  "evidence_role": "real_response",
+  "verified": true,
+  "tier": "C_real_bidirectional",
+  "limitations": [
+    "仅本地回环地址验证（127.0.0.1），未访问任何外部目标",
+    "使用本地独立 MySQL 测试库与探测账号；为使自动化登录可复现，登录链使用项目自带验证码 OCR",
+    "真实响应抓包仅保存状态码/关键标记/脱敏摘要与 body 哈希，不保存完整会话 Cookie 与账号口令",
+    "探测使用无害算术表达式载荷；v4.8.0 的 Thymeleaf 对视图名表达式有内置防护并抛 TemplateProcessingException（HTTP 500），未修复特征以基线/普通无效 fragment 均不触发该异常为准，不等同于已证明命令执行"
+  ],
+  "vulnerable": {
+    "version": "4.8.0",
+    "source": "RuoYi 官方标签 v4.8.0（fragment 参数拼入 Thymeleaf 视图名）",
+    "target": "http://127.0.0.1:18102/",
+    "expected": "CONFIRMED",
+    "http_capture": {
+      "target": "http://127.0.0.1:18102/",
+      "captured_at": "2026-12-27T09:42:47.953965+00:00",
+      "account": "admin",
+      "direct_status": "CONFIRMED",
+      "direct_evidence": "表达式 fragment 触发 HTTP 500，基线 fragment 与普通无效 fragment 均未触发，用户输入进入视图名解析",
+      "responses": {
+        "baseline": {
+          "path": "/monitor/cache/getNames",
+          "param": "fragment-cache-names",
+          "http_status": 200,
+          "content_type": "text/html;charset=UTF-8",
+          "body_sha256": "912348d4ae7960f222f36c4aaa3f3fabe34c82e0adb69b692554df8e6c45824f",
+          "body_excerpt": "<tr>\r\n                                        <td>1</td>\r\n                                        <td style=\"word-wrap:break-word;word-break:break-all;\" onclick=\"getCacheKeys(&quot;loginRecordCache&quot;)\">loginRecordCache</td>\r\n                                        <td style=\"width: 50px\"><a href"
+        },
+        "inject": {
+          "path": "/monitor/cache/getNames",
+          "param": "__${7*7}__",
+          "markers_found": [],
+          "http_status": 500,
+          "content_type": "application/json",
+          "body_sha256": "f3cc832e8256ddc7245ca24033c9c08438f44e0112f73dd8a7d2f75757b8d1d4",
+          "body_excerpt": "{\"timestamp\":\"2026-12-27 17:42:48\",\"status\":500,\"error\":\"Internal Server Error\",\"path\":\"/monitor/cache/getNames\"}"
+        },
+        "invalid_literal": {
+          "path": "/monitor/cache/getNames",
+          "param": "factory-invalid-fragment",
+          "http_status": 200,
+          "content_type": "text/html;charset=UTF-8",
+          "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "body_excerpt": ""
+        }
+      },
+      "login": {
+        "ok": true,
+        "reason": "ok",
+        "auth_base": "",
+        "auth_login_url": "http://127.0.0.1:18102/login"
+      }
+    },
+    "plugin_status": "CONFIRMED",
+    "plugin_evidence": "探测账号 admin 的表达式 fragment 触发 HTTP 500，基线 fragment 与普通无效 fragment 均未触发，用户输入已进入视图名解析",
+    "plugin_unknown_reason": "",
+    "plugin_error": "",
+    "plugin_blocked_events": []
+  },
+  "fixed": {
+    "version": "4.8.0+fix(31928998d2)",
+    "source": "RuoYi v4.8.0 源码 + 官方修复提交 31928998d2（硬编码 fragment 常量）",
+    "target": "http://127.0.0.1:18123/",
+    "expected": "SAFE",
+    "http_capture": {
+      "target": "http://127.0.0.1:18123/",
+      "captured_at": "2026-12-27T09:42:49.452982+00:00",
+      "account": "admin",
+      "direct_status": "SAFE",
+      "direct_evidence": "表达式 fragment 被忽略，响应与基线 fragment 完全一致",
+      "responses": {
+        "baseline": {
+          "path": "/monitor/cache/getNames",
+          "param": "fragment-cache-names",
+          "http_status": 200,
+          "content_type": "text/html;charset=UTF-8",
+          "body_sha256": "912348d4ae7960f222f36c4aaa3f3fabe34c82e0adb69b692554df8e6c45824f",
+          "body_excerpt": "<tr>\r\n                                        <td>1</td>\r\n                                        <td style=\"word-wrap:break-word;word-break:break-all;\" onclick=\"getCacheKeys(&quot;loginRecordCache&quot;)\">loginRecordCache</td>\r\n                                        <td style=\"width: 50px\"><a href"
+        },
+        "inject": {
+          "path": "/monitor/cache/getNames",
+          "param": "__${7*7}__",
+          "markers_found": [],
+          "http_status": 200,
+          "content_type": "text/html;charset=UTF-8",
+          "body_sha256": "912348d4ae7960f222f36c4aaa3f3fabe34c82e0adb69b692554df8e6c45824f",
+          "body_excerpt": "<tr>\r\n                                        <td>1</td>\r\n                                        <td style=\"word-wrap:break-word;word-break:break-all;\" onclick=\"getCacheKeys(&quot;loginRecordCache&quot;)\">loginRecordCache</td>\r\n                                        <td style=\"width: 50px\"><a href=\"javascript:;\" onclick=\"clearCacheName(&quot;loginRecordCache&quot;)\" title=\"清空\"><i class=\"fa fa-tr"
+        },
+        "invalid_literal": {
+          "path": "/monitor/cache/getNames",
+          "param": "factory-invalid-fragment",
+          "http_status": 200,
+          "content_type": "text/html;charset=UTF-8",
+          "body_sha256": "912348d4ae7960f222f36c4aaa3f3fabe34c82e0adb69b692554df8e6c45824f",
+          "body_excerpt": "<tr>\r\n                                        <td>1</td>\r\n                                        <td style=\"word-wrap:break-word;word-break:break-all;\" onclick=\"getCacheKeys(&quot;loginRecordCache&qu"
+        }
+      },
+      "login": {
+        "ok": true,
+        "reason": "ok",
+        "auth_base": "",
+        "auth_login_url": "http://127.0.0.1:18123/login"
+      }
+    },
+    "plugin_status": "SAFE",
+    "plugin_evidence": "探测账号 admin 的表达式 fragment 被忽略，响应与基线 fragment 完全一致",
+    "plugin_unknown_reason": "",
+    "plugin_error": "",
+    "plugin_blocked_events": []
+  },
+  "verification_level": "real_target_verified"
+}

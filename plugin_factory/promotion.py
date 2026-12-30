@@ -24,10 +24,58 @@ from typing import Any, Dict, List, Optional
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DRAFT_ID = "cve_2025_46175"
-PLUGIN_FILENAME = "cve_2025_46175_authrole_scope.py"
-PLUGIN_CLASS = "Cve202546175AuthRoleScopePlugin"
-RUNTIME_COUNT_FROM = "82"
-RUNTIME_COUNT_TO = "83"
+_CVE_RE = re.compile(r"^(?:CVE|CNVD|CNNVD|QVD|XVE)-\d{4}-\d{4,}$", re.IGNORECASE)
+
+
+def _load_plan(draft_id: str) -> Dict[str, Any]:
+    """从草稿 spec（优先 draft 目录）读取晋升所需元数据，支持任意模板草稿。"""
+    draft_dir = REPO_ROOT / "plugin_factory" / "drafts" / str(draft_id)
+    spec_path = draft_dir / "spec.json"
+    if not spec_path.is_file():
+        spec_path = REPO_ROOT / "plugin_factory" / "specs" / f"{draft_id}.json"
+    if not spec_path.is_file():
+        raise RuntimeError(f"找不到草稿 spec: {draft_id}")
+    spec = json.loads(_read_text(spec_path))
+    filename = str(spec.get("module_filename") or f"{draft_id}.py").strip()
+    class_name = str(spec.get("class_name") or "").strip()
+    framework = str(spec.get("framework") or "ruoyi").strip()
+    if not class_name:
+        raise RuntimeError(f"草稿 spec 缺少 class_name: {spec_path}")
+    cve = str(spec.get("cve") or "").strip()
+    return {
+        "draft_id": str(draft_id),
+        "template": str(spec.get("template") or "authz_scope_check"),
+        "framework": framework,
+        "filename": filename,
+        "stem": Path(filename).stem,
+        "class_name": class_name,
+        "name": str(spec.get("name") or draft_id),
+        "cve": cve,
+        "cve_published": str(spec.get("cve_published") or ""),
+        "severity": str(spec.get("severity") or "medium"),
+        "source": str(spec.get("source") or "NVD"),
+        "affected_versions": str(spec.get("affected_versions") or ""),
+        "cvss_vector": str(spec.get("cvss_vector") or ""),
+        "fix": str(spec.get("fix") or ""),
+        "description": str(spec.get("description") or ""),
+    }
+
+
+def _is_real_cve(cve: str) -> bool:
+    return bool(_CVE_RE.match(str(cve or "").strip()))
+
+
+def _offline_cvss(plan: Dict[str, Any]) -> float:
+    """离线条目 CVSS 数值：优先按 CVSS 3.1 向量计算，否则按 severity 映射演练值。"""
+    try:
+        from plugins.base import cvss_score
+
+        score = float(cvss_score(plan.get("cvss_vector", "")))
+    except Exception:
+        score = 0.0
+    if score > 0:
+        return score
+    return {"low": 2.1, "medium": 5.3, "high": 7.5, "critical": 9.8}.get(str(plan.get("severity", "")).lower(), 5.0)
 
 
 def _newline_of(text: str) -> str:
@@ -181,47 +229,67 @@ def _init_git_copy(copy_root: Path) -> Dict[str, Any]:
     return {"commit_exit": add.returncode, "head": head.stdout.strip(), "stderr": add.stderr.strip()[-500:]}
 
 
-def _register_plugin_list(copy_root: Path) -> None:
-    path = copy_root / "plugins" / "ruoyi" / "__init__.py"
+def _register_plugin_list(copy_root: Path, plan: Dict[str, Any]) -> None:
+    path = copy_root / "plugins" / plan["framework"] / "__init__.py"
     text = _read_text(path)
-    nl = _newline_of(path.read_text(encoding="utf-8"))
-    anchor_import = "from plugins.ruoyi.cve_2025_46174_resetpwd_scope import Cve202546174ResetPwdScopePlugin"
-    if f"from plugins.ruoyi.cve_2025_46175_authrole_scope import {PLUGIN_CLASS}" not in text:
-        insert = anchor_import + nl + f"from plugins.ruoyi.cve_2025_46175_authrole_scope import {PLUGIN_CLASS}"
-        _edit_text(path, anchor_import, insert)
+    nl = _newline_of(text)
+    module = f"plugins.{plan['framework']}.{plan['stem']}"
+    import_line = f"from {module} import {plan['class_name']}"
+    if import_line not in text:
+        lines = text.splitlines()
+        import_indices = [i for i, line in enumerate(lines) if line.startswith("from plugins.")]
+        insert_at = None
+        for idx in import_indices:
+            if lines[idx] > import_line:
+                insert_at = idx
+                break
+        if insert_at is None:
+            insert_at = (import_indices[-1] + 1) if import_indices else 0
+        lines.insert(insert_at, import_line)
+        had_trailing = text.endswith(("\n", "\r"))
+        _write_text(path, nl.join(lines) + (nl if had_trailing else ""))
     text = _read_text(path)
-    anchor_list = "    Cve202546174ResetPwdScopePlugin,  # CVE-2025-46174 重置密码页数据权限绕过（high，影响 <=4.8.0）"
-    if f"    {PLUGIN_CLASS}," not in text:
-        insert = (
-            anchor_list + nl + f"    {PLUGIN_CLASS},  # CVE-2025-46175 角色分配页数据权限绕过（high，影响 <=4.8.0）"
+    anchor = f"    {plan['class_name']},"
+    if anchor not in text:
+        entry = (
+            f"    {plan['class_name']},  # {plan['cve']} {plan['name']}"
+            f"（{plan['severity']}，影响 {plan['affected_versions']}）"
         )
-        _edit_text(path, anchor_list, insert)
+        lines = text.splitlines()
+        start = next(i for i, line in enumerate(lines) if line.strip().startswith("plugin_list = ["))
+        end = next(i for i in range(start + 1, len(lines)) if lines[i].strip() == "]")
+        lines.insert(end, entry)
+        had_trailing = text.endswith(("\n", "\r"))
+        _write_text(path, nl.join(lines) + (nl if had_trailing else ""))
 
 
-def _add_offline_cve(copy_root: Path, py: str, log_dir: Path) -> List[Dict[str, Any]]:
+def _add_offline_cve(copy_root: Path, py: str, log_dir: Path, plan: Dict[str, Any]) -> List[Dict[str, Any]]:
+    cve = str(plan.get("cve") or "").strip()
+    if not _is_real_cve(cve):
+        return []
     map_path = copy_root / "data" / "component_cve_map.json"
     doc = json.loads(_read_text(map_path))
-    ruoyi_entries = doc.get("ruoyi")
-    if not isinstance(ruoyi_entries, list):
-        raise RuntimeError("component_cve_map.json 缺少 ruoyi 数组")
-    if not any(
-        str(item.get("cve", "")).upper() == "CVE-2025-46175" for item in ruoyi_entries if isinstance(item, dict)
-    ):
+    pkg_entries = doc.get(plan["framework"])
+    if not isinstance(pkg_entries, list):
+        pkg_entries = []
+        doc[plan["framework"]] = pkg_entries
+    if not any(str(item.get("cve", "")).upper() == cve.upper() for item in pkg_entries if isinstance(item, dict)):
         new_entry = {
-            "range": "<=4.8.0",
-            "cve": "CVE-2025-46175",
-            "fix": "升级至包含修复提交 f935b278 的 RuoYi 版本",
-            "cvss": 7.5,
-            "published": "2025-11-26",
-            "source": "NVD",
-            "note": "RuoYi <=4.8.0 authRole 缺少 checkUserDataScope 数据权限校验，可越权读取不可见用户登录名",
+            "range": plan.get("affected_versions") or "*",
+            "cve": cve,
+            "fix": plan.get("fix") or "",
+            "cvss": _offline_cvss(plan),
+            "published": plan.get("cve_published") or "",
+            "source": plan.get("source") or "NVD",
+            "note": (plan.get("description") or plan.get("name") or "")[:240],
         }
-        insert_at = len(ruoyi_entries)
-        for idx, item in enumerate(ruoyi_entries):
-            if isinstance(item, dict) and str(item.get("cve", "")).upper() == "CVE-2025-46174":
-                insert_at = idx + 1
+        # 同一版本区间先插在同组件末尾之前（兜底提示项 range='*' 保持在最后）
+        insert_at = len(pkg_entries)
+        for idx, item in enumerate(pkg_entries):
+            if isinstance(item, dict) and item.get("range") == "*":
+                insert_at = idx
                 break
-        ruoyi_entries.insert(insert_at, new_entry)
+        pkg_entries.insert(insert_at, new_entry)
         _write_text(map_path, json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
     build_step = _run(
         "build_offline_cve",
@@ -231,8 +299,8 @@ def _add_offline_cve(copy_root: Path, py: str, log_dir: Path) -> List[Dict[str, 
     )
     offline_doc = json.loads(_read_text(copy_root / "data" / "cve_offline.json"))
     ids = {str(e.get("id", "")).upper() for e in offline_doc.get("entries", []) if isinstance(e, dict)}
-    if "CVE-2025-46175" not in ids:
-        raise RuntimeError("build_offline_cve.py 后离线库仍缺 CVE-2025-46175")
+    if cve.upper() not in ids:
+        raise RuntimeError(f"build_offline_cve.py 后离线库仍缺 {cve}")
     return [build_step]
 
 
@@ -276,16 +344,23 @@ def _ssot_doc_files(copy_root: Path) -> List[Path]:
     return [p for p in files if p.is_file()]
 
 
-def _bump_ssot(copy_root: Path) -> None:
+def _bump_ssot(
+    copy_root: Path,
+    old_total: int,
+    new_total: int,
+    old_ruoyi: int,
+    new_ruoyi: int,
+) -> None:
+    old_total_s, new_total_s = str(old_total), str(new_total)
     for path in _ssot_doc_files(copy_root):
         text = _read_text(path)
         lines = text.splitlines(keepends=True)
         new_lines = []
         for line in lines:
-            new_line = _sub_count_token(line, RUNTIME_COUNT_FROM, RUNTIME_COUNT_TO)
-            new_line = (
-                new_line.replace("若依 25", "若依 26").replace("ruoyi 25", "ruoyi 26").replace("RuoYi 25", "RuoYi 26")
-            )
+            new_line = _sub_count_token(line, old_total_s, new_total_s)
+            if old_ruoyi != new_ruoyi:
+                for prefix in ("若依", "ruoyi", "RuoYi"):
+                    new_line = new_line.replace(f"{prefix} {old_ruoyi}", f"{prefix} {new_ruoyi}")
             new_lines.append(new_line)
         new_text = "".join(new_lines)
         if new_text != text:
@@ -293,59 +368,58 @@ def _bump_ssot(copy_root: Path) -> None:
     ssot_script = copy_root / "scripts" / "check_plugin_count_ssot.py"
     text = _read_text(ssot_script)
     text = text.replace(
-        "当前为 82：ruoyi 25 / spring 14 / common 16 / jeecgboot 20 / yudao 2",
-        "当前为 83：ruoyi 26 / spring 14 / common 16 / jeecgboot 20 / yudao 2",
+        f"当前为 {old_total}：ruoyi {old_ruoyi}",
+        f"当前为 {new_total}：ruoyi {new_ruoyi}",
     )
     _write_text(ssot_script, text)
 
 
 def _update_test_counts(copy_root: Path) -> None:
-    replacements: Dict[str, List[tuple]] = {
-        "tests/test_version_matrix.py": [
-            (
-                'assert len(plugins) == 25, f"应有 25 个若依插件（23 基础 + F6 Plus 专属 2），实际 {len(plugins)}"',
-                'assert len(plugins) == 26, f"应有 26 个若依插件（24 基础 + F6 Plus 专属 2），实际 {len(plugins)}"',
-            ),
-            (
-                'assert len(plugins) == 22, f"v4.5 通用扫描应 22 个插件（Plus 专属不执行），实际 {len(plugins)}"',
-                'assert len(plugins) == 23, f"v4.5 通用扫描应 23 个插件（Plus 专属不执行），实际 {len(plugins)}"',
-            ),
-        ],
-        "tests/test_fingerprint.py": [
-            (
-                'assert len(plugins) == 23, f"通用 ruoyi 应 23 个插件（F6 Plus 专属 2 个仅 plus 变体执行），实际 {len(plugins)}"',
-                'assert len(plugins) == 24, f"通用 ruoyi 应 24 个插件（F6 Plus 专属 2 个仅 plus 变体执行），实际 {len(plugins)}"',
-            ),
-        ],
-        "tests/test_ruoyi_versions.py": [
-            (
-                'self.assertEqual(len(plugins), 22, f"4.2.0 应跑全部 22 个 POC，实际 {len(plugins)}")',
-                'self.assertEqual(len(plugins), 23, f"4.2.0 应跑全部 23 个 POC，实际 {len(plugins)}")',
-            ),
-            (
-                'self.assertEqual(len(plugins), 21, f"4.7.8 应过滤掉 1 个已修 POC，剩 21 个，实际 {len(plugins)}")',
-                'self.assertEqual(len(plugins), 22, f"4.7.8 应过滤掉 1 个已修 POC，剩 22 个，实际 {len(plugins)}")',
-            ),
-            (
-                'self.assertEqual(len(plugins), 22, f"4.6.0 应跑全部 22 个 POC，实际 {len(plugins)}")',
-                'self.assertEqual(len(plugins), 23, f"4.6.0 应跑全部 23 个 POC，实际 {len(plugins)}")',
-            ),
-            (
-                'self.assertEqual(len(plugins), 23, f"版本未识别应跑全部 23 个 POC，实际 {len(plugins)}")',
-                'self.assertEqual(len(plugins), 24, f"版本未识别应跑全部 24 个 POC，实际 {len(plugins)}")',
-            ),
-        ],
-    }
-    for rel, pairs in replacements.items():
-        path = copy_root / rel
+    """新晋升一个影响各版本的通用若依插件时，同步测试中的插件数量断言。"""
+
+    def bump(pattern: str, path: Path, label: str) -> None:
         text = _read_text(path)
-        for old, new in pairs:
-            if old in text:
-                text = text.replace(old, new)
-        _write_text(path, text)
+
+        def repl(match: "re.Match[str]") -> str:
+            old = int(match.group(1))
+            return match.group(0).replace(str(old), str(old + 1))
+
+        new_text, count = re.subn(pattern, repl, text)
+        if count != 1:
+            raise RuntimeError(f"副本晋升更新测试断言找不到唯一锚点: {label} (count={count})")
+        _write_text(path, new_text)
+
+    vm = copy_root / "tests" / "test_version_matrix.py"
+    text = _read_text(vm)
+    new_text, count = re.subn(
+        r'assert len\(plugins\) == (\d+), f"应有 \1 个若依插件（(\d+) 基础 \+ F6 Plus 专属 2）',
+        lambda m: (
+            f"assert len(plugins) == {int(m.group(1)) + 1}, "
+            f'f"应有 {int(m.group(1)) + 1} 个若依插件（{int(m.group(2)) + 1} 基础 + F6 Plus 专属 2）'
+        ),
+        text,
+    )
+    if count != 1:
+        raise RuntimeError(f"副本晋升更新测试断言找不到唯一锚点: 若依插件总数 (count={count})")
+    _write_text(vm, new_text)
+    bump(
+        r'assert len\(plugins\) == (\d+), f"v4\.5 通用扫描应 \1 个插件（Plus 专属不执行）',
+        vm,
+        "v4.5 通用扫描",
+    )
+    bump(
+        r'assert len\(plugins\) == (\d+), f"通用 ruoyi 应 \1 个插件（F6 Plus 专属 2 个仅 plus 变体执行）',
+        copy_root / "tests" / "test_fingerprint.py",
+        "通用 ruoyi 插件数",
+    )
+    rv = copy_root / "tests" / "test_ruoyi_versions.py"
+    bump(r'self\.assertEqual\(len\(plugins\), (\d+), f"4\.2\.0 应跑全部 \1 个 POC', rv, "4.2.0")
+    bump(r'self\.assertEqual\(len\(plugins\), (\d+), f"4\.7\.8 应过滤掉 1 个已修 POC，剩 \1 个', rv, "4.7.8")
+    bump(r'self\.assertEqual\(len\(plugins\), (\d+), f"4\.6\.0 应跑全部 \1 个 POC', rv, "4.6.0")
+    bump(r'self\.assertEqual\(len\(plugins\), (\d+), f"版本未识别应跑全部 \1 个 POC', rv, "版本未识别")
 
 
-def _update_acceptance_baseline(copy_root: Path) -> None:
+def _update_acceptance_baseline(copy_root: Path, plugin_name: str) -> None:
     """晋升后插件必须在验收基线登记，否则 test_baseline_covers_all_applicable_ruoyi_plugins 会失败。
 
     未在 signature lab 建模（需要登录态的越权插件在签名靶场无对应路由）时登记进
@@ -353,7 +427,6 @@ def _update_acceptance_baseline(copy_root: Path) -> None:
     """
     path = copy_root / "data" / "acceptance_baseline.json"
     doc = json.loads(_read_text(path))
-    plugin_name = "角色分配页数据权限绕过（authRole）"
     targets = doc.get("targets") or []
     changed = False
     for target in targets:
@@ -372,32 +445,35 @@ def _update_acceptance_baseline(copy_root: Path) -> None:
         _write_text(path, json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
 
 
-def _add_promotion_test(copy_root: Path) -> None:
-    path = copy_root / "tests" / "test_cve_2025_46175_plugin.py"
-    _write_text(
-        path,
-        '''"""晋升演练：CVE-2025-46175 插件契约（仅在晋升副本中存在）。"""
+def _add_promotion_test(copy_root: Path, plan: Dict[str, Any]) -> None:
+    path = copy_root / "tests" / f"test_{plan['stem']}_plugin.py"
+    module = f"plugins.{plan['framework']}.{plan['stem']}"
 
-from plugins.ruoyi.cve_2025_46175_authrole_scope import Cve202546175AuthRoleScopePlugin
+    def q(value: Any) -> str:
+        return json.dumps(str(value), ensure_ascii=False)
 
+    cve_line = f"    assert inst.cve == {q(plan['cve'])}\n" if plan.get("cve") else ""
+    body = f'''"""晋升演练：{plan["cve"] or plan["name"]} 插件契约（仅在晋升副本中存在）。"""
 
-def test_cve_2025_46175_metadata():
-    inst = Cve202546175AuthRoleScopePlugin()
-    assert inst.cve == "CVE-2025-46175"
-    assert inst.severity == "high"
-    assert inst.affected_versions == "<=4.8.0"
-''',
-    )
+from {module} import {plan["class_name"]}
 
 
-def _update_verification_matrix(copy_root: Path, py: str, log_dir: Path) -> List[Dict[str, Any]]:
+def test_{plan["stem"]}_metadata():
+    inst = {plan["class_name"]}()
+{cve_line}    assert inst.severity == {q(plan["severity"])}
+    assert inst.affected_versions == {q(plan["affected_versions"])}
+'''
+    _write_text(path, body)
+
+
+def _update_verification_matrix(copy_root: Path, py: str, log_dir: Path, plan: Dict[str, Any]) -> List[Dict[str, Any]]:
     script = copy_root / "scripts" / "verification_matrix.py"
     text = _read_text(script)
-    anchor = "_L3_PLUGINS = {\n"
     nl = _newline_of(text)
     anchor = f"_L3_PLUGINS = {{{nl}"
-    new_line = f'    "plugins/ruoyi/{PLUGIN_FILENAME}",{nl}'
-    if f'"plugins/ruoyi/{PLUGIN_FILENAME}"' not in text:
+    rel = f"plugins/{plan['framework']}/{plan['filename']}"
+    new_line = f'    "{rel}",{nl}'
+    if f'"{rel}"' not in text:
         _edit_text(script, anchor, anchor + new_line)
     proc = subprocess.run(
         [py, "scripts/verification_matrix.py"],
@@ -460,6 +536,31 @@ def _matrix_docs_match(copy_root: Path, py: str) -> Dict[str, Any]:
     }
 
 
+def _plugin_counts(py: str, copy_root: Path) -> Dict[str, Any]:
+    code = (
+        "import json; from collections import Counter; from scripts.export_plugin_list import collect; "
+        "ps = collect(); print(json.dumps({'total': len(ps), 'counts': dict(Counter(p['package'] for p in ps))}))"
+    )
+    env = os.environ.copy()
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+    env.setdefault("PYTHONUTF8", "1")
+    env["PYTHONPATH"] = str(copy_root)
+    proc = subprocess.run(
+        [py, "-c", code],
+        cwd=str(copy_root),
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError("统计副本插件数量失败: " + (proc.stderr or proc.stdout or "")[-500:])
+    return json.loads(proc.stdout.strip().splitlines()[-1])
+
+
 def rehearse_promotion(
     *,
     dest_root: Optional[Path] = None,
@@ -467,6 +568,7 @@ def rehearse_promotion(
     python_exe: Optional[str] = None,
 ) -> Dict[str, Any]:
     py = python_exe or sys.executable
+    plan = _load_plan(draft_id)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     base_dir = dest_root if dest_root is not None else REPO_ROOT / "lab" / "version_matrix" / "out"
     copy_root = Path(base_dir) / f"promotion_rehearsal_{stamp}"
@@ -478,6 +580,12 @@ def rehearse_promotion(
     _copy_repo(copy_root)
     git_info = _init_git_copy(copy_root)
     steps.append({"name": "copy_repo_and_git_init", "ok": git_info["commit_exit"] == 0, **git_info})
+    before_counts = _plugin_counts(py, copy_root)
+    before_total = int(before_counts.get("total", 0))
+    before_pkg = dict(before_counts.get("counts") or {})
+    after_total = before_total + 1
+    after_pkg = dict(before_pkg)
+    after_pkg[plan["framework"]] = int(after_pkg.get(plan["framework"], 0)) + 1
 
     # 1) 审核闸门批准（只在副本中执行）
     approve = _run(
@@ -491,7 +599,7 @@ def rehearse_promotion(
             "--reviewer",
             "rehearsal-reviewer",
             "--reason",
-            "晋升演练：独立真值证据齐全 + 真实 RuoYi 4.8.0 双向复核通过",
+            f"晋升演练：{plan['template']} 草稿独立真值证据齐全 + 真实双向复核通过（{plan['cve'] or plan['name']}）",
             "--confirm",
             "--dest-root",
             str(copy_root),
@@ -530,66 +638,84 @@ def rehearse_promotion(
     )
 
     # 2) 注册 plugin_list
-    _register_plugin_list(copy_root)
-    init_text = _read_text(copy_root / "plugins" / "ruoyi" / "__init__.py")
+    _register_plugin_list(copy_root, plan)
+    init_text = _read_text(copy_root / "plugins" / plan["framework"] / "__init__.py")
     steps.append(
         {
             "name": "register_plugin_list",
-            "ok": PLUGIN_CLASS in init_text and f"plugins.ruoyi.{PLUGIN_FILENAME[:-3]}" in init_text,
+            "ok": plan["class_name"] in init_text and f"plugins.{plan['framework']}.{plan['stem']}" in init_text,
         }
     )
 
     # 3) 补录离线 CVE 库
-    offline_steps = _add_offline_cve(copy_root, py, log_dir)
+    offline_steps = _add_offline_cve(copy_root, py, log_dir, plan)
     offline_doc = json.loads(_read_text(copy_root / "data" / "cve_offline.json"))
-    entry = next(
-        (
-            e
-            for e in offline_doc.get("entries", [])
-            if isinstance(e, dict) and str(e.get("id", "")).upper() == "CVE-2025-46175"
-        ),
-        None,
+    entry = (
+        next(
+            (
+                e
+                for e in offline_doc.get("entries", [])
+                if isinstance(e, dict) and str(e.get("id", "")).upper() == plan["cve"].upper()
+            ),
+            None,
+        )
+        if _is_real_cve(plan["cve"])
+        else None
     )
     steps.append(
         {
             "name": "add_offline_cve",
-            "ok": offline_steps[0]["exit"] == 0 and entry is not None,
+            "ok": (offline_steps[0]["exit"] == 0 and entry is not None) if offline_steps else True,
             "entry": entry,
-            "build_exit": offline_steps[0]["exit"],
+            "build_exit": offline_steps[0]["exit"] if offline_steps else 0,
         }
     )
 
     # 4) 更新插件清单
     export_step = _run("export_plugin_list", [py, "scripts/export_plugin_list.py"], cwd=copy_root, log_dir=log_dir)
     plugin_list_text = _read_text(copy_root / "docs" / "promo" / "ruoyi-scan-plugins.txt")
+    list_token = plan["cve"] if _is_real_cve(plan["cve"]) else plan["name"]
     steps.append(
         {
             "name": "export_plugin_list",
-            "ok": export_step["exit"] == 0 and "CVE-2025-46175" in plugin_list_text and "83 个" in plugin_list_text,
+            "ok": export_step["exit"] == 0
+            and list_token in plugin_list_text
+            and f"{after_total} 个" in plugin_list_text,
             "exit": export_step["exit"],
             "stdout_tail": export_step["stdout_tail"][-300:],
         }
     )
 
     # 5) 更新 SSOT 计数、测试断言、验证矩阵与晋升测试
-    _bump_ssot(copy_root)
+    _bump_ssot(
+        copy_root,
+        before_total,
+        after_total,
+        int(before_pkg.get("ruoyi", 0)),
+        int(after_pkg.get("ruoyi", 0)),
+    )
     _update_test_counts(copy_root)
-    _update_acceptance_baseline(copy_root)
-    _add_promotion_test(copy_root)
-    matrix_steps = _update_verification_matrix(copy_root, py, log_dir)
+    _update_acceptance_baseline(copy_root, plan["name"])
+    _add_promotion_test(copy_root, plan)
+    matrix_steps = _update_verification_matrix(copy_root, py, log_dir, plan)
     matrix_text = _read_text(copy_root / "docs" / "verification-matrix.md")
     steps.append(
         {
             "name": "update_docs_ssot_matrix",
-            "ok": "cve_2025_46175_authrole_scope.py" in matrix_text
-            and RUNTIME_COUNT_TO in _read_text(copy_root / "README.md"),
+            "ok": plan["filename"] in matrix_text and str(after_total) in _read_text(copy_root / "README.md"),
             "matrix_exit": matrix_steps[0]["exit"],
         }
     )
 
     # 6) 副本内提交晋升改动
     _git(copy_root, "add", "-A")
-    commit = _git(copy_root, "commit", "-q", "-m", "feat(rehearsal): promote CVE-2025-46175 via review gate")
+    commit = _git(
+        copy_root,
+        "commit",
+        "-q",
+        "-m",
+        f"feat(rehearsal): promote {plan['cve'] or plan['name']} via review gate",
+    )
     promotion_head = _git(copy_root, "rev-parse", "--short", "HEAD").stdout.strip()
     steps.append(
         {
@@ -611,7 +737,19 @@ def rehearse_promotion(
             env=static_common_env,
         )
     )
-    lint_targets = ["common/", "core/", "lib/", "api/", "plugins/", "chains/", "cli/", "tests/", "scripts/", "main.py"]
+    lint_targets = [
+        "common/",
+        "core/",
+        "lib/",
+        "api/",
+        "plugins/",
+        "chains/",
+        "cli/",
+        "tests/",
+        "scripts/",
+        "plugin_factory/",
+        "main.py",
+    ]
     gates.append(
         _run(
             "ruff_check",
@@ -841,7 +979,7 @@ def rehearse_promotion(
             )
 
     # 8) 真实仓库未被改动校验
-    real_plugin = REPO_ROOT / "plugins" / "ruoyi" / PLUGIN_FILENAME
+    real_plugin = REPO_ROOT / "plugins" / plan["framework"] / plan["filename"]
     review_state_path = REPO_ROOT / "plugin_factory" / "drafts" / draft_id / "review.json"
     real_review = json.loads(_read_text(review_state_path))
     untouched = {
@@ -856,6 +994,12 @@ def rehearse_promotion(
         "rehearsal_at": started,
         "finished_at": datetime.now(timezone.utc).isoformat(),
         "draft_id": draft_id,
+        "template": plan["template"],
+        "cve": plan["cve"],
+        "plugin_filename": plan["filename"],
+        "plugin_class": plan["class_name"],
+        "plugin_count_before": before_total,
+        "plugin_count_after": after_total,
         "repo_copy": str(copy_root),
         "copy_baseline_commit": git_info.get("head", ""),
         "copy_promotion_commit": promotion_head,

@@ -3,17 +3,18 @@
   "draft_id": "cve_2025_46175",
   "status": "approved",
   "reviewer": "user-approved",
-  "reason": "用户批准正式入库：CVSS 按实测 PR:L，独立真值证据与真实 RuoYi 4.8.0 双向复核通过",
-  "approved_at": "2026-12-27T07:34:47.226662+00:00",
+  "reason": "文案修正、判定逻辑未变：模块/类文档字符串由草稿文案改为已审核入库文案；去除 docstring 后 AST 与已入库插件完全一致；重跑 3 轮 validate 与真实 RuoYi 4.8.0 双向复核通过",
+  "approved_at": "2026-12-27T09:45:19.372190+00:00",
   "target": "D:\\HZR_PROJECTS\\ruoyi-scan\\.worktrees\\feat-auto-20261226-bdb2d595\\plugins\\ruoyi\\cve_2025_46175_authrole_scope.py",
   "target_rel": "plugins/ruoyi/cve_2025_46175_authrole_scope.py",
   "hashes": {
-    "plugin_sha256": "6b92f210ecfffb8f12dffe7bdea5caa23d5dd0d6780ab016421076870bec17f2",
+    "plugin_sha256": "f282ed87c34fea05448c49fc1c3177ace63b874871d3996029704d7e8946e59c",
     "lab_case_sha256": "b4c19bc25f86ef300fd99f92ef0f45d91eab3feeccb0af07491902ac61445294",
-    "spec_sha256": "05cd6bfe9794ecf72d3576a57db04ac2f986bff47e495d159824e067f7b30ab2"
+    "spec_sha256": "4fbdce5bd817b936b5471f3bd219a00b79851efce6e9433924606ba3a33dbdde"
   },
   "validation_verdict": "consistent",
   "validation_runs": 3,
+  "docstring_only_replacement": true,
   "lab_consistent": true,
   "real_target_verified": true,
   "verification_level": "real_target_verified",
@@ -24,7 +25,7 @@
     "verification_level": "real_target_verified",
     "independent_evidence": {
       "manifest": "plugin_factory/truth_evidence/cve_2025_46175/manifest.json",
-      "manifest_sha256": "f936429d1864b14b6bdc012678ee6f1d11382ce73dfb7db7378f4167bf499e81",
+      "manifest_sha256": "1218e9d5040358e548935d84ac8c55ea8ba2539c564119936e92166b777e59e7",
       "kinds": [
         "advisory",
         "fix_diff",
@@ -91,9 +92,9 @@
           "source": "本地真实 RuoYi 4.8.0（官方 v4.8.0 漏洞版 vs 修复提交 f935b278 提交点修复版，JDK8 + 独立 MySQL8，仅 127.0.0.1）真实响应抓包 + 草稿插件沙箱判定",
           "url": "",
           "file": "real_target_verification.json",
-          "sha256": "b376b2760ec64489dca623633c749967c5b830d167f98688c991d411b02553f0",
-          "fetched_at": "2026-12-26",
-          "summary": "漏洞版 127.0.0.1:18102：/system/user/authRole/1 返回 200 HTML（form id=form-user-add，loginName=admin），直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18103：返回 200 error/service 页含「没有权限访问用户数据！」，对照组正常渲染，直接抓包与草稿插件均 SAFE；verified=true，双向成立。"
+          "sha256": "4dcefa14943632ba1453d76cc14e0915a1dbc995419e2697a50f2937e399121b",
+          "fetched_at": "2026-12-27",
+          "summary": "漏洞版 127.0.0.1:18102：/system/user/authRole/1 返回 200 HTML（form id=form-user-add，loginName=admin），直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18103：返回 200 error/service 页含「没有权限访问用户数据！」（对照组正常渲染），直接抓包与草稿插件均 SAFE；verified=true，双向成立。2026-12-27 文案修正后以同一真实目标重抓。"
         }
       ]
     }
@@ -103,7 +104,7 @@
     "更新插件清单与口径：python scripts/export_plugin_list.py；必要时同步插件数量 SSOT 文档",
     "按仓库流程补充验证证据（tests/acceptance/verification_matrix）并跑全量门禁",
     "在真实/隔离目标上复核 lab_case 真值来源，确认不是仅靶场自洽",
-    "离线 CVE 库未收录 CVE-2025-46175：晋升前需补录 data/cve_offline.json 并重建，否则 check_plugin_freshness 会失败",
+    "本次为已存在插件的文档字符串级替换（AST 去 docstring 后一致），判定逻辑未变",
     "真实目标双向验证证据已随清单哈希锁定；入库后仍须同步测试与验证矩阵"
   ]
 }

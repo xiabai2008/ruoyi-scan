@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""角色分配页数据权限绕过（authRole）（CVE-2025-46175）—— plugin_factory 模板草稿（未审核，不进入 plugins/）。
+"""角色分配页数据权限绕过（authRole）（CVE-2025-46175）—— 已审核入库插件（plugins/ruoyi/）。
 
 判定权在引擎：本插件只返回三态 ScanResult，模型与模板不直接决定最终报告。
 只读探测：登录低权账号后 GET 角色分配页，不与改角色/改密码等写接口交互。
@@ -25,7 +25,7 @@ LOGIN_NAME_VALUE_RE = re.compile(r'value="([^"]*)"')
 
 
 class Cve202546175AuthRoleScopePlugin(PluginBase):
-    """角色分配页数据权限绕过（authRole） 检测插件（plugin_factory 草稿）"""
+    """角色分配页数据权限绕过（authRole） 检测插件（已审核入库）"""
 
     name = "角色分配页数据权限绕过（authRole）"
     cve = "CVE-2025-46175"

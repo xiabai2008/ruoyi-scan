@@ -2,6 +2,7 @@
   "schema": 1,
   "id": "cve_2025_46175",
   "template": "authz_scope_check",
+  "lifecycle": "admitted",
   "name": "角色分配页数据权限绕过（authRole）",
   "cve": "CVE-2025-46175",
   "cve_published": "2025-11-26",

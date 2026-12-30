@@ -1,0 +1,297 @@
+{
+  "schema": 1,
+  "draft_id": "cnvd_2021_01931_file_read",
+  "validated_at": "2026-12-27T09:43:14.306837+00:00",
+  "runs_planned": 3,
+  "plugin_sha256": "88f2b0b1b0221dae475ac00bb5b4985f4e80b7cd2263a865022d10581801de29",
+  "lab_case_sha256": "b29d16b8f372d41099082e87b343084814453c122ee8ad5960138a2ad54bb3cb",
+  "spec_sha256": "ff3c5c346400f38385aef24745fbeb466f07b9e0246190b877842fa1e5abaf68",
+  "expected": {
+    "vuln": "CONFIRMED",
+    "safe": "SAFE"
+  },
+  "truth_provenance": "独立真值证据清单 plugin_factory/truth_evidence/cnvd_2021_01931_file_read/manifest.json：CNVD-2021-01931 公开公告/复现资料 + 官方修复提交 18f6366f2e 补丁 + v4.5.0/v4.5.1 源码快照 + 真实目标双向响应抓包；靶场自洽与真实目标已验证为两个独立状态。",
+  "contract": {
+    "ok": true,
+    "errors": [],
+    "warnings": []
+  },
+  "ast_policy": {
+    "ok": true,
+    "violations": []
+  },
+  "issues": [],
+  "runs": [
+    {
+      "run": 1,
+      "vuln": {
+        "status": "CONFIRMED",
+        "name": "若依后台任意文件读取（路径穿越）",
+        "url": "http://127.0.0.1:50568/common/download/resource",
+        "evidence": "探测账号 admin 通过下载接口路径穿越读取到标记文件内容",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "若依后台任意文件读取（路径穿越）",
+          "cve": "CNVD-2021-01931",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": ">=3.0,<4.5.1",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
+          "vuln_type": "lfi",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 264,
+        "ast_violations": [],
+        "mode": "vuln",
+        "target": "http://127.0.0.1:50568/"
+      },
+      "safe": {
+        "status": "SAFE",
+        "name": "若依后台任意文件读取（路径穿越）",
+        "url": "http://127.0.0.1:50593/common/download/resource",
+        "evidence": "探测账号 admin 路径穿越请求未返回约定标记（HTTP 200）",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "若依后台任意文件读取（路径穿越）",
+          "cve": "CNVD-2021-01931",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": ">=3.0,<4.5.1",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
+          "vuln_type": "lfi",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 234,
+        "ast_violations": [],
+        "mode": "safe",
+        "target": "http://127.0.0.1:50593/"
+      },
+      "vuln_match": true,
+      "safe_match": true,
+      "safe_no_false_positive": true
+    },
+    {
+      "run": 2,
+      "vuln": {
+        "status": "CONFIRMED",
+        "name": "若依后台任意文件读取（路径穿越）",
+        "url": "http://127.0.0.1:50612/common/download/resource",
+        "evidence": "探测账号 admin 通过下载接口路径穿越读取到标记文件内容",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "若依后台任意文件读取（路径穿越）",
+          "cve": "CNVD-2021-01931",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": ">=3.0,<4.5.1",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
+          "vuln_type": "lfi",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 235,
+        "ast_violations": [],
+        "mode": "vuln",
+        "target": "http://127.0.0.1:50612/"
+      },
+      "safe": {
+        "status": "SAFE",
+        "name": "若依后台任意文件读取（路径穿越）",
+        "url": "http://127.0.0.1:50629/common/download/resource",
+        "evidence": "探测账号 admin 路径穿越请求未返回约定标记（HTTP 200）",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "若依后台任意文件读取（路径穿越）",
+          "cve": "CNVD-2021-01931",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": ">=3.0,<4.5.1",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
+          "vuln_type": "lfi",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 280,
+        "ast_violations": [],
+        "mode": "safe",
+        "target": "http://127.0.0.1:50629/"
+      },
+      "vuln_match": true,
+      "safe_match": true,
+      "safe_no_false_positive": true
+    },
+    {
+      "run": 3,
+      "vuln": {
+        "status": "CONFIRMED",
+        "name": "若依后台任意文件读取（路径穿越）",
+        "url": "http://127.0.0.1:50656/common/download/resource",
+        "evidence": "探测账号 admin 通过下载接口路径穿越读取到标记文件内容",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "若依后台任意文件读取（路径穿越）",
+          "cve": "CNVD-2021-01931",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": ">=3.0,<4.5.1",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
+          "vuln_type": "lfi",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 235,
+        "ast_violations": [],
+        "mode": "vuln",
+        "target": "http://127.0.0.1:50656/"
+      },
+      "safe": {
+        "status": "SAFE",
+        "name": "若依后台任意文件读取（路径穿越）",
+        "url": "http://127.0.0.1:50673/common/download/resource",
+        "evidence": "探测账号 admin 路径穿越请求未返回约定标记（HTTP 200）",
+        "unknown_reason": "",
+        "error": "",
+        "meta": {
+          "name": "若依后台任意文件读取（路径穿越）",
+          "cve": "CNVD-2021-01931",
+          "severity": "high",
+          "category": "vuln",
+          "affected_versions": ">=3.0,<4.5.1",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "compliance": "等保2.0:8.1.3;OWASP:A01:2021",
+          "vuln_type": "lfi",
+          "requires_auth": false,
+          "anonymous_probe": false
+        },
+        "blocked_events": [],
+        "duration_ms": 281,
+        "ast_violations": [],
+        "mode": "safe",
+        "target": "http://127.0.0.1:50673/"
+      },
+      "vuln_match": true,
+      "safe_match": true,
+      "safe_no_false_positive": true
+    }
+  ],
+  "verdict": "consistent",
+  "stable": true,
+  "truth_consistent": true,
+  "lab_consistent": true,
+  "real_target_verified": true,
+  "truth_verification": {
+    "lab_consistent": true,
+    "real_target_verified": true,
+    "verification_level": "real_target_verified",
+    "independent_evidence": {
+      "ok": true,
+      "manifest": "plugin_factory/truth_evidence/cnvd_2021_01931_file_read/manifest.json",
+      "manifest_sha256": "e74a8820a29194f443500d99333a3ef977d3eb8c96f549cc6bef4db4294a529b",
+      "evidence_count": 7,
+      "kinds": [
+        "advisory",
+        "fix_diff",
+        "source_snapshot",
+        "source_snapshot",
+        "source_snapshot",
+        "source_snapshot",
+        "real_response"
+      ],
+      "sources": [
+        {
+          "id": "public_cnvd_2021_01931",
+          "kind": "advisory",
+          "source": "公开漏洞资料：CNVD-2021-01931（GitHub Vulnerability-Wiki 存档的复现说明）",
+          "url": "https://github.com/mgcfish/Vulnerability-Wiki/blob/master/docs-base/docs/webapp/若依管理系统-后台任意文件读取-CNVD-2021-01931.md",
+          "file": "public_disclosure.md",
+          "sha256": "965c5c9b580da1543ae22d40e1b01d063d31ddfc592f5da479743bb559239bfa",
+          "fetched_at": "2026-12-27",
+          "summary": "CNVD-2021-01931：RuoYi < v4.5.1 登录后台后可通过 /common/download/resource?resource=/profile/../../../../etc/passwd 读取服务器任意文件。"
+        },
+        {
+          "id": "ruoyi_fix_18f6366f2e",
+          "kind": "fix_diff",
+          "source": "RuoYi 官方修复提交 18f6366f2e（2020-11-17「阻止任意文件下载漏洞」）",
+          "url": "https://github.com/yangzongzhuan/RuoYi/commit/18f6366f2e",
+          "file": "fix_commit_18f6366f2e.json",
+          "sha256": "972af499d001faf4558740ca13dd67e716ce7902d12ec8e8dfdd2e5fbd78a573",
+          "fetched_at": "2026-12-27",
+          "summary": "CommonController.resourceDownload 增加 FileUtils.checkAllowDownload(resource) 调用；FileUtils 新增 checkAllowDownload，拒绝含 .. 的路径并校验 MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION；新增 FileTypeUtils。"
+        },
+        {
+          "id": "commoncontroller_v4_5_0",
+          "kind": "source_snapshot",
+          "source": "RuoYi 官方标签 v4.5.0 CommonController.java",
+          "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.5.0/ruoyi-admin/src/main/java/com/ruoyi/web/controller/common/CommonController.java",
+          "file": "CommonController_v4.5.0.java",
+          "sha256": "d63fe57f63b93213634f22b0c44d27dec34272352939a7e12792c3cd86775ae9",
+          "fetched_at": "2026-12-27",
+          "summary": "v4.5.0 resourceDownload 直接 localPath + substringAfter(resource, /profile) 后 writeBytes，无路径穿越校验。"
+        },
+        {
+          "id": "fileutils_v4_5_0",
+          "kind": "source_snapshot",
+          "source": "RuoYi 官方标签 v4.5.0 FileUtils.java",
+          "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.5.0/ruoyi-common/src/main/java/com/ruoyi/common/utils/file/FileUtils.java",
+          "file": "FileUtils_v4.5.0.java",
+          "sha256": "b04d0711f3e0becd5048edec69d8b173341168878eb53c1e0b43c08863f02dec",
+          "fetched_at": "2026-12-27",
+          "summary": "v4.5.0 FileUtils 尚无 checkAllowDownload 方法。"
+        },
+        {
+          "id": "commoncontroller_v4_5_1",
+          "kind": "source_snapshot",
+          "source": "RuoYi 官方标签 v4.5.1 CommonController.java",
+          "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.5.1/ruoyi-admin/src/main/java/com/ruoyi/web/controller/common/CommonController.java",
+          "file": "CommonController_v4.5.1.java",
+          "sha256": "990fd4eca8ba1b3f838c0327e9e34cde5cf54ebeabd4f24299e5bee3369b9747",
+          "fetched_at": "2026-12-27",
+          "summary": "v4.5.1 resourceDownload 在写入前调用 FileUtils.checkAllowDownload(resource)。"
+        },
+        {
+          "id": "fileutils_v4_5_1",
+          "kind": "source_snapshot",
+          "source": "RuoYi 官方标签 v4.5.1 FileUtils.java",
+          "url": "https://raw.githubusercontent.com/yangzongzhuan/RuoYi/v4.5.1/ruoyi-common/src/main/java/com/ruoyi/common/utils/file/FileUtils.java",
+          "file": "FileUtils_v4.5.1.java",
+          "sha256": "76a95fceb1c6e559f9dc1ca3b3e2151f1cc2a8453b2ccd1f2ac71775a934b4dc",
+          "fetched_at": "2026-12-27",
+          "summary": "v4.5.1 FileUtils 新增 checkAllowDownload：包含 .. 返回 false；扩展名需在默认白名单内。"
+        },
+        {
+          "id": "real_target_verification",
+          "kind": "real_response",
+          "source": "本地真实 RuoYi v4.5.0（官方标签 v4.5.0，路径穿越漏洞版）vs v4.5.1（官方标签 v4.5.1，含官方修复提交 18f6366f2e，checkAllowDownload 拦截 ..）真实响应抓包 + 草稿插件沙箱判定",
+          "url": "",
+          "file": "real_target_verification.json",
+          "sha256": "51a464600534fd650938fd631035fe1fd1ef8e2406bd4b3d32cb0f7eb70a6bcd",
+          "fetched_at": "2026-12-27",
+          "summary": "漏洞版 127.0.0.1:18120：/common/download/resource 路径穿越读取到约定标记 RUOYI_FACTORY_TRAVERSAL_MARKER_20261227（HTTP 200 application/octet-stream），直接抓包与草稿插件均 CONFIRMED；修复版 127.0.0.1:18121：返回空响应，直接抓包与草稿插件均 SAFE；verified=true，双向成立。"
+        }
+      ],
+      "independent_source_count": 3,
+      "real_target_verified": true,
+      "verification_level": "real_target_verified",
+      "reasons": []
+    },
+    "review_blockers": []
+  },
+  "note": "自动验证只证明与 lab_case 真值一致（靶场自洽）；不证明真实目标可复现，真值需人工审核独立证据"
+}

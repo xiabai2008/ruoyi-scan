@@ -1,0 +1,125 @@
+{
+  "sha": "18f6366f2e6908a151e02d0c18f1aa490e7d0a54",
+  "node_id": "MDY6Q29tbWl0MjE1Njg5NzgxOjE4ZjYzNjZmMmU2OTA4YTE1MWUwMmQwYzE4ZjFhYTQ5MGU3ZDBhNTQ=",
+  "commit": {
+    "author": {
+      "name": "RuoYi",
+      "email": "yzz_ivy@163.com",
+      "date": "2020-11-17T01:33:36Z"
+    },
+    "committer": {
+      "name": "RuoYi",
+      "email": "yzz_ivy@163.com",
+      "date": "2020-11-17T01:33:36Z"
+    },
+    "message": "阻止任意文件下载漏洞",
+    "tree": {
+      "sha": "c41f1874e021342af6cf3a4331fd7dd67f78aa83",
+      "url": "https://api.github.com/repos/yangzongzhuan/RuoYi/git/trees/c41f1874e021342af6cf3a4331fd7dd67f78aa83"
+    },
+    "url": "https://api.github.com/repos/yangzongzhuan/RuoYi/git/commits/18f6366f2e6908a151e02d0c18f1aa490e7d0a54",
+    "comment_count": 0,
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  },
+  "url": "https://api.github.com/repos/yangzongzhuan/RuoYi/commits/18f6366f2e6908a151e02d0c18f1aa490e7d0a54",
+  "html_url": "https://github.com/yangzongzhuan/RuoYi/commit/18f6366f2e6908a151e02d0c18f1aa490e7d0a54",
+  "comments_url": "https://api.github.com/repos/yangzongzhuan/RuoYi/commits/18f6366f2e6908a151e02d0c18f1aa490e7d0a54/comments",
+  "author": {
+    "login": "yangzongzhuan",
+    "id": 19240310,
+    "node_id": "MDQ6VXNlcjE5MjQwMzEw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/19240310?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/yangzongzhuan",
+    "html_url": "https://github.com/yangzongzhuan",
+    "followers_url": "https://api.github.com/users/yangzongzhuan/followers",
+    "following_url": "https://api.github.com/users/yangzongzhuan/following{/other_user}",
+    "gists_url": "https://api.github.com/users/yangzongzhuan/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/yangzongzhuan/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/yangzongzhuan/subscriptions",
+    "organizations_url": "https://api.github.com/users/yangzongzhuan/orgs",
+    "repos_url": "https://api.github.com/users/yangzongzhuan/repos",
+    "events_url": "https://api.github.com/users/yangzongzhuan/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/yangzongzhuan/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "committer": {
+    "login": "yangzongzhuan",
+    "id": 19240310,
+    "node_id": "MDQ6VXNlcjE5MjQwMzEw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/19240310?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/yangzongzhuan",
+    "html_url": "https://github.com/yangzongzhuan",
+    "followers_url": "https://api.github.com/users/yangzongzhuan/followers",
+    "following_url": "https://api.github.com/users/yangzongzhuan/following{/other_user}",
+    "gists_url": "https://api.github.com/users/yangzongzhuan/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/yangzongzhuan/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/yangzongzhuan/subscriptions",
+    "organizations_url": "https://api.github.com/users/yangzongzhuan/orgs",
+    "repos_url": "https://api.github.com/users/yangzongzhuan/repos",
+    "events_url": "https://api.github.com/users/yangzongzhuan/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/yangzongzhuan/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "parents": [
+    {
+      "sha": "6ca8c712e34b2acc45f2a4c2c9c3426a504b32ce",
+      "url": "https://api.github.com/repos/yangzongzhuan/RuoYi/commits/6ca8c712e34b2acc45f2a4c2c9c3426a504b32ce",
+      "html_url": "https://github.com/yangzongzhuan/RuoYi/commit/6ca8c712e34b2acc45f2a4c2c9c3426a504b32ce"
+    }
+  ],
+  "stats": {
+    "total": 110,
+    "additions": 95,
+    "deletions": 15
+  },
+  "files": [
+    {
+      "sha": "71f5b36941fd1e9e4c662ae7695f4a522829ba12",
+      "filename": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/common/CommonController.java",
+      "status": "modified",
+      "additions": 21,
+      "deletions": 13,
+      "changes": 34,
+      "blob_url": "https://github.com/yangzongzhuan/RuoYi/blob/18f6366f2e6908a151e02d0c18f1aa490e7d0a54/ruoyi-admin%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fweb%2Fcontroller%2Fcommon%2FCommonController.java",
+      "raw_url": "https://github.com/yangzongzhuan/RuoYi/raw/18f6366f2e6908a151e02d0c18f1aa490e7d0a54/ruoyi-admin%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fweb%2Fcontroller%2Fcommon%2FCommonController.java",
+      "contents_url": "https://api.github.com/repos/yangzongzhuan/RuoYi/contents/ruoyi-admin%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fweb%2Fcontroller%2Fcommon%2FCommonController.java?ref=18f6366f2e6908a151e02d0c18f1aa490e7d0a54",
+      "patch": "@@ -43,7 +43,7 @@ public void fileDownload(String fileName, Boolean delete, HttpServletResponse re\n     {\r\n         try\r\n         {\r\n-            if (!FileUtils.isValidFilename(fileName))\r\n+            if (!FileUtils.checkAllowDownload(fileName))\r\n             {\r\n                 throw new Exception(StringUtils.format(\"文件名称({})非法，不允许下载。 \", fileName));\r\n             }\r\n@@ -52,7 +52,6 @@ public void fileDownload(String fileName, Boolean delete, HttpServletResponse re\n \r\n             response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);\r\n             FileUtils.setAttachmentResponseHeader(response, realFileName);\r\n-\r\n             FileUtils.writeBytes(filePath, response.getOutputStream());\r\n             if (delete)\r\n             {\r\n@@ -97,16 +96,25 @@ public AjaxResult uploadFile(MultipartFile file) throws Exception\n     public void resourceDownload(String resource, HttpServletRequest request, HttpServletResponse response)\r\n             throws Exception\r\n     {\r\n-        // 本地资源路径\r\n-        String localPath = Global.getProfile();\r\n-        // 数据库资源地址\r\n-        String downloadPath = localPath + StringUtils.substringAfter(resource, Constants.RESOURCE_PREFIX);\r\n-        // 下载名称\r\n-        String downloadName = StringUtils.substringAfterLast(downloadPath, \"/\");\r\n-\r\n-        response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);\r\n-        FileUtils.setAttachmentResponseHeader(response, downloadName);\r\n-\r\n-        FileUtils.writeBytes(downloadPath, response.getOutputStream());\r\n+        try\r\n+        {\r\n+            if (!FileUtils.checkAllowDownload(resource))\r\n+            {\r\n+                throw new Exception(StringUtils.format(\"资源文件({})非法，不允许下载。 \", resource));\r\n+            }\r\n+            // 本地资源路径\r\n+            String localPath = Global.getProfile();\r\n+            // 数据库资源地址\r\n+            String downloadPath = localPath + StringUtils.substringAfter(resource, Constants.RESOURCE_PREFIX);\r\n+            // 下载名称\r\n+            String downloadName = StringUtils.substringAfterLast(downloadPath, \"/\");\r\n+            response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);\r\n+            FileUtils.setAttachmentResponseHeader(response, downloadName);\r\n+            FileUtils.writeBytes(downloadPath, response.getOutputStream());\r\n+        }\r\n+        catch (Exception e)\r\n+        {\r\n+            log.error(\"下载文件失败\", e);\r\n+        }\r\n     }\r\n }\r"
+    },
+    {
+      "sha": "65be65b4a9cf61ddadda65a859894142e6e32a59",
+      "filename": "ruoyi-common/src/main/java/com/ruoyi/common/utils/file/FileTypeUtils.java",
+      "status": "added",
+      "additions": 47,
+      "deletions": 0,
+      "changes": 47,
+      "blob_url": "https://github.com/yangzongzhuan/RuoYi/blob/18f6366f2e6908a151e02d0c18f1aa490e7d0a54/ruoyi-common%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fcommon%2Futils%2Ffile%2FFileTypeUtils.java",
+      "raw_url": "https://github.com/yangzongzhuan/RuoYi/raw/18f6366f2e6908a151e02d0c18f1aa490e7d0a54/ruoyi-common%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fcommon%2Futils%2Ffile%2FFileTypeUtils.java",
+      "contents_url": "https://api.github.com/repos/yangzongzhuan/RuoYi/contents/ruoyi-common%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fcommon%2Futils%2Ffile%2FFileTypeUtils.java?ref=18f6366f2e6908a151e02d0c18f1aa490e7d0a54",
+      "patch": "@@ -0,0 +1,47 @@\n+package com.ruoyi.common.utils.file;\r\n+\r\n+import java.io.File;\r\n+import org.apache.commons.lang3.StringUtils;\r\n+\r\n+/**\r\n+ * 文件类型工具类\r\n+ *\r\n+ * @author ruoyi\r\n+ */\r\n+public class FileTypeUtils\r\n+{\r\n+    /**\r\n+     * 获取文件类型\r\n+     * <p>\r\n+     * 例如: ruoyi.txt, 返回: txt\r\n+     * \r\n+     * @param file 文件名\r\n+     * @return 后缀（不含\".\")\r\n+     */\r\n+    public static String getFileType(File file)\r\n+    {\r\n+        if (null == file)\r\n+        {\r\n+            return StringUtils.EMPTY;\r\n+        }\r\n+        return getFileType(file.getName());\r\n+    }\r\n+\r\n+    /**\r\n+     * 获取文件类型\r\n+     * <p>\r\n+     * 例如: ruoyi.txt, 返回: txt\r\n+     *\r\n+     * @param fileName 文件名\r\n+     * @return 后缀（不含\".\")\r\n+     */\r\n+    public static String getFileType(String fileName)\r\n+    {\r\n+        int separatorIndex = fileName.lastIndexOf(\".\");\r\n+        if (separatorIndex < 0)\r\n+        {\r\n+            return \"\";\r\n+        }\r\n+        return fileName.substring(separatorIndex + 1).toLowerCase();\r\n+    }\r\n+}\n\\ No newline at end of file"
+    },
+    {
+      "sha": "6bc2ce63c1f69c3ae7d6248d735c5c16e030e062",
+      "filename": "ruoyi-common/src/main/java/com/ruoyi/common/utils/file/FileUtils.java",
+      "status": "modified",
+      "additions": 27,
+      "deletions": 2,
+      "changes": 29,
+      "blob_url": "https://github.com/yangzongzhuan/RuoYi/blob/18f6366f2e6908a151e02d0c18f1aa490e7d0a54/ruoyi-common%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fcommon%2Futils%2Ffile%2FFileUtils.java",
+      "raw_url": "https://github.com/yangzongzhuan/RuoYi/raw/18f6366f2e6908a151e02d0c18f1aa490e7d0a54/ruoyi-common%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fcommon%2Futils%2Ffile%2FFileUtils.java",
+      "contents_url": "https://api.github.com/repos/yangzongzhuan/RuoYi/contents/ruoyi-common%2Fsrc%2Fmain%2Fjava%2Fcom%2Fruoyi%2Fcommon%2Futils%2Ffile%2FFileUtils.java?ref=18f6366f2e6908a151e02d0c18f1aa490e7d0a54",
+      "patch": "@@ -10,6 +10,8 @@\n import java.nio.charset.StandardCharsets;\r\n import javax.servlet.http.HttpServletRequest;\r\n import javax.servlet.http.HttpServletResponse;\r\n+import org.apache.commons.lang3.ArrayUtils;\r\n+import com.ruoyi.common.utils.StringUtils;\r\n \r\n /**\r\n  * 文件处理工具类\r\n@@ -106,15 +108,38 @@ public static boolean isValidFilename(String filename)\n         return filename.matches(FILENAME_PATTERN);\r\n     }\r\n \r\n+    /**\r\n+     * 检查文件是否可下载\r\n+     * \r\n+     * @param resource 需要下载的文件\r\n+     * @return true 正常 false 非法\r\n+     */\r\n+    public static boolean checkAllowDownload(String resource)\r\n+    {\r\n+        // 禁止目录上跳级别\r\n+        if (StringUtils.contains(resource, \"..\"))\r\n+        {\r\n+            return false;\r\n+        }\r\n+\r\n+        // 检查允许下载的文件规则\r\n+        if (ArrayUtils.contains(MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION, FileTypeUtils.getFileType(resource)))\r\n+        {\r\n+            return true;\r\n+        }\r\n+\r\n+        // 不在允许下载的文件规则\r\n+        return false;\r\n+    }\r\n+\r\n     /**\r\n      * 下载文件名重新编码\r\n      * \r\n      * @param request 请求对象\r\n      * @param fileName 文件名\r\n      * @return 编码后的文件名\r\n      */\r\n-    public static String setFileDownloadHeader(HttpServletRequest request, String fileName)\r\n-            throws UnsupportedEncodingException\r\n+    public static String setFileDownloadHeader(HttpServletRequest request, String fileName) throws UnsupportedEncodingException\r\n     {\r\n         final String agent = request.getHeader(\"USER-AGENT\");\r\n         String filename = fileName;\r"
+    }
+  ]
+}

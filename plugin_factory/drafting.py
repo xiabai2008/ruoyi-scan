@@ -151,9 +151,7 @@ def create_draft(
         spec_errors = contract.validate_spec(spec)
         if spec_errors:
             raise ValueError("spec 契约校验失败: " + "; ".join(spec_errors))
-        if spec.get("template") != "authz_scope_check":
-            raise ValueError(f"暂不支持的模板: {spec.get('template')!r}")
-        source = templates.render_authz_plugin(spec)
+        source = templates.render_plugin(spec)
         lab_case = templates.render_lab_case(spec)
         needs = list(spec.get("needs_human_completion") or [])
         generation = {
