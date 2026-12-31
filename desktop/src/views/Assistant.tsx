@@ -171,7 +171,8 @@ export function Assistant() {
             ) : null}
             <p className="hint mt">
               判定权在引擎，AI 只做解释和建议；UNKNOWN 不得说成安全；结论以工具返回的证据引用为准。
-              不提供插件管理、定时任务、AI 模式切换、任意文件或 shell、凭据入口，也不开放 cancel_scan。
+              不提供插件管理、定时任务、AI 模式切换、任意文件或 shell、凭据入口；取消扫描需另开
+              --agent-allow-cancel（默认关闭，且只作用于白名单内目标）。
             </p>
           </Panel>
         </aside>

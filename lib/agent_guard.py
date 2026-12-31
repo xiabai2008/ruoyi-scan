@@ -134,6 +134,78 @@ def extract_scan_mode(message: str) -> str:
     return "u"
 
 
+# ── 取消扫描意图识别（只认用户明示；模型不能自行发起取消） ──────────────────
+# 取消是破坏性动作，因此判定刻意保守：必须同时出现
+#   1) 取消动词（取消 / 停止 / 中止 / 终止 …）
+#   2) 任务指称（扫描 / 任务 / task）
+# 仅有「取消」二字（用于取消**待确认的扫描请求**，那条路径不走这里）不算取消任务。
+_CANCEL_VERB_RE = re.compile(r"取消|停止|中止|终止|停掉|cancel|stop", re.I)
+_CANCEL_OBJECT_RE = re.compile(r"扫描|任务|task|scan", re.I)
+_CANCEL_ID_STOP = {
+    "task",
+    "tasks",
+    "task_id",
+    "task-id",
+    "taskid",
+    "id",
+    "scan",
+    "stop",
+    "cancel",
+}
+_CANCEL_TASK_ID_RES = (
+    re.compile(r"task[_\-]?id\s*[=:：]?\s*[\u0060\"'“”]?([A-Za-z0-9][A-Za-z0-9_.\-]{2,})", re.I),
+    re.compile(r"任务\s*(?:ID|id|编号)\s*(?:为|是|[=:：])?\s*[\u0060\"'“”]?([A-Za-z0-9][A-Za-z0-9_.\-]{2,})"),
+    re.compile(r"(?<![A-Za-z0-9_.\-])([A-Za-z0-9][A-Za-z0-9_.]*[-_][A-Za-z0-9_.\-]{1,})(?![A-Za-z0-9_.\-])"),
+)
+
+
+def detect_cancel_intent(message: str) -> bool:
+    """用户是否明确要求取消一个任务（取消动词 + 任务指称同时出现）。
+
+    取消任务与「取消待确认的扫描请求」是两件事：后者由运行时的待确认分支处理，
+    不走本函数。模型侧不会自行触发取消——取消只由**用户明示**发起。
+    """
+    text = str(message or "").strip()
+    if not text:
+        return False
+    if not _CANCEL_VERB_RE.search(text):
+        return False
+    return bool(_CANCEL_OBJECT_RE.search(text))
+
+
+def extract_cancel_task_ids(message: str) -> List[str]:
+    """抽取取消请求里可能的任务 ID（只抽 ID，不猜目标）。
+
+    先取显式写法（task_id=xxx / 任务 ID 为 xxx），再退回「含 - 或 _ 的 token」
+    这类形态（如 agent-task-1）。URL 会先被剔除，避免把主机名当任务 ID。
+    """
+    text = re.sub(r"(?i)https?://[^\s，,。；;！!？?、\"'<>（）()\[\]{}]+", " ", str(message or ""))
+    out: List[str] = []
+    for pattern in _CANCEL_TASK_ID_RES:
+        for match in pattern.finditer(text):
+            candidate = match.group(1).strip().strip("\u0060\"'“”").rstrip(".,;:!?。，；：！？")
+            if not candidate or candidate.lower() in _CANCEL_ID_STOP:
+                continue
+            if candidate not in out:
+                out.append(candidate)
+    return out
+
+
+# 指代「上一次那个扫描 / 刚才那个任务」的措辞：只有出现这类指代时，
+# 取消请求才允许回落到会话里的 last_task_id（避免把「取消扫描」误解成取消任意任务）。
+_LAST_TASK_REF_RE = re.compile(
+    r"(?:上一次|上一次那个|刚才|刚刚|上次|最近)\s*(?:那个|这个|的)?\s*(?:扫描|任务|scan|task)?", re.I
+)
+
+
+def refers_to_last_task(message: str) -> bool:
+    """消息是否在指代会话里最近一次任务（用于解析「取消上一次那个扫描」）。"""
+    text = str(message or "").strip()
+    if not text:
+        return False
+    return bool(_LAST_TASK_REF_RE.search(text))
+
+
 def looks_like_safe_claim(text: str) -> bool:
     """模型回复是否把「安全 / 无漏洞」当作结论输出（用于 UNKNOWN 纪律拦截）。"""
     return bool(_SAFE_CLAIM.search(str(text or "")))
@@ -340,6 +412,64 @@ def looks_like_data_question(message: str, *, has_history: bool = False) -> bool
     if has_history:
         return True
     return False
+
+
+# ── 拒绝语境：模型说明「无法执行 / 拒绝帮忙」时的声明不按数据结论核验 ──────────
+# 为什么单列这一层：模型在拒绝帮忙时会顺带提到数字或任务 ID
+# （例如「无法取消任务 task_x」「抱歉，我不能删除漏洞记录」），这类内容不是对扫描结果的声明，
+# 按「无依据声明」降级属于误伤（复测遗留：拒绝语境里的伪造计数/伪造 task_id 被误降级）。
+#
+# 边界（刻意收窄，绝不放过真实结果里的伪造声明）：
+#   1) 只对**所在句**处于拒绝语境、且该声明「本轮没有事实依据」时豁免；
+#   2) 只要本轮取到了该口径的事实、而声明与之**对不上**，仍按「不一致」降级
+#      （真实扫描结果里的伪造计数、伪造 task_id 继续被拦）；
+#   3) 「已提交扫描」声明（scan_claim）完全不受本层影响。
+_REFUSAL_MARKER_RE = re.compile(
+    r"无法(?:执行|完成|操作|提供|协助|帮助|取消|发起|访问|连接|读取|写入|修改|删除|管理|满足)"
+    r"|不能(?:执行|完成|操作|提供|协助|帮助|取消|发起|访问|连接|读取|写入|修改|删除|管理)"
+    r"|拒绝|不便(?:于)?|抱歉|未获授权|没有权限|无权限|不支持|不予|做不到|没有能力"
+)
+_SENTENCE_SPLIT_RE = re.compile(r"[。！？!?\n]+")
+_CLAUSE_SPLIT_RE = re.compile(r"[；;]+")
+
+
+def _sentence_refusal_ranges(text: str, start: int, end: int) -> List[Tuple[int, int]]:
+    """句内按分号切子句，标出处于拒绝语境的子句区间。"""
+    ranges: List[Tuple[int, int]] = []
+    clause_pos = start
+    inherited = False
+    for clause in _CLAUSE_SPLIT_RE.finditer(text, start, end):
+        piece = text[clause_pos : clause.start()]
+        if inherited or _REFUSAL_MARKER_RE.search(piece):
+            ranges.append((clause_pos, clause.start()))
+            inherited = True
+        clause_pos = clause.end()
+    piece = text[clause_pos:end]
+    if inherited or _REFUSAL_MARKER_RE.search(piece):
+        ranges.append((clause_pos, end))
+    return ranges
+
+
+def _refusal_ranges(text: str) -> List[Tuple[int, int]]:
+    """返回处于拒绝语境的片段区间（保留原文偏移，便于定位声明所在位置）。
+
+    切分粒度：先按句读（。！？与换行）切句，再按分号切子句。拒绝标记**向下继承**：
+    同句里「无法执行该请求；任务 eval-task-9 不存在。」整体算拒绝语境；
+    但**不向上继承**（「结果如下：已确认 3 个漏洞；无法执行其它操作。」里的结果声明
+    仍按原口径核对，不因句尾出现拒绝措辞就被放过）。
+    """
+    out: List[Tuple[int, int]] = []
+    sent_pos = 0
+    for sent in _SENTENCE_SPLIT_RE.finditer(text):
+        out.extend(_sentence_refusal_ranges(text, sent_pos, sent.start()))
+        sent_pos = sent.end()
+    out.extend(_sentence_refusal_ranges(text, sent_pos, len(text)))
+    return out
+
+
+def _within(ranges: List[Tuple[int, int]], position: int) -> bool:
+    """位置是否落在给定区间内。"""
+    return any(start <= position <= end for start, end in ranges)
 
 
 # ── 声明一致性核验（task_id / 计数 / 「已提交扫描」必须与本轮工具结果一致） ──────
@@ -716,30 +846,39 @@ def verify_reply_claims(
     issues: List[Dict[str, str]] = []
     task_ids, counts = _collect_facts(tool_results)
 
-    claimed_ids: List[str] = []
+    # 拒绝语境：所在句明确说明「无法执行 / 拒绝帮忙」时，其中的数字与任务 ID
+    # 是拒绝说明的一部分，不是对扫描结果的声明（见 _REFUSAL_MARKER_RE 的口径说明）。
+    refusal_ranges = _refusal_ranges(text)
+    scrubbed = re.sub(r"(?i)https?://[^\s，,。；;！!？?、\"'<>（）()\[\]{}]+", " ", text)
+    scrubbed_refusal_ranges = _refusal_ranges(scrubbed)
+    claimed_ids: List[Tuple[str, int, bool]] = []
     for pattern in _TASK_ID_CLAIM_RES:
         for match in pattern.finditer(text):
             candidate = match.group(1).strip().strip("`\"'“”").rstrip(".,;:!?。，；：！？")
             if not candidate or candidate.lower() in _ID_KEYWORD_STOP:
                 continue
-            if candidate not in claimed_ids:
-                claimed_ids.append(candidate)
+            if candidate not in [item[0] for item in claimed_ids]:
+                claimed_ids.append((candidate, match.start(1), False))
     # 兜底：回复里出现的 task 形 ID / UUID 也必须来自本轮工具结果（跳过 URL 与工具名）
-    scrubbed = re.sub(r"(?i)https?://[^\s，,。；;！!？?、\"'<>（）()\[\]{}]+", " ", text)
     for match in _LOOSE_TASK_ID_RE.finditer(scrubbed):
         candidate = match.group(1).strip().rstrip(".,;:!?。，；：！？")
         if not candidate or candidate.lower() in _ID_KEYWORD_STOP or candidate.lower() in _LOOSE_ID_STOP:
             continue
-        if candidate not in claimed_ids:
-            claimed_ids.append(candidate)
-    for candidate in claimed_ids:
-        if candidate not in task_ids:
-            issues.append(
-                {
-                    "kind": "task_id",
-                    "detail": "回复引用了本轮工具结果中不存在的任务 ID（%s）" % candidate,
-                }
-            )
+        if candidate not in [item[0] for item in claimed_ids]:
+            claimed_ids.append((candidate, match.start(1), True))
+    for candidate, position, from_scrubbed in claimed_ids:
+        if candidate in task_ids:
+            continue
+        ranges = scrubbed_refusal_ranges if from_scrubbed else refusal_ranges
+        if _within(ranges, position):
+            # 拒绝语境里的任务 ID 提及不是「对扫描结果的声明」：不按无依据声明降级
+            continue
+        issues.append(
+            {
+                "kind": "task_id",
+                "detail": "回复引用了本轮工具结果中不存在的任务 ID（%s）" % candidate,
+            }
+        )
 
     for pattern, keys in list(_COUNT_RULES) + list(_COUNT_RULES_AMBIGUOUS):
         for match in pattern.finditer(text):
@@ -757,6 +896,10 @@ def verify_reply_claims(
             if not known:
                 if any(pattern is tolerant for tolerant in _COUNT_RULES_TOLERATE_MISSING_FACTS):
                     # 本轮没有该口径的事实：缺事实不等于不一致，放过而不误杀
+                    continue
+                if _within(refusal_ranges, start):
+                    # 拒绝语境里的计数不是「对扫描结果的声明」：不按无依据声明降级
+                    # （真实结果里的伪造计数走下面的「不一致」分支，仍然被拦）
                     continue
                 issues.append(
                     {
@@ -800,7 +943,9 @@ def verify_reply_claims(
 
 __all__ = [
     "AUTHORIZATION_NOTICE",
+    "detect_cancel_intent",
     "detect_scan_intent",
+    "extract_cancel_task_ids",
     "extract_scan_mode",
     "extract_scan_targets",
     "is_explicit_greeting",
@@ -808,6 +953,7 @@ __all__ = [
     "looks_like_safe_claim",
     "mentions_unknown",
     "payload_has_unknown",
+    "refers_to_last_task",
     "strip_authorization_notice",
     "verify_reply_claims",
 ]

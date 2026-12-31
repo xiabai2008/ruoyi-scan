@@ -329,6 +329,13 @@ def _add_mcp_flags(parser) -> None:
         metavar="URL",
         help="[实验性]允许 MCP 发起扫描的目标白名单（可多次指定；scheme+host+port 必须一致）",
     )
+    group = parser.add_argument_group("E11b MCP 取消扫描 [实验性]")
+    group.add_argument(
+        "--mcp-allow-cancel",
+        action="store_true",
+        default=False,
+        help="[实验性]显式允许 MCP 助手取消扫描（默认关闭；与 --mcp-allow-scan 互相独立，仍受目标白名单限制）",
+    )
 
 
 def _add_agent_flags(parser) -> None:
@@ -357,6 +364,13 @@ def _add_agent_flags(parser) -> None:
         default=None,
         metavar="URL",
         help="[实验性]允许内置 Agent 发起扫描的目标白名单（可多次指定；scheme+host+port 必须一致）",
+    )
+    group = parser.add_argument_group("E13b 枚依助手取消扫描 [实验性]")
+    group.add_argument(
+        "--agent-allow-cancel",
+        action="store_true",
+        default=False,
+        help="[实验性]显式允许内置 Agent 取消扫描（默认关闭；与 --agent-allow-scan 互相独立，仍受目标白名单限制）",
     )
 
 

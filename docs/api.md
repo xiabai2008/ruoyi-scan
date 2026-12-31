@@ -422,6 +422,7 @@ scheme + host + port 必须一致，路径按前缀匹配）。
 | `hint` | string | 一行状态说明（未就绪时以「未启用（可选）」开头） |
 | `model` / `provider` / `profile` | string | 生效模型 / 提供方 / 档位（未配置时可能为空串或默认值）；运行时不可用（`reason: "runtime_unavailable"`）时响应不含该字段 |
 | `scan_gate` | object | `{"allow_scan": bool, "allow_targets": string[]}`，来自 Agent 启动参数 |
+| `cancel_gate` | object | `{"allow_cancel": bool, "allow_targets": string[]}`，取消扫描的**独立授权**（与 `scan_gate` 互不影响） |
 | `tools` | array | 共享工具层清单，每项 `{name, title, read_only, requires_scan}` |
 | `authorization_notice` | string | 逐字授权提醒文案；运行时不可用（`reason: "runtime_unavailable"`）时响应不含该字段 |
 
@@ -441,6 +442,7 @@ scheme + host + port 必须一致，路径按前缀匹配）。
   "provider": "openai-compatible",
   "profile": "local",
   "scan_gate": { "allow_scan": false, "allow_targets": [] },
+  "cancel_gate": { "allow_cancel": false, "allow_targets": [] },
   "tools": [
     { "name": "list_tasks", "title": "列出扫描任务", "read_only": true, "requires_scan": false },
     { "name": "submit_scan", "title": "发起扫描（默认关闭）", "read_only": false, "requires_scan": true }
@@ -465,6 +467,7 @@ scheme + host + port 必须一致，路径按前缀匹配）。
   "provider": "openai-compatible",
   "profile": "local",
   "scan_gate": { "allow_scan": false, "allow_targets": [] },
+  "cancel_gate": { "allow_cancel": false, "allow_targets": [] },
   "tools": [
     { "name": "list_tasks", "title": "列出扫描任务", "read_only": true, "requires_scan": false },
     { "name": "submit_scan", "title": "发起扫描（默认关闭）", "read_only": false, "requires_scan": true }
@@ -474,7 +477,8 @@ scheme + host + port 必须一致，路径按前缀匹配）。
 ```
 
 > 上例 `tools` 仅截取两项示意；实际返回共享工具层的完整清单（11 个只读工具 +
-> 受闸门保护的 `submit_scan`，无 `cancel_scan`）。
+> 受闸门保护的 `submit_scan`；取消工具 `cancel_scan` **只在开启 `--agent-allow-cancel`
+> 后**才出现在清单里，默认清单仍是 12 个）。
 >
 > 说明：当 Agent 运行时不可用（`state: "unavailable"`、`reason: "runtime_unavailable"`）时，
 > 响应只含 `feature` / `state` / `available` / `enabled` / `configured` / `reason` /
@@ -513,7 +517,7 @@ prompt / 回复原文），服务重启后清空。同一会话会记住最近�
 | `tool_calls` | array | 工具调用记录：`{name, arguments, ok, summary?, error?}` |
 | `evidence_refs` | array | 证据引用（至少含 `tool`，按工具附带 `task_id` / `items` / `steps` / `tasks` 等）；`get_results` / `get_report` 的 `items[]` 条目为 `{name, status, severity, url, unknown_reason, fix?, fix_detail?}`，其中 `fix` / `fix_detail` 只读取自引擎/插件落库结果行的同名字段（无修复语料时不出现），逐行脱敏后截断（`fix` ≤ 300 字符，`fix_detail` ≤ 4000 字符）；未命中脱敏的行保留原始换行与缩进，命中脱敏的行按脱敏结果输出（空白会被折叠），脱敏失败时不输出该字段（fail-closed） |
 | `degraded` | bool | 是否降级（模型失败/超时/预算耗尽等回退）；`stopped` 主动停止恒为 `false`，`fallback` 无证据降级为 `true` |
-| `error` | string | 正常为空串；`stopped` 时为停止原因码（`scan_disabled` / `target_not_allowed` / `scan_gate_denied` / `confirmation_rejected` / `confirmation_expired` / `confirmation_cancelled`，以及提交阶段的异常码如 `scan_unavailable` / `tool_failed`）；`fallback` 时为错误码（`timeout` / `refused` / `budget_exhausted` / `empty_output` / `max_tool_steps` / `tools_not_called` / `claim_mismatch` 等） |
+| `error` | string | 正常为空串；`stopped` 时为停止原因码（`scan_disabled` / `target_not_allowed` / `scan_gate_denied` / `confirmation_rejected` / `confirmation_expired` / `confirmation_cancelled`，取消扫描的 `cancel_disabled` / `cancel_target_not_allowed` / `task_not_found` / `cancel_unavailable`，以及提交阶段的异常码如 `scan_unavailable` / `tool_failed`）；`fallback` 时为错误码（`timeout` / `refused` / `budget_exhausted` / `empty_output` / `max_tool_steps` / `tools_not_called` / `claim_mismatch` 等） |
 | `attempt` | integer | 可选：确认流程的尝试序号（`needs_confirmation` / `scan_submitted` / 带待确认记录的确认终态） |
 | `last_task_id` | string | 可选：本会话最近一次工具结果对应的任务 ID（仅内存，不落盘） |
 | `last_summary` | object | 可选：最近任务的轻量摘要（实际字段：`task_id` / `tool` / `status` / `confirmed_count` / `unknown_count` / `safe_count` / `result_count`，复扫计划额外带 `plan_steps`；不输出 `finding_count`，不含 URL、证据原文或凭据） |
@@ -530,6 +534,8 @@ prompt / 回复原文），服务重启后清空。同一会话会记住最近�
 | `needs_target` | 用户表达扫描意图但缺少目标或给出多个目标；已先输出授权提醒，需补充单一目标 URL（不调用 `submit_scan`） |
 | `needs_confirmation` | 扫描意图且已开启闸门、目标命中白名单：已输出授权提醒并返回 `requires_confirmation`（含 `token` / `schema` / `attempt` / `state: "pending"` / `expires_at`）；**此时未调用 `submit_scan`** |
 | `scan_submitted` | 用户确认后闸门再次通过，已调用 `submit_scan` 并提交扫描；`reply` 再次输出授权提醒，`tool_calls` 含 `submit_scan`，`evidence_refs` 含新任务 `task_id`，`attempt` 为本次确认序号并清零该目标+模式的尝试计数 |
+| `needs_task_id` | 用户要求取消某个任务但没给出任务 ID：已追问任务 ID，**未取消任何任务**（取消只对白名单内的目标任务生效） |
+| `scan_cancelled` | 用户明示取消且取消闸门通过（`--agent-allow-cancel` 已开启 + 目标在白名单内）：已调用 `cancel_scan`，`tool_calls` 含 `cancel_scan`，`reply` 说明任务当前状态 |
 | `error` | 请求错误，以 HTTP 400 错误响应返回（如 `message_too_long` / `empty_message`）；响应体含 `error` 与 `detail`，不产生 AI 结论、不发起扫描 |
 
 **扫描闸门与授权提醒**：

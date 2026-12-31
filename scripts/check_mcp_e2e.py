@@ -321,6 +321,61 @@ def _phase_scan_allowlist(db_path: Path) -> None:
     _check(after == before + 1, "放行的调用确实登记了新任务（任务数 +1）")
 
 
+def _phase_cancel_authorization(db_path: Path) -> None:
+    """阶段四：取消扫描的独立授权——默认关闭（不进工具表、调用被拒），开启后仍受白名单限制。"""
+
+    from core.storage import Storage
+
+    outside_id = "e2e-outside-task-1"
+    storage = Storage(str(db_path))
+    storage.save_task(
+        outside_id,
+        {
+            "task_id": outside_id,
+            "status": "running",
+            "target": DENIED_TARGET,
+            "mode": "u",
+            "started_at": 1.0,
+        },
+    )
+
+    async def default_body(session, init):
+        listed = await session.list_tools()
+        denied = await session.call_tool("cancel_scan", {"task_id": TASK_ID})
+        return {tool.name for tool in listed.tools}, denied
+
+    names, denied = _run_session(_server_args(db_path, []), default_body)
+
+    _log("[阶段 4] 取消扫描的独立授权")
+    _check("cancel_scan" not in names, "默认工具表不含取消工具（破坏性工具默认不可见）")
+    _check(denied.isError is True, "直接调用 cancel_scan 被拒绝（isError=True）")
+    _check("cancel_disabled" in denied.content[0].text, "拒绝原因明确：cancel_disabled")
+
+    extra = ["--mcp-allow-cancel", "--mcp-allow-target", ALLOWED_TARGET]
+
+    async def enabled_body(session, init):
+        listed = await session.list_tools()
+        outside = await session.call_tool("cancel_scan", {"task_id": outside_id})
+        inside = await session.call_tool("cancel_scan", {"task_id": TASK_ID})
+        return {tool.name for tool in listed.tools}, outside, inside
+
+    names2, outside, inside = _run_session(_server_args(db_path, extra), enabled_body)
+
+    _check("cancel_scan" in names2, "开启取消能力后取消工具才出现在工具清单里")
+    _check(outside.isError is True, "白名单外任务被拒绝")
+    _check(
+        "cancel_target_not_allowed" in outside.content[0].text,
+        "拒绝原因明确：cancel_target_not_allowed",
+    )
+    _check(inside.isError is False, "白名单内任务放行")
+    inside_got = inside.structuredContent or {}
+    _check(inside_got.get("task_id") == TASK_ID, "放行后返回原任务 ID")
+    _check(
+        inside_got.get("status") == "done",
+        "终态任务幂等返回当前状态（不谎报已取消）：%s" % inside_got.get("status"),
+    )
+
+
 def main() -> int:
     tmp_dir = tempfile.mkdtemp(prefix="mcp_e2e_")
     db_path = Path(tmp_dir) / "tasks.db"
@@ -334,6 +389,7 @@ def main() -> int:
         _phase_readonly(db_path, probe_target)
         _phase_scan_denied(db_path)
         _phase_scan_allowlist(db_path)
+        _phase_cancel_authorization(db_path)
     finally:
         httpd.shutdown()
         httpd.server_close()
@@ -345,7 +401,7 @@ def main() -> int:
         for item in _failures:
             print("    - %s" % item)
         return 1
-    print("[+] MCP 端到端通过：握手 / 列工具 / 只读工具与引擎一致 / 默认关闭拒绝 / 白名单收口")
+    print("[+] MCP 端到端通过：握手 / 列工具 / 只读工具与引擎一致 / 默认关闭拒绝 / 白名单收口 / 取消扫描独立授权")
     return 0
 
 

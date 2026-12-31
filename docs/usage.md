@@ -1200,11 +1200,20 @@ python main.py --mcp --db-path data/tasks.db
 | `--mcp` | 启动 MCP Server（stdio 协议，不监听网络端口） |
 | `--mcp-allow-scan` | 显式允许助手发起扫描（**默认关闭**） |
 | `--mcp-allow-target` | 允许扫描的目标白名单（可多次指定；scheme + host + port 必须一致，路径按前缀匹配） |
+| `--mcp-allow-cancel` | 显式允许助手取消扫描（**默认关闭**；与 `--mcp-allow-scan` 互相独立，仍受目标白名单限制） |
 
 两种拒绝路径都会**明确拒绝且不产生任何扫描**：
 
 - 未开启 `--mcp-allow-scan` → 拒绝原因 `scan_disabled`；
 - 开启后目标不在 `--mcp-allow-target` 内 → 拒绝原因 `target_not_allowed`。
+
+取消扫描另有一套**独立授权**（默认关闭，开启后才出现在工具清单里）：
+
+- 未开启 `--mcp-allow-cancel` → 拒绝原因 `cancel_disabled`（持有发起扫描能力也不算数）；
+- 开启后任务目标不在 `--mcp-allow-target` 内 → 拒绝原因 `cancel_target_not_allowed`；
+- 任务不存在 → `task_not_found`；编排器不可用 → `cancel_unavailable`。
+
+四种拒绝都**不改变任务状态**。
 
 ### Claude Desktop 配置
 
@@ -1351,6 +1360,7 @@ python main.py --serve --agent-allow-scan --agent-allow-target http://127.0.0.1:
 | `--agent` | 启动内置 Agent（枚依助手）命令行对话（进入后输入 `/exit` 退出，`/status` 查看状态） |
 | `--agent-allow-scan` | 显式允许内置 Agent 发起扫描（**默认关闭**；与 `--mcp-allow-scan` 各自独立） |
 | `--agent-allow-target` | 允许内置 Agent 发起扫描的目标白名单（可多次指定；scheme + host + port 必须一致，路径按前缀匹配；默认空） |
+| `--agent-allow-cancel` | 显式允许内置 Agent 取消扫描（**默认关闭**；与 `--agent-allow-scan` 互相独立，仍受目标白名单限制） |
 
 发起扫描的两种拒绝路径都会**明确拒绝且不产生任何扫描**，状态统一为主动停止
 `status: "stopped"`（`degraded: false`）、`terminal: "rejected"`：
@@ -1360,6 +1370,14 @@ python main.py --serve --agent-allow-scan --agent-allow-target http://127.0.0.1:
 
 内置 Agent 的扫描闸门配置与 MCP 的 `--mcp-allow-scan` / `--mcp-allow-target` **各管各的**：
 Agent 面向本机用户，MCP 面向外部助手；两者共用同一层工具但开关互不影响。
+
+取消扫描同理有**独立授权**（`--agent-allow-cancel` / `--mcp-allow-cancel`，默认关闭）：
+
+- 取消只由**用户明示**发起（模型可见的工具集始终只读，提示词注入无法凭空取消任务）；
+- 只作用于目标在白名单内的任务：未开启 → `cancel_disabled`；目标不在白名单 →
+  `cancel_target_not_allowed`；任务不存在 → `task_not_found`；
+- 持有发起扫描能力**不等于**持有取消能力，开启取消能力也**不等于**能取消白名单外的任务；
+- 被拒绝时任务状态不变，状态为 `status: "stopped"`、`terminal: "rejected"`。
 
 ### 桌面端入口
 

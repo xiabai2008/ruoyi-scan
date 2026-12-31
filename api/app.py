@@ -51,6 +51,7 @@ def create_app(
     agent_allow_scan: bool = False,
     agent_allow_targets: list = None,
     agent_allow_target: list = None,
+    agent_allow_cancel: bool = False,
 ) -> FastAPI:
     """创建 FastAPI 应用实例
 
@@ -136,6 +137,7 @@ def create_app(
         orchestrator=orchestrator,
         allow_scan=bool(agent_allow_scan),
         allow_targets=tuple(raw_targets),
+        allow_cancel=bool(agent_allow_cancel),
     )
 
     # 挂载到 app.state（路由通过 Depends 访问）

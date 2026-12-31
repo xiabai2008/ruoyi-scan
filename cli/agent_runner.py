@@ -35,6 +35,7 @@ def _build_runtime(args: Any) -> "AgentRuntime":
         orchestrator=orchestrator,
         allow_scan=bool(getattr(args, "agent_allow_scan", False)),
         allow_targets=allow_targets,
+        allow_cancel=bool(getattr(args, "agent_allow_cancel", False)),
         cli_args=args,
     )
 
@@ -44,6 +45,13 @@ def _print_gate_warning(runtime: "AgentRuntime") -> None:
         print("[!] 已开启 --agent-allow-scan，但未给 --agent-allow-target 白名单：发起扫描对任何目标都会被拒绝。")
     if not runtime.allow_scan and runtime.allow_targets:
         print("[!] 已给 --agent-allow-target 白名单，但未开启 --agent-allow-scan：发起扫描仍然关闭（默认关闭）。")
+    if runtime.allow_cancel and not runtime.allow_targets:
+        print("[!] 已开启 --agent-allow-cancel，但未给 --agent-allow-target 白名单：取消扫描对任何目标都会被拒绝。")
+    if runtime.allow_cancel and runtime.allow_scan:
+        print(
+            "[i] --agent-allow-cancel 与 --agent-allow-scan 是两套独立授权："
+            "开了一个不会顺带打开另一个；取消仍只作用于白名单内的目标任务。"
+        )
 
 
 def _print_result(result: dict) -> None:

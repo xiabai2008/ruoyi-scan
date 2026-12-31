@@ -104,6 +104,7 @@ def get_agent_status(request: Request) -> Dict[str, Any]:
             "label": "未启用（可选）",
             "hint": "未启用（可选）：Agent 运行时不可用",
             "scan_gate": {"allow_scan": False, "allow_targets": []},
+            "cancel_gate": {"allow_cancel": False, "allow_targets": []},
             "tools": [],
         }
     return runtime.status()

@@ -7,12 +7,26 @@
 ## [Unreleased]
 
 ### Added
+- **取消扫描的独立授权模型（`cancel_scan`，实验性）**：
+  - 共享工具层新增 `cancel_scan`：**不进默认工具表**，只在显式开启取消能力
+    （`--mcp-allow-cancel` / `--agent-allow-cancel`，均默认关闭）后随上下文出现；
+  - 授权口径：独立开关 + 作用范围（只作用于**目标在目标白名单内**的任务），
+    与发起扫描的授权**互相独立**——持有 scan 能力不等于持有 cancel 能力，
+    持有 cancel 能力也不等于能取消白名单外的任务；
+  - 拒绝表现：错误码 `cancel_disabled` / `cancel_target_not_allowed` /
+    `task_not_found` / `cancel_unavailable`，且**任务状态不变**；
+  - 内置 Agent 侧：取消由**用户明示**发起（模型可见工具集始终只读，提示词注入无法凭空
+    取消任务）；缺任务 ID 时追问（`status: "needs_task_id"`），
+    取消成功后 `status: "scan_cancelled"`；
+  - 能力分级：新增 `mcp-cancel-tool` 与 `agent-cancel-tool` 两项，均登记为**实验性**，
+    并同步生成 `docs/capability-levels.md` 与 `desktop/src/data/capabilities.ts`。
 - **内置 Agent「枚依助手」（实验性，与 MCP 共用进程内工具层）**：
   - 自然语言操作扫描器（不依赖外部 Agent 工具）：查现状、看结果、出 UNKNOWN 复扫计划、
     解释结论与修复建议；与 MCP 共用 `lib/mcp_tools.py` 同一层工具（11 个只读工具
     `list_plugins` / `get_capabilities` / `list_tasks` / `list_reports` / `get_task` /
     `get_results` / `get_report` / `get_ai_analysis` / `plan_rescan` / `fingerprint` /
-    `probe` + 受闸门保护的 `submit_scan`，不开放 `cancel_scan`）。判定与排序原样来自
+    `probe` + 受闸门保护的 `submit_scan`；取消扫描 `cancel_scan` 需独立开关
+    `--agent-allow-cancel`，默认关闭）。判定与排序原样来自
     引擎 / 确定性规划器，AI 只做解释和建议；UNKNOWN 不得说成安全，结论挂工具证据引用，
     工具失败如实报错，目标不明先追问。
   - 发起扫描闸门：**默认关闭 + 目标白名单默认空**，需显式使用 `--agent-allow-scan` 与
@@ -134,6 +148,14 @@
   `requirements-dev.txt`、`pyproject [dev]` 与 `scripts/check_deps.py` 的 `RANGE_PIN_EXCEPTIONS`
   三处一致；新增第二个范围约束例外会让 `check_deps.py` 直接失败，那是设计意图。
 
+### Fixed
+- **参数脱敏失败时不再执行工具调用（fail-closed）**：内置 Agent 的工具调用此前在参数脱敏
+  失败时仍以**原始参数**执行、且不记错误码；现在脱敏失败即拒绝这一次调用，记
+  `error_code: "redaction_failed"`，原始参数不进入调用记录、证据、工具消息或任何返回值。
+- **拒绝语境下的声明不再误降级**：模型在说明「无法执行 / 拒绝帮忙」时顺带提到的数字或
+  任务 ID，不再被判成「无依据声明」而整轮降级；边界收紧为「拒绝语境 + 该口径本轮确实
+  没有事实依据」才豁免——真实扫描结果里的伪造计数、伪造 task_id 仍按「不一致」拦下，
+  「已提交扫描」声明完全不受影响。
 ### Fixed
 - **签名靶场声明版本由 `4.6.2` 改为 `4.6.1`（修掉 auth-e2e 与 nightly 验收的漏报）**：
   `lab/server.py` 的 Swagger `info.version` 此前声明 `4.6.2`，而靶场 vuln 模式忠实复现的是
