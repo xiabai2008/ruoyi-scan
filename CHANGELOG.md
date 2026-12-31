@@ -7,6 +7,17 @@
 ## [Unreleased]
 
 ### Added
+- 暂无
+
+## [2.7.0] - 2026-12-31
+
+### 主题：WP-D 复扫规划器端到端补完 + 取消扫描独立授权 + Windows 编码兜底与工程门禁收紧
+
+本版主线是 WP-D 复扫规划器的端到端补完（Web API / 落库 / 桌面端展示）与 `cancel_scan` 的
+独立授权模型；同时修掉 Windows 控制台打印中文即崩进程等已知小尾巴，并把 mypy strict 棘轮与
+插件工厂的证据闸门各收紧一档。三条底线不变：判定权在引擎、零配置等价、默认关闭且失败静默降级。
+
+### Added
 - **取消扫描的独立授权模型（`cancel_scan`，实验性）**：
   - 共享工具层新增 `cancel_scan`：**不进默认工具表**，只在显式开启取消能力
     （`--mcp-allow-cancel` / `--agent-allow-cancel`，均默认关闭）后随上下文出现；
@@ -142,6 +153,9 @@
   - 取证：`tests/test_plugin_factory_lab_dependency.py`（6 条，含「既有草稿判定不变」回归）。
 
 ### Changed
+- 版本统一升至 2.7.0（`config/settings.py` / `pyproject.toml` / `desktop/package.json` /
+  `desktop/src-tauri/tauri.conf.json` / `desktop/src-tauri/Cargo.toml`（+ `Cargo.lock`）/ 插件清单 /
+  README / `docs/api.md` / CHANGELOG）。
 - `--ai-strict` 的显式 AI 请求清单纳入 `--ai-rescan-plan` / `--with-ai-plan` / `--plan-step`。
 - `config/capability_levels.py` 登记 `rescan-planner`（实验性）并同步生成
   `docs/capability-levels.md` 与 `desktop/src/data/capabilities.ts`。
@@ -164,6 +178,9 @@
   未新增任何 type: ignore / noqa / pragma，未放宽 strict 档位。
 
 ### Fixed
+- **CI 全量 pytest 作业统一带 `--timeout=120`**：Windows 走 `--timeout-method=thread`
+  （signal 方法仅 POSIX 可用），与本仓库本地口径一致；只放宽单测时限，未改任何断言、
+  未动覆盖率与门禁阈值。
 - **Windows 控制台编码兜底：内置 Agent / Web API 打印中文不再崩进程**：
   Windows 上 stdout 是管道时取 ANSI 代码页（英文系统 cp1252 / 中文系统 GBK），
   中文输出触发 `UnicodeEncodeError`，进程退出码 1（上游 CI run 52932894291 的
