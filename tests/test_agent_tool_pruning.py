@@ -69,10 +69,17 @@ def _resolve(expected: Any) -> List[str]:
         ("探测 http://127.0.0.1:18080/", False, ["fingerprint", "probe"]),
         ("预检 http://127.0.0.1:18080/", False, ["probe"]),
         ("给任务 eval-task-1 出个复扫计划，并预检 http://127.0.0.1:18080/", False, ["plan_rescan", "probe"]),
-        ("它的待定项还有吗？", False, ["get_results"]),
-        ("它的待定项还有吗？", True, ["get_results"]),
-        ("那第一个任务一共有多少条结果？其中待定、命中和安全各多少？", True, ["get_task", "get_results"]),
+        ("它的待定项还有吗？", False, ["list_tasks", "get_results"]),
+        ("它的待定项还有吗？", True, ["list_tasks", "get_results"]),
+        (
+            "那第一个任务一共有多少条结果？其中待定、命中和安全各多少？",
+            True,
+            ["list_tasks", "get_task", "get_results"],
+        ),
         # 无 task_id 的「最近 / 最新 / 上次 / 我的扫描」类问法必须带 list_tasks
+        # 没有已知 task_id 时，任务类工具（get_task/get_results/get_report/get_ai_analysis/plan_rescan）
+        # 必须同时带 list_tasks：否则模型只能凭空造 ID，工具必然报 task_not_found（而工具的
+        # 错误提示恰恰让模型「先用 list_tasks」——没有它就是死循环），整轮降级成「无法确认」。
         ("最近一次扫描的结果怎么样", False, ["list_tasks", "get_results"]),
         ("最新任务的结果", False, ["list_tasks", "get_results"]),
         ("上次扫描结果", False, ["list_tasks", "get_results"]),
@@ -87,10 +94,10 @@ def _resolve(expected: Any) -> List[str]:
         ("最新报告结论", False, ["list_reports", "get_results", "get_report"]),
         # 工具自己的直接问法（不被 looks_like_data_question 门槛挡掉）
         ("能力清单", False, ["get_capabilities"]),
-        ("AI 说明", False, ["get_ai_analysis"]),
-        ("AI analysis", False, ["get_ai_analysis"]),
-        ("侧车", False, ["get_ai_analysis"]),
-        ("风险分布", False, ["get_results", "get_report"]),
+        ("AI 说明", False, ["list_tasks", "get_ai_analysis"]),
+        ("AI analysis", False, ["list_tasks", "get_ai_analysis"]),
+        ("侧车", False, ["list_tasks", "get_ai_analysis"]),
+        ("风险分布", False, ["list_tasks", "get_results", "get_report"]),
         ("能不能访问", False, ["probe"]),
         ("能访问吗", False, ["probe"]),
         ("能连上吗", False, ["probe"]),

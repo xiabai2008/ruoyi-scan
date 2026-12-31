@@ -144,6 +144,11 @@ _CONTEXT_REF_RE = re.compile(
     r"(?:最近|最新|上次|上一次|刚才|刚刚|之前|我的).{0,12}(?:扫描|任务|报告|结果|计划|复扫|方案|分析|说明)"
 )
 _TASK_DATA_TOOLS = {"list_reports", "get_task", "get_results", "get_report", "get_ai_analysis", "plan_rescan"}
+# 需要 task_id 才能查的任务类工具：没有已知 task_id 时，模型只能凭空造 ID，
+# 工具必然返回 task_not_found（其错误提示还让模型「先用 list_tasks」，而那轮工具表里
+# 根本没有 list_tasks）→ 整轮降级成「无法确认」。这类工具集必须补上 list_tasks。
+_TASK_SCOPED_TOOLS = {"get_task", "get_results", "get_report", "get_ai_analysis", "plan_rescan"}
+_TASK_RESOLVER_TOOLS = {"list_tasks", "list_reports"}
 _EXPLICIT_TASK_ID_RE = re.compile(
     r"(?:task_id\s*[=:：]?\s*[`\"'“”]?[A-Za-z0-9][A-Za-z0-9_.\-]*"
     r"|任务\s*[=:：]?\s*[`\"'“”]?[A-Za-z0-9][A-Za-z0-9_.\-]*)",
@@ -195,6 +200,12 @@ def select_readonly_tools(
             if not (selected & _TASK_DATA_TOOLS):
                 selected.update({"get_task", "get_results"})
         elif latest_ref:
+            selected.add("list_tasks")
+    # 用户没给 task_id、会话里也没有已知任务时：任务类工具无从查起，模型只能瞎编 ID
+    # （例如把内部字段名 last_task_id 当成任务 ID）。补上 list_tasks，模型才有合法途径
+    # 先拿到真实 task_id 再查，或列出任务请用户确认是哪一次。
+    if not _EXPLICIT_TASK_ID_RE.search(text) and not has_last_task:
+        if (selected & _TASK_SCOPED_TOOLS) and not (selected & _TASK_RESOLVER_TOOLS):
             selected.add("list_tasks")
     if not selected:
         return readonly
@@ -1578,13 +1589,9 @@ class AgentRuntime:
                 usage=result.usage,
                 prompt_version=prompt.version,
                 data_question=data_question,
+                session=session,
             )
-        return self._fallback_payload(
-            "工具调用步数达到上限，本次未形成最终结论；已返回的工具结果见下。",
-            error="max_tool_steps",
-            tool_calls=tool_records,
-            refs=refs,
-        )
+        return self._max_tool_steps_payload(tool_records, tool_evidence, refs)
 
     def _gateway_failure_payload(
         self,
@@ -1633,6 +1640,52 @@ class AgentRuntime:
             messages.append(tool_message)
         return has_unknown
 
+    def _known_task_ids(self, session: Optional[AgentSession] = None) -> Set[str]:
+        """任务 ID 声明核验的**额外**合法基准：会话已知的 last_task_id 与引擎存储里真实存在的任务。
+
+        这些 ID 不是编造的（用户能在扫描器里看到它们），按「无依据声明」降级属于误伤；
+        基准之外的编造 ID 仍然照旧降级。读不到就返回空集（绝不因此放宽拦截）。
+        """
+        out: Set[str] = set()
+        if session is not None and session.last_task_id:
+            out.add(str(session.last_task_id).strip())
+        storage = self.storage
+        if storage is not None and hasattr(storage, "list_tasks"):
+            try:
+                rows = storage.list_tasks(limit=200)
+            except Exception:  # noqa: BLE001 - 读取失败只是没有基准，不放宽拦截
+                rows = []
+            for row in rows:
+                task_id = row.get("task_id") if isinstance(row, dict) else ""
+                if task_id:
+                    out.add(str(task_id).strip())
+        return {item for item in out if item}
+
+    def _max_tool_steps_payload(
+        self,
+        tool_records: List[Dict[str, Any]],
+        tool_evidence: List[Dict[str, Any]],
+        refs: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """工具调用步数耗尽时的降级响应。
+
+        卡在「任务不存在」时直接告诉用户怎么给 task_id，而不是只丢一句「步数达到上限」。
+        """
+        if any(str(item.get("error_code") or "") == "task_not_found" for item in tool_evidence):
+            return self._fallback_payload(
+                "无法确定你指的是哪一次扫描：工具返回「任务不存在」（本轮没有可用的 task_id）。"
+                "请直接给我 task_id，或让我先列出最近的任务再挑一个。",
+                error="max_tool_steps",
+                tool_calls=tool_records,
+                refs=refs,
+            )
+        return self._fallback_payload(
+            "工具调用步数达到上限，本次未形成最终结论；已返回的工具结果见下。",
+            error="max_tool_steps",
+            tool_calls=tool_records,
+            refs=refs,
+        )
+
     def _no_evidence_payload(
         self,
         tool_records: List[Dict[str, Any]],
@@ -1674,6 +1727,7 @@ class AgentRuntime:
         usage: Optional[Dict[str, Any]],
         prompt_version: str,
         data_question: bool,
+        session: Optional[AgentSession] = None,
     ) -> Dict[str, Any]:
         """只读最终回复：数据类回合剥离复述提醒；所有只读回复一律核验声明后再输出。"""
         raw = content.strip()
@@ -1689,7 +1743,12 @@ class AgentRuntime:
             )
         # 声明核验不依赖 data_question：寒暄 / 身份 / 规则问答同样对完整回复核验
         # （扫描提交声明、任务 ID 与计数一律核对，不通过即降级，流式不会下发被降级内容）。
-        issues = verify_reply_claims(stripped, tool_evidence, scan_submitted=False)
+        issues = verify_reply_claims(
+            stripped,
+            tool_evidence,
+            scan_submitted=False,
+            known_task_ids=self._known_task_ids(session),
+        )
         if issues:
             labels: List[str] = []
             for issue in issues:

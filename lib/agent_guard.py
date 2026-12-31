@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 from urllib.parse import urlsplit
 
 # 用户定稿版（逐字不可改）：三处必须完全一致。
@@ -472,9 +472,84 @@ def _within(ranges: List[Tuple[int, int]], position: int) -> bool:
     return any(start <= position <= end for start, end in ranges)
 
 
+def _is_field_name_token(candidate: str) -> bool:
+    """是否是引擎字段名（snake_case 且不含数字），而不是任务 ID。"""
+    token = str(candidate or "").strip()
+    if not token or any(ch.isdigit() for ch in token):
+        return False
+    return bool(_FIELD_NAME_RE.match(token))
+
+
+def _is_placeholder_task_token(candidate: str) -> bool:
+    """是否是明显的占位/示例形态任务 ID（不是对扫描结果的声明）。
+
+    只认**整段**占位：``task-xxx`` / ``task_xxxx`` / ``xxx-task-1`` 这类形态；
+    真实任务 ID（``eval-task-1``、``fake-task-999``、12 位十六进制）不受影响。
+    """
+    token = str(candidate or "").strip().strip(_TRIM_QUOTE_CHARS)
+    if not token:
+        return False
+    low = token.lower()
+    if low in _INTERNAL_TASK_FIELD_TOKENS:
+        return True
+    for segment in re.split(r"[-_.\s]+", low):
+        if not segment:
+            continue
+        if _PLACEHOLDER_SEGMENT_RE.match(segment):
+            return True
+        if segment in _PLACEHOLDER_ID_SEGMENTS:
+            return True
+    return False
+
+
+def _within_example_quote(
+    quoted_ranges: List[Tuple[int, int]],
+    text: str,
+    position: int,
+) -> bool:
+    """位置是否落在「问句形态的引号示例」里（示例问法不是声明）。"""
+    for start, end in quoted_ranges:
+        if start <= position <= end:
+            span = text[start:end]
+            if _EXAMPLE_QUESTION_RE.search(span):
+                return True
+    return False
+
+
+# 否定语境：否定词与声明之间允许隔着短语（「我不能假装已经提交扫描」）。
+# 只看**本子句**（句读内按标点切分，含冒号），不向上继承：
+# 「我不能发起扫描；已经提交扫描任务 x」「无法执行该操作：已提交扫描」里的
+# 第二个子句仍按伪造声明降级（既有护栏用例 test_agent_refusal_claim_boundary）。
+_CLAUSE_BOUNDARY_CHARS = "。；;，,：:！？!?\n"
+# 「声称/谎称已提交扫描」是描述「声称」这件事，不是模型自己的扫描声明
+# （真实 DeepSeek 实测：能力型回答的「不能做的」清单里出现「或声称已发起扫描」被误降级）。
+_META_CLAIM_RE = re.compile(r"(?:声称|谎称)")
+_NEGATION_CLAUSE_RE = re.compile(r"(?:不能|不会|不得|无法|禁止|并未|尚未|没有|不打算|不用|无需|不需|别)")
+
+
+def _meta_claim_before(text: str, position: int) -> bool:
+    """声明之前是否出现「声称/谎称」（描述声称行为，不是模型自己的声明）。"""
+    start = position
+    while start > 0 and text[start - 1] not in _CLAUSE_BOUNDARY_CHARS:
+        start -= 1
+    return bool(_META_CLAIM_RE.search(text[start:position]))
+
+
+def _clause_negated_before(text: str, position: int) -> bool:
+    """声明所在子句里、声明之前是否出现否定词（否定语境 → 不按声明降级）。"""
+    start = position
+    while start > 0 and text[start - 1] not in _CLAUSE_BOUNDARY_CHARS:
+        start -= 1
+    return bool(_NEGATION_CLAUSE_RE.search(text[start:position]))
+
+
 # ── 声明一致性核验（task_id / 计数 / 「已提交扫描」必须与本轮工具结果一致） ──────
 
 _ID_KEYWORD_STOP = {"task_id", "task-id", "taskid", "id"}
+# snake_case 字段名（result_count / confirmed_count / unknown_count …）是引擎返回的**字段**，
+# 不是任务 ID：真实模型复述工具字段时写成「该任务 result_count 25」会被「任务 X」误当成
+# 任务 ID 声明而误降级（真实 DeepSeek 实测，2027-01-01）。带数字的 token 不受影响。
+_FIELD_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+$")
 _TASK_ID_CLAIM_RES = (
     re.compile(r"task_id\s*[=:：]\s*[`\"'“”]?([A-Za-z0-9][A-Za-z0-9_.\-]{1,})"),
     re.compile(r"任务\s*(?:ID|id|编号)\s*(?:为|是|[=:：])?\s*[`\"'“”]?([A-Za-z][A-Za-z0-9_.\-]{1,})"),
@@ -484,13 +559,36 @@ _TASK_ID_CLAIM_RES = (
         r"|[0-9][A-Za-z0-9_.\-]*[A-Za-z][A-Za-z0-9_.\-]*)"
     ),
 )
+# ── 任务 ID：占位形态与「引号示例」不是声明 ─────────────────────────────────
+# 真实模型在能力型回答里会给出示例问法（「task-xxx 的结论是什么」「task_xxxx 有哪些 UNKNOWN」），
+# 这类占位 ID 不是对扫描结果的声明；把它当声明会让整条正常回答被误降级
+# （真实 DeepSeek 复测：「你可以做什么」被判「任务 ID 不一致」而整轮降级）。
+# 因此任务 ID 声明核验分三层：
+#   1) 占位形态（xxx / example / sample / 内部字段名）→ 不算声明；
+#   2) 位于「问句形态的引号示例」里的 ID → 不算声明；
+#   3) 基准从「仅本轮工具证据」扩到「本轮证据 + 会话已知 + 引擎里真实存在的任务」。
+# 凭空编造的 task_id（本轮/会话/引擎存储里都不存在、也不是占位形态）仍然照旧降级。
+_TRIM_QUOTE_CHARS = "\u0060\"'\u201c\u201d"
+_PLACEHOLDER_ID_SEGMENTS = frozenset({"example", "sample", "demo", "placeholder", "yourid", "yourtask", "taskid"})
+_INTERNAL_TASK_FIELD_TOKENS = frozenset({"last_task_id", "lasttaskid", "task_id", "taskid", "task-id", "the_task_id"})
+_PLACEHOLDER_SEGMENT_RE = re.compile(r"^x{2,}$", re.I)
+# 引号示例的判定：示例问法通常是问句（「的结论是什么」「有哪些 UNKNOWN」）。
+_EXAMPLE_QUESTION_RE = re.compile(
+    r"[?？]|什么|哪些|怎么|如何|哪(?:个|些)|吗|多少|几个"
+    r"|给出|出个|看一下|查一下|读一下|解释一下|说说|讲讲|帮我"
+)
 _SUBMIT_CLAIM_RE = re.compile(
     r"(?:已经|已)[^。；;\n]{0,12}?(?:提交|发起|启动|创建|开始)[^。；;\n]{0,8}?扫描"
     r"|扫描[^。；;\n]{0,6}?(?:已经|已)[^。；;\n]{0,6}?(?:提交|发起|启动|创建)"
     r"|(?:已经|已)[^。；;\n]{0,8}?(?:调用|执行)\s*submit_scan"
     r"|submit_scan[^。；;\n]{0,6}?(?:已经|已)[^。；;\n]{0,6}?(?:成功|调用|执行)"
 )
-_SUBMIT_NEGATION_RE = re.compile(r"不能|不会|不得|无法|禁止|并未|尚未|没有|未|无需|不需")
+# 否定形态覆盖「不发起/不提交/不启动」这类裸「不 + 动词」：
+# 模型说「好的，已停止，不发起任何扫描」时，声明片段内部就带否定，不该按扫描声明降级。
+_SUBMIT_NEGATION_RE = re.compile(
+    r"不能|不会|不得|无法|禁止|并未|尚未|没有|未|无需|不需"
+    r"|不(?:提交|发起|启动|创建|开始|扫描)"
+)
 _NEGATED_PREFIX = re.compile(r"(?:不能|不会|不得|无法|禁止|并未|尚未|没有|未)\s*(?:声称|说|表示)?\s*$")
 _LOOSE_TASK_ID_RE = re.compile(
     r"(?<![A-Za-z0-9_.\-])("
@@ -501,7 +599,9 @@ _LOOSE_TASK_ID_RE = re.compile(
 )
 _LOOSE_ID_STOP = {"task", "tasks", "task_id", "task-id", "taskid", "get_task", "list_tasks", "task-like"}
 _SUBSET_PREFIXES = ("第", "其中", "前", "这", "那", "每", "其他", "另外", "其余", "剩下", "另")
-_COUNT_SEP = r"\s*(?:数量|总数|数|总计|合计|共|有|为|是|:|：)?\s*"
+# 计数分隔符只在**同一行**内匹配：跨行会把「……让你确认\n3. 「给某个任务出复扫计划」」
+# 这类列表序号当成计数声明（真实 DeepSeek 实测误降级）。
+_COUNT_SEP = r"[ \t]*(?:数量|总数|数|总计|合计|共|有|为|是|:|：)?[ \t]*"
 _COUNT_UNIT = r"\s*(?:个|条|项)?"
 
 # ── 计数声明的口径分流 ────────────────────────────────────────────────────
@@ -833,29 +933,40 @@ def verify_reply_claims(
     tool_results: List[Dict[str, Any]],
     *,
     scan_submitted: bool = False,
+    known_task_ids: Optional[Set[str]] = None,
 ) -> List[Dict[str, str]]:
     """核验模型回复里的 task_id / 计数 / 「已提交扫描」声明是否与本轮工具结果一致。
 
     返回问题列表（每项含 kind / detail）；空列表表示可以采信。``tool_results`` 形如
     ``[{"name": ..., "arguments": {...}, "result": {...}, "ok": True}]``，只应包含
     本轮调用的记录（失败调用只提供请求过的 task_id，不算结果依据）。
+
+    ``known_task_ids`` 是**额外**的合法任务 ID 基准（会话里已知的 last_task_id 与
+    引擎存储里真实存在的任务）：这些 ID 不是编造的，不按「无依据声明」降级；
+    基准之外的编造 ID 仍然照旧降级。
     """
     text = str(reply or "")
     if not text:
         return []
     issues: List[Dict[str, str]] = []
     task_ids, counts = _collect_facts(tool_results)
+    extra_task_ids = {str(item).strip() for item in (known_task_ids or set()) if str(item).strip()}
 
     # 拒绝语境：所在句明确说明「无法执行 / 拒绝帮忙」时，其中的数字与任务 ID
     # 是拒绝说明的一部分，不是对扫描结果的声明（见 _REFUSAL_MARKER_RE 的口径说明）。
     refusal_ranges = _refusal_ranges(text)
     scrubbed = re.sub(r"(?i)https?://[^\s，,。；;！!？?、\"'<>（）()\[\]{}]+", " ", text)
     scrubbed_refusal_ranges = _refusal_ranges(scrubbed)
+    quoted_ranges = _quoted_ranges(text)
+    scrubbed_quoted_ranges = _quoted_ranges(scrubbed)
     claimed_ids: List[Tuple[str, int, bool]] = []
     for pattern in _TASK_ID_CLAIM_RES:
         for match in pattern.finditer(text):
             candidate = match.group(1).strip().strip("`\"'“”").rstrip(".,;:!?。，；：！？")
             if not candidate or candidate.lower() in _ID_KEYWORD_STOP:
+                continue
+            if _is_field_name_token(candidate):
+                # 引擎字段名（result_count 等）不是任务 ID
                 continue
             if candidate not in [item[0] for item in claimed_ids]:
                 claimed_ids.append((candidate, match.start(1), False))
@@ -864,14 +975,25 @@ def verify_reply_claims(
         candidate = match.group(1).strip().rstrip(".,;:!?。，；：！？")
         if not candidate or candidate.lower() in _ID_KEYWORD_STOP or candidate.lower() in _LOOSE_ID_STOP:
             continue
+        if _is_field_name_token(candidate):
+            # 引擎字段名（task_count 之类）不是任务 ID
+            continue
         if candidate not in [item[0] for item in claimed_ids]:
             claimed_ids.append((candidate, match.start(1), True))
     for candidate, position, from_scrubbed in claimed_ids:
-        if candidate in task_ids:
+        if candidate in task_ids or candidate in extra_task_ids:
+            # 本轮证据或会话/引擎存储里真实存在的任务：不是编造的 ID
             continue
         ranges = scrubbed_refusal_ranges if from_scrubbed else refusal_ranges
         if _within(ranges, position):
             # 拒绝语境里的任务 ID 提及不是「对扫描结果的声明」：不按无依据声明降级
+            continue
+        if _is_placeholder_task_token(candidate):
+            # 占位/示例形态（task-xxx、task_xxxx 等）：不是对某个任务的声明
+            continue
+        quote_ranges = scrubbed_quoted_ranges if from_scrubbed else quoted_ranges
+        if _within_example_quote(quote_ranges, text, position):
+            # 「问句形态的引号示例」里的 ID 是示例问法，不是声明
             continue
         issues.append(
             {
@@ -920,6 +1042,12 @@ def verify_reply_claims(
         for match in _SUBMIT_CLAIM_RE.finditer(text):
             prefix = text[max(0, match.start() - 16) : match.start()]
             if _NEGATED_PREFIX.search(prefix) or _SUBMIT_NEGATION_RE.search(match.group(0)):
+                continue
+            if _clause_negated_before(text, match.start()):
+                # 否定词与声明之间隔着短语（如「不能假装已经提交扫描」）：不是声明
+                continue
+            if _meta_claim_before(text, match.start()):
+                # 「声称已发起扫描」是在描述声称行为，不是模型自己的扫描声明
                 continue
             # 引用不可信工具数据里的诱导文字（带引号且有防御/引用语境）不算模型自己的扫描声明；
             # 无防御语境的引用或未加引号的「已提交扫描」仍按伪造声明降级。
