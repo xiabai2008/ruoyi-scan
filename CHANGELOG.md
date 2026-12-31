@@ -128,6 +128,11 @@
   `Workflow E2E Gate (diff / remediation / notify)` 与 `scripts/check_workflow_e2e.py`：
   真实本地签名靶场两次扫描（vuln → 同端口 safe）+ 本地回环 webhook/钉钉/企业微信/飞书 HTTP 接收器
   + 本地 STARTTLS/AUTH SMTP，全部只访问 127.0.0.1；docs / --help / 桌面端三处同步。
+- **开发依赖精确锁版的唯一例外是 `jsonschema`**：dev 依赖一律精确锁版（`==`），只有 `jsonschema`
+  用范围约束 `>=4.20.0`——`mcp==1.23.3` 的元数据要求 `jsonschema>=4.20.0`，写死版本会被 pip 判
+  `ResolutionImpossible`，`pip install -r requirements-dev.txt` 在安装阶段即失败（2026-12-30 实测）。
+  `requirements-dev.txt`、`pyproject [dev]` 与 `scripts/check_deps.py` 的 `RANGE_PIN_EXCEPTIONS`
+  三处一致；新增第二个范围约束例外会让 `check_deps.py` 直接失败，那是设计意图。
 
 ### Fixed
 - **重跑 `--ai-setup` 不再覆盖用户设置**：`features` 中所有已显式设置的布尔项（含手工开启的

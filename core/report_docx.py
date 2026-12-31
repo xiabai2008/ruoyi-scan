@@ -325,7 +325,7 @@ def render_docx(builder: Any, out_path: str) -> str:
     # === G5：合规映射章节（等保 2.0 / OWASP，报告级）===
     comp_summary = builder.compliance_summary()
     if comp_summary["dengbao"] or comp_summary["owasp"]:
-        doc.add_page_break()  # type: ignore[no-untyped-call]
+        doc.add_page_break()
         _add_heading(doc, "合规映射（等保 2.0 / OWASP Top 10）", level=1)
         doc.add_paragraph("按已确认漏洞的合规标签聚合，条款以编号呈现（便于对照 GB/T 22239-2019 核实）")
         for title, label_key, rows in (
@@ -350,7 +350,7 @@ def render_docx(builder: Any, out_path: str) -> str:
     all_results = builder._effective_results()
     others = [r for r in all_results if r.status != STATUS_CONFIRMED]
     if others:
-        doc.add_page_break()  # type: ignore[no-untyped-call]
+        doc.add_page_break()
         _add_heading(doc, "其他结果（未确认/安全）", level=1)
         other_headers = ["名称", "状态", "URL", "证据"]
         other_table = doc.add_table(rows=len(others) + 1, cols=len(other_headers))
@@ -379,7 +379,7 @@ def render_docx(builder: Any, out_path: str) -> str:
 
     # === 修复建议汇总 ===
     if confirmed:
-        doc.add_page_break()  # type: ignore[no-untyped-call]
+        doc.add_page_break()
         _add_heading(doc, "修复建议汇总", level=1)
         for i, r in enumerate(confirmed, 1):
             sev_cn = SEVERITY_CN.get(r.severity, r.severity)
