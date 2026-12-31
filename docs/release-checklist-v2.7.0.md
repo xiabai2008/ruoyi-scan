@@ -62,4 +62,33 @@
 
 ## 6. 发布结果
 
-（发版完成后回填：提交号、tag、Release 链接、资产清单、PyPI 状态）
+### 提交与 tag
+
+- [x] 版本提交（版本位 + CI 接线修复）`45559ac` → `1cb87e6`；发版记录提交 `c681ded`；
+- [x] push `origin/main`（`bc56d78..c681ded`，本地与远端一致）
+- [x] 注解 tag `v2.7.0` → 提交 `c681ded`，已推送
+- [x] tag 触发的 CI：`Ruoyi-Scan CI` run `52973925098` → **success**（全作业绿）
+- [x] `Release` run `52973925208` → **success**；`Desktop Release` run `52973925130` → **success**
+
+### GitHub Release
+
+- [x] https://github.com/xiabai2008/ruoyi-scan/releases/tag/v2.7.0（非草稿、非预发布）
+- [x] 正文 = `release-notes/v2.7.0.md`；14 个资产：
+  - `ruoyi_scan-2.7.0-py3-none-any.whl`（1,173,326 bytes）
+  - `ruoyi_scan-2.7.0.tar.gz`（1,413,238 bytes）
+  - `checksums.txt`（315 bytes，3 条：whl / sdist / nuclei 模板包）
+  - `ruoyi-nuclei-templates-v2.7.0.zip`（7,008 bytes）
+  - `Ruoyi-Scan_v2.7.0_x64-setup.exe`（126,926,498 bytes）+ `.sig`（440 bytes）
+  - `ruoyi-scan-desktop.exe`（136,635,904 bytes）、`ruoyi-scan.exe`（119,324,644 bytes）
+  - `ruoyi-scan-command-manual.txt`、`ruoyi-scan-usage-guide.txt`、`ruoyi-scan-plugins.txt`
+  - `checksums-desktop.txt`（814 bytes，9 条）、`latest.json`、`version.json`
+- [x] `version.json` → version=2.7.0 / tag=v2.7.0
+
+### PyPI
+
+- [x] 已发布：https://pypi.org/pypi/ruoyi-scan/2.7.0/ （whl + sdist 两个文件）
+- [x] PyPI 上的 SHA256 与 Release `checksums.txt` 一致：
+  - whl `b48b5b33f3807e9a4e0aa225963350d8606db08f2d673248e416ea3a6cf5ba32`
+  - sdist `d99e721e6ef50d74d8c4080e49c6bb5a9623ccf4d67fa2aa3ee2f6295cf1df8e`
+- 说明：仓库未配置 `PYPI_API_TOKEN` secret，发布走 PyPI OIDC Trusted Publisher（由
+  `release.yml` 自动完成），无需本机凭据。
