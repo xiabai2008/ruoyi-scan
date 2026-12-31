@@ -260,12 +260,17 @@ jobs:
         #   UNKNOWN（靶场没有低权账号、没有自定义内部头、也没有备份配置可泄密钥），
         #   与 F7 中间件插件同类：它们的真实验证由 N1–N8 行为靶场承担
         #   （见 docs/lab-audit-n1-n8.md）：业务数据越权 / 自定义头鉴权绕过 / 签名接口绕过。
+        # - 2026-12-31 新增 2 个新入库插件：CVE-2025-14856 缓存监控片段模板表达式注入
+        #   （SSTI 风险面）与 CVE-2025-46175 角色分配页数据权限绕过（authRole）。签名靶场
+        #   没有建模 /monitor/cache 与 /system/user/authRole 端点，探针拿不到证据，
+        #   在本靶场上是**结构性** UNKNOWN，与上述同类插件一并豁免；它们的真实验证由
+        #   真实目标与 N1–N8 行为靶场承担，不在本作业判定范围内。
         run: |
           python scripts/run_e2e.py --lab lab/server.py --lab-port 8080 \
             --target http://127.0.0.1:8080/ --mode p \
             --report-dir /tmp/e2e/ruoyi --name ruoyi-signature --require-all-confirmed \
             --allow-safe-package plugins.spring \
-            --allow-safe "Redis 未授权访问,MinIO 未授权访问,RocketMQ Dashboard 未授权,Shiro 框架指纹（rememberMe）,POST型报错注入（role）,POST型报错注入（dept）,RuoYi 代码生成模块 SSTI,定时任务调用目标未校验,重置密码页数据权限绕过,部门树越权访问,Gateway 路由表泄露（RuoYi-Cloud）,前端 SourceMap 源码泄露,调试/测试端点暴露,通用参数注入,业务数据越权,自定义头鉴权绕过,签名接口绕过"
+            --allow-safe "Redis 未授权访问,MinIO 未授权访问,RocketMQ Dashboard 未授权,Shiro 框架指纹（rememberMe）,POST型报错注入（role）,POST型报错注入（dept）,RuoYi 代码生成模块 SSTI,定时任务调用目标未校验,重置密码页数据权限绕过,部门树越权访问,Gateway 路由表泄露（RuoYi-Cloud）,前端 SourceMap 源码泄露,调试/测试端点暴露,通用参数注入,业务数据越权,自定义头鉴权绕过,签名接口绕过,缓存监控片段模板表达式注入（SSTI 风险面）,角色分配页数据权限绕过（authRole）"
       - name: Spring signature lab
         run: |
           python scripts/run_e2e.py --lab lab/spring_server.py --lab-port 8091 \
