@@ -820,7 +820,7 @@ Ruoyi-Scan/
 ├── lib/                     # 工具库（按能力分组）
 ├── api/                     # Web API（FastAPI + WebSocket）
 ├── data/                    # 字典文件
-├── tests/                   # 198 个测试文件 / 2649 条用例
+├── tests/                   # 202 个测试文件 / 2649 条用例
 ├── lab/                     # 内置签名靶场（CI 用）；完整仿真靶场见 ruoyi-lab 仓库
 ├── monitoring/              # Grafana + Prometheus
 ├── desktop/                 # Tauri 桌面端（React 前端 + Rust 壳 + 内嵌引擎）

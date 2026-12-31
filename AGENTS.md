@@ -351,7 +351,7 @@ Agent 开关与白名单：`--agent-allow-scan` + `--agent-allow-target`，默�
 | 以为 `lib/agent_guard.py` 等已被 strict 覆盖 | 它们**不在** `[tool.mypy-strict].modules` 里 | 不要假装已覆盖；按 §6.2 的批次流程来 |
 | 插件清单 / 验证矩阵 / 能力分级门禁红了 | 手改了生成物或漏改注册 | 重新生成：`export_plugin_list.py`、`verification_matrix.py`、`export_capability_levels.py`；**生成物不手改** |
 | 插件数涨了但"验证覆盖率"没涨 | 无自动化验证证据的插件数不为 0 | `verification_matrix.py --check --max-none 0` 是硬红线：新插件必须配套自动化验证证据 |
-| 改了测试，README 数字对不上 | README / ROADMAP 的数字是手写的 | 同步更新 README / ROADMAP 的用例数与插件数。**当前仓库实测（2026-12-31 合并后基线）：测试文件 198、用例 2649、桌面端 vitest 221；`README.md` 与 `ROADMAP.md` 的用例数已同步到该口径（此前滞后写「127 个测试文件 / 1798 条用例」「CLI 1798 / 桌面端 114」）** |
+| 改了测试，README 数字对不上 | README / ROADMAP 的数字是手写的 | 同步更新 README / ROADMAP 的用例数与插件数。**当前仓库实测（2026-12-31 合并后基线）：测试文件 202、用例 2649、桌面端 vitest 221；`README.md` 与 `ROADMAP.md` 的用例数已同步到该口径（此前滞后写「127 个测试文件 / 1798 条用例」「CLI 1798 / 桌面端 114」）** |
 
 ### D. 架构与产品
 
