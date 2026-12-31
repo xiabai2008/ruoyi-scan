@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+（暂无）
+
+## [2.7.1] - 2027-01-01
+
+### 主题：桌面端 AI 供应商配置与一键开启枚依助手 + Anthropic Messages 协议接入（实验性）
+
 ### Added
 - **桌面端 AI 供应商配置与「一键开启枚依助手」（实验性）**：
   - 桌面端「设置 → AI 辅助（可选）」新增供应商配置面板：常用厂商列表直接选
@@ -39,6 +45,11 @@
   （deepseek / kimi / kimi-code / zhipu / zhipu-coding / zai / zai-coding /
   minimax / dashscope / volcengine / hunyuan / openai / anthropic …），
   厂商预设会一并写入 profile 的 `provider` 与 `api_format`。
+
+### Changed
+- 版本统一升至 2.7.1（`config/settings.py` / `pyproject.toml` / `desktop/package.json` /
+  `desktop/src-tauri/tauri.conf.json` / `desktop/src-tauri/Cargo.toml`（+ `Cargo.lock`）/
+  插件清单 / CHANGELOG）。
 
 ## [2.7.0] - 2026-12-31
 
