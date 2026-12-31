@@ -267,16 +267,27 @@ ignore = ["E501","E722","N806","N818"]
 | `numpy` | `follow_imports = "skip"`，避免 openpyxl 链路拉入 numpy stub |
 | `no_site_packages = true` | 类型检查只取决于仓库内容，不依赖本地 venv |
 
-`lib/` 另有一份 **strict 棘轮清单**（`[tool.mypy-strict].modules`，24 个模块），
+`lib/` 另有一份 **strict 棘轮清单**（`[tool.mypy-strict]`，28 个模块），
 由 `scripts/run_mypy_strict.py` 用**不带 `ignore_errors` 的独立配置**检查。
 背景：`lib.*` 的 `ignore_errors` 会让“点名检查某个 lib 模块”永远返回 Success，
 历史门禁曾因此空转。
+
+清单分两档：
+
+| 档 | 键 | 检查方式 | 适用 |
+|---|---|---|---|
+| 整链 | `[tool.mypy-strict].modules`（26 个） | 默认 follow-imports，import 链上的错误一并计入 | 链上模块已 strict 化的 |
+| 隔离 | `[tool.mypy-strict].isolated_modules`（2 个：`lib.mcp_tools`、`lib.mcp_server`） | 单独一次 mypy 调用，带 `--follow-imports=silent` | 自身 strict 清零、但 import 链带进未 strict 化存量模块 |
+
+隔离档只屏蔽“存量链内部的错误”，**被检查模块自身的 strict 违规照样报错**
+（注入一个未标注函数即被 `no-untyped-def` 拦下），不是把门禁架空。
 
 新增模块流程：
 
 ```bash
 python scripts/run_mypy_strict.py --only lib.<module>
 # 干净后把模块名加入 pyproject 的 [tool.mypy-strict].modules
+# （import 链尚未 strict 化的，加入 isolated_modules）
 ```
 
 ### pytest

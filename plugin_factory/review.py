@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from plugin_factory import contract, sandbox, truth
+from plugin_factory import contract, lab_dependency, sandbox, truth
 from plugin_factory.drafting import DRAFTS_ROOT, REPO_ROOT
 from plugin_factory.validate import REQUIRED_RUNS_FOR_STABILITY
 
@@ -123,6 +123,7 @@ def list_drafts(drafts_root: Optional[Path] = None) -> List[Dict[str, Any]]:
                 "independent_evidence_ok": bool(
                     ((validation.get("truth_verification") or {}).get("independent_evidence") or {}).get("ok", False)
                 ),
+                "probe_depends_on_lab": bool((validation.get("lab_dependency") or {}).get("depends_on_lab", False)),
                 "stable": validation.get("stable", None),
                 "runs": len(validation.get("runs") or []),
                 "cve": ((report.get("target") or {}).get("framework", ""), report.get("draft_id", child.name)),
@@ -230,6 +231,22 @@ def approve_draft(
     if "/" in filename or "\\" in filename or ".." in filename or not filename.endswith(".py"):
         raise ReviewError(f"目标插件文件名非法: {filename!r}")
 
+    # 探针是否依赖靶场布置：只在该靶场的布置下成立的探针，必须先有真实目标双向证据。
+    # 命中即拒绝批准（靶场自洽 ≠ 真实目标已验证）。
+    lab_dep = lab_dependency.check_probe_lab_dependency(
+        plugin_source=source,
+        spec=spec,
+        lab_case=lab_case,
+        real_target_verified=bool(fresh_truth.get("real_target_verified")),
+        repo_root=REPO_ROOT,
+    )
+    if lab_dep.get("depends_on_lab"):
+        raise ReviewError(
+            "探针依赖靶场布置（只在该靶场的布置下成立），拒绝批准："
+            + str(lab_dep.get("reason") or "")
+            + "；请补真实目标双向抓包证据（truth_evidence 的 real_response 条目）后重新 validate"
+        )
+
     dest = Path(dest_root) if dest_root is not None else REPO_ROOT
     plugins_root = dest / "plugins"
     target_dir = plugins_root / framework
@@ -317,6 +334,8 @@ def approve_draft(
                 "sources": fresh_truth.get("sources", []),
             },
         },
+        "probe_depends_on_lab": bool(lab_dep.get("depends_on_lab")),
+        "lab_dependency": lab_dep,
         "followups": followups,
     }
     (draft_dir / "review.json").write_text(json.dumps(approved, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

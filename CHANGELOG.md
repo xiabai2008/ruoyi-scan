@@ -118,6 +118,14 @@
     未配置、关闭、失败或输出非法时静默回退确定性计划（顺序与规则字段完全一致）。
   - 能力分级新增 `rescan-planner`（实验性）；新增 `tests/test_rescan_planner.py`、
     `tests/test_ai_planner.py`。
+- **插件工厂闸门新增「探针是否依赖靶场布置」检查**（`plugin_factory/lab_dependency.py`）：
+  - 口径：探针端点**只由本草稿的 lab_case 建模**（框架签名靶场 `lab/<框架>.py` 未建模该端点）
+    **且**该草稿没有真实目标双向验证证据 → 判定「探针依赖靶场布置」；端点属框架公开端点、
+    已有真实目标双向抓包、或端点无法静态识别 → 不判定（宁可漏标，不误伤）；
+  - 命中时 `validate` 写入 `truth_verification.review_blockers`，`review approve` **拒绝批准**
+    并给出可读提示（需补真实目标双向抓包证据）；新命令
+    `python scripts/plugin_factory.py lab-dependency <draft_id>`（命中时退出码 1）；
+  - 取证：`tests/test_plugin_factory_lab_dependency.py`（6 条，含「既有草稿判定不变」回归）。
 
 ### Changed
 - `--ai-strict` 的显式 AI 请求清单纳入 `--ai-rescan-plan` / `--with-ai-plan` / `--plan-step`。
@@ -133,6 +141,13 @@
   `ResolutionImpossible`，`pip install -r requirements-dev.txt` 在安装阶段即失败（2026-12-30 实测）。
   `requirements-dev.txt`、`pyproject [dev]` 与 `scripts/check_deps.py` 的 `RANGE_PIN_EXCEPTIONS`
   三处一致；新增第二个范围约束例外会让 `check_deps.py` 直接失败，那是设计意图。
+- **mypy strict 棘轮扩到 28 个模块**：新增 `lib/mcp_tools`、`lib/mcp_server`。两者自身 strict 清零，
+  但 import 链会带进尚未 strict 化的存量模块（api/ 全量、lib.siem_export、lib.distributed 等），
+  因此新增**隔离档**清单 `[tool.mypy-strict].isolated_modules`：单独一次 mypy 调用 +
+  `--follow-imports=silent`，被检查模块自身的 strict 违规照样报错（注入一个未标注函数即被
+  `no-untyped-def` 拦下），存量链内部的错误不计入。`lib/mcp_server.py` 补最小类型标注
+  （含给 MCP SDK 未标注的装饰器一个 `cast` 出来的有类型签名，运行期行为不变）；
+  未新增任何 type: ignore / noqa / pragma，未放宽 strict 档位。
 
 ### Fixed
 - **Windows 控制台编码兜底：内置 Agent / Web API 打印中文不再崩进程**：
@@ -146,6 +161,14 @@
   `--factory` / 脚本 / 桌面端侧车直接调用）。最坏情况乱码，绝不中断程序。
   两个失败用例的子进程同时显式钉住 `PYTHONIOENCODING=utf-8`、父进程按 UTF-8 显式解码，
   两端口径一致；断言语义未改。
+- **`tests/test_cli_flag_consumers.py` 的单测超时根治**：根因是该文件对**每个 CLI dest** 都把全部
+  源文件重新 `ast.parse` 一遍（O(dest 数 × 文件数) 次解析），覆盖率插桩下超过默认 30s 单测超时
+  （既有做法用 `--timeout=120` 绕开，那只是绕过不是根治）。改为「每个源文件只解析一次 +
+  汇总被消费的 dest 集合再查表」：该用例 23.0s → 0.7s（带覆盖率 1.2s），默认超时下不再超时；
+  未删测试、未改断言、未调大全局 timeout，判定口径不变。
+- **CI `mcp-e2e` 作业核对**：`ci.yml` 的 `mcp-e2e` 作业本来就实跑 `scripts/check_mcp_e2e.py`
+  （不是只声明，也没有永不触发的条件），本地按同命令复跑 exit 0：真实 MCP 客户端经 stdio
+  子进程握手 → 12 个工具逐个调用 → 与引擎逐项一致 → 默认关闭拒绝 → 白名单收口。
 - **签名靶场声明版本由 `4.6.2` 改为 `4.6.1`（修掉 auth-e2e 与 nightly 验收的漏报）**：
   `lab/server.py` 的 Swagger `info.version` 此前声明 `4.6.2`，而靶场 vuln 模式忠实复现的是
   **修复前**的 dataScope 注入形态（`/system/role/list`、`/system/dept/list` 在

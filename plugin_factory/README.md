@@ -167,6 +167,13 @@ python scripts/plugin_factory.py real-verify cve_2025_46175   --vulnerable-targe
   - **独立真值证据**：验证记录里必须有 `truth_verification.independent_evidence.ok=true`，且审核时
     重新校验 manifest 文件哈希与条目一致；缺独立证据、清单被篡改、路径穿越、manifest 不一致均拒绝；
   - 批准记录明确写出 `lab_consistent`、`real_target_verified`、`verification_level`、证据来源清单。
+- **探针是否依赖靶场布置**（`plugin_factory/lab_dependency.py`，2026-12-31 补齐）：
+  - 口径：探针端点**只由本草稿的 lab_case 建模**（框架签名靶场 `lab/<框架>.py` 未建模该端点）
+    **且**该草稿没有真实目标双向验证证据 → 判定「探针依赖靶场布置」；
+    端点属于框架公开端点、或已有真实目标双向抓包、或端点无法静态识别 → 不判定（宁可漏标，不误伤）；
+  - 命中时：`validate` 把它写进 `truth_verification.review_blockers`，
+    `review approve` **直接拒绝**并给出可读提示（「探针依赖靶场布置……需补真实目标双向抓包证据」）；
+  - 单独复跑：`python scripts/plugin_factory.py lab-dependency <draft_id>`（命中时退出码 1）。
 - 拒绝路径实测（`evidence/07_review_refusal_without_confirm.txt`、`08_selftest.json`）：
   - 不带 `--confirm`：`exit=1`，`[REFUSED] 审核闸门拒绝: 缺少 --confirm 显式确认，拒绝入库`；
   - `draft_id="../escape"`：`非法 draft_id（拒绝路径穿越/空值）`；

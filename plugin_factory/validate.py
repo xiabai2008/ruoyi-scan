@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from plugin_factory import contract, sandbox, truth
+from plugin_factory import contract, lab_dependency, sandbox, truth
 from plugin_factory.drafting import DRAFTS_ROOT, REPO_ROOT
 
 LAB_RUNNER = Path(__file__).resolve().parent / "lab_runner.py"
@@ -171,6 +171,14 @@ def validate_draft(
         issues.append("真值口径要求 safe 不得期望 CONFIRMED")
 
     evidence_check = truth.verify_lab_case_evidence(lab_case)
+    # 探针是否依赖靶场布置：只在该靶场的布置下成立的探针，不能只凭靶场自洽就入库。
+    lab_dependency_check = lab_dependency.check_probe_lab_dependency(
+        plugin_source=plugin_path.read_text(encoding="utf-8"),
+        spec=spec,
+        lab_case=lab_case,
+        real_target_verified=bool(evidence_check.get("real_target_verified")),
+        repo_root=REPO_ROOT,
+    )
     validation: Dict[str, Any] = {
         "schema": 1,
         "draft_id": draft_id,
@@ -183,6 +191,7 @@ def validate_draft(
         "truth_provenance": str(lab_case.get("truth_provenance", "") or ""),
         "contract": static,
         "ast_policy": {"ok": not ast_violations, "violations": ast_violations},
+        "lab_dependency": lab_dependency_check,
         "issues": issues,
         "runs": [],
         "verdict": "inconsistent",
@@ -256,6 +265,12 @@ def validate_draft(
         blockers.append(
             "缺少独立真值证据（补丁 diff / 公告 / 真实响应抓包），审核闸门将拒绝批准："
             + "; ".join(evidence_check.get("reasons") or [])
+        )
+    if lab_dependency_check.get("depends_on_lab"):
+        blockers.append(
+            "探针依赖靶场布置（只在该靶场的布置下成立），审核闸门将拒绝批准："
+            + str(lab_dependency_check.get("reason") or "")
+            + "；需补真实目标双向抓包证据（truth_evidence 的 real_response 条目）"
         )
     if not validation["real_target_verified"]:
         validation["truth_verification"]["real_target_verified_note"] = (
