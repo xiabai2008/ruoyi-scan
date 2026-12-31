@@ -390,8 +390,8 @@ jobs:
   # 真实 FastAPI 服务（uvicorn）+ 真实 SQLite，只访问 127.0.0.1；不调用任何大模型。
   # 断言：步骤顺序/插件集合/预期收益与确定性规划器逐项一致（AI 不参与排序）。
 
-  rescan-plan-e2e-probe-py312:
-    name: Rescan Plan E2E (probe py312)
+  e2e-rescan-storage-check:
+    name: Rescan Storage E2E (API + storage + read-back)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: unit
@@ -400,39 +400,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-          cache: pip
-          cache-dependency-path: "requirements*.txt"
-      - name: Install dependencies
-        run: pip install -r requirements-dev.txt
-      - name: Rescan plan unit tests
-        run: |
-          python -m pytest tests/test_rescan_planner.py tests/test_ai_planner.py \
-            tests/test_rescan_plan_api.py -q --timeout-method=signal
-      - name: Rescan plan API + storage E2E
-        run: python scripts/check_rescan_plan_e2e.py
-
-  rescan-plan-e2e-probe-min:
-    name: Rescan Plan E2E (probe minimal)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: unit
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install dependencies
-        run: pip install -r requirements-dev.txt
-      - name: Rescan plan API + storage E2E
-        run: python scripts/check_rescan_plan_e2e.py
-
-  rescan-plan-e2e-probe-py311:
-    name: Rescan Plan E2E (probe py311)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: unit
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.11'
           cache: pip
           cache-dependency-path: "requirements*.txt"
       - name: Install dependencies
@@ -780,24 +747,3 @@ jobs:
           name: ui-smoke-failure
           path: ${{ runner.temp }}/ruoyi-ui-smoke-failure.png
           if-no-files-found: ignore
-
-  rescan-plan-e2e-v27:
-    name: Rescan Plan E2E v2.7.0 (API / storage / read-back)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: unit
-    steps:
-      - uses: actions/checkout@3d3d42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: "requirements*.txt"
-      - name: Install dependencies
-        run: pip install -r requirements-dev.txt
-      - name: Rescan plan unit tests
-        run: |
-          python -m pytest tests/test_rescan_planner.py tests/test_ai_planner.py \
-            tests/test_rescan_plan_api.py -q --timeout-method=signal
-      - name: Rescan plan API + storage E2E
-        run: python scripts/check_rescan_plan_e2e.py
