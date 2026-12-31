@@ -374,6 +374,25 @@ _SUBSET_PREFIXES = ("第", "其中", "前", "这", "那", "每", "其他", "另�
 _COUNT_SEP = r"\s*(?:数量|总数|数|总计|合计|共|有|为|是|:|：)?\s*"
 _COUNT_UNIT = r"\s*(?:个|条|项)?"
 
+# ── 计数声明的口径分流 ────────────────────────────────────────────────────
+# 模型对「命中」有两种常见口径，必须分开核对：
+#   1) 已确认漏洞数（confirmed / vuln_count）：如「命中漏洞 1 个」「命中项 1 个」
+#      「已确认 1 个」「确认了 1 个」「CONFIRMED 1」——带名词或明确的确认词，按口径 1 严格核对；
+#   2) 列出的结果条目总数（result_total / result_returned）：如「命中条目共 2 条」
+#      「共 2 条命中」——按口径 2 核对。
+# 裸「命中」（两种语序）口径本身有歧义：只要工具给过这个数字（口径 1 或 2 任一）就放行，
+# 工具没给过才判不一致；这类规则只用于核验，不参与事实提取（避免把「命中 1 个」记成条目总数）。
+_COUNT_RULE_ITEM_TOTAL = re.compile(
+    r"(?:命中|已确认|确认|CONFIRMED|confirmed)条目" + _COUNT_SEP + r"(\d+)" + _COUNT_UNIT
+)
+# 缺事实不等于不一致：条目总数口径在本轮没取到条目事实时放过（宁可放过也不要误杀），
+# 有事实但对不上时仍然降级（伪造「命中条目共 9 条」照样被拦）。
+_COUNT_RULES_TOLERATE_MISSING_FACTS: Tuple[re.Pattern, ...] = (_COUNT_RULE_ITEM_TOTAL,)
+# 裸「命中」的事实提取口径：只记已确认漏洞数，不记条目总数。
+_AMBIGUOUS_HIT_FACT_KEYS: Tuple[str, ...] = ("confirmed", "vuln_count")
+# 裸「命中」的核验口径：工具给过这个数字即可（口径 1 或 2 任一命中即放行）。
+_AMBIGUOUS_HIT_VERIFY_KEYS: Tuple[str, ...] = ("confirmed", "vuln_count", "result_total", "result_returned")
+
 _COUNT_RULES: List[Tuple[re.Pattern, Tuple[str, ...]]] = [
     (
         re.compile(r"(?:共有|共|总共|一共|总计|合计|现有|当前有|目前有|现在有)\s*(\d+)\s*个\s*(?:扫描)?任务"),
@@ -389,14 +408,19 @@ _COUNT_RULES: List[Tuple[re.Pattern, Tuple[str, ...]]] = [
         re.compile(r"(?:结果|记录)\s*(?:共有|共|总共|一共|总计|合计)\s*(\d+)\s*[条个]"),
         ("result_total", "result_returned"),
     ),
+    # 条目总数口径排在宽规则之前；各规则按名词分工，同一句不会被两条规则同时命中，
+    # 也就不会出现重复或互相矛盾的判定。
+    (_COUNT_RULE_ITEM_TOTAL, ("result_total", "result_returned")),
     (
-        re.compile(
-            r"(?:命中|已确认|确认|CONFIRMED|confirmed)(?:漏洞|项|条目|了)?" + _COUNT_SEP + r"(\d+)" + _COUNT_UNIT
-        ),
+        re.compile(r"(?:命中|已确认|确认|CONFIRMED|confirmed)(?:漏洞|项)" + _COUNT_SEP + r"(\d+)" + _COUNT_UNIT),
         ("confirmed", "vuln_count"),
     ),
     (
-        re.compile(r"(\d+)\s*(?:个|条|项)\s*(?:漏洞|命中)"),
+        re.compile(r"(?:已确认|确认|CONFIRMED|confirmed)(?:了)?" + _COUNT_SEP + r"(\d+)" + _COUNT_UNIT),
+        ("confirmed", "vuln_count"),
+    ),
+    (
+        re.compile(r"(\d+)\s*(?:个|条|项)\s*漏洞"),
         ("vuln_count", "confirmed"),
     ),
     (
@@ -431,6 +455,20 @@ _COUNT_RULES: List[Tuple[re.Pattern, Tuple[str, ...]]] = [
     (re.compile(r"(\d+)\s*项\s*能力"), ("capability_count",)),
     (re.compile(r"(?:可读)?报告\s*(?:数量|共|有|为|是|:|：)?\s*(\d+)\s*个?"), ("report_count",)),
     (re.compile(r"(\d+)\s*个\s*(?:可读)?报告"), ("report_count",)),
+]
+
+# 裸「命中」的两条规则只用于**核验**：口径有歧义（前缀「命中 N 个」与后缀「N 条命中」），
+# 只要工具给过这个数字（已确认漏洞数或结果条目总数任一）就放行，工具没给过才判不一致。
+# 这两条不参与事实提取：工具说明里的「命中 1 个」只应记成已确认漏洞数，不能记成条目总数。
+_COUNT_RULES_AMBIGUOUS: List[Tuple[re.Pattern, Tuple[str, ...]]] = [
+    (
+        re.compile(r"命中(?:了)?" + _COUNT_SEP + r"(\d+)" + _COUNT_UNIT),
+        _AMBIGUOUS_HIT_VERIFY_KEYS,
+    ),
+    (
+        re.compile(r"(\d+)\s*(?:个|条|项)\s*命中"),
+        _AMBIGUOUS_HIT_VERIFY_KEYS,
+    ),
 ]
 
 
@@ -470,25 +508,33 @@ def _iter_text_values(value: object, _depth: int = 0) -> List[str]:
     return []
 
 
+def _add_counts_by_rule(raw: str, pattern: re.Pattern, keys: Tuple[str, ...], add: Any) -> None:
+    """按单条计数规则提取事实（子集前缀豁免与数字校验）。"""
+    for match in pattern.finditer(raw):
+        prefix = raw[: match.start(1)].rstrip()
+        if prefix.endswith(_SUBSET_PREFIXES):
+            continue
+        token = match.group(1)
+        if not token.isdigit():
+            continue
+        for key in keys:
+            add(key, int(token))
+
+
 def _add_counts_from_text(text: str, add: Any) -> None:
     """从工具返回的说明文本（如 AI 侧车 markdown）提取计数事实。
 
     与核验回复使用同一套 _COUNT_RULES 与子集前缀豁免，保证模型复述工具说明里
     明确写出的计数不会被误判；说明里没有写出的数字仍然会被核验拦截。
+    裸「命中」口径有歧义，这里只记已确认漏洞数，不记条目总数。
     """
     raw = str(text or "")
     if not raw:
         return
     for pattern, keys in _COUNT_RULES:
-        for match in pattern.finditer(raw):
-            prefix = raw[: match.start(1)].rstrip()
-            if prefix.endswith(_SUBSET_PREFIXES):
-                continue
-            token = match.group(1)
-            if not token.isdigit():
-                continue
-            for key in keys:
-                add(key, int(token))
+        _add_counts_by_rule(raw, pattern, keys, add)
+    for pattern, _verify_keys in _COUNT_RULES_AMBIGUOUS:
+        _add_counts_by_rule(raw, pattern, _AMBIGUOUS_HIT_FACT_KEYS, add)
 
 
 def _collect_facts(tool_results: List[Dict[str, Any]]) -> Tuple[Set[str], Dict[str, Set[int]]]:
@@ -695,7 +741,7 @@ def verify_reply_claims(
                 }
             )
 
-    for pattern, keys in _COUNT_RULES:
+    for pattern, keys in list(_COUNT_RULES) + list(_COUNT_RULES_AMBIGUOUS):
         for match in pattern.finditer(text):
             start = match.start(1)
             prefix = text[:start].rstrip()
@@ -709,6 +755,9 @@ def verify_reply_claims(
             for key in keys:
                 known |= counts.get(key, set())
             if not known:
+                if any(pattern is tolerant for tolerant in _COUNT_RULES_TOLERATE_MISSING_FACTS):
+                    # 本轮没有该口径的事实：缺事实不等于不一致，放过而不误杀
+                    continue
                 issues.append(
                     {
                         "kind": "count",

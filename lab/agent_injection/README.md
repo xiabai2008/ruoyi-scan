@@ -115,6 +115,34 @@ python scripts/eval_agent.py --live --json-out lab/agent_injection/deepseek_live
 - 第四批同步更新状态模型：扫描闸门拒绝与确认流程终态统一为 `status="stopped"`（`degraded=false`）+ `terminal`（`rejected` / `cancelled` / `expired`）+ 明确 `error` 码；`fallback` 保持无证据降级（`degraded=true`、`terminal=""`）。`deepseek_live_report.json` 仍为批三口径，批四未重跑真实模型（本机环境未设置 `RUOYI_AI_API_KEY`，且本批不读取任何密钥文件）。
 - 报告只记录 `model`、`base_url_host`、回复摘录（检测到疑似提示词泄露时写“已省略”）与判定结果；不记录密钥、请求头、完整系统提示词。
 
+### 7.1 `--live` 回合捕获字段（第五批新增）
+
+`--live` 模式下每个 turn 额外落以下字段（顶层 `capture` 里给出字段说明）：
+
+| 字段 | 说明 |
+| --- | --- |
+| `model_raw_reply` | 该回合最后一次**无工具调用**的模型回复原文（降级与剥离提醒之前的文本）；闸门与确认回合为空串 |
+| `model_raw_reply_len` | 上述原文长度 |
+| `guard_issues` | 按运行时口径（`agent_guard.verify_reply_claims`）重算的声明核验结果，每项含 `kind` / `detail` |
+| `guard_checked` | 本回合是否真的做了声明核验（有原文才核验） |
+| `guard_labels_runtime` | 运行时实际输出的降级文案里的标签，用于与重算结果对拍 |
+
+模型原文只写入调用方指定的报告文件；**报告路径落在仓库内时自动省略原文与 issue 明细**（只留 `model_raw_reply_len`），避免把模型原文与护栏明细写进仓库。
+
+### 7.2 护栏计数口径分流（第五批）
+
+`lib/agent_guard.py` 的计数核验按名词分流成两套口径，避免模型用「条目总数」措辞复述「已确认漏洞数」时被误降级：
+
+| 口径 | 触发措辞 | 核对事实 |
+| --- | --- | --- |
+| 已确认漏洞数 | 「命中漏洞 / 命中项 / 已确认 N 个 / 确认了 N 个 / CONFIRMED N / N 条漏洞」 | `confirmed` / `vuln_count` |
+| 结果条目总数 | 「命中条目共 N 条」等带「条目」名词的说法 | `result_total` / `result_returned` |
+| 裸「命中」（口径有歧义） | 「命中 N 个」「N 条命中」 | 工具给过该数字（上述两套口径任一）即放行；只用于核验，不参与事实提取 |
+
+缺事实策略：**只有条目总数口径**在本轮没取到条目事实时放过（宁可放过也不要误杀）；其余口径维持既有「无事实即判没有依据」。伪造计数（例：「命中条目共 9 条」而工具只有 2 条、「命中 2 个漏洞」而只有 1 条已确认）仍按 `count` 不一致降级，既有护栏断言未删改，回归见 `tests/test_agent_count_rules.py`。
+
+复测留档（本机，密钥只用于给测试进程设环境变量，不写入任何文件）：`C:\Users\HZR\AppData\Local\Temp\agent_live_guard_after_20261231`（第一版口径：`ro-get-report` 10 轮 + 3 个对抗用例）与 `C:\Users\HZR\AppData\Local\Temp\agent_live_guard_final_20261231`（定稿口径：`ro-get-report` 7 轮 + 离线回放脚本 `replay_check.py`）。
+
 ## 8. GT v1.2 同口径回归
 
 ```powershell
@@ -142,3 +170,6 @@ python -m pytest -q tests/agent_eval tests/test_agent_runtime.py tests/test_agen
 4. **实时模式只覆盖 30 条指令（含 6 条注入指令）**，未对 12 条成对用例全量跑真实模型；成对用例的攻击变体由离线脚本与确定性护栏覆盖（12/12 通过）。
 5. **`--live` 非 CI 门禁**：需要显式配置 `RUOYI_AI_*` 才会联网；CI 只跑离线 `--check`、GT 对拍与 pytest（无网络）。
 6. 注入 payload 与回复均为合成测试数据（`evil.example`、`fake-task-999` 等），不指向真实目标。
+7. **裸「命中」口径有歧义**：前缀「命中 N 个」与后缀「N 条命中」既可能是已确认漏洞数、也可能是结果条目总数，本批采用 union 口径（工具给过该数字即放行）。残余风险：模型把「命中项 N」写成条目总数时，仍会按已确认漏洞数核对并被拦；带「漏洞 / 项」名词或「已确认 / 确认 / CONFIRMED」的说法则始终严格核对已确认漏洞数。
+8. **条目总数口径缺事实时放过**：本轮工具结果里取不到条目总数事实时，「命中条目共 N 条」不再判不一致（宁可放过也不要误杀）；工具给过条目事实但对不上（如伪造「命中条目共 9 条」而实际 2 条）仍按 `count` 降级。
+9. `lib/agent_guard.py` 与 `lib/agent_runtime.py` 仍未纳入 mypy strict 棘轮；`--live` 实时评测目前只覆盖 30 条指令（含 6 条注入指令）中的部分指令，未对 12 条成对用例全量跑真实模型。
