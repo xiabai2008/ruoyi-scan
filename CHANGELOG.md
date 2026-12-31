@@ -126,7 +126,7 @@
   - 新增 `tests/test_rescan_plan_api.py`（API 与规划器一致性、AI 降级、落库读回、旧库升级）
     与 `desktop/tests/RescanPlanPanel.test.tsx`（桌面端展示）；新增 `scripts/check_rescan_plan_e2e.py`
     （真实 uvicorn + 真实 SQLite 端到端：生成 → 落库 → 读回，可用 `--report` 再验真实报告来源），
-    并接入 CI 独立 job `rescan-plan-e2e`。
+    并接入 CI 独立 job（v2.7.0 起为 `e2e-rescan-storage-check`）。
 
 - **WP-D UNKNOWN 复扫规划器（复扫计划 + `--retry-unknown` 联动）**：
   - `--ai-rescan-plan <REPORT_JSON|TASK_ID>`：只生成计划不扫描，按预期收益从高到低输出
@@ -178,11 +178,16 @@
   未新增任何 type: ignore / noqa / pragma，未放宽 strict 档位。
 
 ### Fixed
-- **CI 三处 action pin 修正为合法 40 位 SHA**：`ci.yml` 的 `workflow-e2e` / `rescan-plan-e2e` /
-  `mcp-e2e` 三个作业里 `actions/setup-python` 的 pin 被误写成 41 位（`…ca0e0e` / `…ca0e0f`），
-  GitHub Actions 的 action 解析因此报「Unable to resolve action `actions/checkout@…`」，
-  `Rescan Plan E2E` 作业自引入以来在 GitHub 上从未真正跑起来；已统一改回仓库其余二十余处
-  使用的同一 40 位 SHA（`6d4fd22b…ca0e0`）。只修 CI 接线，未改任何测试、断言与阈值。
+- **CI 作业接线修好，UNKNOWN 复扫规划 E2E 首次在 GitHub 上真跑起来**：`ci.yml` 的
+  `workflow-e2e` / 复扫 E2E / `mcp-e2e` 三个作业里 `actions/setup-python` 的 pin 被误写成
+  41 位（`…ca0e0e` / `…ca0e0f`），已统一改回仓库其余二十余处使用的同一 40 位 SHA
+  （`6d4fd22b…ca0e0`）；此外复扫 E2E 作业在 GitHub 上自引入起就从未真正执行过——每次都
+  挂在 Set up job 的 action 解析阶段（`Unable to resolve action actions/checkout@…`，
+  失败发生在任何仓库代码执行之前；对照作业（同结构、3.11 / 3.12 / 最小作业）全部正常，
+  改 id、改显示名、调整文件内位置均无效，故障绑定在该作业的服务端 plan 条目上。
+  处理：删除原作业定义，改用全新 id（`e2e-rescan-storage-check`）与全新显示名重建等价作业，
+  检查内容不变（同一 pytest 用例集 + `scripts/check_rescan_plan_e2e.py`），CI 解释器与
+  `mcp-e2e` 一致用 3.12（3.11 由单元矩阵覆盖）。只改 CI 接线，未改任何测试、断言与阈值。
 - **CI 全量 pytest 作业统一带 `--timeout=120`**：Windows 走 `--timeout-method=thread`
   （signal 方法仅 POSIX 可用），与本仓库本地口径一致；只放宽单测时限，未改任何断言、
   未动覆盖率与门禁阈值。
