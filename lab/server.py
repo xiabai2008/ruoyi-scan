@@ -574,11 +574,20 @@ def dispatch(path, method):
     if path == "/v2/api-docs":
         # 真实若依 4.x 的 springfox 文档 JSON。F7-4/v1.7.1 起 swagger_leak 与
         # ruoyi_swagger 都只认「paths 非空」的结构化文档；纯 UI 页不构成接口泄露。
+        #
+        # 声明版本 4.6.1（2026-12-31 修正，此前误写 4.6.2）：本靶场 vuln 模式忠实
+        # 复现的是**修复前**的 dataScope 注入形态——/system/role/list 与
+        # /system/dept/list 在 params[dataScope] 非空时回显 MySQL XPATH 报错
+        # （见上方 SQL 报错注入端点），而 4.6.2 起官方 DataScopeAspect.clearDataScope
+        # 已修复该注入（plugins/ruoyi/sql_inject_role.py 等据此把边界定为 <4.6.2）。
+        # 声明 4.6.2 会让 core/router.py 按指纹版本把这两个需会话插件整条过滤掉，
+        # 使签名靶场「有洞却报不出来」，与 data/acceptance_baseline.json 里
+        # 「POST型报错注入（role/dept）」列为 expected_confirmed 自相矛盾。
         if vuln:
             return json_body(
                 {
                     "swagger": "2.0",
-                    "info": {"title": "RuoYi 管理系统_接口文档", "version": "4.6.2"},
+                    "info": {"title": "RuoYi 管理系统_接口文档", "version": "4.6.1"},
                     "paths": {
                         "/system/user/list": {"post": {"summary": "用户列表"}},
                         "/system/role/list": {"post": {"summary": "角色列表"}},
