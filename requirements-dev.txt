@@ -10,7 +10,7 @@
 #   这不是我们代码的问题，是浮动依赖把 CI 变成了不可复现的实验。
 #
 # 现在：版本全部锁死，CI 环境与本地逐位对齐；
-# 唯一例外是 jsonschema：mcp==1.23.3 的元数据要求 jsonschema>=4.20.0，写死版本会被 pip
+# 唯一例外是 jsonschema：mcp==1.30.0 的元数据要求 jsonschema>=4.20.0，写死版本会被 pip
 # 判 ResolutionImpossible（2026-12-30 实测），故写范围约束并在 check_deps.py 登记例外。
 # 升级某个依赖时，先本地跑一遍全量测试，再改这两处（requirements-dev.txt 与
 # pyproject [dev]），scripts/check_deps.py 会断言两边一致且都是精确 pin。
@@ -27,7 +27,7 @@ pytest-benchmark==5.3.1
 requests-mock==1.12.1
 
 # v2.5 WP-2：SARIF 官方 2.1.0 schema 校验（scripts/check_sarif_schema.py + tests/test_report_sarif_import.py）
-# 不能精确锁版：mcp==1.23.3 的元数据要求 jsonschema>=4.20.0，写死会被 pip 判 ResolutionImpossible。
+# 不能精确锁版：mcp==1.30.0 的元数据要求 jsonschema>=4.20.0，写死会被 pip 判 ResolutionImpossible。
 # 这是开发依赖里唯一允许范围约束的包（scripts/check_deps.py 的白名单）。
 jsonschema>=4.20.0
 
@@ -57,7 +57,7 @@ flask==3.1.3
 # 放在这里是让 CI 能跑真实 MCP 客户端的端到端脚本（scripts/check_mcp_e2e.py）；
 # 用户侧安装方式是 pip install "ruoyi-scan[mcp]"，不需要装本文件。
 # 注意：MCP SDK 要求 Python ≥3.10（CI 与本地开发环境均为 3.11/3.12）。
-mcp==1.23.3
+mcp==1.30.0
 
 # ── Lint / 类型工具：版本必须与 pyproject [dev] 和 .github/workflows/ci.yml 完全一致 ──
 # ruff format 的输出随版本演进（引号风格/空行规则），版本不一致会让「本地已格式化」
