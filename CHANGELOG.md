@@ -173,6 +173,20 @@
 - 新增 `tests/test_v27_tails.py` 覆盖上述四项回归，并补充换端点/同端点 `--ai-setup` 与
   triage 降级审计写入 SQLite `ai_audit`（带知识库来源 ID、不含正文）的回归断言；
   `tests/test_rescan_planner.py` 覆盖子集复扫 `coverage_diff` 的 `N/A` 口径。
+- **文档数字与 MCP 示例纠偏（只改文档，不动代码与判定）**：
+  - `docs/wiki/09-mcp.md` 此前未进 `mkdocs.yml` 导航，已按「代码 Wiki」分组既有顺序补到
+    `08 依赖关系` 之后，`mkdocs build --strict` 仍零错误；
+  - `docs/usage.md` 的 MCP 配置示例由本机路径 `D:/tools/ruoyi-scan` 与示例目标
+    `http://127.0.0.1:8080/` 改为占位符 `<your-install-path>` / `http://<host>:<port>/`；
+  - `docs/api.md` 的 `get_ai_analysis` 返回补齐 `prompt_version` / `disclaimer` 两个字段，
+    工具数量由「10 个」改为按 `lib/mcp_tools.py::TOOL_SPECS` 实测的 **12 个（11 只读 +
+    `submit_scan`）**，`docs/usage.md` 与 `docs/wiki/09-mcp.md` 的工具清单同步补齐
+    `fingerprint` / `probe`；
+  - `README.md`（测试文件/用例数 198 / 2612、能力分级 18 / 23 / 2）与 `ROADMAP.md`
+    （CLI 2612 / 桌面端 221）按实跑基线同步。数字来源：能力分级以
+    `scripts/export_capability_levels.py --check`（43 项）为准，插件清单以
+    `scripts/export_plugin_list.py --check`（84 个插件）为准，用例数以 `pytest` 收集与
+    JUnit XML 为准。
 
 ## [2.6.1] - 2026-12-22
 
