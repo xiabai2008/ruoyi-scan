@@ -7,7 +7,38 @@
 ## [Unreleased]
 
 ### Added
-- 暂无
+- **桌面端 AI 供应商配置与「一键开启枚依助手」（实验性）**：
+  - 桌面端「设置 → AI 辅助（可选）」新增供应商配置面板：常用厂商列表直接选
+    （DeepSeek / Kimi / 智谱 BigModel / Z.ai / MiniMax / 阿里云百炼 / 火山方舟 /
+    腾讯混元 / OpenAI / Anthropic / 本地 Ollama / LM Studio），
+    也可选「创建自定义供应商」自填 Base URL、API 格式与模型名；
+    API Key 是密码型输入框（可显示/隐藏）；
+  - 供应商清单的唯一事实源是 `config/ai_providers.py`，桌面端经 `GET /api/ai/providers`
+    取用；清单只登记引擎真实实现的协议与端点，界面里不会出现「选了却用不了」的选项；
+  - 「一键开启枚依助手」一次完成：写本机密钥文件 → 写非密配置 → 启用 → 连通性预检；
+    引擎每次请求现读配置，**不需要重启引擎**；另提供「停用」与「清除已保存 Key」（二次确认）；
+  - Key 落盘链路：桌面端 Rust 命令直接写 `~/.ruoyi-scan/ai.key`
+    （POSIX 0600 / Windows 收紧 ACL），**不经过 HTTP 请求体、不写 localStorage、
+    不进日志/报告/提交**；引擎侧新增 `POST /api/ai/config` 只登记密钥文件引用，
+    递归拒绝 api_key/apikey/key/secret/token 等字段，需要 admin 权限，
+    命中 kill switch 返回 409；
+  - 授权口径不变：开启枚依助手 ≠ 允许它发起扫描（`--agent-allow-scan` /
+    `--agent-allow-target` 仍默认关闭），界面文案如实说明；
+- **Anthropic Messages 协议接入（实验性）**：
+  - 引擎网关新增 `api_format=anthropic` 分支（`POST {base_url}/v1/messages`），
+    响应（含 `tool_use`）在引擎内部收敛成 OpenAI 形状的 `tool_calls`，
+    内置 Agent 与其他调用方无需感知协议差异；端点路径差异（`/v1/messages` 与
+    `/messages`）在 404 时自动回退重试一次；
+  - profile 新增 `api_format` 字段（`openai` / `anthropic`），配置文件里显式声明才启用，
+    非法值按未声明处理并给出告警；
+  - 引擎未实现的协议（如 Ollama 原生 `/api/chat`）不出现在供应商清单里；
+- **CLI 供应商清单**：新增 `--ai-providers`（纯本地、无网络），列出引擎真实支持的
+  供应商（厂商 / 协议 / 端点 / 模型 / 端点出处），与桌面端设置页、`GET /api/ai/providers`
+  取的是同一份清单（`config/ai_providers.py`）；
+- **CLI 预设扩展**：`--ai-setup --preset` 现在接受厂商预设名
+  （deepseek / kimi / kimi-code / zhipu / zhipu-coding / zai / zai-coding /
+  minimax / dashscope / volcengine / hunyuan / openai / anthropic …），
+  厂商预设会一并写入 profile 的 `provider` 与 `api_format`。
 
 ## [2.7.0] - 2026-12-31
 

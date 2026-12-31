@@ -41,7 +41,17 @@ def _has_scan_target(args: Namespace) -> bool:
 
 
 def _dispatch_ai_admin(args: Namespace) -> bool:
-    """v2.6 WP-I：--ai-setup/--ai-status/--ai-doctor 分发（懒加载 lib.ai_setup）。"""
+    """--ai-setup/--ai-status/--ai-doctor/--ai-providers 分发（懒加载 lib.ai_setup）。"""
+    if getattr(args, "ai_providers", False):
+        try:
+            from lib.ai_setup import run_ai_providers_mode
+        except ImportError:
+            print("[!]AI 模块不可用（missing_dependency）")
+            return True
+        code = run_ai_providers_mode(args)
+        if code:
+            sys.exit(code)
+        return True
     if getattr(args, "ai_setup", False):
         try:
             from lib.ai_setup import run_ai_setup_mode

@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
+from config.ai_providers import PROVIDERS
 from config.ai_settings import (
     DEFAULT_BUDGET_TOKENS,
     DEFAULT_DATA_LEVEL,
@@ -171,6 +172,13 @@ def _build_setup_config(
     pconf: Dict[str, Any] = dict(existing_profile) if isinstance(existing_profile, dict) else {}
     pconf["base_url"] = base_url
     pconf["model"] = model
+    # 预设/厂商目录声明的协议与厂商标识一并落盘（引擎据此选择请求协议）
+    preset_provider = str((preset or {}).get("provider") or "").strip()
+    if preset_provider:
+        pconf["provider"] = preset_provider
+    preset_format = str((preset or {}).get("api_format") or "").strip()
+    if preset_format:
+        pconf["api_format"] = preset_format
     # 重复执行 --ai-setup 时不得丢失既有凭据引用；本次显式给出的凭据源替换旧引用。
     # 端点变更且未显式给出新凭据源时，旧 profile 的凭据引用绝不能沿用到新端点。
     if key_file:
@@ -270,9 +278,9 @@ def _run_disable() -> int:
 def _non_interactive_setup(args: Any) -> int:
     preset_name = _arg(args, "ai_preset")
     if not preset_name:
-        emit("错误：非交互模式需要 --preset {ollama,lmstudio,vllm,openai-compatible} 与 --non-interactive")
+        emit("错误：非交互模式需要 --preset <预设名> 与 --non-interactive")
         return 2
-    preset = PRESETS.get(str(preset_name))
+    preset = PRESETS.get(str(preset_name)) or PROVIDERS.get(str(preset_name))
     if preset is None:
         emit("错误：未知预设 %s" % preset_name)
         return 2
@@ -445,6 +453,34 @@ def run_ai_setup_mode(args: Any = None) -> int:
     return _interactive_setup()
 
 
+def run_ai_providers_mode(args: Any = None) -> int:
+    """--ai-providers：列出引擎真实支持的供应商清单（纯本地、无网络、不读 Key）。
+
+    这份清单的唯一事实源是 config/ai_providers.py，桌面端设置页与
+    GET /api/ai/providers 取的是同一份，保证「界面能选的厂商 = 引擎真能用的端点」。
+    """
+    from config.ai_providers import provider_catalog
+
+    catalog = provider_catalog()
+    emit("[+] 引擎支持的 AI 供应商（%d 项，与桌面端设置页同一份清单）：" % len(catalog))
+    current_group = ""
+    for item in catalog:
+        group = str(item.get("group") or "")
+        if group != current_group:
+            current_group = group
+            emit("  · %s" % group)
+        models = "、".join(item.get("models") or []) or "（需手填模型名）"
+        emit(
+            "    %-20s %-10s %s" % (item.get("id"), item.get("api_format"), item.get("base_url") or "（自填 Base URL）")
+        )
+        emit("        模型：%s" % models)
+        if item.get("hint"):
+            emit("        %s" % item.get("hint"))
+    emit("  用法：python main.py --ai-setup --preset <id> --non-interactive")
+    emit("  桌面端：设置 → AI 辅助（可选）→ 选供应商 → 一键开启枚依助手")
+    return 0
+
+
 def run_ai_status_mode(args: Any = None) -> int:
     """--ai-status：打印生效配置与每个字段来源；不发起网络调用；退出码 0。"""
     cfg = resolve_ai_config(args)
@@ -583,4 +619,4 @@ def run_ai_doctor_mode(args: Any = None) -> int:
     return 1
 
 
-__all__ = ["run_ai_doctor_mode", "run_ai_setup_mode", "run_ai_status_mode"]
+__all__ = ["run_ai_doctor_mode", "run_ai_providers_mode", "run_ai_setup_mode", "run_ai_status_mode"]

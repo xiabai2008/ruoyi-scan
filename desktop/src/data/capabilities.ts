@@ -69,10 +69,12 @@ export const CAPABILITIES: Capability[] = [
   { id: "agent-scan-tool", name: "内置 Agent 发起扫描（submit_scan：闸门 + 授权提醒 + 用户确认）", level: "experimental", note: "默认关闭：需 --agent-allow-scan 显式开启且目标在 --agent-allow-target 白名单（与 MCP 的 --mcp-* 配置各管各的）；闸门顺序不可跳过：Agent 已启用 → 目标命中白名单 → 输出授权提醒 → 用户确认 → 调用 submit_scan；授权提醒逐字使用定稿文案" },
   { id: "mcp-cancel-tool", name: "MCP 取消扫描工具（cancel_scan：独立授权 + 目标白名单范围）", level: "experimental", note: "独立授权：需 --mcp-allow-cancel 显式开启，与 --mcp-allow-scan 互相独立（能发起扫描不等于能取消，能取消也不等于能取消白名单外的任务）；只作用于目标在 --mcp-allow-target 白名单内的任务；拒绝时给明确错误码（cancel_disabled / cancel_target_not_allowed / task_not_found / cancel_unavailable）且任务状态不变" },
   { id: "agent-cancel-tool", name: "内置 Agent 取消扫描（cancel_scan：独立授权 + 目标白名单范围）", level: "experimental", note: "独立授权：需 --agent-allow-cancel 显式开启，与 --agent-allow-scan 互相独立；只作用于目标在 --agent-allow-target 白名单内的任务；取消由用户明示发起（模型工具集仍只读，提示词注入无法凭空取消任务）；被拒绝时如实说明并保持任务状态不变" },
+  { id: "ai-provider-setup", name: "桌面端 AI 供应商配置（一键开启枚依助手：厂商列表 / 自定义供应商 / API Key 落本机密钥文件）", level: "experimental", note: "可选增强：Key 只由桌面端本地写入 ~/.ruoyi-scan/ai.key（0600），不经过 HTTP 请求体、不写 localStorage；引擎侧接口只登记密钥文件引用（递归拒绝 api_key/token 等字段）；厂商清单唯一事实源是 config/ai_providers.py，与引擎真实支持的协议一一对应；开启枚依助手 ≠ 允许它发起扫描（--agent-allow-scan / --agent-allow-target 仍默认关闭）" },
+  { id: "anthropic-api-format", name: "Anthropic Messages 协议接入（/v1/messages，含智谱/Kimi/MiniMax/Z.ai 的 Anthropic 兼容端点）", level: "experimental", note: "仅在配置里显式写 api_format=anthropic 时启用；引擎内部把响应收敛成 OpenAI 形状的 tool_calls，内置 Agent 不感知协议差异；引擎未实现的协议（如 Ollama 原生 /api/chat）不出现在供应商清单里" },
 ];
 
 export const CAPABILITY_COUNTS: Record<CapabilityLevel, number> = {
   verified: 18,
-  experimental: 25,
+  experimental: 27,
   "code-only": 2,
 };

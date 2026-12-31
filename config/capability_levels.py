@@ -473,6 +473,24 @@ CAPABILITIES: List[Dict[str, Any]] = [
         "flags": ["agent_allow_cancel"],
         "help_group": "E13b 枚依助手取消扫描",
     },
+    {
+        "id": "ai-provider-setup",
+        "name": "桌面端 AI 供应商配置（一键开启枚依助手：厂商列表 / 自定义供应商 / API Key 落本机密钥文件）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "desktop/tests/AiProviderSetup.test.tsx（vitest）+ tests/test_ai_provider_catalog.py、tests/test_ai_config_api_route.py（pytest）；真实厂商端点的端到端调用暂无 CI 常驻证据",
+        "note": "可选增强：Key 只由桌面端本地写入 ~/.ruoyi-scan/ai.key（0600），不经过 HTTP 请求体、不写 localStorage；引擎侧接口只登记密钥文件引用（递归拒绝 api_key/token 等字段）；厂商清单唯一事实源是 config/ai_providers.py，与引擎真实支持的协议一一对应；开启枚依助手 ≠ 允许它发起扫描（--agent-allow-scan / --agent-allow-target 仍默认关闭）",
+        "flags": ["ai_providers"],
+        "help_group": "E14 AI 供应商清单",
+    },
+    {
+        "id": "anthropic-api-format",
+        "name": "Anthropic Messages 协议接入（/v1/messages，含智谱/Kimi/MiniMax/Z.ai 的 Anthropic 兼容端点）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_ai_gateway_anthropic.py 单测（请求形状 / 响应解析 / tool_use→OpenAI 形状 / 端点路径回退）+ tests/test_ai_provider_catalog.py；真实厂商联调暂无 CI 常驻证据",
+        "note": "仅在配置里显式写 api_format=anthropic 时启用；引擎内部把响应收敛成 OpenAI 形状的 tool_calls，内置 Agent 不感知协议差异；引擎未实现的协议（如 Ollama 原生 /api/chat）不出现在供应商清单里",
+        "flags": ["ai_setup"],
+        "help_group": "E14 AI 供应商清单",
+    },
 ]
 
 

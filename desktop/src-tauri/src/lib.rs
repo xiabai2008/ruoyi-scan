@@ -10,7 +10,7 @@
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine as _;
 use std::net::{SocketAddr, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -465,6 +465,119 @@ fn reveal_path(path: String) -> Result<(), String> {
     Ok(())
 }
 
+// ── AI 密钥文件（~/.ruoyi-scan/ai.key）────────────────────────────
+//
+// 为什么在 Rust 侧直接写文件，而不是让引擎的 HTTP 接口收 Key：
+//   - Key 不经过任何 HTTP 请求体：引擎的 /api/ai/config 只登记**文件引用**；
+//   - Key 不写 localStorage、不进日志、不进报告、不进提交；
+//   - 权限与引擎侧 lib/ai_config.py 同一口径（POSIX 0600 / 目录 0700；
+//     Windows 用 icacls 收紧为当前用户完全控制）。
+//   - Key 的落点只有两处：前端内存（用完即弃）与本机密钥文件。
+
+#[derive(serde::Serialize)]
+struct AiKeyState {
+    path: String,
+    exists: bool,
+}
+
+fn ai_home_dir() -> PathBuf {
+    let home = std::env::var("USERPROFILE")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .or_else(|| std::env::var("HOME").ok())
+        .unwrap_or_else(|| ".".to_string());
+    PathBuf::from(home).join(".ruoyi-scan")
+}
+
+fn ai_key_path() -> PathBuf {
+    ai_home_dir().join("ai.key")
+}
+
+#[cfg(unix)]
+fn restrict_secret_permissions(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+}
+
+#[cfg(windows)]
+fn restrict_secret_permissions(path: &Path) {
+    use std::os::windows::process::CommandExt;
+    let user = std::env::var("USERNAME").unwrap_or_default();
+    if user.trim().is_empty() {
+        return;
+    }
+    let mut cmd = Command::new("icacls");
+    cmd.arg(path)
+        .arg("/inheritance:r")
+        .arg("/grant:r")
+        .arg(format!("{user}:F"))
+        .creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    let _ = cmd.output();
+}
+
+#[cfg(unix)]
+fn restrict_dir_permissions(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700));
+}
+
+#[cfg(not(unix))]
+fn restrict_dir_permissions(_path: &Path) {}
+
+/// 查询本机密钥文件状态（只返回路径与是否存在，绝不返回 Key 内容）
+#[tauri::command]
+fn ai_key_info() -> Result<AiKeyState, String> {
+    let path = ai_key_path();
+    Ok(AiKeyState {
+        path: path.to_string_lossy().to_string(),
+        exists: path.is_file(),
+    })
+}
+
+/// 把密钥写入指定目录下的 ai.key（先写临时文件再改名，避免引擎读到半截文件）。
+///
+/// 返回落盘路径；权限口径与引擎侧 lib/ai_config.py 一致（POSIX 0600 / 目录 0700，
+/// Windows 用 icacls 收紧为当前用户完全控制）。
+fn write_secret_file_at(dir: &Path, secret: &str) -> Result<PathBuf, String> {
+    let trimmed = secret.trim();
+    if trimmed.is_empty() {
+        return Err("API Key 不能为空".to_string());
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("创建密钥目录失败: {e}"))?;
+    restrict_dir_permissions(dir);
+    let path = dir.join("ai.key");
+    let tmp = dir.join("ai.key.tmp");
+    std::fs::write(&tmp, format!("{trimmed}\n")).map_err(|e| format!("写入密钥文件失败: {e}"))?;
+    restrict_secret_permissions(&tmp);
+    std::fs::rename(&tmp, &path).map_err(|e| format!("保存密钥文件失败: {e}"))?;
+    restrict_secret_permissions(&path);
+    Ok(path)
+}
+
+/// 写入本机密钥文件（0600 / 目录 0700；Windows 收紧 ACL）
+#[tauri::command]
+fn write_ai_key(key: String) -> Result<AiKeyState, String> {
+    let dir = ai_home_dir();
+    let path = write_secret_file_at(&dir, &key)?;
+    Ok(AiKeyState {
+        path: path.to_string_lossy().to_string(),
+        exists: true,
+    })
+}
+
+/// 删除本机已保存的密钥文件
+#[tauri::command]
+fn clear_ai_key() -> Result<AiKeyState, String> {
+    let path = ai_key_path();
+    if path.exists() {
+        std::fs::remove_file(&path).map_err(|e| format!("删除密钥文件失败: {e}"))?;
+    }
+    Ok(AiKeyState {
+        path: path.to_string_lossy().to_string(),
+        exists: false,
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     report_embedded_build_info();
@@ -473,7 +586,14 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![save_report, reveal_path, open_external])
+        .invoke_handler(tauri::generate_handler![
+            save_report,
+            reveal_path,
+            open_external,
+            ai_key_info,
+            write_ai_key,
+            clear_ai_key
+        ])
         .setup(|app| {
             let child = spawn_backend();
             app.manage(BackendChild(Mutex::new(child)));
@@ -504,7 +624,53 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::engine_version_warning;
+    use super::{engine_version_warning, write_secret_file_at};
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("ruoyi-key-test-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn writes_key_file_with_trailing_newline() {
+        let dir = temp_dir("write");
+        let path = write_secret_file_at(&dir, "sk-test-secret").expect("应写入密钥文件");
+        assert_eq!(path, dir.join("ai.key"));
+        let text = fs::read_to_string(&path).expect("应能读回密钥文件");
+        assert_eq!(text, "sk-test-secret\n");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn overwrites_existing_key_file() {
+        let dir = temp_dir("overwrite");
+        write_secret_file_at(&dir, "old-secret").expect("首次写入");
+        let path = write_secret_file_at(&dir, "new-secret").expect("覆盖写入");
+        assert_eq!(fs::read_to_string(&path).expect("读回"), "new-secret\n");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rejects_empty_key() {
+        let dir = temp_dir("empty");
+        assert!(write_secret_file_at(&dir, "   ").is_err());
+        assert!(!dir.join("ai.key").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn key_file_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir("perm");
+        let path = write_secret_file_at(&dir, "sk-perm").expect("写入");
+        let mode = fs::metadata(&path).expect("元数据").permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "密钥文件权限应为 0600，实际 {mode:o}");
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn warns_when_embedded_engine_is_older_than_shell() {

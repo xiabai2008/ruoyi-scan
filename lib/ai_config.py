@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 from urllib.parse import urlsplit
 
+from config.ai_providers import API_FORMAT_OPENAI, API_FORMATS
 from config.ai_settings import (
     DATA_LEVELS,
     DEFAULT_BUDGET_TOKENS,
@@ -47,7 +48,7 @@ LAYER_LABELS = {
     "cli": "CLI",
 }
 
-_PROFILE_FIELDS = ("base_url", "model", "api_key_file", "api_key_env", "provider")
+_PROFILE_FIELDS = ("base_url", "model", "api_key_file", "api_key_env", "provider", "api_format")
 _PROJECT_FORBIDDEN = ("api_key", "api_key_file")
 
 
@@ -168,6 +169,15 @@ def _validate_config_data(path: Path, data: Dict[str, Any], is_project: bool) ->
                 for fname, fval in pconf.items():
                     if fname in _PROFILE_FIELDS and fval is not None and not isinstance(fval, str):
                         bad("profiles.%s.%s" % (pname, fname))
+                    if fname == "api_format" and isinstance(fval, str) and fval not in API_FORMATS:
+                        errors.append(
+                            {
+                                "path": str(path),
+                                "field": "profiles.%s.api_format" % pname,
+                                "error": "unknown_api_format_ignored",
+                                "level": "warning",
+                            }
+                        )
                     if fname == "api_key":
                         errors.append(
                             {
@@ -228,6 +238,8 @@ def _clean_config_data(data: Dict[str, Any], profiles: Any, is_project: bool) ->
                     continue
                 if is_project and fname in _PROJECT_FORBIDDEN:
                     continue
+                if fname == "api_format" and str(pconf[fname]) not in API_FORMATS:
+                    continue
                 item[fname] = str(pconf[fname])
             cleaned_profiles[pname] = item
         cleaned["profiles"] = cleaned_profiles
@@ -284,6 +296,7 @@ class AIConfig:
     api_key: str = ""
     api_key_source: str = "none"
     provider: str = "openai-compatible"
+    api_format: str = API_FORMAT_OPENAI
     sources: Dict[str, str] = field(default_factory=dict)
     parse_errors: List[Dict[str, str]] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
@@ -347,6 +360,7 @@ class AIConfig:
             "model": self.model,
             "api_key": self.api_key,
             "provider": self.provider,
+            "api_format": self.api_format,
             "profile": self.profile,
             "data_level": self.data_level,
             "budget_tokens": self.budget_tokens,
@@ -371,6 +385,7 @@ class AIConfig:
             "configured": bool(self.configured),
             "reason": self.not_configured_reason,
             "provider": self.provider,
+            "api_format": self.api_format,
             "profile": self.profile,
             "base_url": self.base_url,
             "model": self.model,
@@ -734,6 +749,8 @@ def _resolve_provider(
     cfg.base_url = base_override if base_override is not None else pconf.get("base_url", "")
     cfg.model = model_override if model_override is not None else pconf.get("model", "")
     cfg.provider = pconf.get("provider", "openai-compatible") or "openai-compatible"
+    api_format = str(pconf.get("api_format") or API_FORMAT_OPENAI).strip().lower()
+    cfg.api_format = api_format if api_format in API_FORMATS else API_FORMAT_OPENAI
     profile_layer = profile_sources.get(active_profile, "default")
     cfg.sources["base_url"] = state.get("base_url_source", "default") if base_override is not None else profile_layer
     cfg.sources["model"] = state.get("model_source", "default") if model_override is not None else profile_layer
@@ -909,6 +926,48 @@ def update_user_config_fields(
     return p
 
 
+def update_user_profile_fields(
+    profile: str,
+    fields: Mapping[str, Any],
+    *,
+    path: Optional[Path] = None,
+    set_active: bool = True,
+) -> Path:
+    """写入单个 profile 的非密字段（绝不写入 api_key 明文）。
+
+    - profile 名必须是 PROFILE_NAMES 之一（local/fast/strong），非法名直接抛 ValueError；
+    - 只接受 _PROFILE_FIELDS 白名单里的键；`api_key_file` / `api_key_env` 是「凭据引用」不是明文，允许写入；
+    - 顶层 `api_key` / `api_key_env` / `api_key_file` 永不写入（密钥只经环境变量或密钥文件）；
+    - set_active=True 时把该 profile 设为当前生效档位（否则引擎读到的还是旧档位）。
+    """
+    name = str(profile or "").strip()
+    if name not in PROFILE_NAMES:
+        raise ValueError("profile 必须是 %s 之一" % "/".join(PROFILE_NAMES))
+    p = Path(path) if path else user_config_path()
+    data = load_user_config_raw(p)
+    data.setdefault("schema_version", SCHEMA_VERSION)
+    profiles = data.get("profiles")
+    if not isinstance(profiles, dict):
+        profiles = {}
+    pconf = profiles.get(name)
+    pconf = dict(pconf) if isinstance(pconf, dict) else {}
+    for key, value in fields.items():
+        if key not in _PROFILE_FIELDS or key == "api_key":
+            continue
+        if value is None:
+            pconf.pop(key, None)
+            continue
+        if key == "api_format" and str(value) not in API_FORMATS:
+            continue
+        pconf[key] = str(value)
+    profiles[name] = pconf
+    data["profiles"] = profiles
+    if set_active:
+        data["profile"] = name
+    atomic_write_json(p, data, private=True)
+    return p
+
+
 __all__ = [
     "AIConfig",
     "LAYER_LABELS",
@@ -920,6 +979,7 @@ __all__ = [
     "project_config_path",
     "resolve_ai_config",
     "update_user_config_fields",
+    "update_user_profile_fields",
     "user_config_path",
     "user_key_path",
     "write_secret_file",
