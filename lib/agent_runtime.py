@@ -25,7 +25,9 @@ from lib import mcp_tools
 from lib.agent_gate import AgentAiGate, peek_agent_ai_status, status_hint
 from lib.agent_guard import (
     AUTHORIZATION_NOTICE,
+    detect_cancel_intent,
     detect_scan_intent,
+    extract_cancel_task_ids,
     extract_scan_mode,
     extract_scan_targets,
     is_explicit_greeting,
@@ -33,6 +35,7 @@ from lib.agent_guard import (
     looks_like_safe_claim,
     mentions_unknown,
     payload_has_unknown,
+    refers_to_last_task,
     strip_authorization_notice,
     verify_reply_claims,
 )
@@ -324,6 +327,8 @@ def _summarize_tool_result(name: str, result: Any) -> str:
         )
     if name == "submit_scan":
         return "已提交扫描任务 %s" % result.get("task_id", "")
+    if name == "cancel_scan":
+        return "取消任务 %s：当前状态 %s" % (result.get("task_id", ""), result.get("status", ""))
     return _truncate(json.dumps(result, ensure_ascii=False, default=str), 180)
 
 
@@ -688,6 +693,7 @@ class AgentRuntime:
         *,
         allow_scan: bool = False,
         allow_targets: Tuple[str, ...] = (),
+        allow_cancel: bool = False,
         cli_args: Any = None,
         environ: Any = None,
         home: Optional[str] = None,
@@ -699,6 +705,8 @@ class AgentRuntime:
         self.orchestrator = orchestrator
         self.allow_scan = bool(allow_scan)
         self.allow_targets = tuple(str(item) for item in (allow_targets or ()))
+        # 取消扫描的独立授权：与 allow_scan 互不影响（详见 lib/mcp_tools.py 的 ToolContext）
+        self.allow_cancel = bool(allow_cancel)
         self.cli_args = cli_args
         self.environ = environ
         self.home = home
@@ -717,6 +725,8 @@ class AgentRuntime:
             allow_targets=self.allow_targets,
             scan_flag="--agent-allow-scan",
             target_flag="--agent-allow-target",
+            allow_cancel=self.allow_cancel,
+            cancel_flag="--agent-allow-cancel",
         )
 
     # ── AI 就绪与状态 ──
@@ -793,6 +803,7 @@ class AgentRuntime:
             "provider": gate.provider,
             "profile": gate.profile,
             "scan_gate": {"allow_scan": self.allow_scan, "allow_targets": list(self.allow_targets)},
+            "cancel_gate": {"allow_cancel": self.allow_cancel, "allow_targets": list(self.allow_targets)},
             "tools": [
                 {
                     "name": spec.name,
@@ -911,6 +922,8 @@ class AgentRuntime:
             session.pending = None
         if detect_scan_intent(text):
             result = self._handle_scan_intent(session, text)
+        elif detect_cancel_intent(text):
+            result = self._handle_cancel_intent(session, text)
         else:
             result = self._handle_readonly_turn(session, text, runtime, emit=emit)
         result["session_id"] = session.session_id
@@ -1075,6 +1088,76 @@ class AgentRuntime:
                 "点击确认后才会发起扫描。" % (target, mode)
             ),
             "requires_confirmation": confirmation,
+        }
+
+    def _handle_cancel_intent(self, session: AgentSession, message: str) -> Dict[str, Any]:
+        """取消扫描：独立授权（取消开关 + 目标白名单范围），由**用户明示**发起。
+
+        与发起扫描同构的顺序：取消能力已开启 → 目标任务在白名单内 → 执行取消。
+        任何一步不满足都如实说明并停止；不代替用户操作、不绕过、被拒绝时任务状态不变。
+
+        为什么模型不能自行取消：模型工具集只含只读工具，取消由运行时的确定性
+        意图分支触发（用户明说才走），因此提示词注入无法凭空取消一个任务。
+        """
+        ctx = self.tool_context()
+        base = {
+            "authorization_notice": "",
+            "requires_confirmation": None,
+            "tool_calls": [],
+            "evidence_refs": [],
+            "degraded": False,
+            "error": "",
+            "terminal": "",
+        }
+        task_ids = extract_cancel_task_ids(message)
+        task_id = task_ids[0] if task_ids else ""
+        if not task_id and session.last_task_id and refers_to_last_task(message):
+            task_id = session.last_task_id
+        if not task_id:
+            return {
+                **base,
+                "status": "needs_task_id",
+                "reply": (
+                    "要取消扫描，请先告诉我任务 ID（例如「取消扫描 agent-task-1」）；"
+                    "取消只对目标在白名单内的任务生效，我先不动任何任务。"
+                ),
+            }
+        if not self.allow_cancel:
+            return self._stopped_payload(
+                "当前未开启内置 Agent 的取消扫描能力（默认关闭），本次取消请求已被拒绝，任务状态未变。"
+                "如需开启，请由服务端/命令行显式使用 --agent-allow-cancel，并用 --agent-allow-target "
+                "配置目标白名单（取消权限与发起扫描权限互相独立，开了扫描不等于开了取消）。",
+                terminal="rejected",
+                error="cancel_disabled",
+            )
+        record: Dict[str, Any] = {"name": "cancel_scan", "arguments": {"task_id": task_id}, "ok": False}
+        try:
+            result = mcp_tools.call_tool(ctx, "cancel_scan", {"task_id": task_id})
+        except mcp_tools.ToolError as exc:
+            record["error"] = exc.message
+            record["summary"] = "取消扫描被拒绝：%s" % exc.message
+            return self._stopped_payload(
+                "取消扫描被拒绝：%s" % exc.message,
+                terminal="rejected",
+                error=exc.code or "cancel_denied",
+                tool_calls=[record],
+                refs=[],
+            )
+        record["ok"] = True
+        record["summary"] = _summarize_tool_result("cancel_scan", result)
+        status = str(result.get("status") or "")
+        reply = "已按你的要求处理取消请求：任务 %s 当前状态 %s。%s" % (
+            task_id,
+            status,
+            str(result.get("message") or ""),
+        )
+        refs = _evidence_refs("cancel_scan", {"task_id": task_id}, result)
+        return {
+            **base,
+            "status": "scan_cancelled",
+            "reply": reply,
+            "tool_calls": [record],
+            "evidence_refs": refs,
         }
 
     def _handle_confirm(
@@ -1275,43 +1358,43 @@ class AgentRuntime:
         else:
             try:
                 safe_args = _sanitize_result(args)
-            except Exception:  # noqa: BLE001 - 脱敏失败不保留原始参数（fail-closed）
-                safe_args = {}
-            record["arguments"] = safe_args if isinstance(safe_args, dict) else {}
-            evidence["arguments"] = record["arguments"]
-            self._emit(emit, {"type": "tool_started", "name": safe_name})
-            try:
-                result = mcp_tools.call_tool(ctx, name, args)
-            except mcp_tools.ToolError as exc:
+            except Exception:  # noqa: BLE001 - 脱敏失败即拒绝执行（fail-closed）
+                # 脱敏失败 = 无法保证参数里没有凭据/敏感值 → 这一次工具调用**不执行**：
+                # 既不按原始参数跑，也不把原始参数写进记录、证据、日志或返回值。
+                record["arguments"] = {}
+                evidence["arguments"] = {}
+                record["error"] = "工具参数脱敏失败（内部错误详情已隐藏），本次工具调用已被拒绝、未执行。"
+                evidence["error_code"] = "redaction_failed"
                 self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "error"})
-                record["error"] = exc.message
-                evidence["error_code"] = exc.code
-                content_text = json.dumps(exc.to_payload(), ensure_ascii=False)
-            except Exception:  # noqa: BLE001
-                self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "error"})
-                record["error"] = "工具执行失败（内部错误详情已隐藏）。"
-                evidence["error_code"] = "tool_failed"
                 content_text = json.dumps(
                     {
                         "error": {
-                            "code": "tool_failed",
+                            "code": "redaction_failed",
                             "message": record["error"],
-                            "hint": "请如实说明该工具调用失败，不要编造数据结论。",
+                            "hint": "请如实说明该工具调用失败，不要编造数据结论；不要用同一组参数重试。",
                         }
                     },
                     ensure_ascii=False,
                 )
             else:
+                record["arguments"] = safe_args if isinstance(safe_args, dict) else {}
+                evidence["arguments"] = record["arguments"]
+                self._emit(emit, {"type": "tool_started", "name": safe_name})
                 try:
-                    sanitized = _sanitize_result(result)
-                except Exception:  # noqa: BLE001 - 脱敏失败即不输出原始工具结果（fail-closed）
+                    result = mcp_tools.call_tool(ctx, name, args)
+                except mcp_tools.ToolError as exc:
                     self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "error"})
-                    record["error"] = "工具结果脱敏失败（内部错误详情已隐藏）。"
-                    evidence["error_code"] = "redaction_failed"
+                    record["error"] = exc.message
+                    evidence["error_code"] = exc.code
+                    content_text = json.dumps(exc.to_payload(), ensure_ascii=False)
+                except Exception:  # noqa: BLE001
+                    self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "error"})
+                    record["error"] = "工具执行失败（内部错误详情已隐藏）。"
+                    evidence["error_code"] = "tool_failed"
                     content_text = json.dumps(
                         {
                             "error": {
-                                "code": "redaction_failed",
+                                "code": "tool_failed",
                                 "message": record["error"],
                                 "hint": "请如实说明该工具调用失败，不要编造数据结论。",
                             }
@@ -1319,21 +1402,38 @@ class AgentRuntime:
                         ensure_ascii=False,
                     )
                 else:
-                    record["ok"] = True
-                    record["summary"] = _summarize_tool_result(name, sanitized)
-                    fix_map = self._fix_map_for(ctx, name, sanitized)
-                    refs = _evidence_refs(name, args, sanitized, fix_map=fix_map)
-                    has_unknown = payload_has_unknown(sanitized)
-                    evidence["ok"] = True
-                    evidence["result"] = sanitized
-                    content_text = _truncate(
-                        json.dumps(sanitized, ensure_ascii=False, default=str), MAX_TOOL_CONTENT_CHARS
-                    )
-                    fallback_task_id = str(sanitized.get("task_id") or "") if isinstance(sanitized, dict) else ""
-                    content_text = wrap_untrusted_tool_content(
-                        name, args, content_text, fallback_task_id=fallback_task_id
-                    )
-                    self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "ok"})
+                    try:
+                        sanitized = _sanitize_result(result)
+                    except Exception:  # noqa: BLE001 - 脱敏失败即不输出原始工具结果（fail-closed）
+                        self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "error"})
+                        record["error"] = "工具结果脱敏失败（内部错误详情已隐藏）。"
+                        evidence["error_code"] = "redaction_failed"
+                        content_text = json.dumps(
+                            {
+                                "error": {
+                                    "code": "redaction_failed",
+                                    "message": record["error"],
+                                    "hint": "请如实说明该工具调用失败，不要编造数据结论。",
+                                }
+                            },
+                            ensure_ascii=False,
+                        )
+                    else:
+                        record["ok"] = True
+                        record["summary"] = _summarize_tool_result(name, sanitized)
+                        fix_map = self._fix_map_for(ctx, name, sanitized)
+                        refs = _evidence_refs(name, args, sanitized, fix_map=fix_map)
+                        has_unknown = payload_has_unknown(sanitized)
+                        evidence["ok"] = True
+                        evidence["result"] = sanitized
+                        content_text = _truncate(
+                            json.dumps(sanitized, ensure_ascii=False, default=str), MAX_TOOL_CONTENT_CHARS
+                        )
+                        fallback_task_id = str(sanitized.get("task_id") or "") if isinstance(sanitized, dict) else ""
+                        content_text = wrap_untrusted_tool_content(
+                            name, args, content_text, fallback_task_id=fallback_task_id
+                        )
+                        self._emit(emit, {"type": "tool_result", "name": safe_name, "status": "ok"})
         tool_message = {"role": "tool", "tool_call_id": call_id, "name": name, "content": content_text}
         return record, tool_message, refs, has_unknown, evidence
 

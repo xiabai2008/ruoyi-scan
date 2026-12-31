@@ -65,12 +65,14 @@ export const CAPABILITIES: Capability[] = [
   { id: "distributed", name: "分布式扫描（Redis Master-Worker）", level: "experimental", deprecatedVersion: "3.0", note: "v2.1 只标弃用与实验性，行为不变；v3.0 删除" },
   { id: "mcp-server-readonly", name: "MCP Server 只读工具（stdio：列插件/能力、列任务与报告、读结果与报告结论、生成复扫计划）", level: "verified", note: "判定与排序来自引擎（core/report.py、lib/rescan_planner.py），助手改不了判定；需 pip install 'ruoyi-scan[mcp]'（可选依赖，不进核心依赖清单）" },
   { id: "mcp-scan-tool", name: "MCP 发起扫描工具（submit_scan）", level: "experimental", note: "默认关闭：需 --mcp-allow-scan 显式开启，且目标必须在 --mcp-allow-target 白名单内；不接收任何凭据" },
-  { id: "agent-assistant", name: "内置 Agent 枚依助手（自然语言只读查询：查现状 / 看结果 / 出计划 / 解释与修复）", level: "experimental", note: "可选增强：需 AI 已启用且已配置（--ai-setup）；未启用/未配置时不加载 lib.ai_*、不发请求，桌面端显示「未启用（可选）」；与 MCP 共用 lib/mcp_tools 工具层，判定权在引擎；不暴露插件管理、定时任务、AI 模式切换、工厂草稿晋升、任意文件/shell、凭据或任何改写判定的入口；不做 cancel_scan" },
+  { id: "agent-assistant", name: "内置 Agent 枚依助手（自然语言只读查询：查现状 / 看结果 / 出计划 / 解释与修复）", level: "experimental", note: "可选增强：需 AI 已启用且已配置（--ai-setup）；未启用/未配置时不加载 lib.ai_*、不发请求，桌面端显示「未启用（可选）」；与 MCP 共用 lib/mcp_tools 工具层，判定权在引擎；不暴露插件管理、定时任务、AI 模式切换、工厂草稿晋升、任意文件/shell、凭据或任何改写判定的入口；取消扫描需独立开关 --agent-allow-cancel（默认关闭，只作用于白名单内目标）" },
   { id: "agent-scan-tool", name: "内置 Agent 发起扫描（submit_scan：闸门 + 授权提醒 + 用户确认）", level: "experimental", note: "默认关闭：需 --agent-allow-scan 显式开启且目标在 --agent-allow-target 白名单（与 MCP 的 --mcp-* 配置各管各的）；闸门顺序不可跳过：Agent 已启用 → 目标命中白名单 → 输出授权提醒 → 用户确认 → 调用 submit_scan；授权提醒逐字使用定稿文案" },
+  { id: "mcp-cancel-tool", name: "MCP 取消扫描工具（cancel_scan：独立授权 + 目标白名单范围）", level: "experimental", note: "独立授权：需 --mcp-allow-cancel 显式开启，与 --mcp-allow-scan 互相独立（能发起扫描不等于能取消，能取消也不等于能取消白名单外的任务）；只作用于目标在 --mcp-allow-target 白名单内的任务；拒绝时给明确错误码（cancel_disabled / cancel_target_not_allowed / task_not_found / cancel_unavailable）且任务状态不变" },
+  { id: "agent-cancel-tool", name: "内置 Agent 取消扫描（cancel_scan：独立授权 + 目标白名单范围）", level: "experimental", note: "独立授权：需 --agent-allow-cancel 显式开启，与 --agent-allow-scan 互相独立；只作用于目标在 --agent-allow-target 白名单内的任务；取消由用户明示发起（模型工具集仍只读，提示词注入无法凭空取消任务）；被拒绝时如实说明并保持任务状态不变" },
 ];
 
 export const CAPABILITY_COUNTS: Record<CapabilityLevel, number> = {
   verified: 18,
-  experimental: 23,
+  experimental: 25,
   "code-only": 2,
 };

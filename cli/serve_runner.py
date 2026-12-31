@@ -70,6 +70,7 @@ def run_serve_mode(args: Namespace) -> None:
         cors_origins = [o.strip() for o in args.cors_origins.split(",") if o.strip()]
     agent_allow_scan = bool(getattr(args, "agent_allow_scan", False))
     agent_allow_targets = [str(item) for item in (getattr(args, "agent_allow_target", None) or [])]
+    agent_allow_cancel = bool(getattr(args, "agent_allow_cancel", False))
     if agent_allow_scan and not agent_allow_targets:
         print(
             f"{YELLOW}[!]已开启 --agent-allow-scan，但未给 --agent-allow-target 白名单："
@@ -88,6 +89,7 @@ def run_serve_mode(args: Namespace) -> None:
         schedule_target=schedule_target or None,
         agent_allow_scan=agent_allow_scan,
         agent_allow_targets=agent_allow_targets,
+        agent_allow_cancel=agent_allow_cancel,
     )
     # uvicorn.run 阻塞直至服务停止
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")

@@ -16,7 +16,7 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 | 级别 | 判定标准 | 能力数 |
 |---|---|---:|
 | 已验证 | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 18 |
-| 实验性 | 只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭 | 23 |
+| 实验性 | 只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭 | 25 |
 | 仅代码 | 仓库内无任何自动化测试引用，只有实现与入口 | 2 |
 
 ## 能力清单
@@ -64,8 +64,10 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 | 分布式扫描（Redis Master-Worker） | 实验性<br>[实验性] [已弃用 v3.0] | tests/test_async_distributed.py / test_distributed_cli_wiring.py / test_distributed_recovery.py 单测；无真实 Redis 集群端到端 | v2.1 只标弃用与实验性，行为不变；v3.0 删除 | `--distributed MODE`<br>`--redis-url <redis-url>`<br>`--worker-max-tasks <worker-max-tasks>`<br>`--distributed-timeout <distributed-timeout>` |
 | MCP Server 只读工具（stdio：列插件/能力、列任务与报告、读结果与报告结论、生成复扫计划） | 已验证 | CI `MCP E2E Gate`（真实 MCP 客户端经 stdio 完成 initialize 握手 → tools/list → 逐个调用只读工具；结论与直接调用引擎逐项一致） | 判定与排序来自引擎（core/report.py、lib/rescan_planner.py），助手改不了判定；需 pip install 'ruoyi-scan[mcp]'（可选依赖，不进核心依赖清单） | `--mcp` |
 | MCP 发起扫描工具（submit_scan） | 实验性<br>[实验性] | tests/test_mcp_tools.py 单测 + scripts/check_mcp_e2e.py 的两种拒绝路径（未开启 / 目标不在白名单）；写路径（真正发起扫描）暂无端到端证据 | 默认关闭：需 --mcp-allow-scan 显式开启，且目标必须在 --mcp-allow-target 白名单内；不接收任何凭据 | `--mcp-allow-scan`<br>`--mcp-allow-target URL` |
-| 内置 Agent 枚依助手（自然语言只读查询：查现状 / 看结果 / 出计划 / 解释与修复） | 实验性<br>[实验性] | tests/test_agent_guard.py、tests/test_agent_gate.py、tests/test_agent_runtime.py、tests/test_agent_api.py、tests/test_agent_cli.py 单测 + scripts/check_agent_e2e.py 本地回环假 LLM 端到端（真实 uvicorn + 真实 SQLite：只读工具调用 / 与引擎一致 / 未启用零输出） | 可选增强：需 AI 已启用且已配置（--ai-setup）；未启用/未配置时不加载 lib.ai_*、不发请求，桌面端显示「未启用（可选）」；与 MCP 共用 lib/mcp_tools 工具层，判定权在引擎；不暴露插件管理、定时任务、AI 模式切换、工厂草稿晋升、任意文件/shell、凭据或任何改写判定的入口；不做 cancel_scan | `--agent` |
+| 内置 Agent 枚依助手（自然语言只读查询：查现状 / 看结果 / 出计划 / 解释与修复） | 实验性<br>[实验性] | tests/test_agent_guard.py、tests/test_agent_gate.py、tests/test_agent_runtime.py、tests/test_agent_api.py、tests/test_agent_cli.py 单测 + scripts/check_agent_e2e.py 本地回环假 LLM 端到端（真实 uvicorn + 真实 SQLite：只读工具调用 / 与引擎一致 / 未启用零输出） | 可选增强：需 AI 已启用且已配置（--ai-setup）；未启用/未配置时不加载 lib.ai_*、不发请求，桌面端显示「未启用（可选）」；与 MCP 共用 lib/mcp_tools 工具层，判定权在引擎；不暴露插件管理、定时任务、AI 模式切换、工厂草稿晋升、任意文件/shell、凭据或任何改写判定的入口；取消扫描需独立开关 --agent-allow-cancel（默认关闭，只作用于白名单内目标） | `--agent` |
 | 内置 Agent 发起扫描（submit_scan：闸门 + 授权提醒 + 用户确认） | 实验性<br>[实验性] | tests/test_agent_runtime.py、tests/test_agent_api.py 覆盖默认关闭拒绝 / 白名单外拒绝 / 授权提醒逐字三处 / 用户确认前不发起；scripts/check_agent_e2e.py 端到端验证确认前后任务数变化 | 默认关闭：需 --agent-allow-scan 显式开启且目标在 --agent-allow-target 白名单（与 MCP 的 --mcp-* 配置各管各的）；闸门顺序不可跳过：Agent 已启用 → 目标命中白名单 → 输出授权提醒 → 用户确认 → 调用 submit_scan；授权提醒逐字使用定稿文案 | `--agent-allow-scan`<br>`--agent-allow-target URL` |
+| MCP 取消扫描工具（cancel_scan：独立授权 + 目标白名单范围） | 实验性<br>[实验性] | scripts/check_mcp_e2e.py 的取消阶段（真实 MCP 客户端：默认工具表不含取消工具 / 直接调用被拒 cancel_disabled / 开启后白名单外拒绝 cancel_target_not_allowed / 白名单内终态任务幂等返回）+ tests/test_agent_cancel_authorization.py 单测；真正取消一个运行中任务的写路径暂无端到端证据 | 独立授权：需 --mcp-allow-cancel 显式开启，与 --mcp-allow-scan 互相独立（能发起扫描不等于能取消，能取消也不等于能取消白名单外的任务）；只作用于目标在 --mcp-allow-target 白名单内的任务；拒绝时给明确错误码（cancel_disabled / cancel_target_not_allowed / task_not_found / cancel_unavailable）且任务状态不变 | `--mcp-allow-cancel` |
+| 内置 Agent 取消扫描（cancel_scan：独立授权 + 目标白名单范围） | 实验性<br>[实验性] | tests/test_agent_cancel_authorization.py 单测（默认关闭拒绝 / 白名单外拒绝 / 缺任务 ID 追问 / 与发起扫描权限互不影响 / 模型工具集不含取消工具） | 独立授权：需 --agent-allow-cancel 显式开启，与 --agent-allow-scan 互相独立；只作用于目标在 --agent-allow-target 白名单内的任务；取消由用户明示发起（模型工具集仍只读，提示词注入无法凭空取消任务）；被拒绝时如实说明并保持任务状态不变 | `--agent-allow-cancel` |
 
 ## 弃用预告（v3.0）
 

@@ -23,6 +23,11 @@ MCP 只是「把外部 AI 助手接进来」的一层协议适配。真正需要
   凭据值。调用方拿不到服务器内部结构。
 - **只读默认**：所有工具默认只读。唯一的主动工具（发起扫描）默认关闭，
   需显式开启且目标在白名单内，否则明确拒绝且不产生任何扫描。
+- **取消扫描有独立授权**（v2.10）：`cancel_scan` 是破坏性操作，**不进默认工具表**，
+  也**不随发起扫描能力一起放开**——必须另开 `--mcp-allow-cancel` / `--agent-allow-cancel`，
+  且只作用于「目标在白名单内」的任务；持有 scan 能力**不等于**持有 cancel 能力，
+  持有 cancel 能力也**不等于**能取消白名单外的任务（见 `ToolContext.cancel_enabled` /
+  `cancel_target_allowed`）。
 """
 
 from __future__ import annotations
@@ -152,6 +157,11 @@ class ToolContext:
     # 拒绝文案里引用的开关名：MCP 与内置 Agent 各管各的配置，共用工具层但口径独立
     scan_flag: str = "--mcp-allow-scan"
     target_flag: str = "--mcp-allow-target"
+    # 取消扫描的**独立**授权开关：默认关闭。
+    # 与 allow_scan 互不影响——持有发起扫描能力不等于持有取消能力（反之亦然）。
+    allow_cancel: bool = False
+    # 取消开关在拒绝文案里引用的名字（MCP 与内置 Agent 各管各的）
+    cancel_flag: str = "--mcp-allow-cancel"
 
     def scan_enabled(self) -> bool:
         """主动工具是否已显式开启。"""
@@ -160,6 +170,20 @@ class ToolContext:
     def target_allowed(self, target: str) -> bool:
         """目标是否在白名单内（未开启主动工具时一律 False）。"""
         if not self.allow_scan:
+            return False
+        return any(_target_matches(target, allowed) for allowed in self.allow_targets)
+
+    def cancel_enabled(self) -> bool:
+        """取消扫描能力是否已显式开启（独立于发起扫描开关）。"""
+        return bool(self.allow_cancel)
+
+    def cancel_target_allowed(self, target: str) -> bool:
+        """取消的作用范围：目标必须在白名单内。
+
+        未开启取消能力时一律 False；**不依赖 allow_scan**——取消与发起扫描是
+        两套独立授权，开了一个不会顺带打开另一个。
+        """
+        if not self.allow_cancel:
             return False
         return any(_target_matches(target, allowed) for allowed in self.allow_targets)
 
@@ -812,6 +836,71 @@ def _tool_submit_scan(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _tool_cancel_scan(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+    """取消扫描任务（独立授权：默认关闭 + 只作用于白名单内的目标任务）。
+
+    为什么取消要有**自己的**授权，而不是复用发起扫描的开关：
+    - 发起扫描的能力（allow_scan）与取消的能力（allow_cancel）语义不同、风险不同；
+      持有其中一个**不等于**持有另一个，否则「能发起扫描」就等于「能取消别处的任务」；
+    - 取消是破坏性动作，即使开了取消能力，也只允许作用于**目标在白名单内**的任务，
+      避免通过 task_id 越权取消其它目标正在跑的扫描；
+    - 拒绝时必须给出明确错误码（cancel_disabled / cancel_target_not_allowed /
+      task_not_found / cancel_unavailable），且**不改变任务状态**。
+    """
+    task_id = str(args.get("task_id") or "").strip()
+    if not ctx.cancel_enabled():
+        raise ToolError(
+            "cancel_disabled",
+            "取消扫描默认关闭：服务端需以 %s 显式开启，本次调用已被拒绝，任务状态未变。" % ctx.cancel_flag,
+            "不要重试取消扫描；取消权限与发起扫描权限互相独立，请服务端显式开启 %s "
+            "并配置目标白名单。" % ctx.cancel_flag,
+        )
+    task = ctx.storage.get_task(task_id) if task_id else None
+    if not task:
+        raise ToolError(
+            "task_not_found",
+            "任务不存在：%s" % task_id,
+            "请先用 list_tasks 查看可用的 task_id，再用正确的 task_id 调用本工具。",
+        )
+    target = str(task.get("target") or "")
+    if not ctx.cancel_target_allowed(target):
+        raise ToolError(
+            "cancel_target_not_allowed",
+            "任务 %s 的目标不在 %s 白名单内，本次取消已被拒绝，任务状态未变。" % (task_id, ctx.target_flag),
+            "请改用 %s 白名单内的目标任务；取消权限独立于发起扫描权限，"
+            "不会因为能发起扫描就自动获得取消权限。" % ctx.target_flag,
+        )
+    if ctx.orchestrator is None:
+        raise ToolError(
+            "cancel_unavailable",
+            "扫描编排器不可用，本次取消已被拒绝，任务状态未变。",
+            "不要假设任务已取消；请稍后重试，或先用 get_task 查看任务状态。",
+        )
+    status = str(task.get("status") or "")
+    if status in ("done", "failed", "cancelled", "interrupted"):
+        # 已是终态：幂等返回当前状态（与 Web API 的 DELETE /scan/{task_id} 口径一致）
+        return {
+            "task_id": task_id,
+            "status": status,
+            "target": target,
+            "message": "任务已处于终态（%s），无需取消，状态未变。" % status,
+        }
+    if not ctx.orchestrator.cancel(task_id):
+        # 任务不在执行队列中（线程可能刚结束）：以存储层记录的状态为准，不谎报已取消
+        return {
+            "task_id": task_id,
+            "status": status or "unknown",
+            "target": target,
+            "message": "任务不在执行队列中，未执行取消；请用 get_task 核对当前状态。",
+        }
+    return {
+        "task_id": task_id,
+        "status": "cancelled",
+        "target": target,
+        "message": "已请求取消任务 %s：已收集的结果保留，不再启动后续插件。" % task_id,
+    }
+
+
 # ── 工具表 ───────────────────────────────────────────────────────────────────
 
 _NO_ARGS: Dict[str, Any] = {"type": "object", "properties": {}, "additionalProperties": False}
@@ -1158,6 +1247,47 @@ TOOL_SPECS: List[ToolSpec] = [
 
 TOOL_SPECS_BY_NAME: Dict[str, ToolSpec] = {spec.name: spec for spec in TOOL_SPECS}
 
+# 取消扫描工具（破坏性）：**不进默认工具表**，只在显式开启取消能力时随上下文出现。
+# 为什么单独放：默认工具表是「只读 + 受闸门保护的 submit_scan」的固定契约，
+# 破坏性的取消能力必须由运维显式开启（--mcp-allow-cancel / --agent-allow-cancel）
+# 才会出现在助手可见的工具清单里；即使客户端绕过清单直接调用，处理函数也会再次
+# 校验开关与白名单并拒绝。
+_OUT_CANCEL_SCAN = _out_schema(
+    {
+        "task_id": {"type": "string"},
+        "status": {"type": "string"},
+        "target": {"type": "string"},
+        "message": {"type": "string"},
+    },
+    ["task_id", "status", "target", "message"],
+)
+
+CANCEL_SCAN_SPEC = ToolSpec(
+    name="cancel_scan",
+    title="取消扫描（默认关闭）",
+    description=(
+        "取消一个正在运行的扫描任务。**默认关闭且需要独立授权**：服务端需以 "
+        "--mcp-allow-cancel（或内置 Agent 的 --agent-allow-cancel）显式开启，"
+        "且该任务的目标必须在目标白名单内；否则调用被明确拒绝且任务状态不变。"
+        "取消权限与发起扫描权限互相独立：能发起扫描不等于能取消，能取消也不等于能取消白名单外的任务。"
+        "本工具不接收任何凭据，只接受 task_id。"
+    ),
+    input_schema=_schema(
+        {"task_id": {"type": "string", "description": "要取消的任务 ID（可先用 list_tasks 查询）"}}, ["task_id"]
+    ),
+    output_schema=_OUT_CANCEL_SCAN,
+    annotations=ToolAnnotations(
+        read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False
+    ),
+    handler=_tool_cancel_scan,
+    read_only=False,
+    requires_scan=False,
+)
+
+# 全部可调用工具（含默认关闭的取消工具）：call_tool 用它解析工具名
+ALL_SPECS_BY_NAME: Dict[str, ToolSpec] = dict(TOOL_SPECS_BY_NAME)
+ALL_SPECS_BY_NAME[CANCEL_SCAN_SPEC.name] = CANCEL_SCAN_SPEC
+
 # 工具声明 token 预算：工具表继续变胖（说明/多份 schema 膨胀）会直接让门禁失败。
 # 估算口径：声明 JSON 的 UTF-8 字节数 / 4（中英文混合的保守近似，不引第三方 tokenizer）。
 TOOL_DECLARATION_TOKEN_BUDGET = 5000
@@ -1284,6 +1414,14 @@ def tool_specs(ctx: Optional[ToolContext] = None) -> List[ToolSpec]:
             specs.append(replace(spec, description="%s 当前状态：%s。" % (spec.description, state)))
         else:
             specs.append(spec)
+    if ctx is not None and ctx.cancel_enabled():
+        # 取消工具只在显式开启取消能力后才对助手可见（默认工具表仍是 12 个）
+        specs.append(
+            replace(
+                CANCEL_SCAN_SPEC,
+                description="%s 当前状态：已开启（仅限白名单内目标）。" % CANCEL_SCAN_SPEC.description,
+            )
+        )
     return specs
 
 
@@ -1294,7 +1432,7 @@ def call_tool(ctx: ToolContext, name: str, arguments: Any = None) -> Dict[str, A
     - 参数含凭据 / 非法 → ToolError（文案只含键名）
     - 工具内部异常 → ToolError（隐藏细节，不回显堆栈与绝对路径）
     """
-    spec = TOOL_SPECS_BY_NAME.get(str(name or ""))
+    spec = ALL_SPECS_BY_NAME.get(str(name or ""))
     if spec is None:
         safe_name = re.sub(r"[^A-Za-z0-9_.-]", "", str(name or ""))[:64]
         raise ToolError(
@@ -1316,6 +1454,8 @@ def call_tool(ctx: ToolContext, name: str, arguments: Any = None) -> Dict[str, A
 
 
 __all__ = [
+    "ALL_SPECS_BY_NAME",
+    "CANCEL_SCAN_SPEC",
     "MCP_TOOL_VERSION",
     "TOOL_DECLARATION_TOKEN_BUDGET",
     "TOOL_SPECS",

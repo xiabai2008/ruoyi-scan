@@ -41,6 +41,7 @@ def _build_context(args: Any) -> "ToolContext":
         orchestrator=orchestrator,
         allow_scan=bool(getattr(args, "mcp_allow_scan", False)),
         allow_targets=allow_targets,
+        allow_cancel=bool(getattr(args, "mcp_allow_cancel", False)),
     )
     return ctx
 
@@ -59,6 +60,20 @@ def _warn(args: Any) -> None:
         print(
             "[!] 已给 --mcp-allow-target 白名单，但未开启 --mcp-allow-scan："
             "发起扫描工具仍然关闭（默认关闭，需显式开启）。",
+            file=sys.stderr,
+            flush=True,
+        )
+    allow_cancel = bool(getattr(args, "mcp_allow_cancel", False))
+    if allow_cancel and not targets:
+        print(
+            "[!] 已开启 --mcp-allow-cancel，但未给 --mcp-allow-target 白名单：取消扫描工具对任何目标都会被拒绝。",
+            file=sys.stderr,
+            flush=True,
+        )
+    if allow_cancel and allow_scan:
+        print(
+            "[i] --mcp-allow-cancel 与 --mcp-allow-scan 是两套独立授权："
+            "开了一个不会顺带打开另一个；取消仍只作用于白名单内的目标任务。",
             file=sys.stderr,
             flush=True,
         )

@@ -53,9 +53,12 @@ lib/mcp_tools.py           工具层：校验 → 取数 → 裁剪
 
 主动工具（1）：`submit_scan`（`read_only=False`、`requires_scan=True`）。
 
+默认工具表**不包含**取消工具：`cancel_scan` 是破坏性动作，只在显式开启取消能力
+（`--mcp-allow-cancel` / `--agent-allow-cancel`）后随上下文出现在工具清单里。
+
 与仓库规划（WP-G）的差异：① 规划里没有列表类工具，这里按“列出扫描任务与报告”的要求
-补了 `list_tasks` / `list_reports`；② 规划里的 `cancel_scan` **未开放**——取消属破坏性
-动作，需要独立授权模型，不能顺带借用“发起扫描”的白名单开关。
+补了 `list_tasks` / `list_reports`；② 规划里的 `cancel_scan` 现已开放，但**带独立授权
+模型**——取消属破坏性动作，不能顺带借用“发起扫描”的白名单开关（见 2.4）。
 
 ### 2.2 边界规则（集中在工具层，传输层不得放宽）
 
@@ -83,6 +86,21 @@ lib/mcp_tools.py           工具层：校验 → 取数 → 裁剪
 ```
 
 理由：一旦助手塞进 API Key，我们要先拒，且错误文案里只有键名、没有值。
+
+### 2.4 取消扫描的独立授权（cancel_scan）
+
+取消是破坏性动作，因此**不复用**发起扫描的授权：
+
+| 层 | 口径 |
+|---|---|
+| 独立开关 | `--mcp-allow-cancel` / `--agent-allow-cancel`，**默认关闭**；与 `--mcp-allow-scan` / `--agent-allow-scan` 互不影响（持有发起扫描能力**不等于**持有取消能力，反之亦然） |
+| 作用范围 | 只作用于**目标在目标白名单内**的任务（复用 `_target_matches` 的 scheme+host+port+路径前缀口径）；白名单为空则任何取消都被拒 |
+| 可见性 | 默认**不进工具表**；开启后才出现在 `tools/list` 里（客户端绕过清单直接调用，处理函数仍会再校验一次） |
+| 内置 Agent 侧 | 取消由**用户明示**发起（模型工具集始终只读，提示词注入无法凭空取消任务） |
+| 拒绝表现 | 明确错误码 `cancel_disabled` / `cancel_target_not_allowed` / `task_not_found` / `cancel_unavailable`，且**任务状态不变** |
+
+理由：发起扫描与取消扫描是两种不同风险的能力。若共用一个开关，「能发起扫描」就等于
+「能取消别处的任务」；若取消不看范围，`task_id` 就成了越权取消的通道。
 
 ---
 
