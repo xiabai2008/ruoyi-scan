@@ -6,6 +6,7 @@
     python scripts/plugin_factory.py draft --spec plugin_factory/specs/cve_2025_46175.json
     python scripts/plugin_factory.py draft --spec plugin_factory/specs/plain_description.txt --draft-id fallback_demo --ai
     python scripts/plugin_factory.py validate cve_2025_46175 --runs 3
+    python scripts/plugin_factory.py lab-dependency cve_2025_46175
     python scripts/plugin_factory.py audit
     python scripts/plugin_factory.py boundary-probe
     python scripts/plugin_factory.py review cve_2025_46175 --approve --reviewer <name> --reason <text> --confirm
@@ -98,6 +99,36 @@ def cmd_truth(args) -> int:
     result["drafts_root"] = str(DRAFTS_ROOT)
     _dump(result)
     return 0 if result.get("ok") else 1
+
+
+def cmd_lab_dependency(args) -> int:
+    """判定草稿探针是否依赖靶场布置（只读检查，不改任何文件）。
+
+    命中（只在该靶场的布置下成立）时退出码为 1，并把可读的失败提示打印到 stdout。
+    """
+    from plugin_factory import lab_dependency, truth
+    from plugin_factory.drafting import DRAFTS_ROOT
+    from plugin_factory.review import ReviewError, _draft_dir
+
+    try:
+        draft_dir = _draft_dir(args.draft_id, None if not args.drafts_root else Path(args.drafts_root))
+        lab_case = json.loads((draft_dir / "lab_case.json").read_text(encoding="utf-8"))
+        spec = json.loads((draft_dir / "spec.json").read_text(encoding="utf-8"))
+        plugin_source = (draft_dir / "plugin.py").read_text(encoding="utf-8")
+    except (ReviewError, OSError, ValueError) as exc:
+        print(f"[FAIL] 靶场依赖检查失败: {exc}", file=sys.stderr)
+        return 1
+    evidence = truth.verify_lab_case_evidence(lab_case)
+    result = lab_dependency.check_probe_lab_dependency(
+        plugin_source=plugin_source,
+        spec=spec,
+        lab_case=lab_case,
+        real_target_verified=bool(evidence.get("real_target_verified")),
+    )
+    result["draft_id"] = args.draft_id
+    result["drafts_root"] = str(DRAFTS_ROOT)
+    _dump(result)
+    return 1 if result.get("depends_on_lab") else 0
 
 
 def cmd_real_verify(args) -> int:
@@ -406,6 +437,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_truth.add_argument("draft_id")
     p_truth.add_argument("--drafts-root", default=None)
     p_truth.set_defaults(func=cmd_truth)
+
+    p_labdep = sub.add_parser("lab-dependency", help="判定草稿探针是否依赖靶场布置（命中即退出码 1，只读检查）")
+    p_labdep.add_argument("draft_id")
+    p_labdep.add_argument("--drafts-root", default=None)
+    p_labdep.set_defaults(func=cmd_lab_dependency)
 
     p_rehearse = sub.add_parser(
         "rehearse-promotion", help="在临时仓库副本里完整演练一次晋升并跑全量门禁（真实仓库 plugins/ 不变）"
