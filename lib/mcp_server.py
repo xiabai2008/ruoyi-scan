@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import json
 from io import TextIOWrapper
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional, cast
 
 from lib import mcp_tools
 
@@ -49,7 +49,7 @@ class McpUnavailable(RuntimeError):
     """MCP SDK 未安装（可选依赖缺失）。"""
 
 
-def _to_tool(spec: mcp_tools.ToolSpec):
+def _to_tool(spec: mcp_tools.ToolSpec) -> Any:
     """工具声明 → MCP Tool：注解直接取 ToolSpec 显式声明，并输出 outputSchema。"""
     from mcp import types
 
@@ -69,7 +69,7 @@ def _to_tool(spec: mcp_tools.ToolSpec):
     )
 
 
-def _error_result(payload: Dict[str, Any]):
+def _error_result(payload: Dict[str, Any]) -> Any:
     """错误响应（自建文案，不回显异常细节）。"""
     from mcp import types
 
@@ -79,7 +79,7 @@ def _error_result(payload: Dict[str, Any]):
     )
 
 
-def build_server(ctx: mcp_tools.ToolContext):
+def build_server(ctx: mcp_tools.ToolContext) -> Any:
     """构造 MCP Server 实例（只挂协议，工具逻辑在 lib/mcp_tools）。"""
     try:
         from mcp.server.lowlevel import Server
@@ -90,12 +90,25 @@ def build_server(ctx: mcp_tools.ToolContext):
 
     server = Server(name=MCP_SERVER_NAME, version=settings.VERSION, instructions=_INSTRUCTIONS)
 
-    @server.list_tools()
-    async def _list_tools():
+    # MCP SDK 不带类型信息（可选依赖；strict 门禁下按 Any 处理）：直接用 SDK 装饰器
+    # 会被判「未标注装饰器把被装饰函数降级成未标注」。这里用 cast 给装饰器一个
+    # 等价的**有类型**签名——运行期行为完全不变（cast 是运行期空操作，
+    # 装饰器还是 SDK 那个），只是让类型检查知道它是 Callable -> Callable 的装饰器。
+    _list_tools_decorator = cast(
+        "Callable[[Callable[..., Any]], Callable[..., Any]]",
+        server.list_tools(),
+    )
+    _call_tool_decorator = cast(
+        "Callable[[Callable[..., Any]], Callable[..., Any]]",
+        server.call_tool(validate_input=False),
+    )
+
+    @_list_tools_decorator
+    async def _list_tools() -> Any:
         return [_to_tool(spec) for spec in mcp_tools.tool_specs(ctx)]
 
-    @server.call_tool(validate_input=False)
-    async def _call_tool(name: str, arguments: Dict[str, Any]):
+    @_call_tool_decorator
+    async def _call_tool(name: str, arguments: Dict[str, Any]) -> Any:
         try:
             return mcp_tools.call_tool(ctx, name, arguments)
         except mcp_tools.ToolError as exc:

@@ -15,11 +15,23 @@ strict 清零并纳入 CI 硬门禁」的那道门禁，**从来没有真正生�
 本脚本的做法
 ============
 
-1. 模块清单是**单一事实源**：pyproject.toml 的 `[tool.mypy-strict].modules`。
+1. 模块清单是**单一事实源**：pyproject.toml 的 `[tool.mypy-strict].modules`
+   （外加 `[tool.mypy-strict].isolated_modules`）。
    清单不写在 ci.yml 里，避免「两处清单漂移」（本项目在 ruff pin 上已经吃过一次亏）。
 2. 用**独立配置**（从 pyproject 的 [tool.mypy] 基线生成，不含任何 ignore_errors 豁免），
    再叠加 --strict 检查这批模块——豁免再也够不着它们。
 3. 顺带把 lab/ / tools/ / build/ 这些非分发代码显式豁免写清楚，而不是靠「恰好没被 import 到」。
+
+两档清单的差别（2026-12-31 新增第二档）
+=========================================
+- `modules`：整链检查（默认 follow-imports）。import 链上的模块也会被检查，
+  链上任何一个模块有错都会让门禁变红。
+- `isolated_modules`：**单独一次** mypy 调用，带 `--follow-imports=silent`。
+  用于「自身 strict 清零、但 import 链会带进尚未 strict 化的存量模块」的那批
+  （lib.mcp_tools / lib.mcp_server：链上会带进 api/ 全量、lib.siem_export、
+  lib.distributed 等存量模块，那些模块的 strict 化另立批次处理）。
+  silent 模式下**被检查模块自身的 strict 违规照样报错**（实测：注入一个未标注函数
+  立刻报 no-untyped-def），只是存量 import 链内部的错误不计入。
 
 用法：
     python scripts/run_mypy_strict.py                    # 检查清单里的全部模块
@@ -59,12 +71,25 @@ def _load_pyproject() -> dict:
         return tomllib.load(f)
 
 
-def _modules() -> list:
+def _section() -> dict:
     data = _load_pyproject()
-    mods = data.get("tool", {}).get("mypy-strict", {}).get("modules", [])
+    return data.get("tool", {}).get("mypy-strict", {}) or {}
+
+
+def _modules() -> list:
+    mods = _section().get("modules", []) or []
     if not mods:
         raise SystemExit("[!] pyproject.toml 的 [tool.mypy-strict].modules 为空")
     return [str(m) for m in mods]
+
+
+def _isolated_modules() -> list:
+    """隔离档模块：自身 strict 清零，import 链带进未 strict 化的存量模块。
+
+    这一档用单独一次 mypy 调用（--follow-imports=silent）检查：
+    被检查模块自身的 strict 违规照样报错，存量链内部的错误不计入。
+    """
+    return [str(m) for m in (_section().get("isolated_modules", []) or [])]
 
 
 def _write_config(tmp_dir: str) -> str:
@@ -89,6 +114,32 @@ def _write_config(tmp_dir: str) -> str:
     return str(path)
 
 
+def _targets(modules: list) -> list:
+    # mypy 需要文件路径而不是点分模块名（否则会把它当成 __main__ 重复模块）
+    targets = []
+    for mod in modules:
+        candidate = REPO / (mod.replace(".", "/") + ".py")
+        targets.append(str(candidate.relative_to(REPO)) if candidate.exists() else mod)
+    return targets
+
+
+def _run_mypy(targets: list, config: str, extra_args: list) -> int:
+    cmd = [
+        sys.executable,
+        "-m",
+        "mypy",
+        *targets,
+        "--strict",
+        *extra_args,
+        "--config-file",
+        config,
+        "--ignore-missing-imports",
+        "--no-warn-unused-ignores",
+    ]
+    proc = subprocess.run(cmd, cwd=str(REPO))
+    return proc.returncode
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="按清单对 lib/ 模块跑 mypy strict")
     ap.add_argument("--only", default=None, help="只检查这一个模块（新增模块时先跑这个）")
@@ -96,39 +147,39 @@ def main() -> int:
     args = ap.parse_args()
 
     modules = _modules()
+    isolated = _isolated_modules()
     if args.list:
         for m in modules:
             print(m)
-        print(f"共 {len(modules)} 个模块")
+        for m in isolated:
+            print(m)
+        print(f"共 {len(modules) + len(isolated)} 个模块（整链检查 {len(modules)} 个 + 隔离检查 {len(isolated)} 个）")
         return 0
 
     if args.only:
-        modules = [args.only]
-
-    # mypy 需要文件路径而不是点分模块名（否则会把它当成 __main__ 重复模块）
-    targets = []
-    for mod in modules:
-        candidate = REPO / (mod.replace(".", "/") + ".py")
-        targets.append(str(candidate.relative_to(REPO)) if candidate.exists() else mod)
+        # --only 既可指整链档模块，也可指隔离档模块：按它在哪一档决定检查方式。
+        if args.only in isolated and args.only not in modules:
+            modules, isolated = [], [args.only]
+        else:
+            modules, isolated = [args.only], []
 
     with tempfile.TemporaryDirectory(prefix="mypy-strict-") as tmp:
         config = _write_config(tmp)
-        cmd = [
-            sys.executable,
-            "-m",
-            "mypy",
-            *targets,
-            "--strict",
-            "--config-file",
-            config,
-            "--ignore-missing-imports",
-            "--no-warn-unused-ignores",
-        ]
-        proc = subprocess.run(cmd, cwd=str(REPO))
-        if proc.returncode != 0:
-            print("[!] strict 检查未通过（模块清单见 pyproject [tool.mypy-strict].modules）")
-            return proc.returncode
-    print(f"[+] strict 检查通过：{len(modules)} 个模块")
+        # 第一档：整链检查（import 链上的错误一并计入）。
+        if modules:
+            code = _run_mypy(_targets(modules), config, [])
+            if code != 0:
+                print("[!] strict 检查未通过（模块清单见 pyproject [tool.mypy-strict].modules）")
+                return code
+        # 第二档：隔离检查（--follow-imports=silent）：
+        # 被检查模块自身的 strict 违规照样报错，存量 import 链内部的错误不计入。
+        if isolated:
+            code = _run_mypy(_targets(isolated), config, ["--follow-imports=silent"])
+            if code != 0:
+                print("[!] strict 检查未通过（隔离档模块清单见 pyproject [tool.mypy-strict].isolated_modules）")
+                return code
+    total = len(modules) + len(isolated)
+    print(f"[+] strict 检查通过：{total} 个模块")
     return 0
 
 

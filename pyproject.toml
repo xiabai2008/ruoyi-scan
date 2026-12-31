@@ -301,11 +301,26 @@ modules = [
 # 并把 CI 的 mypy 步骤同步加上该文件。
 #   mypy lib/<模块>.py --strict --ignore-missing-imports --no-warn-unused-ignores
 #
-# 例外（2026-12-30）：lib.mcp_tools / lib.mcp_server 本身已 strict 清零（实测
-# `mypy lib/mcp_tools.py lib/mcp_server.py --strict ...` 通过），但**暂未**进本清单——
-# strict 会顺着 import 链把 core/report → lib.siem_export、core/orchestrator →
-# lib.distributed / lib.component_detect / lib.crawler 等一大片未 strict 化的存量模块
-# 一并拉进来，直接把门禁打红。它们的 strict 化另立批次处理，不与本清单混在一起。
+# 2026-12-31：lib.mcp_tools / lib.mcp_server 已纳入本棘轮，走 isolated_modules
+# 那一档（见上）。原因与当年的例外说明一致：两者顺着 import 链会带进尚未 strict 化的
+# 存量模块；现在把「模块自身的 strict 合规」与「存量 import 链内部的错误」分开，
+# 模块自身仍是硬门禁，存量链的 strict 化按批次另行处理。
+
+# 隔离检查批次（同样是 strict 硬门禁的一部分，见 scripts/run_mypy_strict.py）：
+# 下面这批模块本身 strict 清零，但顺着 import 链会带进**尚未 strict 化**的存量模块
+# （api/ 全量、lib.siem_export、lib.distributed / lib.component_detect / lib.crawler 等）。
+# 那些模块的 strict 化另立批次处理，不与本清单混在一起——否则这道门禁会被存量债
+# 一次性打红，等于把门禁架空（与「不让门禁空转」是同一条原则）。
+#
+# 这批模块用**单独一次 mypy 调用**检查，带 --follow-imports=silent：
+#   · 被检查模块自身的 strict 合规性照样是硬门禁（少一个类型标注照样报错，
+#     实测：注入一个未标注函数后 mypy 立刻报 no-untyped-def）；
+#   · 存量 import 链内部的错误不计入——那些模块由各自的门禁负责
+#     （common/ 与 core/ 有全量 strict 硬门禁，其余模块按批次 strict 化）。
+isolated_modules = [
+    "lib.mcp_server",
+    "lib.mcp_tools",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
