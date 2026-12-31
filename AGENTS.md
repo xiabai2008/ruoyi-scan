@@ -32,7 +32,7 @@
 - **可选依赖组**：`report` / `serve` / `schedule` / `distributed` / `yaml` / `lab` / `mcp` / `adversarial` / `all` / `dev`。`mcp` 与 `adversarial` **刻意不并入 `all`**（前者要求 Python ≥3.10，后者会拉浏览器二进制）。
 - **桌面端**：`desktop/` = Tauri 2 壳 + React 19 + Vite 7 + vitest 5（`desktop/package.json`）。
 - **文档站**：mkdocs-material 9.7.7（`mkdocs.yml`），导航见 `docs/wiki/01-architecture.md` ~ `09-mcp.md`。
-- **AI / Agent 侧（实验性）**：内置 Agent「枚依助手」与 MCP Server 共用同一层进程内工具 `lib/mcp_tools.py`（12 个工具：11 只读 + 受闸门保护的 `submit_scan`），AI 网关在 `lib/ai_gateway.py`，提示词在 `prompts/ai/*.md`（版本化，当前 `agent-v1.3.0`）。
+- **AI / Agent 侧（实验性）**：内置 Agent「枚依助手」与 MCP Server 共用同一层进程内工具 `lib/mcp_tools.py`（**13 个工具：11 只读 + 受闸门保护的 `submit_scan` + 默认关闭、需独立授权的 `cancel_scan`**；默认工具表仍是 12 个，`cancel_scan` 只在开启取消能力后出现），AI 网关在 `lib/ai_gateway.py`，提示词在 `prompts/ai/*.md`（版本化，当前 `agent-v1.3.0`）。
 
 ---
 
@@ -47,7 +47,7 @@
 | `core/engine.py` | 插件执行（限速 → 实例化 → verify → WAF → enrich） | |
 | `core/report.py` | `ReportBuilder`、`render_all()` | 报告口径单一来源 |
 | `core/session.py` | 会话、超时、熔断、限速 | |
-| `lib/` | 工具库（67 个模块，其中 26 个已纳入 strict 棘轮） | `lib/rescan_planner.py` 复扫排序 |
+| `lib/` | 工具库（68 个模块，其中 28 个已纳入 strict 棘轮） | `lib/rescan_planner.py` 复扫排序 |
 | `lib/mcp_tools.py` | 共享工具层（Agent 与 MCP 共用） | `TOOL_SPECS` 逐条显式注解 |
 | `lib/agent_guard.py` | 授权提醒原文、扫描意图识别、声明核验 | 护栏口径改动看这里 |
 | `lib/agent_runtime.py` | 内置 Agent 运行时与扫描闸门 | 三处授权提醒的输出点 |
@@ -57,7 +57,7 @@
 | `plugin_factory/` | 草稿 → 验证 → 人工审核闸门 → 晋升 | 见 §9 |
 | `lab/` | 本地靶场（vuln/safe 双模式） | **不纳入 ruff/mypy 门禁** |
 | `scripts/` | 门禁脚本（见 §5、§6） | |
-| `tests/` | 199 个 `test_*.py`，本机收集到 **2618** 条用例 | |
+| `tests/` | 198 个 `test_*.py`，本机收集到 **2649** 条用例 | |
 | `data/` | 离线 CVE 库、字典、GT 数据集、验收基线 | `data/cve_offline.json` 供新鲜度门禁 |
 | `docs/` | 站点文档；`docs/wiki/` 是分层导航 | 改实现要同步文档 |
 
@@ -195,8 +195,8 @@ npm run check:tauri
 
 - **插件清单与源码一致**：`export_plugin_list.py --check` → 当前 84 个插件、28 个 CVE；产物 `docs/promo/ruoyi-scan-plugins.txt`。
 - **插件数量 SSOT（对外口径）**：`check_plugin_count_ssot.py` → 84 个插件、25 个文件无漂移。插件增删后必须同步 README / ROADMAP / docs / wiki / promo 里的数字。
-- **能力分级**（非插件能力）：`export_capability_levels.py --check` → 当前 **43 项**（已验证 18 / 实验性 23 / 仅代码 2），事实源 `config/capability_levels.py`，生成 `docs/capability-levels.md` 与 `desktop/src/data/capabilities.ts`，`--help` 标记同源。**新能力必须登记分级并让该门禁通过。**
-  - 该门禁只校验 `docs/capability-levels.md` 与 `desktop/src/data/capabilities.ts` 两处生成物，**README 里的能力分级表是手写的、当前已滞后**（README 写 17/20/2，生成文档是 18/23/2）。以 `docs/capability-levels.md` 与脚本输出为准；改动分级后顺手同步 README。
+- **能力分级**（非插件能力）：`export_capability_levels.py --check` → 当前 **45 项**（已验证 18 / 实验性 25 / 仅代码 2），事实源 `config/capability_levels.py`，生成 `docs/capability-levels.md` 与 `desktop/src/data/capabilities.ts`，`--help` 标记同源。**新能力必须登记分级并让该门禁通过。**
+  - 该门禁只校验 `docs/capability-levels.md` 与 `desktop/src/data/capabilities.ts` 两处生成物，**README 里的能力分级表是手写的**（当前已同步为 18 / 25 / 2，与生成文档一致）。以 `docs/capability-levels.md` 与脚本输出为准；改动分级后顺手同步 README。
 - **检出能力矩阵**：`verification_matrix.py --check --max-none 0` → 无自动化验证证据的插件数必须为 **0**（硬红线）。矩阵文档由脚本生成，`docs/verification-matrix.md` 不许手改。
 - **框架注册完整性**：`check_framework_registration.py` → 5 个类别（common / jeecgboot / ruoyi / spring / yudao）登记齐全。接新框架时容易漏 `--cms` / `--plugin-init` / `export_plugins` / API 归类 / nightly，该门禁就是防这个。
 - **插件新鲜度**：`check_plugin_freshness.py` → 插件引用编号须能离线查到；离线 CVE 库超 120 天未更新即失败；插件超 365 天未复核失败、180 天告警；`无 affected_versions` 只告警不阻断。
@@ -265,6 +265,17 @@ npm run check:tauri
 
 确认令牌由服务端生成、单次有效，必须由用户本人确认（桌面端点击 / CLI 输入 `y` / API 显式提交 `confirm_token`），Agent 不会自答确认。
 Agent 开关与白名单：`--agent-allow-scan` + `--agent-allow-target`，默认关闭、白名单默认空；与 MCP 的 `--mcp-allow-scan` / `--mcp-allow-target` **各管各的、互不影响**。
+
+### 9.2.1 取消扫描的独立授权（cancel_scan）
+
+取消是破坏性动作，因此**不复用**发起扫描的授权。开关：`--mcp-allow-cancel` / `--agent-allow-cancel`，**默认关闭**。
+
+- **默认不进工具表**：`cancel_scan` 只在显式开启取消能力后随上下文出现在工具清单里（默认工具表仍是 12 个：11 只读 + `submit_scan`）。客户端绕过清单直接调用，处理函数会再校验一次开关与白名单。
+- **作用范围**：只作用于**目标命中目标白名单**的任务（复用 scheme + host + port + 路径前缀口径）；白名单为空则任何取消都被拒。
+- **与 `allow_scan` 互不影响**：持有发起扫描能力**不等于**持有取消能力；持有取消能力也**不等于**能取消白名单外的任务。两者是四组独立开关（`--mcp-allow-scan` / `--mcp-allow-target` / `--mcp-allow-cancel` 与 `--agent-allow-scan` / `--agent-allow-target` / `--agent-allow-cancel`）。
+- **四个错误码**：`cancel_disabled`（取消未开启）/ `cancel_target_not_allowed`（目标不在白名单）/ `task_not_found`（任务不存在）/ `cancel_unavailable`（编排器不可用）。**四种拒绝都不改变任务状态。**
+- **内置 Agent 侧**：取消由**用户明示**发起（模型可见工具集始终只读，提示词注入无法凭空取消任务）；缺任务 ID 时追问（`status: "needs_task_id"`），取消成功后 `status: "scan_cancelled"`。
+- 取消授权口径**已定稿**，不要自行放宽或改写 `lib/agent_guard.py` / `lib/agent_runtime.py` 的相关判定。
 
 ### 9.3 能力分级
 
@@ -340,7 +351,7 @@ Agent 开关与白名单：`--agent-allow-scan` + `--agent-allow-target`，默�
 | 以为 `lib/agent_guard.py` 等已被 strict 覆盖 | 它们**不在** `[tool.mypy-strict].modules` 里 | 不要假装已覆盖；按 §6.2 的批次流程来 |
 | 插件清单 / 验证矩阵 / 能力分级门禁红了 | 手改了生成物或漏改注册 | 重新生成：`export_plugin_list.py`、`verification_matrix.py`、`export_capability_levels.py`；**生成物不手改** |
 | 插件数涨了但"验证覆盖率"没涨 | 无自动化验证证据的插件数不为 0 | `verification_matrix.py --check --max-none 0` 是硬红线：新插件必须配套自动化验证证据 |
-| 改了测试，README 数字对不上 | README / ROADMAP 的数字是手写的 | 同步更新 README / ROADMAP 的用例数与插件数。**当前仓库实测：测试文件 199、用例 2618、桌面端 vitest 221；`README.md` 与 `ROADMAP.md` 的用例数已于 2026-12-31 同步到该口径（此前滞后写「127 个测试文件 / 1798 条用例」「CLI 1798 / 桌面端 114」）** |
+| 改了测试，README 数字对不上 | README / ROADMAP 的数字是手写的 | 同步更新 README / ROADMAP 的用例数与插件数。**当前仓库实测（2026-12-31 合并后基线）：测试文件 198、用例 2649、桌面端 vitest 221；`README.md` 与 `ROADMAP.md` 的用例数已同步到该口径（此前滞后写「127 个测试文件 / 1798 条用例」「CLI 1798 / 桌面端 114」）** |
 
 ### D. 架构与产品
 
@@ -370,7 +381,8 @@ Agent 开关与白名单：`--agent-allow-scan` + `--agent-allow-target`，默�
 
 ## 附：本文核实基线
 
-- 仓库 `ruoyi-scan`，分支 `main`，HEAD `b2c89c6`，版本 `2.6.1`。
+- 仓库 `ruoyi-scan`，分支 `main`，版本 `2.6.1`。基线提交：四个分支合并后的 `main`（2026-12-31，见下）。
 - 工具链（本机 `.venv`）：Python 3.12.9 / ruff 0.17.6 / mypy 2.4.1 / pytest 9.2.0 / mkdocs 1.6.1 / Node v24.14.1 / npm 11.11.0 / vitest 5.1.2。
-- 实跑通过：`ruff check`、`ruff format --check`、`mypy common/`、`mypy core/`、`run_mypy_strict.py`（28 模块）、全量 pytest（**2618 条用例：2617 通过 / 1 跳过 / 0 失败**，JUnit XML 佐证；**默认 30s 单测超时下即可跑完**，2026-12-31 起不再需要 `--timeout=120`）、六个目录覆盖率棘轮、§6.3 全部仓库门禁脚本、`check_agent_e2e.py`、`check_mcp_e2e.py`、`check_rescan_plan_e2e.py`、`check_workflow_e2e.py`、`check_auth_e2e.py`、`tests/regression_ruoyi.py`、`tests/regression_spring.py`、`mkdocs build --strict`、桌面端 `npm run lint / test / build / check:tauri`。
+- 实跑通过（2026-12-31 四分支合并后基线）：`ruff check`、`ruff format --check`、`mypy common/`、`mypy core/`、`run_mypy_strict.py`（28 模块 = 26 标准档 + 2 隔离档）、全量 pytest（**2649 条用例：2648 通过 / 1 跳过 / 0 失败**，JUnit XML 佐证；本次用 `--timeout=120` 跑，默认 30s 单测超时下亦可跑完）、六个目录覆盖率棘轮（core 81 / common 86 / lib 81 / api 87 / plugins 84 / chains 94）、§6.3 全部仓库门禁脚本、`check_agent_e2e.py`、`check_mcp_e2e.py`、`check_rescan_plan_e2e.py`、`check_workflow_e2e.py`、`check_auth_e2e.py`、`tests/regression_ruoyi.py`、`tests/regression_spring.py`、`mkdocs build --strict`、桌面端 `npm run lint / test（22 文件 221 用例）/ build / check:tauri`。
+- **合并自 2026-12-31 的四个分支**（`--no-ff` 逐个合入 main，分支与工作树全部保留）：`fix/windows-console-utf8`（Windows 控制台 UTF-8 兜底 + CI `--timeout=120`）、`feat/auto-20261231-e2a2aae8`（MCP 文档瑕疵与数字漂移）、`feat/auto-20261231-98b73adc`（mypy strict 两档棘轮 + 插件工厂靶场依赖闸门 + `test_cli_flag_consumers` 超时根治）、`feat/auto-20261231-0cc6ea12`（取消扫描独立授权 + 脱敏失败 fail-closed + 拒绝语境误降级边界）。合并后数字按**合并树实跑**重算写回 README / ROADMAP / AGENTS.md，不沿用各分支自带数字。
 - **已修复（原「已知未过项」，2026-12-31）**：`scripts/check_auth_e2e.py` 曾在本地 HEAD 上失败，原因是本地未推送提交 `1dd2202`/`d5775d5` 把 `plugins/ruoyi/sql_inject_role.py`、`sql_inject_dept.py` 的 `affected_versions` 收窄为 `>=3.0,<4.6.2`，而 `lab/server.py` 对外声明版本 `4.6.2`，`core/router.py` 按指纹版本过滤后这两个插件根本不跑，报告里没有「POST型报错注入（role/dept）」两行。**修法**：不放宽插件边界，改把靶场声明版本调进受影响区间——`lab/server.py` 的 Swagger `info.version` 由 `4.6.2` 改为 `4.6.1`（靶场 vuln 模式本就忠实复现修复前的 dataScope 注入形态，声明 `4.6.2` 本就是误标），两个插件的 `affected_versions` 保持 `>=3.0,<4.6.2` 未动。修复后 `check_auth_e2e.py` exit 0（认证成功场景含两个需会话插件的 CONFIRMED 结果），`lab/run_acceptance.py` 验收对拍由「漏报 2 项」转为全通过。

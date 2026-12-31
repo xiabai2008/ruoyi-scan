@@ -1450,7 +1450,9 @@ Agent 面向本机用户，MCP 面向外部助手；两者共用同一层工具�
 - 只读工具 11 个：`list_plugins` / `get_capabilities` / `list_tasks` / `list_reports` /
   `get_task` / `get_results` / `get_report` / `get_ai_analysis` / `plan_rescan` /
   `fingerprint` / `probe`，与 MCP 共用同一层 `lib/mcp_tools.py`；
-- 主动工具 1 个：`submit_scan`（**默认关闭**，受上述开关与白名单约束）；**不提供 `cancel_scan`**；
+- 主动工具 2 个：`submit_scan`（**默认关闭**，受 `--agent-allow-scan` 与白名单约束）与
+  `cancel_scan`（**默认关闭**，需 `--agent-allow-cancel`；取消是破坏性动作，**不复用**发起扫描的
+  授权，且只作用于目标命中白名单的任务）；
 - 判定权在引擎，AI 只做解释和建议；UNKNOWN 不得说成安全，结论挂工具证据引用；
   工具失败如实说明，不编造结论；目标不明先追问；
 - 修复语料只读（`fix` / `fix_detail` 来自引擎/插件既有语料，已脱敏与截断），提示词明确要求
