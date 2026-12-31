@@ -130,6 +130,16 @@
   + 本地 STARTTLS/AUTH SMTP，全部只访问 127.0.0.1；docs / --help / 桌面端三处同步。
 
 ### Fixed
+- **签名靶场声明版本由 `4.6.2` 改为 `4.6.1`（修掉 auth-e2e 与 nightly 验收的漏报）**：
+  `lab/server.py` 的 Swagger `info.version` 此前声明 `4.6.2`，而靶场 vuln 模式忠实复现的是
+  **修复前**的 dataScope 注入形态（`/system/role/list`、`/system/dept/list` 在
+  `params[dataScope]` 非空时回显 MySQL XPATH 报错），声明 `4.6.2` 属误标：`core/router.py`
+  按指纹版本过滤后，`plugins/ruoyi/sql_inject_role.py`、`sql_inject_dept.py`
+  （`affected_versions` 均为 `>=3.0,<4.6.2`）整条被跳过，签名靶场「有洞却报不出来」，
+  导致 `scripts/check_auth_e2e.py` 退出码 1、`lab/run_acceptance.py` 对拍漏报 2 项。
+  本次只改靶场对外声明的版本，**插件的版本边界与判定逻辑均未改动**（仍为 `>=3.0,<4.6.2`）。
+  影响面：仅 `4.6.1` 与 `4.6.2` 之间切换，插件适用性差异恰为这两个 SQLi 插件与默认关闭的
+  时间盲注插件（`--time-based`），其余 81 个插件的适用性完全不变。
 - **重跑 `--ai-setup` 不再覆盖用户设置**：`features` 中所有已显式设置的布尔项（含手工开启的
   `triage_llm` 与已关闭的 `triage/report/rescan_plan`）保持原值；同端点重跑时 `profiles[profile]`
   保留既有 `api_key_env` / `api_key_file` 引用（显式 `--from-env` / `--ai-api-key` 才会替换旧引用）。
