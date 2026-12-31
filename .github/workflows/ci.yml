@@ -389,8 +389,8 @@ jobs:
   # ── v2.8 复扫规划 E2E：Web API 生成计划 → SQLite 落库 → 读回（AI 不可用仍返回确定性计划）──
   # 真实 FastAPI 服务（uvicorn）+ 真实 SQLite，只访问 127.0.0.1；不调用任何大模型。
   # 断言：步骤顺序/插件集合/预期收益与确定性规划器逐项一致（AI 不参与排序）。
-  rescan-plan-e2e:
-    name: Rescan Plan E2E (API / storage / read-back)
+  rescan-plan-e2e-gate:
+    name: Rescan Plan E2E Gate (API / storage / read-back)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: unit
