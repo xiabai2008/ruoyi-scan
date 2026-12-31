@@ -920,7 +920,7 @@ Cursor 等外部 AI 助手把扫描器当工具调用。
 实测握手（真实客户端、真实 stdio 子进程）：
 
 ```text
-握手完成：server=ruoyi-scan version=2.7.0 protocol=2025-11-25
+握手完成：server=ruoyi-scan version=2.7.1 protocol=2025-11-25
 tools/list 返回 12 个工具：fingerprint, get_ai_analysis, get_capabilities, get_report,
 get_results, get_task, list_plugins, list_reports, list_tasks, plan_rescan, probe,
 submit_scan
