@@ -96,7 +96,11 @@ def test_status_and_chat_disabled_by_default_without_ai_imports(tmp_path):
         "print('AI=' + ','.join(bad))\n" % (tmp_path / "zero.db").as_posix()
     )
     env = {k: v for k, v in os.environ.items() if not k.startswith("RUOYI_AI_") and k != "RUOYI_SCAN_AI_CONFIG"}
-    env.update({"HOME": str(tmp_path), "USERPROFILE": str(tmp_path)})
+    # 子进程 stdout 编码必须显式钉成 UTF-8：Windows 上 stdout 是管道时
+    # 默认取 ANSI 代码页（英文系统 cp1252 / 中文系统 GBK），子进程 print 中文
+    # 会抛 UnicodeEncodeError 让退出码变 1，父进程断言随即失败。
+    # 父进程侧同样按 UTF-8 显式解码（encoding="utf-8"），两端口径一致。
+    env.update({"HOME": str(tmp_path), "USERPROFILE": str(tmp_path), "PYTHONIOENCODING": "utf-8"})
     proc = subprocess.run(
         [sys.executable, "-c", script],
         cwd=str(Path(__file__).resolve().parent.parent),

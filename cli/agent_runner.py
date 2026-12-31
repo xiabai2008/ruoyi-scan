@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from common.console import force_utf8_stdio
+
 if TYPE_CHECKING:  # pragma: no cover
     from lib.agent_runtime import AgentRuntime
 
@@ -80,6 +82,12 @@ def _confirm_flow(runtime: "AgentRuntime", session_id: str, pending: dict) -> st
 
 def run_agent_mode(args: Any) -> int:
     """启动内置 Agent 对话（交互循环）。返回进程退出码。"""
+    # 进程入口兜底：本入口会直接向 stdout 打印中文（未启用提示 / 授权提醒 /
+    # 工具结果）。Windows 控制台默认走 ANSI 代码页（英文系统 cp1252 /
+    # 中文系统 GBK），未重配置时 print 抛 UnicodeEncodeError 让进程带
+    # 退出码 1 崩掉。此处固定 UTF-8 + errors=replace：最坏情况乱码，
+    # 绝不中断程序。
+    force_utf8_stdio()
     runtime = _build_runtime(args)
     status = runtime.status()
     if not status.get("available"):
