@@ -197,8 +197,15 @@ jobs:
         # pytest-timeout 的 signal 方法仅 POSIX 可用，Windows 用 thread
         # 不再用 --cov-fail-under 设全仓统一门槛：统一阈值会让低覆盖模块躲在平均值
         # 后面（lib/ 5774 语句仅 75%，api/ 88%——均值把它们拉平）。改为下方按目录棘轮。
+        #
+        # --timeout=120：pyproject addopts 里写死的是 --timeout=30，本步骤只传了
+        # --timeout-method 没传 --timeout，于是 addopts 的 30 秒生效。而这一步带
+        # --cov 全量插桩，tests/test_cli_flag_consumers.py 在插桩下超过 30 秒
+        # （见 AGENTS.md §11-A），慢机 runner 上会随机红——这是漏配，不是阈值问题。
+        # 按仓库本地口径（全量 pytest 一律 --timeout=120）补齐；只放宽单测时限，
+        # 不动任何断言、不动覆盖率棘轮、不动门禁阈值。
         run: >
-          python -m pytest -q ${{ matrix.os == 'windows-latest' && '--timeout-method=thread' || '--timeout-method=signal' }}
+          python -m pytest -q --timeout=120 ${{ matrix.os == 'windows-latest' && '--timeout-method=thread' || '--timeout-method=signal' }}
           --cov=core --cov=common --cov=lib --cov=api --cov=plugins --cov=chains
           --cov-report=xml:coverage.xml --cov-report=term-missing
       - name: 覆盖率棘轮（按目录，阈值取当前值下浮 3 个点，只许升不许降）

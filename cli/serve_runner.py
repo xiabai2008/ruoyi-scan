@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from argparse import Namespace
 
+from common.console import force_utf8_stdio
 from common.logger import get_logger
 from lib.colors import GREEN, RED, RESET, SEPARATOR, YELLOW
 from lib.output import set_quiet
@@ -14,6 +15,9 @@ logger = get_logger(__name__)
 
 def run_serve_mode(args: Namespace) -> None:
     """Web API 服务模式（D9 + D11）：启动 FastAPI + WebSocket（交互文档见 /docs）"""
+    # 进程入口兜底：服务模式首行即打印中文横幅，Windows ANSI 代码页下会
+    # UnicodeEncodeError 崩掉（cp1252 / GBK）。固定 UTF-8 + errors=replace。
+    force_utf8_stdio()
     print(f"{YELLOW}[*]启动 Web API 服务模式（D9 + D11）{RESET}")
     print(f"{YELLOW}[*]监听地址: {args.host}:{args.port}{RESET}")
     print(f"{YELLOW}[*]API 文档: http://{args.host}:{args.port}/docs{RESET}")

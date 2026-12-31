@@ -135,6 +135,17 @@
   三处一致；新增第二个范围约束例外会让 `check_deps.py` 直接失败，那是设计意图。
 
 ### Fixed
+- **Windows 控制台编码兜底：内置 Agent / Web API 打印中文不再崩进程**：
+  Windows 上 stdout 是管道时取 ANSI 代码页（英文系统 cp1252 / 中文系统 GBK），
+  中文输出触发 `UnicodeEncodeError`，进程退出码 1（上游 CI run 52932894291 的
+  `tests/test_agent_api.py::test_status_and_chat_disabled_by_default_without_ai_imports`
+  与 `tests/test_agent_runtime.py::test_zero_config_no_ai_import_and_no_output` 即此因）。
+  本次在**进程入口**显式把 stdout/stderr 固定为 UTF-8 + `errors="replace"`：
+  `cli/agent_runner.py::run_agent_mode`（内置 Agent CLI）、`cli/serve_runner.py::run_serve_mode`
+  （Web API 服务模式）、`api/app.py::create_app`（Web API 应用工厂，可被 uvicorn
+  `--factory` / 脚本 / 桌面端侧车直接调用）。最坏情况乱码，绝不中断程序。
+  两个失败用例的子进程同时显式钉住 `PYTHONIOENCODING=utf-8`、父进程按 UTF-8 显式解码，
+  两端口径一致；断言语义未改。
 - **签名靶场声明版本由 `4.6.2` 改为 `4.6.1`（修掉 auth-e2e 与 nightly 验收的漏报）**：
   `lab/server.py` 的 Swagger `info.version` 此前声明 `4.6.2`，而靶场 vuln 模式忠实复现的是
   **修复前**的 dataScope 注入形态（`/system/role/list`、`/system/dept/list` 在

@@ -12,6 +12,7 @@ from api import metrics
 from api.auth import ApiKeyMiddleware, get_api_key_from_env
 from api.routes import agent, ai, plan, plugin, report, scan, system
 from api.ws.handler import scan_ws
+from common.console import force_utf8_stdio
 from common.logger import get_logger
 from core.orchestrator import ScanOrchestrator
 from core.storage import DEFAULT_DB_PATH, Storage
@@ -64,6 +65,12 @@ def create_app(
     Returns:
         配置好的 FastAPI 应用
     """
+    # 进程入口兜底：Web API 的启动横幅、运行日志与内置 Agent 的中文提示都走
+    # stdout/stderr。Windows 控制台默认走 ANSI 代码页（英文系统 cp1252 /
+    # 中文系统 GBK），未重配置时 print 抛 UnicodeEncodeError 让进程带
+    # 退出码 1 崩掉。此处固定 UTF-8 + errors=replace：最坏情况乱码，
+    # 绝不中断程序。
+    force_utf8_stdio()
     app = FastAPI(
         title="若依综合漏洞检测 API",
         description="Ruoyi-Scan Web API — 提交扫描任务、实时事件推送、报告下载",
