@@ -178,6 +178,11 @@
   未新增任何 type: ignore / noqa / pragma，未放宽 strict 档位。
 
 ### Fixed
+- **CI 三处 action pin 修正为合法 40 位 SHA**：`ci.yml` 的 `workflow-e2e` / `rescan-plan-e2e` /
+  `mcp-e2e` 三个作业里 `actions/setup-python` 的 pin 被误写成 41 位（`…ca0e0e` / `…ca0e0f`），
+  GitHub Actions 的 action 解析因此报「Unable to resolve action `actions/checkout@…`」，
+  `Rescan Plan E2E` 作业自引入以来在 GitHub 上从未真正跑起来；已统一改回仓库其余二十余处
+  使用的同一 40 位 SHA（`6d4fd22b…ca0e0`）。只修 CI 接线，未改任何测试、断言与阈值。
 - **CI 全量 pytest 作业统一带 `--timeout=120`**：Windows 走 `--timeout-method=thread`
   （signal 方法仅 POSIX 可用），与本仓库本地口径一致；只放宽单测时限，未改任何断言、
   未动覆盖率与门禁阈值。
