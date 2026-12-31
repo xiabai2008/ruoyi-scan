@@ -437,6 +437,24 @@ CAPABILITIES: List[Dict[str, Any]] = [
         "flags": ["mcp_allow_scan", "mcp_allow_target"],
         "help_group": "E11 MCP 发起扫描",
     },
+    {
+        "id": "agent-assistant",
+        "name": "内置 Agent 枚依助手（自然语言只读查询：查现状 / 看结果 / 出计划 / 解释与修复）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_agent_guard.py、tests/test_agent_gate.py、tests/test_agent_runtime.py、tests/test_agent_api.py、tests/test_agent_cli.py 单测 + scripts/check_agent_e2e.py 本地回环假 LLM 端到端（真实 uvicorn + 真实 SQLite：只读工具调用 / 与引擎一致 / 未启用零输出）",
+        "note": "可选增强：需 AI 已启用且已配置（--ai-setup）；未启用/未配置时不加载 lib.ai_*、不发请求，桌面端显示「未启用（可选）」；与 MCP 共用 lib/mcp_tools 工具层，判定权在引擎；不暴露插件管理、定时任务、AI 模式切换、工厂草稿晋升、任意文件/shell、凭据或任何改写判定的入口；不做 cancel_scan",
+        "flags": ["agent"],
+        "help_group": "E12 枚依助手（内置 Agent）",
+    },
+    {
+        "id": "agent-scan-tool",
+        "name": "内置 Agent 发起扫描（submit_scan：闸门 + 授权提醒 + 用户确认）",
+        "level": LEVEL_EXPERIMENTAL,
+        "evidence": "tests/test_agent_runtime.py、tests/test_agent_api.py 覆盖默认关闭拒绝 / 白名单外拒绝 / 授权提醒逐字三处 / 用户确认前不发起；scripts/check_agent_e2e.py 端到端验证确认前后任务数变化",
+        "note": "默认关闭：需 --agent-allow-scan 显式开启且目标在 --agent-allow-target 白名单（与 MCP 的 --mcp-* 配置各管各的）；闸门顺序不可跳过：Agent 已启用 → 目标命中白名单 → 输出授权提醒 → 用户确认 → 调用 submit_scan；授权提醒逐字使用定稿文案",
+        "flags": ["agent_allow_scan", "agent_allow_target"],
+        "help_group": "E13 枚依助手发起扫描",
+    },
 ]
 
 

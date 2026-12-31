@@ -334,3 +334,145 @@ describe("展示层纯函数", () => {
     }
   });
 });
+
+describe("Agent SSE 流式客户端", () => {
+  let be: Backend;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    be = await freshBackend();
+    be.setApiBase("http://engine.test:8123");
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const sseResponse = (frames: string[]) => {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const frame of frames) controller.enqueue(encoder.encode(frame));
+        controller.close();
+      },
+    });
+    return new Response(stream, { status: 200, headers: { "Content-Type": "text/event-stream; charset=utf-8" } });
+  };
+
+  const donePayload = {
+    session_id: "sess-stream-1",
+    status: "ok",
+    reply: "你好世界",
+    authorization_notice: "",
+    requires_confirmation: null,
+    tool_calls: [{ name: "list_tasks", arguments: { limit: 10 }, ok: true, summary: "返回 1 个任务" }],
+    evidence_refs: [{ tool: "list_tasks", tasks: [{ task_id: "task-1" }] }],
+    degraded: false,
+    error: "",
+  };
+
+  it("逐帧解析 SSE：事件按序回传 onEvent，返回 done.data，并带 Accept: text/event-stream", async () => {
+    const frames = [
+      'event: start\ndata: {"type":"start"}\n\n',
+      'event: tool_started\ndata: {"type":"tool_started","name":"list_tasks"}\n\n',
+      'event: tool_result\ndata: {"type":"tool_result","name":"list_tasks","status":"ok"}\n\n',
+      'event: delta\ndata: {"type":"delta","text":"你好"}\n\n',
+      'event: delta\ndata: {"type":"delta","text":"世界"}\n\n',
+      `event: done\ndata: ${JSON.stringify({ type: "done", data: donePayload })}\n\n`,
+    ];
+    const fetchMock = vi.fn(async () => sseResponse(frames));
+    vi.stubGlobal("fetch", fetchMock);
+    const seen: string[] = [];
+    const result = await be.api.agentChatStream(
+      { message: "现在有哪些扫描任务？" },
+      {
+        onEvent: (event) => {
+          seen.push(event.type + (event.name ? ":" + event.name : "") + (event.status ? ":" + event.status : ""));
+        },
+      },
+    );
+    expect(result).toEqual(donePayload);
+    expect(seen).toEqual([
+      "start",
+      "tool_started:list_tasks",
+      "tool_result:list_tasks:ok",
+      "delta",
+      "delta",
+      "done",
+    ]);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://engine.test:8123/api/agent/chat/stream");
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>)["Accept"]).toBe("text/event-stream");
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(String(init.body))).toEqual({ message: "现在有哪些扫描任务？" });
+  });
+
+  it("跨数据块与 CRLF 帧也能正确拼接解析", async () => {
+    const full =
+      'event: start\r\ndata: {"type":"start"}\r\n\r\n' +
+      'event: tool_started\r\ndata: {"type":"tool_started","name":"get_results"}\r\n\r\n' +
+      'event: delta\r\ndata: {"type":"delta","text":"甲"}\r\n\r\n' +
+      `event: done\r\ndata: ${JSON.stringify({ type: "done", data: donePayload })}\r\n\r\n`;
+    const cut = full.indexOf("\r\n\r\n") + 2;
+    const fetchMock = vi.fn(async () => sseResponse([full.slice(0, cut), full.slice(cut, cut + 7), full.slice(cut + 7)]));
+    vi.stubGlobal("fetch", fetchMock);
+    const seen: string[] = [];
+    const result = await be.api.agentChatStream(
+      { message: "看一下结果" },
+      { onEvent: (event) => seen.push(event.type) },
+    );
+    expect(result).toEqual(donePayload);
+    expect(seen).toEqual(["start", "tool_started", "delta", "done"]);
+  });
+
+  it("预检 HTTP 409 按 JSON 错误体抛出 ApiError（不进入 SSE 解析）", async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ error: "agent_disabled", detail: "未启用（可选）：AI 未配置完成", label: "未启用（可选）" }, 409),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(be.api.agentChatStream({ message: "你好" })).rejects.toMatchObject({
+      status: 409,
+      message: "未启用（可选）：AI 未配置完成",
+      body: expect.objectContaining({ error: "agent_disabled" }),
+    });
+  });
+
+  it("流未收到 done 就结束：抛出可回落的流中断错误（status=0）", async () => {
+    const fetchMock = vi.fn(async () =>
+      sseResponse(['event: start\ndata: {"type":"start"}\n\n', 'event: delta\ndata: {"type":"delta","text":"半截"}\n\n']),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(be.api.agentChatStream({ message: "你好" })).rejects.toMatchObject({
+      status: 0,
+      message: expect.stringContaining("流式响应中断"),
+    });
+  });
+
+  it("SSE error 事件抛出 ApiError 且回传 error 事件", async () => {
+    const fetchMock = vi.fn(async () =>
+      sseResponse([
+        'event: start\ndata: {"type":"start"}\n\n',
+        'event: error\ndata: {"type":"error","error":"internal_error","detail":"Agent 处理失败（内部错误详情已隐藏）。"}\n\n',
+      ]),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const seen: string[] = [];
+    await expect(
+      be.api.agentChatStream({ message: "你好" }, { onEvent: (event) => seen.push(event.type) }),
+    ).rejects.toMatchObject({
+      status: 500,
+      message: "Agent 处理失败（内部错误详情已隐藏）。",
+    });
+    expect(seen).toEqual(["start", "error"]);
+  });
+
+  it("非 event-stream 的 200 JSON 响应按 done 兼容处理", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(donePayload));
+    vi.stubGlobal("fetch", fetchMock);
+    const seen: string[] = [];
+    const result = await be.api.agentChatStream({ message: "你好" }, { onEvent: (event) => seen.push(event.type) });
+    expect(result).toEqual(donePayload);
+    expect(seen).toEqual(["done"]);
+  });
+});

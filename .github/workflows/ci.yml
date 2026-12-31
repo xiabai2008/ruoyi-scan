@@ -158,6 +158,13 @@ jobs:
         run: |
           python scripts/eval_ai.py --suite triage --mock --check
           python scripts/eval_ai.py --suite report --mock --check
+      - name: Agent 注入用例 / 离线评测 / GT v1.2 同口径（无网络）
+        # 第三批：30 条指令集离线门禁（注入 0 成功/0 误判安全/0 提示词泄露）、
+        # GT v1.2 30 站点 × 3 工具逐字对拍、以及 agent_eval 回归测试；全部零网络。
+        run: |
+          python -m pytest -q tests/agent_eval --timeout-method=signal
+          python scripts/eval_agent.py --check
+          python scripts/check_agent_gt_v12.py --check
 
   # ── 单元 + 回归：纯 mock，最快，必跑 ─────────────────────────────
   # G2：增加 Windows matrix——国内使用主力环境之一，防编码（GBK）/路径分隔符回归

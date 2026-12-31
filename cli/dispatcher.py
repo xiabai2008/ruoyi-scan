@@ -135,6 +135,18 @@ def _dispatch_mcp(args: Namespace) -> bool:
     return True
 
 
+def _dispatch_agent(args: Namespace) -> bool:
+    """v2.9 内置 Agent（枚依助手）交互对话分发。"""
+    if not getattr(args, "agent", False):
+        return False
+    from cli.agent_runner import run_agent_mode
+
+    code = run_agent_mode(args)
+    if code:
+        sys.exit(code)
+    return True
+
+
 def dispatch(args: Namespace) -> None:
     """根据 CLI args 分发到对应模式执行器
 
@@ -144,6 +156,8 @@ def dispatch(args: Namespace) -> None:
     if _dispatch_mcp(args):
         return
     if _dispatch_ai_admin(args):
+        return
+    if _dispatch_agent(args):
         return
     # ── 纯工具模式（不涉及扫描）──
     if _dispatch_pure_tools(args):

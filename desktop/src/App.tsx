@@ -4,6 +4,7 @@ import { NewScanDialog } from "./components/NewScanDialog";
 import { CommandPalette } from "./components/CommandPalette";
 import { Toasts } from "./components/Toasts";
 import { Icon } from "./components/icons";
+import { Assistant } from "./views/Assistant";
 import { Overview } from "./views/Overview";
 import { LiveScan } from "./views/LiveScan";
 import { VulnDb } from "./views/VulnDb";
@@ -48,7 +49,7 @@ function Shell() {
     setBaseline(tasks.some((t) => t.status === "running" || t.status === "pending") ? "scanning" : "idle");
   }, [online, tasks]);
 
-  // 全局快捷键：Ctrl K 命令面板、Ctrl N 新建扫描、Alt 1–7 切换页面。
+  // 全局快捷键：Ctrl K 命令面板、Ctrl N 新建扫描、Alt 1–8 切换页面。
   // Esc 与 Ctrl Enter 交给浮层自己（焦点陷阱 / 弹窗容器），避免两处重复处理。
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -63,7 +64,7 @@ function Shell() {
         setCmdOpen((open) => !open);
         return;
       }
-      // 命令面板打开时其余快捷键让位：Alt 1–7 会在面板底下换页，
+      // 命令面板打开时其余快捷键让位：Alt 1–8 会在面板底下换页，
       // Ctrl+N 又会在面板上再叠一个弹窗。
       if (cmdOpen) return;
       if (mod) {
@@ -73,7 +74,7 @@ function Shell() {
         }
         return;
       }
-      if (e.altKey && /^[1-7]$/.test(e.key)) {
+      if (e.altKey && /^[1-8]$/.test(e.key)) {
         e.preventDefault();
         setView(NAV[Number(e.key) - 1].id);
       }
@@ -135,6 +136,7 @@ function Shell() {
         <main className="main">
           {/* key={view}：换页时整块重挂，页面元素的入场动画才会重播 */}
           <div className="view" key={view} tabIndex={-1}>
+            {view === "assistant" && <Assistant />}
             {view === "overview" && <Overview />}
             {view === "livescan" && <LiveScan />}
             {view === "vulndb" && <VulnDb />}

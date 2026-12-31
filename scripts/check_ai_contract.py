@@ -580,7 +580,16 @@ def check_knowledge_and_prompts() -> str:
         raise AssertionError("report 提示词版本/内容不符合 v2")
     if not triage_prompt.sha256 or not report_prompt.sha256:
         raise AssertionError("提示词缺少 sha256")
-    return "BM25 语料 %d 条；提示词版本化正常" % len(ai_knowledge.get_index())
+    from lib.agent_guard import AUTHORIZATION_NOTICE
+
+    agent_prompt = ai_prompts.load_prompt("agent")
+    if agent_prompt.purpose != "agent" or not agent_prompt.version.startswith("agent-v"):
+        raise AssertionError("agent 提示词版本/用途不符合")
+    if AUTHORIZATION_NOTICE not in agent_prompt.text:
+        raise AssertionError("agent 系统提示词未常驻逐字授权提醒")
+    if "submit_scan" not in agent_prompt.text or "UNKNOWN" not in agent_prompt.text:
+        raise AssertionError("agent 提示词缺少扫描闸门 / UNKNOWN 纪律说明")
+    return "BM25 语料 %d 条；提示词版本化正常（含 agent 授权提醒）" % len(ai_knowledge.get_index())
 
 
 CHECKS: List[Tuple[str, Callable[[], str]]] = [

@@ -212,7 +212,7 @@ async function main() {
   }
 
   // ── 4. 全部导航页遍历 ──
-  const NAV = ["总览", "扫描现场", "漏洞库", "资产管理", "报告中心", "定时任务", "设置"];
+  const NAV = ["枚依助手", "总览", "扫描现场", "漏洞库", "资产管理", "报告中心", "定时任务", "设置"];
   for (const label of NAV) {
     const ok = await evl(`(() => {
       const e=[...document.querySelectorAll('a,button,div,span,li')]

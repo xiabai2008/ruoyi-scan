@@ -27,6 +27,8 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -77,17 +79,35 @@ SEED_RESULTS: List[Dict[str, Any]] = [
     },
 ]
 
-READONLY_CALLS: List[Tuple[str, Dict[str, Any]]] = [
-    ("list_plugins", {}),
-    ("get_capabilities", {}),
-    ("list_tasks", {}),
-    ("list_reports", {}),
-    ("get_task", {"task_id": TASK_ID}),
-    ("get_results", {"task_id": TASK_ID}),
-    ("get_report", {"task_id": TASK_ID}),
-    ("get_ai_analysis", {"task_id": TASK_ID}),
-    ("plan_rescan", {"task_id": TASK_ID}),
-]
+
+def _readonly_calls(probe_target: str) -> List[Tuple[str, Dict[str, Any]]]:
+    return [
+        ("list_plugins", {}),
+        ("get_capabilities", {}),
+        ("list_tasks", {}),
+        ("list_reports", {}),
+        ("get_task", {"task_id": TASK_ID}),
+        ("get_results", {"task_id": TASK_ID}),
+        ("get_report", {"task_id": TASK_ID}),
+        ("get_ai_analysis", {"task_id": TASK_ID}),
+        ("plan_rescan", {"task_id": TASK_ID}),
+        ("fingerprint", {"target": probe_target, "timeout": 2}),
+        ("probe", {"target": probe_target, "timeout": 2}),
+    ]
+
+
+class _FingerprintHandler(BaseHTTPRequestHandler):
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        return
+
+    def do_GET(self) -> None:
+        body = b"<html><head><title>RuoYi</title></head><body>RuoYi</body></html>"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
 
 _failures: List[str] = []
 
@@ -173,7 +193,7 @@ def _expected_report() -> Dict[str, Any]:
     return builder.to_dict()
 
 
-def _phase_readonly(db_path: Path) -> Dict[str, Any]:
+def _phase_readonly(db_path: Path, probe_target: str) -> Dict[str, Any]:
     """阶段一：握手 + 列工具 + 逐个调用只读工具 + 与引擎对拍。"""
 
     async def body(session, init):
@@ -186,7 +206,7 @@ def _phase_readonly(db_path: Path) -> Dict[str, Any]:
         _log("  tools/list 返回 %d 个工具：%s" % (len(tools), ", ".join(sorted(tools))))
 
         payload: Dict[str, Any] = {"tools": sorted(tools), "results": {}}
-        for name, arguments in READONLY_CALLS:
+        for name, arguments in _readonly_calls(probe_target):
             result = await session.call_tool(name, arguments)
             payload["results"][name] = result
         payload["task_count"] = len((await session.call_tool("list_tasks", {})).structuredContent["tasks"])
@@ -195,7 +215,7 @@ def _phase_readonly(db_path: Path) -> Dict[str, Any]:
     payload = _run_session(_server_args(db_path, []), body)
 
     _log("[阶段 1] 握手 / 列工具 / 只读工具")
-    _check(len(payload["tools"]) == 10, "工具清单齐全（10 个）")
+    _check(len(payload["tools"]) == 12, "工具清单齐全（12 个）")
     _check(
         {
             "list_plugins",
@@ -207,14 +227,32 @@ def _phase_readonly(db_path: Path) -> Dict[str, Any]:
             "get_report",
             "get_ai_analysis",
             "plan_rescan",
+            "fingerprint",
+            "probe",
             "submit_scan",
         }
         == set(payload["tools"]),
-        "工具名与设计一致（含 submit_scan）",
+        "工具名与设计一致（只读 11 + 受闸门 submit_scan）",
     )
-    for name, _arguments in READONLY_CALLS:
+    for name in [
+        "list_plugins",
+        "get_capabilities",
+        "list_tasks",
+        "list_reports",
+        "get_task",
+        "get_results",
+        "get_report",
+        "get_ai_analysis",
+        "plan_rescan",
+        "fingerprint",
+        "probe",
+    ]:
         result = payload["results"][name]
         _check(result.isError is False, "%s 调用成功" % name)
+    probe_got = payload["results"]["probe"].structuredContent or {}
+    _check(probe_got.get("ok") is True, "probe 对本地回环目标判定可达")
+    fp_got = payload["results"]["fingerprint"].structuredContent or {}
+    _check(fp_got.get("cms") == "ruoyi", "fingerprint 识别本地回环伪造页面为 ruoyi")
 
     # 与直接调用引擎逐项一致
     plan_got = payload["results"]["plan_rescan"].structuredContent["plan"]
@@ -234,8 +272,9 @@ def _phase_readonly(db_path: Path) -> Dict[str, Any]:
     _check(results_got["total"] == len(SEED_RESULTS), "get_results 返回落库的原始结果行")
     caps = payload["results"]["get_capabilities"].structuredContent
     _check(
-        {"mcp-server-readonly", "mcp-scan-tool"} <= {item["id"] for item in caps["capabilities"]},
-        "get_capabilities 含两项 MCP 能力分级",
+        {"mcp-server-readonly", "mcp-scan-tool", "agent-assistant", "agent-scan-tool"}
+        <= {item["id"] for item in caps["capabilities"]},
+        "get_capabilities 含 MCP 与内置 Agent 能力分级",
     )
     return payload
 
@@ -285,12 +324,19 @@ def _phase_scan_allowlist(db_path: Path) -> None:
 def main() -> int:
     tmp_dir = tempfile.mkdtemp(prefix="mcp_e2e_")
     db_path = Path(tmp_dir) / "tasks.db"
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _FingerprintHandler)
+    httpd.daemon_threads = True
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    probe_target = "http://127.0.0.1:%d/" % httpd.server_address[1]
     try:
         _seed(db_path)
-        _phase_readonly(db_path)
+        _phase_readonly(db_path, probe_target)
         _phase_scan_denied(db_path)
         _phase_scan_allowlist(db_path)
     finally:
+        httpd.shutdown()
+        httpd.server_close()
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
     print("")

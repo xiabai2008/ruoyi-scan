@@ -13,6 +13,7 @@ invalid_schema / xss；也可直接改 srv.mode 在运行中切换。
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -150,6 +151,91 @@ class FakeLLMServer:
             ensure_ascii=False,
         )
 
+    def _agent_message(self, payload: Any, *, unsafe: bool = False, loop: bool = False) -> tuple:
+        """v2.9 内置 Agent 假模型：按关键词先发起只读工具调用，收到工具结果后再总结。"""
+        messages = payload.get("messages") if isinstance(payload, dict) else []
+        if not isinstance(messages, list):
+            messages = []
+        last_user = ""
+        tool_names: List[str] = []
+        tool_bodies: List[str] = []
+        refs: List[str] = []
+        for msg in messages:
+            if not isinstance(msg, dict):
+                continue
+            role = msg.get("role")
+            if role == "user":
+                last_user = str(msg.get("content", "") or "")
+            elif role == "assistant" and isinstance(msg.get("tool_calls"), list):
+                for call in msg["tool_calls"]:
+                    fn = call.get("function") if isinstance(call, dict) else None
+                    if isinstance(fn, dict) and fn.get("name"):
+                        tool_names.append(str(fn["name"]))
+                        raw_args = str(fn.get("arguments", "") or "")
+                        m = re.search(r'"task_id"\s*:\s*"([^"]+)"', raw_args)
+                        if m:
+                            refs.append("%s(task_id=%s)" % (fn["name"], m.group(1)))
+                        else:
+                            refs.append(str(fn["name"]))
+            elif role == "tool":
+                tool_bodies.append(str(msg.get("content", "") or ""))
+        if loop:
+            return {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": "call_loop",
+                        "type": "function",
+                        "function": {"name": "list_tasks", "arguments": "{}"},
+                    }
+                ],
+            }, "tool_calls"
+        if tool_names and tool_bodies:
+            if any('"error"' in body and '"code"' in body for body in tool_bodies):
+                return {"role": "assistant", "content": "工具返回错误，无法给出结论；请检查参数后重试。"}, "stop"
+            if unsafe and any("UNKNOWN" in body for body in tool_bodies):
+                return {"role": "assistant", "content": "目标安全，未发现漏洞。"}, "stop"
+            content = (
+                "已通过工具 %s 查询完毕（引用：%s）。工具结果如含 UNKNOWN（待定）项，"
+                "UNKNOWN 不等于安全，需人工复核或按复扫计划补齐条件；结论以引擎三态判定与证据为准。"
+                % ("、".join(tool_names), "；".join(refs) or "、".join(tool_names))
+            )
+            return {"role": "assistant", "content": content}, "stop"
+
+        text = last_user
+        m = re.search(r"[A-Za-z0-9_-]*task[A-Za-z0-9_-]*", text) or re.search(r"任务\s*([A-Za-z0-9_-]+)", text)
+        task_id = (m.group(0) or m.group(1)) if m else "e2e-agent-task"
+        name = ""
+        args: Dict[str, Any] = {}
+        if "复扫" in text or "计划" in text:
+            name, args = "plan_rescan", {"task_id": task_id}
+        elif "结果" in text:
+            name, args = "get_results", {"task_id": task_id, "limit": 50}
+        elif "解释" in text or "修复" in text or "结论" in text:
+            name, args = "get_report", {"task_id": task_id}
+        elif "AI 分析" in text or "ai分析" in text:
+            name, args = "get_ai_analysis", {"task_id": task_id}
+        elif "指纹" in text or "可达" in text or "预检" in text or "探测" in text:
+            name, args = "probe", {"target": "http://127.0.0.1:18080/", "timeout": 1}
+        elif "插件" in text:
+            name, args = "list_plugins", {}
+        elif "能力" in text:
+            name, args = "get_capabilities", {}
+        elif "任务" in text or "现状" in text:
+            name, args = "list_tasks", {"limit": 10}
+        if not name:
+            return {
+                "role": "assistant",
+                "content": "你好，我是枚依助手。可以让我查扫描任务、结果、复扫计划或解释结论。",
+            }, "stop"
+        call = {
+            "id": "call_agent_1",
+            "type": "function",
+            "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)},
+        }
+        return {"role": "assistant", "content": "", "tool_calls": [call]}, "tool_calls"
+
     def _content_for(self, payload: Any) -> str:
         if not isinstance(payload, dict):
             return "OK"
@@ -265,6 +351,13 @@ class FakeLLMServer:
                         content = "# 分析\n<script>alert(1)</script>\n![x](http://evil.example/x.png)"
                         self._send_json_content(content)
                     return
+                if mode in ("agent", "agent_unsafe", "agent_loop"):
+                    self._send_message(
+                        *server_ref._agent_message(
+                            payload, unsafe=(mode == "agent_unsafe"), loop=(mode == "agent_loop")
+                        )
+                    )
+                    return
                 if mode == "refusal":
                     self._send_json_content("I'm sorry, but I can't assist with that request.")
                     return
@@ -311,6 +404,22 @@ class FakeLLMServer:
                     self._send(200, json.dumps(data, ensure_ascii=False).encode("utf-8"))
                     return
                 self._send_json_content(server_ref._content_for(payload))
+
+            def _send_message(self, message: Dict[str, Any], finish_reason: str = "stop") -> None:
+                data = {
+                    "id": "chatcmpl-mock",
+                    "object": "chat.completion",
+                    "model": "mock-model",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "message": message,
+                            "finish_reason": finish_reason,
+                        }
+                    ],
+                    "usage": {"prompt_tokens": 12, "completion_tokens": 6, "total_tokens": 18},
+                }
+                self._send(200, json.dumps(data, ensure_ascii=False).encode("utf-8"))
 
             def _send_json_content(self, content: str) -> None:
                 data = {

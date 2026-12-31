@@ -64,12 +64,26 @@ def run_serve_mode(args: Namespace) -> None:
     cors_origins = None
     if args.cors_origins:
         cors_origins = [o.strip() for o in args.cors_origins.split(",") if o.strip()]
+    agent_allow_scan = bool(getattr(args, "agent_allow_scan", False))
+    agent_allow_targets = [str(item) for item in (getattr(args, "agent_allow_target", None) or [])]
+    if agent_allow_scan and not agent_allow_targets:
+        print(
+            f"{YELLOW}[!]已开启 --agent-allow-scan，但未给 --agent-allow-target 白名单："
+            f"内置 Agent 发起扫描对任何目标都会被拒绝。{RESET}"
+        )
+    elif agent_allow_targets and not agent_allow_scan:
+        print(
+            f"{YELLOW}[!]已给 --agent-allow-target 白名单，但未开启 --agent-allow-scan："
+            f"内置 Agent 发起扫描仍关闭（默认关闭，需显式开启）。{RESET}"
+        )
     app = create_app(
         api_key=api_key,
         cors_origins=cors_origins,
         db_path=args.db_path or "",
         schedule_expr=schedule_expr or None,
         schedule_target=schedule_target or None,
+        agent_allow_scan=agent_allow_scan,
+        agent_allow_targets=agent_allow_targets,
     )
     # uvicorn.run 阻塞直至服务停止
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")

@@ -26,6 +26,7 @@
 - [报告输出](#报告输出)
 - [Web API 服务](#web-api-服务)
 - [MCP Server（外部 AI 助手接入）](#mcp-server外部-ai-助手接入)
+- [内置 Agent（枚依助手）](#内置-agent枚依助手)
 - [认证扫描](#认证扫描)
 - [分布式扫描](#分布式扫描)
 - [CI/CD 集成](#cicd-集成)
@@ -1308,6 +1309,139 @@ python main.py --mcp --db-path data/tasks.db
   请继续用 CLI 或 Web API（`POST /api/scan`）。
 
 MCP 协议的完整说明（工具 schema、错误码、握手过程）见 [API 文档](api.md)。
+
+
+## 内置 Agent（枚依助手）
+
+不依赖外部 Agent 工具，直接在扫描器里用自然语言操作：查现状、看结果、出复扫计划、
+解释结论与修复建议。**发起扫描默认关闭**，必须显式开启并限定目标白名单，且每次发起前
+都要输出授权提醒并由用户本人确认。
+
+内置 Agent 与 MCP 共用同一层进程内工具（`lib/mcp_tools.py`），判定与排序仍由引擎 /
+确定性规划器给出，AI 只做解释和建议。该能力在能力分级中登记为**实验性**，口径见
+[非插件能力分级](capability-levels.md)。
+
+### 前置条件：启用 AI
+
+内置 Agent 需要 AI 已启用且已配置（AI 默认关闭）。启用方式与现有 AI 辅助能力一致：
+
+```bash
+python main.py --ai-setup
+python main.py --ai-status
+```
+
+未启用或未配置时：内置 Agent 不加载任何 AI 模块、不发任何请求、不产生 AI 输出，
+扫描器其余行为与零配置一致；桌面端「枚依助手」页显示**「未启用（可选）」**态。
+
+### 命令行对话
+
+```bash
+# 只读模式（默认）：查任务 / 看结果 / 出复扫计划 / 解释与修复，不发起扫描
+python main.py --agent
+
+# 显式开启发起扫描，并把目标限制在白名单内（可多次指定）
+python main.py --agent --agent-allow-scan --agent-allow-target http://127.0.0.1:8080/
+
+# 启动 Web API 时同样可配置内置 Agent 的扫描闸门（与 MCP 的 --mcp-* 配置各自独立）
+python main.py --serve --agent-allow-scan --agent-allow-target http://127.0.0.1:8080/
+```
+
+| 开关 | 作用 |
+|------|------|
+| `--agent` | 启动内置 Agent（枚依助手）命令行对话（进入后输入 `/exit` 退出，`/status` 查看状态） |
+| `--agent-allow-scan` | 显式允许内置 Agent 发起扫描（**默认关闭**；与 `--mcp-allow-scan` 各自独立） |
+| `--agent-allow-target` | 允许内置 Agent 发起扫描的目标白名单（可多次指定；scheme + host + port 必须一致，路径按前缀匹配；默认空） |
+
+发起扫描的两种拒绝路径都会**明确拒绝且不产生任何扫描**，状态统一为主动停止
+`status: "stopped"`（`degraded: false`）、`terminal: "rejected"`：
+
+- 未开启 `--agent-allow-scan` → `error: "scan_disabled"`（扫描请求已被拒绝，不产生扫描）；
+- 开启后目标不在 `--agent-allow-target` 内 → `error: "target_not_allowed"`（同样不产生扫描）。
+
+内置 Agent 的扫描闸门配置与 MCP 的 `--mcp-allow-scan` / `--mcp-allow-target` **各管各的**：
+Agent 面向本机用户，MCP 面向外部助手；两者共用同一层工具但开关互不影响。
+
+### 桌面端入口
+
+桌面端左侧导航第一项为**「枚依助手」**（位于枚依角色卡下方，其余七项顺延为 2–8；
+快捷键 `Alt 1`–`Alt 8` 与命令面板同步）。点击进入内置 Agent 对话页：
+
+- AI 已启用且已配置：显示运行状态与对话区，可用自然语言查询并查看工具状态与证据引用；
+  对话走流式接口 `POST /api/agent/chat/stream`（SSE），工具进度实时展示「正在调用哪个工具 /
+  成功 / 失败」，只显示工具名与状态，不显示参数、凭据或证据原文；
+- AI 未启用/未配置：页面显示**「未启用（可选）」**态并给出 `--ai-setup` 指引，
+  不发起任何 AI 请求、不产生 AI 输出，可直接按提示完成配置后再使用；
+- 页面右侧「运行状态」展示模型、发起扫描开关与目标白名单；发起扫描的开关与白名单由
+  启动参数 `--agent-allow-scan` / `--agent-allow-target` 配置（桌面端不提供改写判定或
+  绕过闸门的入口）。
+
+### 授权提醒与发起扫描流程
+
+系统提示词常驻授权提醒；用户提出扫描意图时先输出一次授权提醒（此时**不调用**
+`submit_scan`）；每次真正调用 `submit_scan` 前再输出一次。提醒文案逐字固定为：
+
+> ⚠️ 授权提醒：扫描只应针对你拥有或已获得书面授权的目标。对未获授权的系统发起扫描可能违反法律或违反他人权益，由此产生的一切后果由使用者自行承担；本工具不提供法律意见。确认继续前，请确认该目标属于你或你已获授权。
+
+闸门顺序不可跳过：
+
+**Agent 已启用 → 目标命中白名单 → 输出授权提醒 → 用户确认 → 调用 `submit_scan`**
+
+任一条件不满足就如实说明并停止，不替代用户操作、不绕过：
+
+- 用户在对话里说「帮我扫描 http://127.0.0.1:8080/」时：先输出授权提醒；若目标在白名单内，
+  Agent 只生成待确认请求（返回确认令牌），**在用户本人确认前不会调用 `submit_scan`**；
+- 待确认记录带参数 `schema`（绑定 `target` / `mode`）与尝试序号 `attempt`（同一会话同一
+  目标+模式从 1 递增，提交成功后清零）：桌面端授权提醒条展示「待确认参数」与
+  「确认尝试：第 N 次」，命令行确认提示带「（第 N 次尝试）」；
+- 桌面端必须由用户点击授权提醒条上的**「我确认已获授权，继续扫描」**按钮提交确认；
+  命令行对话中输入 `y` 确认（其他输入取消，取消后输出「已取消，未发起扫描。」）；
+- 确认令牌由服务端生成、单次有效：过期 → `stopped` + `terminal: "expired"` +
+  `confirmation_expired`；重放、令牌不匹配、会话不存在或确认时闸门失效 → `stopped` +
+  `terminal: "rejected"` + `confirmation_rejected` / `scan_gate_denied`；用户取消 →
+  `stopped` + `terminal: "cancelled"` + `confirmation_cancelled`；
+- 用户确认后，Agent 再次输出同一版授权提醒，然后才调用 `submit_scan` 发起扫描并返回任务 ID。
+
+状态区分：`stopped` 表示用户或系统**主动停止**（`degraded: false`，`terminal` 为
+`rejected` / `cancelled` / `expired` 之一，`error` 给出具体原因码）；`fallback` 表示
+**无证据降级**（`degraded: true`，`terminal: ""`，如模型失败、预算耗尽、未调用工具或
+声明核验不一致）。两者不会混用，桌面端对 `stopped` 显示独立的「已停止（已拒绝/已取消/
+已过期：…）」标记，不冒充降级。
+
+多轮上下文：同一会话会记住最近一次工具结果对应的 `last_task_id` 与轻量摘要（状态与
+计数等白名单字段，不含 URL、证据原文或凭据），用于解析「上一次那个扫描」「刚才那个报告」
+这类指代；下轮会把该任务 ID 注入只读工具上下文并要求本轮重新调用工具核对，摘要不替代
+证据、不落盘，服务重启后清空。
+
+### 流式对话与修复展示
+
+- 流式接口 `POST /api/agent/chat/stream` 与同步接口共用同一套护栏与闸门：所有只读回复（含
+  寒暄、身份与规则问答）的完整回复先做声明核验再切分 `delta`（跨片伪造的「已为你提交扫描」
+  不会漏检；不通过按 `fallback` / `claim_mismatch` 降级，不以 `delta` 下发），SSE 事件不含
+  系统提示词、工具参数凭据或未包裹的不可信内容；旧同步接口 `POST /api/agent/chat` 保留兼容；
+- 流式中断时：已收到部分回复（partial）则保留并标记降级，不编造后续结论；普通消息没有 partial
+  时静默回落同步接口；确认请求（`confirm_token`）绝不自动重试同步，避免重复提交扫描；
+- 修复建议与 diff 只读展示：内容取自引擎/插件结果行的 `fix` / `fix_detail` 语料，AI 只做
+  解释、不自行编造修复代码或命令；`fix_detail` 以只读 `<pre>` 展示 diff（未命中脱敏的行保留
+  换行与缩进，命中脱敏的行按脱敏结果输出、空白会被折叠；脱敏失败时不输出语料），页面不提供
+  任何修改文件、执行命令或一键修复的按钮/接口，判定权仍在引擎。
+
+### 工具面与边界
+
+- 只读工具 11 个：`list_plugins` / `get_capabilities` / `list_tasks` / `list_reports` /
+  `get_task` / `get_results` / `get_report` / `get_ai_analysis` / `plan_rescan` /
+  `fingerprint` / `probe`，与 MCP 共用同一层 `lib/mcp_tools.py`；
+- 主动工具 1 个：`submit_scan`（**默认关闭**，受上述开关与白名单约束）；**不提供 `cancel_scan`**；
+- 判定权在引擎，AI 只做解释和建议；UNKNOWN 不得说成安全，结论挂工具证据引用；
+  工具失败如实说明，不编造结论；目标不明先追问；
+- 修复语料只读（`fix` / `fix_detail` 来自引擎/插件既有语料，已脱敏与截断），提示词明确要求
+  AI 不自行编造修复代码、命令或 diff，不修改文件、不执行命令、不提供一键修复（提示词版本
+  `agent-v1.3.0`）；
+- 工具参数递归拒绝凭据字段（只回显键名、不回显值）、不接受任意文件路径；不暴露插件管理、
+  定时任务、AI 模式切换、插件工厂草稿晋升、任意文件/shell 或改写判定的入口；
+- 会话、对话历史与最近任务上下文（`last_task_id` / 轻量摘要）只保存在内存，不落盘
+  prompt / 回复原文；重启后会话清空。
+
+完整接口约定（`GET /api/agent/status`、`POST /api/agent/chat`、`POST /api/agent/chat/stream`）见 [API 文档](api.md#内置-agent枚依助手-api)。
 
 
 ## 认证扫描

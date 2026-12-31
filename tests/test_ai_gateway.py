@@ -266,3 +266,85 @@ def test_audit_records_knowledge_sources_per_call_and_clears_after(tmp_path):
     assert rows[0]["knowledge_sources"] == refs
     assert rows[1]["knowledge_sources"] == []
     assert gw._audit_extra is None
+
+
+# ── v2.9 内置 Agent：function calling 支持 ────────────────────────────────────
+
+
+def test_tools_payload_and_tool_calls_parsing(tmp_path):
+    tools = [
+        {
+            "type": "function",
+            "function": {
+                "name": "list_tasks",
+                "description": "列出任务",
+                "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+            },
+        }
+    ]
+    with FakeLLMServer("agent") as srv:
+        gw = _gateway(srv.base_url, tmp_path, cache_dir=str(tmp_path / "cache"))
+        res = gw.complete(
+            [{"role": "user", "content": "现在有哪些扫描任务？"}],
+            feature="agent",
+            tools=tools,
+            use_cache=False,
+        )
+        assert res.ok is True
+        assert res.tool_calls and res.tool_calls[0]["function"]["name"] == "list_tasks"
+        assert json.loads(res.tool_calls[0]["function"]["arguments"]) == {"limit": 10}
+        payload = srv.requests[0]["json"]
+        assert payload["tools"] == tools
+        assert "tool_choice" not in payload
+        # tool_calls 响应不写缓存：即使 use_cache=True 也不应命中旧内容
+        gw2 = _gateway(srv.base_url, tmp_path, cache_dir=str(tmp_path / "cache"))
+        res2 = gw2.complete(
+            [{"role": "user", "content": "现在有哪些扫描任务？"}],
+            feature="agent",
+            tools=tools,
+        )
+        assert res2.ok is True and res2.tool_calls
+        assert len(srv.requests) == 2
+        assert not list((tmp_path / "cache").glob("*.json"))
+
+
+def test_use_cache_false_bypasses_cache_for_plain_calls(tmp_path):
+    with FakeLLMServer("ok") as srv:
+        gw = _gateway(srv.base_url, tmp_path, cache_dir=str(tmp_path / "cache"))
+        assert gw.complete(_messages(), use_cache=False).ok
+        assert gw.complete(_messages(), use_cache=False).ok
+        assert len(srv.requests) == 2
+        # 默认缓存仍生效
+        assert gw.complete(_messages()).ok
+        assert gw.complete(_messages()).cache_hit is True
+
+
+def test_normalize_tool_calls_handles_variants():
+    legacy = AIGateway._normalize_tool_calls({"function_call": {"name": "probe", "arguments": {"target": "x"}}})
+    assert legacy and legacy[0]["function"]["name"] == "probe"
+    assert json.loads(legacy[0]["function"]["arguments"]) == {"target": "x"}
+
+    mixed = AIGateway._normalize_tool_calls(
+        {
+            "tool_calls": [
+                {"id": "c1", "function": {"name": "get_task", "arguments": '{"task_id": "t1"}'}},
+                {"function": {"name": ""}},
+                {"function": {"name": "list_tasks", "arguments": None}},
+                "not-a-dict",
+            ]
+        }
+    )
+    assert [c["function"]["name"] for c in mixed] == ["get_task", "list_tasks"]
+    assert mixed[1]["function"]["arguments"] == "{}"
+
+
+def test_tool_choice_included_only_when_given(tmp_path):
+    tools = [{"type": "function", "function": {"name": "list_tasks", "parameters": {"type": "object"}}}]
+    with FakeLLMServer("agent") as srv:
+        gw = _gateway(srv.base_url, tmp_path)
+        gw.complete(
+            [{"role": "user", "content": "现在有哪些扫描任务？"}],
+            tools=tools,
+            tool_choice="auto",
+        )
+        assert srv.requests[0]["json"]["tool_choice"] == "auto"

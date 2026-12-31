@@ -62,6 +62,8 @@ class GatewayResult:
     http_status: Optional[int] = None
     finish_reason: str = ""
     usage: Dict[str, Any] = field(default_factory=dict)
+    # v2.9 内置 Agent：OpenAI 兼容 function calling 的 tool_calls（未调用工具时为空）
+    tool_calls: List[Dict[str, Any]] = field(default_factory=list)
 
 
 class AIGateway:
@@ -206,13 +208,21 @@ class AIGateway:
                 pass
 
     # ── 缓存 ──
-    def _cache_key(self, messages: List[Dict[str, Any]], prompt_version: str, model: str) -> str:
-        payload = {
+    def _cache_key(
+        self,
+        messages: List[Dict[str, Any]],
+        prompt_version: str,
+        model: str,
+        tools: Optional[List[Dict[str, Any]]] = None,
+    ) -> str:
+        payload: Dict[str, Any] = {
             "prompt_version": prompt_version,
             "model": model,
             "data_level": self.cfg.data_level,
             "messages": messages,
         }
+        if tools is not None:
+            payload["tools"] = tools
         raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
@@ -250,6 +260,9 @@ class AIGateway:
         temperature: Optional[float] = None,
         deadline_sec: Optional[float] = None,
         knowledge_refs: Optional[List[Dict[str, Any]]] = None,
+        tools: Optional[List[Dict[str, Any]]] = None,
+        tool_choice: Optional[Any] = None,
+        use_cache: bool = True,
     ) -> GatewayResult:
         feature_name = feature or self.cfg.feature
         started = time.monotonic()
@@ -265,6 +278,9 @@ class AIGateway:
                 temperature=temperature,
                 deadline_sec=deadline_sec,
                 started=started,
+                tools=tools,
+                tool_choice=tool_choice,
+                use_cache=use_cache,
             )
         except Exception:  # noqa: BLE001
             latency = int((time.monotonic() - started) * 1000)
@@ -295,6 +311,8 @@ class AIGateway:
         started: float,
         model: str,
         max_tokens: Optional[int] = None,
+        tools: Optional[List[Dict[str, Any]]] = None,
+        use_cache: bool = True,
     ) -> Tuple[Optional[GatewayResult], str, int]:
         if self.breaker_reason:
             return (
@@ -308,8 +326,8 @@ class AIGateway:
                 "",
                 0,
             )
-        cache_key = self._cache_key(messages, prompt_version, model)
-        cached = self._cache_read(cache_key)
+        cache_key = self._cache_key(messages, prompt_version, model, tools)
+        cached = self._cache_read(cache_key) if use_cache else None
         if cached is not None:
             latency = int((time.monotonic() - started) * 1000)
             self._audit(
@@ -339,6 +357,8 @@ class AIGateway:
                 0,
             )
         prompt_est = sum(estimate_tokens(m.get("content", "")) + 4 for m in messages)
+        if tools:
+            prompt_est += estimate_tokens(json.dumps(tools, ensure_ascii=False, default=str))
         if self.cfg.max_calls > 0 and self.calls >= self.cfg.max_calls:
             return (
                 self._fail(
@@ -381,6 +401,8 @@ class AIGateway:
         response_format: Optional[Dict[str, Any]],
         max_tokens: Optional[int],
         temperature: Optional[float],
+        tools: Optional[List[Dict[str, Any]]] = None,
+        tool_choice: Optional[Any] = None,
     ) -> Tuple[Dict[str, Any], Dict[str, str]]:
         payload: Dict[str, Any] = {
             "model": self.cfg.model,
@@ -393,6 +415,10 @@ class AIGateway:
             payload["max_tokens"] = int(max_tokens)
         if self.cfg.reasoning_effort:
             payload["reasoning_effort"] = str(self.cfg.reasoning_effort)
+        if tools:
+            payload["tools"] = tools
+            if tool_choice is not None:
+                payload["tool_choice"] = tool_choice
         headers = {"Content-Type": "application/json"}
         if self.cfg.api_key:
             headers["Authorization"] = "Bearer %s" % self.cfg.api_key
@@ -447,6 +473,8 @@ class AIGateway:
             if isinstance(value, str) and value.strip():
                 reasoning_parts.append(value)
         reasoning_est = estimate_tokens("\n".join(reasoning_parts)) if reasoning_parts else 0
+        raw_tool_calls = message.get("tool_calls") or message.get("function_call")
+        tool_est = estimate_tokens(json.dumps(raw_tool_calls, ensure_ascii=False, default=str)) if raw_tool_calls else 0
         reasoning_meta = 0
         for key in ("reasoning_tokens", "thinking_tokens"):
             value = usage.get(key)
@@ -460,11 +488,64 @@ class AIGateway:
                     reasoning_meta = max(reasoning_meta, value)
         reported = usage.get("completion_tokens")
         reported_out = reported if isinstance(reported, int) and not isinstance(reported, bool) and reported >= 0 else 0
-        out_tok = max(reported_out, content_est, content_est + reasoning_est, reasoning_meta + content_est)
+        out_tok = max(
+            reported_out,
+            content_est,
+            content_est + tool_est,
+            content_est + reasoning_est,
+            reasoning_meta + content_est + tool_est,
+        )
         if finish_reason == "length" and isinstance(max_tokens, int) and max_tokens > 0:
             # 被 max_tokens 截断时输出至少消耗了该上限（思考型模型常见：可见内容为空但 reasoning 已耗尽）
             out_tok = max(out_tok, int(max_tokens))
         return int(out_tok)
+
+    @staticmethod
+    def _normalize_tool_calls(message: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """把 OpenAI 兼容响应的 tool_calls（含旧式 function_call）收敛成统一形状。"""
+        out: List[Dict[str, Any]] = []
+        raw_calls = message.get("tool_calls")
+        if isinstance(raw_calls, list):
+            for idx, call in enumerate(raw_calls):
+                if not isinstance(call, dict):
+                    continue
+                fn = call.get("function")
+                if not isinstance(fn, dict):
+                    continue
+                name = str(fn.get("name") or "").strip()
+                if not name:
+                    continue
+                args = fn.get("arguments")
+                if args is None:
+                    arg_text = "{}"
+                elif isinstance(args, str):
+                    arg_text = args
+                else:
+                    arg_text = json.dumps(args, ensure_ascii=False, default=str)
+                out.append(
+                    {
+                        "id": str(call.get("id") or ("call_%d" % (idx + 1))),
+                        "type": "function",
+                        "function": {"name": name, "arguments": arg_text},
+                    }
+                )
+        if not out:
+            legacy = message.get("function_call")
+            if isinstance(legacy, dict) and str(legacy.get("name") or "").strip():
+                args = legacy.get("arguments")
+                arg_text = (
+                    args
+                    if isinstance(args, str)
+                    else json.dumps(args if args is not None else {}, ensure_ascii=False, default=str)
+                )
+                out.append(
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {"name": str(legacy.get("name")).strip(), "arguments": arg_text},
+                    }
+                )
+        return out
 
     def _parse_success(
         self,
@@ -472,7 +553,7 @@ class AIGateway:
         prompt_est: int,
         fallback_model: str,
         max_tokens: Optional[int] = None,
-    ) -> Tuple[Optional[Tuple[str, str, int, int]], str, str]:
+    ) -> Tuple[Optional[Tuple[str, str, int, int, List[Dict[str, Any]]]], str, str]:
         try:
             data = resp.json()
         except ValueError:
@@ -488,6 +569,7 @@ class AIGateway:
             return None, "invalid_output", ""
         content_raw = message.get("content", "")
         content = "" if content_raw is None else str(content_raw)
+        tool_calls = self._normalize_tool_calls(message)
         finish_reason = str(choice.get("finish_reason", "") or "")
         usage_raw = data.get("usage")
         usage: Dict[str, Any] = usage_raw if isinstance(usage_raw, dict) else {}
@@ -496,7 +578,7 @@ class AIGateway:
             in_tok = prompt_est
         out_tok = self._estimate_output_tokens(usage, message, content, finish_reason, max_tokens)
         _ = fallback_model
-        return (content, finish_reason, in_tok, out_tok), "", finish_reason
+        return (content, finish_reason, in_tok, out_tok, tool_calls), "", finish_reason
 
     def _complete_inner(
         self,
@@ -509,6 +591,9 @@ class AIGateway:
         temperature: Optional[float],
         deadline_sec: Optional[float],
         started: float,
+        tools: Optional[List[Dict[str, Any]]] = None,
+        tool_choice: Optional[Any] = None,
+        use_cache: bool = True,
     ) -> GatewayResult:
         early, cache_key, prompt_est = self._pre_checks(
             messages,
@@ -517,6 +602,8 @@ class AIGateway:
             started=started,
             model=self.cfg.model,
             max_tokens=max_tokens,
+            tools=tools,
+            use_cache=use_cache,
         )
         if early is not None:
             return early
@@ -533,7 +620,7 @@ class AIGateway:
             )
         deadline_total = self.cfg.deadline_sec if deadline_sec is None else float(deadline_sec)
         self._deadline_at = (started + deadline_total) if deadline_total and deadline_total > 0 else None
-        payload, headers = self._build_request(messages, response_format, max_tokens, temperature)
+        payload, headers = self._build_request(messages, response_format, max_tokens, temperature, tools, tool_choice)
         json_mode_active = response_format is not None
         attempts = 0
         last_error = "network_error"
@@ -579,12 +666,13 @@ class AIGateway:
             if parsed is None:
                 last_error = parse_err
                 break
-            content, last_finish, in_tok, out_tok = parsed
+            content, last_finish, in_tok, out_tok, tool_calls = parsed
             self.consecutive_network_failures = 0
             self.input_tokens += in_tok
             self.output_tokens += out_tok
             self.completed += 1
-            self._cache_write(cache_key, content)
+            if use_cache and not tool_calls:
+                self._cache_write(cache_key, content)
             if detect_refusal(content, last_finish):
                 return self._fail(
                     error="refused",
@@ -622,6 +710,7 @@ class AIGateway:
                 http_status=resp.status_code,
                 finish_reason=last_finish,
                 usage=self.total_usage(),
+                tool_calls=tool_calls,
             )
         return self._fail(
             error=last_error,
