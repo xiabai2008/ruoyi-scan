@@ -57,7 +57,7 @@
 | `plugin_factory/` | 草稿 → 验证 → 人工审核闸门 → 晋升 | 见 §9 |
 | `lab/` | 本地靶场（vuln/safe 双模式） | **不纳入 ruff/mypy 门禁** |
 | `scripts/` | 门禁脚本（见 §5、§6） | |
-| `tests/` | 198 个 `test_*.py`，本机收集到 **2612** 条用例 | |
+| `tests/` | 199 个 `test_*.py`，本机收集到 **2618** 条用例 | |
 | `data/` | 离线 CVE 库、字典、GT 数据集、验收基线 | `data/cve_offline.json` 供新鲜度门禁 |
 | `docs/` | 站点文档；`docs/wiki/` 是分层导航 | 改实现要同步文档 |
 
@@ -105,7 +105,7 @@ ruff format --check common/ core/ lib/ api/ plugins/ chains/ cli/ scripts/ tests
 
 .\.venv\Scripts\python.exe -m mypy common/ --strict --ignore-missing-imports --no-warn-unused-ignores
 .\.venv\Scripts\python.exe -m mypy core/   --strict --ignore-missing-imports --no-warn-unused-ignores
-.\.venv\Scripts\python.exe scripts/run_mypy_strict.py     # 26 个 lib 模块的 strict 棘轮
+.\.venv\Scripts\python.exe scripts/run_mypy_strict.py     # 28 个 lib 模块的 strict 棘轮（26 整链 + 2 隔离）
 .\.venv\Scripts\python.exe scripts/run_mypy_strict.py --list
 
 # —— 测试 ——
@@ -183,10 +183,11 @@ npm run check:tauri
 ### 6.2 mypy strict 棘轮
 
 - `common/`（5 个文件）与 `core/`（28 个文件）全量 `--strict` 硬门禁。
-- `lib/` 整体尚未 strict 化（coverage 口径约 1.3 万条语句），按**模块清单**棘轮：清单是单一事实源 `pyproject.toml` 的 `[tool.mypy-strict].modules`，**当前 26 个模块**。
+- `lib/` 整体尚未 strict 化（coverage 口径约 1.3 万条语句），按**模块清单**棘轮：清单是单一事实源 `pyproject.toml` 的 `[tool.mypy-strict]`，**当前 28 个模块**（`modules` 26 个整链检查 + `isolated_modules` 2 个隔离检查）。
 - 走 `scripts/run_mypy_strict.py`，**不要**直接 `mypy lib/xxx.py --strict`：`pyproject` 对 `lib.*` 设了 `ignore_errors` 豁免，点名检查会被豁免吞掉错误、永远 Success——项目曾经因此"以为已纳入 strict、实际那道门禁从未生效"。该脚本用**不带豁免的独立配置**检查。
-- **尚未纳入 strict、不要假装已覆盖**：`lib/agent_guard.py`、`lib/agent_runtime.py`、`lib/mcp_tools.py`、`lib/mcp_server.py`。前两者本身已 strict 清零，但 strict 会顺 import 链把 `core/report` → `lib.siem_export`、`core/orchestrator` → `lib.distributed` 等未 strict 化存量模块一起拉进来打红，另有批次处理。
-- 新增模块的流程：`scripts/run_mypy_strict.py --only lib.<模块>` 先确认干净 → 加进 `pyproject [tool.mypy-strict].modules` → 跑全量。
+- **两档清单（2026-12-31）**：`[tool.mypy-strict].modules` 走整链检查（import 链上的错误一并计入）；`[tool.mypy-strict].isolated_modules` 走**单独一次** mypy 调用（`--follow-imports=silent`）——用于「自身 strict 清零、但 import 链会带进未 strict 化存量模块」的那批：`lib/mcp_tools`、`lib/mcp_server`（链上带进 api/ 全量、lib.siem_export、lib.distributed 等）。silent 模式下**被检查模块自身的 strict 违规照样报错**（实测：注入一个未标注函数立刻报 no-untyped-def），只是存量链内部的错误不计入。
+- **尚未纳入 strict、不要假装已覆盖**：`lib/agent_guard.py`、`lib/agent_runtime.py`。两者本身已 strict 清零，但 strict 会顺 import 链把 `core/report` → `lib.siem_export`、`core/orchestrator` → `lib.distributed` 等未 strict 化存量模块一起拉进来打红，另有批次处理。
+- 新增模块的流程：`scripts/run_mypy_strict.py --only lib.<模块>` 先确认干净 → 加进 `pyproject [tool.mypy-strict].modules`（import 链尚未 strict 化的，加进 `isolated_modules`）→ 跑全量。
 
 ### 6.3 仓库门禁脚本一览（均已实跑通过）
 
@@ -315,7 +316,7 @@ Agent 开关与白名单：`--agent-allow-scan` + `--agent-allow-target`，默�
 | 现象 | 原因 | 正确做法 |
 |---|---|---|
 | 跑完 pytest 看不到 `N passed` 统计行 | `pyproject.toml` 的 `addopts` 里已有 `-q`，命令行再加一次 `-q` 变成 `-qq`，pytest 在 `-qq` 下**不打印**末行汇总；`*>` 重定向本身不丢内容（单 `-q` 时重定向后仍能读到 `passed`） | **不要重复加 `-q`**；要确定数字就用 `--junitxml=pytest-full.xml`（Junit XML 里有 tests/failures/errors/skipped），或把命令写进脚本文件并读退出码 |
-| 带覆盖率跑全量 pytest 卡在 `tests/test_cli_flag_consumers.py` 报 Timeout | 该文件在覆盖率插桩下超过默认 `--timeout=30`（`addopts` 里写死 30） | 全量 pytest 加 `--timeout=120`（Windows 用 `--timeout-method=thread`；CI 在 Linux 用 `signal`） |
+| ~~带覆盖率跑全量 pytest 卡在 `tests/test_cli_flag_consumers.py` 报 Timeout~~（**2026-12-31 已根治**） | 根因：该文件对**每个 dest** 都把全部源文件重新 parse 一遍（O(dest 数 × 文件数) 次 `ast.parse`），覆盖率插桩下超过默认 `--timeout=30` | 已改为「每个源文件只解析一次 + 汇总被消费的 dest 集合再查表」：该用例 23.0s → 0.7s（带覆盖率 1.2s），默认超时下不再超时。**不要**再靠调大 `--timeout` 掩盖同类问题；遇到超时先定位「重复解析 / 重复起子进程 / 真连外网」 |
 | 本地 `ruff format --check` 与 CI 结果不一致 / 假失败 | ruff 版本不一致（`ruff format` 输出随版本演进） | 三处版本必须同为 `0.17.6`；用 `scripts/check_toolchain_pins.py` 校验；升级时本地重跑 `ruff format` 并同步 pyproject / requirements-dev / ci.yml |
 | `ruff check .` 报 `lab/`、`tools/`、`desktop/engine/` 的错 | 全仓扫描会把本地靶场脚本和桌面端构建产物算进来 | **按 ci.yml 的目录范围跑**：`ruff check common/ core/ lib/ api/ plugins/ chains/ cli/ tests/ scripts/ plugin_factory/ main.py`；`ruff format --check` 同范围 |
 | 本地报错、CI 绿 / 反之 | 用了系统 Python 或本地环境与锁版漂移 | 只用 `.venv`；先跑 `scripts/setup_dev_env.py` 自检 |
@@ -339,7 +340,7 @@ Agent 开关与白名单：`--agent-allow-scan` + `--agent-allow-target`，默�
 | 以为 `lib/agent_guard.py` 等已被 strict 覆盖 | 它们**不在** `[tool.mypy-strict].modules` 里 | 不要假装已覆盖；按 §6.2 的批次流程来 |
 | 插件清单 / 验证矩阵 / 能力分级门禁红了 | 手改了生成物或漏改注册 | 重新生成：`export_plugin_list.py`、`verification_matrix.py`、`export_capability_levels.py`；**生成物不手改** |
 | 插件数涨了但"验证覆盖率"没涨 | 无自动化验证证据的插件数不为 0 | `verification_matrix.py --check --max-none 0` 是硬红线：新插件必须配套自动化验证证据 |
-| 改了测试，README 数字对不上 | README / ROADMAP 的数字是手写的 | 同步更新 README / ROADMAP 的用例数与插件数。**当前仓库实测：测试文件 198、用例 2612、桌面端 vitest 221；而 `README.md:823` 仍写「127 个测试文件 / 1798 条用例」、`ROADMAP.md:155` 仍写「CLI 1798 / 桌面端 114」——这两处已滞后，改测试时一并修正** |
+| 改了测试，README 数字对不上 | README / ROADMAP 的数字是手写的 | 同步更新 README / ROADMAP 的用例数与插件数。**当前仓库实测：测试文件 199、用例 2618、桌面端 vitest 221；`README.md` 与 `ROADMAP.md` 的用例数已于 2026-12-31 同步到该口径（此前滞后写「127 个测试文件 / 1798 条用例」「CLI 1798 / 桌面端 114」）** |
 
 ### D. 架构与产品
 
@@ -371,5 +372,5 @@ Agent 开关与白名单：`--agent-allow-scan` + `--agent-allow-target`，默�
 
 - 仓库 `ruoyi-scan`，分支 `main`，HEAD `b2c89c6`，版本 `2.6.1`。
 - 工具链（本机 `.venv`）：Python 3.12.9 / ruff 0.17.6 / mypy 2.4.1 / pytest 9.2.0 / mkdocs 1.6.1 / Node v24.14.1 / npm 11.11.0 / vitest 5.1.2。
-- 实跑通过：`ruff check`、`ruff format --check`、`mypy common/`、`mypy core/`、`run_mypy_strict.py`（26 模块）、全量 pytest（**2612 条用例，0 失败 / 1 跳过**，JUnit XML 佐证）、六个目录覆盖率棘轮、§6.3 全部仓库门禁脚本、`check_agent_e2e.py`、`check_mcp_e2e.py`、`check_rescan_plan_e2e.py`、`check_workflow_e2e.py`、`tests/regression_ruoyi.py`、`tests/regression_spring.py`、`mkdocs build --strict`、桌面端 `npm run lint / test / build / check:tauri`。
+- 实跑通过：`ruff check`、`ruff format --check`、`mypy common/`、`mypy core/`、`run_mypy_strict.py`（28 模块）、全量 pytest（**2618 条用例：2617 通过 / 1 跳过 / 0 失败**，JUnit XML 佐证；**默认 30s 单测超时下即可跑完**，2026-12-31 起不再需要 `--timeout=120`）、六个目录覆盖率棘轮、§6.3 全部仓库门禁脚本、`check_agent_e2e.py`、`check_mcp_e2e.py`、`check_rescan_plan_e2e.py`、`check_workflow_e2e.py`、`check_auth_e2e.py`、`tests/regression_ruoyi.py`、`tests/regression_spring.py`、`mkdocs build --strict`、桌面端 `npm run lint / test / build / check:tauri`。
 - **已修复（原「已知未过项」，2026-12-31）**：`scripts/check_auth_e2e.py` 曾在本地 HEAD 上失败，原因是本地未推送提交 `1dd2202`/`d5775d5` 把 `plugins/ruoyi/sql_inject_role.py`、`sql_inject_dept.py` 的 `affected_versions` 收窄为 `>=3.0,<4.6.2`，而 `lab/server.py` 对外声明版本 `4.6.2`，`core/router.py` 按指纹版本过滤后这两个插件根本不跑，报告里没有「POST型报错注入（role/dept）」两行。**修法**：不放宽插件边界，改把靶场声明版本调进受影响区间——`lab/server.py` 的 Swagger `info.version` 由 `4.6.2` 改为 `4.6.1`（靶场 vuln 模式本就忠实复现修复前的 dataScope 注入形态，声明 `4.6.2` 本就是误标），两个插件的 `affected_versions` 保持 `>=3.0,<4.6.2` 未动。修复后 `check_auth_e2e.py` exit 0（认证成功场景含两个需会话插件的 CONFIRMED 结果），`lab/run_acceptance.py` 验收对拍由「漏报 2 项」转为全通过。
