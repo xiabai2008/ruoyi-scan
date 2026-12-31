@@ -334,6 +334,7 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 | 插件 SDK | 模板生成 + 验证 + 枚举（`--plugin-init` / `--plugin-check`） |
 | CI/CD 集成 | 严重度阈值退出 + GitHub Code Scanning（SARIF）+ GitLab/Jenkins 模板 |
 | 漏洞知识库 | 离线 HTML Wiki + JSON API |
+| 桌面端 AI 一键配置 | 设置页选厂商（DeepSeek/Kimi/智谱/MiniMax/百炼/方舟/混元/OpenAI/Anthropic/本地 Ollama…）或自定义供应商 → 填 API Key（只落 ~/.ruoyi-scan/ai.key，0600）→ 一键开启枚依助手；引擎侧新增 Anthropic Messages 协议（/v1/messages），厂商清单与引擎真实支持的端点一一对应（`--ai-providers` 可查） |
 
 ### 非插件能力分级（v2.5）
 
@@ -342,7 +343,7 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 | 级别 | 判定标准 | 能力数 |
 |---|---|---:|
 | **已验证** | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 18 |
-| **实验性** | 只有单元测试（外部依赖被 mock），或需外部服务 / 凭证 / 可选依赖，默认关闭 | 25 |
+| **实验性** | 只有单元测试（外部依赖被 mock），或需外部服务 / 凭证 / 可选依赖，默认关闭 | 27 |
 | **仅代码** | 仓库内无任何自动化测试引用，只有实现与入口 | 2 |
 
 - 仅代码的 2 项：`--plugin-update`（插件模板仓库，强制 Ed25519 验签）、`--self-update`（在线更新）——**不建议在生产依赖**。

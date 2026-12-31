@@ -40,6 +40,11 @@ python scripts/export_openapi.py --output docs/openapi.json
 | GET | `/api/agent/status` | 枚依助手状态（不联网；未启用返回「未启用（可选）」态） |
 | POST | `/api/agent/chat` | 枚依助手对话（只读工具 / 授权确认后发起扫描；旧同步接口，保持兼容） |
 | POST | `/api/agent/chat/stream` | 枚依助手流式对话（SSE；与同步接口共用同一套护栏与闸门） |
+| GET | `/api/ai/providers` | AI 供应商目录（引擎真实支持的协议与端点） |
+| POST | `/api/ai/config` | 写 AI 非密配置（供应商/端点/模型/协议；不接收 Key） |
+| GET | `/api/ai/status` | AI 状态摘要（不联网） |
+| POST | `/api/ai/mode` | 切换 AI 增强意图（不接收 Key） |
+| POST | `/api/ai/preflight` | AI 连通性预检 |
 | GET | `/api/scan` | 列出所有任务 |
 | GET | `/api/scan/{task_id}` | 查询任务状态 |
 | GET | `/api/scan/{task_id}/results` | 获取扫描结果 |
@@ -379,6 +384,71 @@ curl http://127.0.0.1:8000/api/plan/rescan/a1b2c3d4e5f6
 AI 只补 `ai_summary` 与每步 `ai_explanation`（标注「仅供参考」），不改变顺序、插件、
 参数或预期收益。AI 未启用 / 未配置 / 失败时返回的仍是同一份确定性计划，不报错。
 计划只落库、不自动执行，也不自动添加凭据或绕过参数。
+
+## AI 供应商配置 API（桌面端一键配置）
+
+桌面端「设置 → AI 辅助（可选）」面板用下面两个接口完成供应商配置与开关切换。
+**这两个接口都不接收 Key**：Key 由桌面端本地写入 `~/.ruoyi-scan/ai.key`（0600），
+接口只登记**文件引用**。
+
+### GET /api/ai/providers
+
+返回引擎真实支持的供应商目录（唯一事实源：`config/ai_providers.py`）。
+界面里能选的厂商 = 引擎真实实现的协议与端点，不会出现「选了却用不了」的选项。
+
+| 字段 | 说明 |
+|------|------|
+| `providers[].id` | 供应商标识（同时是 `--ai-setup --preset` 的预设名） |
+| `providers[].label` / `group` | 展示名与分组 |
+| `providers[].api_format` | `openai`（`/chat/completions`）或 `anthropic`（`/v1/messages`） |
+| `providers[].base_url` | API 基址 |
+| `providers[].models` / `default_model` | 常用模型与默认模型（可手填覆盖） |
+| `providers[].needs_key` | 是否需要 Key（本地端点为 false） |
+| `providers[].profile` | 写入的配置档位（local/fast/strong） |
+| `providers[].hint` / `source` | 界面提示与端点出处 |
+| `api_formats` | 引擎已实现的协议列表 |
+
+```bash
+curl http://127.0.0.1:8123/api/ai/providers
+```
+
+命令行等价物（同一份清单，纯本地、无网络）：
+
+```bash
+python main.py --ai-providers
+```
+
+### POST /api/ai/config
+
+写入**非密**配置并切换启用状态。
+
+| 字段 | 必填 | 说明 |
+|------|------|------|
+| `base_url` | 是 | http/https 端点 |
+| `model` | 是 | 模型名 |
+| `api_format` | 否 | `openai`（默认）/ `anthropic` |
+| `provider` | 否 | 供应商标识（自定义供应商时省略） |
+| `profile` | 否 | 配置档位，默认 `fast` |
+| `api_key_file` | 否 | 密钥文件路径，默认 `~/.ruoyi-scan/ai.key`；只允许 `~/.ruoyi-scan` 目录内 |
+| `enabled` / `orchestrator` | 否 | 是否启用 AI / 编排意图，默认 true |
+
+安全口径：
+
+- 请求体里出现 `api_key` / `apikey` / `key` / `secret` / `token`（含嵌套）一律 **400 拒绝**；
+- 写配置需要 **admin** 权限（未配 API Key 时服务只允许 127.0.0.1 访问）；
+- `--ai-disabled` / `RUOYI_AI_DISABLED=1` 命中 kill switch 时返回 **409**；
+- 配置每次请求现读（`resolve_ai_config`），**改完不需要重启引擎**。
+
+返回体与 `GET /api/ai/status` 同构。
+
+```bash
+curl -X POST http://127.0.0.1:8123/api/ai/config \
+  -H 'Content-Type: application/json' \
+  -d '{"provider":"deepseek","base_url":"https://api.deepseek.com/v1","model":"deepseek-chat","api_format":"openai"}'
+```
+
+> 开启枚依助手**不等于**允许它发起扫描：发起扫描仍需 `--agent-allow-scan` 显式开启
+> 且目标在 `--agent-allow-target` 白名单内，两项默认关闭。
 
 ## 内置 Agent（枚依助手） API
 

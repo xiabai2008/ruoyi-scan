@@ -34,6 +34,8 @@ except Exception:  # noqa: BLE001 — 检测失败绝不阻断 CLI
 from common.console import force_utf8_stdio
 from common.logger import setup_logging
 from config import settings
+from config.ai_providers import PROVIDERS
+from config.ai_settings import PRESETS
 from lib.colors import GREEN, RED, RESET, SEPARATOR, YELLOW
 
 
@@ -274,10 +276,13 @@ def _add_ai_optional_flags(parser) -> None:
     group.add_argument(
         "--preset",
         dest="ai_preset",
-        choices=["ollama", "lmstudio", "vllm", "openai-compatible"],
+        choices=sorted(set(PRESETS) | set(PROVIDERS)),
         default=None,
         metavar="NAME",
-        help="[实验性]--ai-setup 非交互预设：ollama/lmstudio/vllm/openai-compatible",
+        help=(
+            "[实验性]--ai-setup 非交互预设：ollama/lmstudio/vllm/openai-compatible，"
+            "以及常用厂商预设（deepseek/kimi/zhipu/minimax/dashscope/...，见 --ai-status 的供应商清单）"
+        ),
     )
     group.add_argument(
         "--non-interactive",
@@ -371,6 +376,13 @@ def _add_agent_flags(parser) -> None:
         action="store_true",
         default=False,
         help="[实验性]显式允许内置 Agent 取消扫描（默认关闭；与 --agent-allow-scan 互相独立，仍受目标白名单限制）",
+    )
+    group = parser.add_argument_group("E14 AI 供应商清单 [实验性]")
+    group.add_argument(
+        "--ai-providers",
+        action="store_true",
+        default=False,
+        help="[实验性]列出引擎真实支持的 AI 供应商（厂商/协议/端点/模型），与桌面端设置页同一份清单",
     )
 
 
@@ -978,6 +990,7 @@ def main(argv=None):
             args.ai_triage,
             getattr(args, "ai_rescan_plan", None),
             args.ai_setup or args.ai_status or args.ai_doctor,
+            getattr(args, "ai_providers", False),
             args.ci_init,
             args.wiki,
             args.oast_server,

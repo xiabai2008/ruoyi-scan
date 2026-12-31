@@ -16,7 +16,7 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 | 级别 | 判定标准 | 能力数 |
 |---|---|---:|
 | 已验证 | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 18 |
-| 实验性 | 只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭 | 25 |
+| 实验性 | 只有单元测试（外部依赖被 mock），或需外部服务/凭证/可选依赖，默认关闭 | 27 |
 | 仅代码 | 仓库内无任何自动化测试引用，只有实现与入口 | 2 |
 
 ## 能力清单
@@ -68,6 +68,8 @@ v2.0 之后，可信度短板不在插件数量，而在「非插件能力的证
 | 内置 Agent 发起扫描（submit_scan：闸门 + 授权提醒 + 用户确认） | 实验性<br>[实验性] | tests/test_agent_runtime.py、tests/test_agent_api.py 覆盖默认关闭拒绝 / 白名单外拒绝 / 授权提醒逐字三处 / 用户确认前不发起；scripts/check_agent_e2e.py 端到端验证确认前后任务数变化 | 默认关闭：需 --agent-allow-scan 显式开启且目标在 --agent-allow-target 白名单（与 MCP 的 --mcp-* 配置各管各的）；闸门顺序不可跳过：Agent 已启用 → 目标命中白名单 → 输出授权提醒 → 用户确认 → 调用 submit_scan；授权提醒逐字使用定稿文案 | `--agent-allow-scan`<br>`--agent-allow-target URL` |
 | MCP 取消扫描工具（cancel_scan：独立授权 + 目标白名单范围） | 实验性<br>[实验性] | scripts/check_mcp_e2e.py 的取消阶段（真实 MCP 客户端：默认工具表不含取消工具 / 直接调用被拒 cancel_disabled / 开启后白名单外拒绝 cancel_target_not_allowed / 白名单内终态任务幂等返回）+ tests/test_agent_cancel_authorization.py 单测；真正取消一个运行中任务的写路径暂无端到端证据 | 独立授权：需 --mcp-allow-cancel 显式开启，与 --mcp-allow-scan 互相独立（能发起扫描不等于能取消，能取消也不等于能取消白名单外的任务）；只作用于目标在 --mcp-allow-target 白名单内的任务；拒绝时给明确错误码（cancel_disabled / cancel_target_not_allowed / task_not_found / cancel_unavailable）且任务状态不变 | `--mcp-allow-cancel` |
 | 内置 Agent 取消扫描（cancel_scan：独立授权 + 目标白名单范围） | 实验性<br>[实验性] | tests/test_agent_cancel_authorization.py 单测（默认关闭拒绝 / 白名单外拒绝 / 缺任务 ID 追问 / 与发起扫描权限互不影响 / 模型工具集不含取消工具） | 独立授权：需 --agent-allow-cancel 显式开启，与 --agent-allow-scan 互相独立；只作用于目标在 --agent-allow-target 白名单内的任务；取消由用户明示发起（模型工具集仍只读，提示词注入无法凭空取消任务）；被拒绝时如实说明并保持任务状态不变 | `--agent-allow-cancel` |
+| 桌面端 AI 供应商配置（一键开启枚依助手：厂商列表 / 自定义供应商 / API Key 落本机密钥文件） | 实验性<br>[实验性] | desktop/tests/AiProviderSetup.test.tsx（vitest）+ tests/test_ai_provider_catalog.py、tests/test_ai_config_api_route.py（pytest）；真实厂商端点的端到端调用暂无 CI 常驻证据 | 可选增强：Key 只由桌面端本地写入 ~/.ruoyi-scan/ai.key（0600），不经过 HTTP 请求体、不写 localStorage；引擎侧接口只登记密钥文件引用（递归拒绝 api_key/token 等字段）；厂商清单唯一事实源是 config/ai_providers.py，与引擎真实支持的协议一一对应；开启枚依助手 ≠ 允许它发起扫描（--agent-allow-scan / --agent-allow-target 仍默认关闭） | `--ai-providers` |
+| Anthropic Messages 协议接入（/v1/messages，含智谱/Kimi/MiniMax/Z.ai 的 Anthropic 兼容端点） | 实验性<br>[实验性] | tests/test_ai_gateway_anthropic.py 单测（请求形状 / 响应解析 / tool_use→OpenAI 形状 / 端点路径回退）+ tests/test_ai_provider_catalog.py；真实厂商联调暂无 CI 常驻证据 | 仅在配置里显式写 api_format=anthropic 时启用；引擎内部把响应收敛成 OpenAI 形状的 tool_calls，内置 Agent 不感知协议差异；引擎未实现的协议（如 Ollama 原生 /api/chat）不出现在供应商清单里 | `--ai-setup` |
 
 ## 弃用预告（v3.0）
 

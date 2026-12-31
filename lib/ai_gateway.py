@@ -1,9 +1,17 @@
-"""WP-A 统一 AI 网关：OpenAI 兼容 /chat/completions，超时重试、预算、缓存、审计。
+"""WP-A 统一 AI 网关：OpenAI 兼容 /chat/completions + Anthropic Messages /v1/messages。
 
 约束：
 - 仅依赖标准库 + requests；
 - 永远不把未捕获异常抛到扫描主流程，失败通过 GatewayResult 返回并记账；
 - 审计只记统计与错误类型，不存 prompt/响应原文与任何凭据。
+
+协议边界（v2.8 桌面端一键配置）
+==============================
+- `api_format="openai"`（默认）：`POST {base_url}/chat/completions`，`Authorization: Bearer`。
+- `api_format="anthropic"`：`POST {base_url}/v1/messages`，`x-api-key` + `anthropic-version`。
+  两种协议在**引擎内部**统一收敛：对外仍返回 OpenAI 形状的 tool_calls，
+  内置 Agent 与其他调用方不需要感知协议差异。
+- 未实现的协议（如 Ollama 原生 /api/chat）不提供，避免「选了却用不了」。
 """
 
 from __future__ import annotations
@@ -17,11 +25,148 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
+from config.ai_providers import API_FORMAT_ANTHROPIC, API_FORMAT_OPENAI
 from lib.ai_guard import detect_refusal
 from lib.ai_schemas import estimate_tokens
 
 MAX_RETRIES = 2
 _BACKOFF_BASE = 0.2
+# Anthropic Messages 必填 max_tokens（OpenAI 兼容侧可以不传）；调用方没给时的保守默认值
+DEFAULT_ANTHROPIC_MAX_TOKENS = 4096
+
+
+def _anthropic_text(content: Any) -> str:
+    """把 OpenAI 形状的 content（字符串或内容块数组）压成纯文本。"""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: List[str] = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and str(block.get("type") or "") == "text":
+                parts.append(str(block.get("text") or ""))
+        return "\n".join(parts)
+    return str(content)
+
+
+def _append_anthropic_blocks(out: List[Dict[str, Any]], role: str, blocks: List[Dict[str, Any]]) -> None:
+    """追加 Anthropic 内容块；同角色连续消息合并（Anthropic 要求角色交替）。"""
+    if out and out[-1].get("role") == role:
+        existing = out[-1].get("content")
+        if isinstance(existing, list):
+            existing.extend(blocks)
+            return
+    out.append({"role": role, "content": list(blocks)})
+
+
+def _to_anthropic_messages(messages: List[Dict[str, Any]]) -> Tuple[str, List[Dict[str, Any]]]:
+    """OpenAI 形状的 messages → (system 文本, Anthropic messages)。
+
+    - system 消息合并进顶层 system 字段；
+    - tool 结果转成 user 角色的 tool_result 块；
+    - assistant 的 tool_calls 转成 tool_use 块；
+    - 同角色连续消息合并（Anthropic 要求角色交替）。
+    """
+    system_parts: List[str] = []
+    out: List[Dict[str, Any]] = []
+    for msg in messages or []:
+        if not isinstance(msg, dict):
+            continue
+        role = str(msg.get("role") or "user").strip().lower()
+        if role == "system":
+            text = _anthropic_text(msg.get("content"))
+            if text:
+                system_parts.append(text)
+            continue
+        if role == "tool":
+            block = {
+                "type": "tool_result",
+                "tool_use_id": str(msg.get("tool_call_id") or ""),
+                "content": _anthropic_text(msg.get("content")),
+            }
+            _append_anthropic_blocks(out, "user", [block])
+            continue
+        if role == "assistant":
+            blocks: List[Dict[str, Any]] = []
+            text = _anthropic_text(msg.get("content"))
+            if text:
+                blocks.append({"type": "text", "text": text})
+            for call in msg.get("tool_calls") or []:
+                if not isinstance(call, dict):
+                    continue
+                fn = call.get("function")
+                if not isinstance(fn, dict):
+                    continue
+                name = str(fn.get("name") or "").strip()
+                if not name:
+                    continue
+                args = fn.get("arguments")
+                if isinstance(args, str):
+                    try:
+                        args = json.loads(args)
+                    except ValueError:
+                        args = {}
+                if not isinstance(args, dict):
+                    args = {}
+                blocks.append(
+                    {
+                        "type": "tool_use",
+                        "id": str(call.get("id") or ""),
+                        "name": name,
+                        "input": args,
+                    }
+                )
+            if not blocks:
+                blocks.append({"type": "text", "text": ""})
+            _append_anthropic_blocks(out, "assistant", blocks)
+            continue
+        text = _anthropic_text(msg.get("content"))
+        _append_anthropic_blocks(out, "user", [{"type": "text", "text": text}])
+    return "\n\n".join(system_parts), out
+
+
+def _to_anthropic_tools(tools: Optional[List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
+    """OpenAI function 工具定义 → Anthropic tools（name/description/input_schema）。"""
+    out: List[Dict[str, Any]] = []
+    for item in tools or []:
+        if not isinstance(item, dict):
+            continue
+        fn = item.get("function")
+        if not isinstance(fn, dict):
+            continue
+        name = str(fn.get("name") or "").strip()
+        if not name:
+            continue
+        schema = fn.get("parameters")
+        if not isinstance(schema, dict):
+            schema = {"type": "object", "properties": {}}
+        out.append(
+            {
+                "name": name,
+                "description": str(fn.get("description") or ""),
+                "input_schema": schema,
+            }
+        )
+    return out
+
+
+def _to_anthropic_tool_choice(tool_choice: Any) -> Optional[Dict[str, Any]]:
+    """OpenAI tool_choice → Anthropic tool_choice（只映射明确支持的形态）。"""
+    if not isinstance(tool_choice, dict):
+        return None
+    fn = tool_choice.get("function")
+    if isinstance(fn, dict):
+        name = str(fn.get("name") or "").strip()
+        return {"type": "tool", "name": name} if name else None
+    kind = str(tool_choice.get("type") or "").strip().lower()
+    if kind == "auto":
+        return {"type": "auto"}
+    return None
+
+
 # 调用前为本次响应预留的输出预算（调用方未设 max_tokens 时的保守值）：
 # 只按「已累计 + prompt 估算」判断会让剩余预算不足的调用被放行（多放一个响应）。
 DEFAULT_OUTPUT_RESERVE_TOKENS = 1024
@@ -33,6 +178,7 @@ class GatewayConfig:
     model: str = ""
     api_key: str = ""
     provider: str = "openai-compatible"
+    api_format: str = API_FORMAT_OPENAI
     profile: str = "local"
     data_level: str = "redacted"
     budget_tokens: int = 60000
@@ -93,6 +239,7 @@ class AIGateway:
                 model=str(opts.get("model", "")),
                 api_key=str(opts.get("api_key", "")),
                 provider=str(opts.get("provider", "openai-compatible")),
+                api_format=str(opts.get("api_format", API_FORMAT_OPENAI)),
                 profile=str(opts.get("profile", "local")),
                 data_level=str(opts.get("data_level", "redacted")),
                 budget_tokens=int(opts.get("budget_tokens", 60000)),
@@ -404,6 +551,8 @@ class AIGateway:
         tools: Optional[List[Dict[str, Any]]] = None,
         tool_choice: Optional[Any] = None,
     ) -> Tuple[Dict[str, Any], Dict[str, str]]:
+        if self.cfg.api_format == API_FORMAT_ANTHROPIC:
+            return self._build_anthropic_request(messages, response_format, max_tokens, temperature, tools, tool_choice)
         payload: Dict[str, Any] = {
             "model": self.cfg.model,
             "messages": messages,
@@ -422,6 +571,50 @@ class AIGateway:
         headers = {"Content-Type": "application/json"}
         if self.cfg.api_key:
             headers["Authorization"] = "Bearer %s" % self.cfg.api_key
+        return payload, headers
+
+    def _build_anthropic_request(
+        self,
+        messages: List[Dict[str, Any]],
+        response_format: Optional[Dict[str, Any]],
+        max_tokens: Optional[int],
+        temperature: Optional[float],
+        tools: Optional[List[Dict[str, Any]]] = None,
+        tool_choice: Optional[Any] = None,
+    ) -> Tuple[Dict[str, Any], Dict[str, str]]:
+        """构造 Anthropic Messages 请求体与请求头。
+
+        与 OpenAI 兼容路径的差异：
+        - system 走顶层字段；max_tokens 必填；
+        - 没有 response_format 字段，json_object 模式改用系统指令近似；
+        - 鉴权头同时带 x-api-key 与 Authorization（服务端忽略不认的头）。
+        """
+        system, anth_messages = _to_anthropic_messages(messages)
+        payload: Dict[str, Any] = {
+            "model": self.cfg.model,
+            "messages": anth_messages,
+            "max_tokens": int(max_tokens) if max_tokens else DEFAULT_ANTHROPIC_MAX_TOKENS,
+        }
+        if system:
+            payload["system"] = system
+        if temperature is not None:
+            payload["temperature"] = float(temperature)
+        anth_tools = _to_anthropic_tools(tools)
+        if anth_tools:
+            payload["tools"] = anth_tools
+            choice = _to_anthropic_tool_choice(tool_choice)
+            if choice:
+                payload["tool_choice"] = choice
+        headers = {"Content-Type": "application/json", "anthropic-version": "2023-06-01"}
+        if self.cfg.api_key:
+            # Anthropic 原生用 x-api-key；国内厂商的 Anthropic 兼容入口多按 Authorization: Bearer 校验。
+            # 两个头都带上（服务端会忽略不认的头），同一份配置在不同厂商之间不用反复试。
+            headers["x-api-key"] = self.cfg.api_key
+            headers["Authorization"] = "Bearer %s" % self.cfg.api_key
+        if response_format is not None and str(response_format.get("type") or "") == "json_object":
+            instruction = "[输出约束] 只输出一个 JSON 对象，不要输出解释文字或 Markdown 代码块。"
+            current = str(payload.get("system") or "")
+            payload["system"] = ("%s\n\n%s" % (current, instruction)) if current else instruction
         return payload, headers
 
     def _post_once(self, url: str, headers: Dict[str, str], payload: Dict[str, Any]) -> Tuple[Any, Optional[Exception]]:
@@ -580,6 +773,121 @@ class AIGateway:
         _ = fallback_model
         return (content, finish_reason, in_tok, out_tok, tool_calls), "", finish_reason
 
+    def _resolve_endpoints(self, base_url: str) -> Tuple[str, str]:
+        """返回本次请求用的 (主地址, 备用地址)。
+
+        OpenAI 兼容只有 /chat/completions 一个地址；Anthropic 兼容可能需要备用路径。
+        """
+        if self.cfg.api_format == API_FORMAT_ANTHROPIC:
+            return self._anthropic_endpoints(base_url)
+        return base_url.rstrip("/") + "/chat/completions", ""
+
+    def _parse_response(
+        self,
+        resp: Any,
+        prompt_est: int,
+        max_tokens: Optional[int],
+    ) -> Tuple[Optional[Tuple[str, str, int, int, List[Dict[str, Any]]]], str, str]:
+        """按协议解析响应（两种协议收敛成同一形状）。"""
+        if self.cfg.api_format == API_FORMAT_ANTHROPIC:
+            return self._parse_anthropic_success(resp, prompt_est, max_tokens)
+        return self._parse_success(resp, prompt_est, self.cfg.model, max_tokens)
+
+    def _audit_success(
+        self,
+        *,
+        feature: str,
+        prompt_version: str,
+        input_tokens: int,
+        output_tokens: int,
+        latency_ms: int,
+        http_status: Optional[int],
+        attempts: int,
+    ) -> None:
+        """成功调用的审计记账（只记统计，不存 prompt/响应原文与凭据）。"""
+        self._audit(
+            feature=feature,
+            prompt_version=prompt_version,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            latency_ms=latency_ms,
+            cache_hit=False,
+            error="",
+            refusal=False,
+            fallback=False,
+            status="ready",
+            http_status=http_status,
+            attempts=attempts,
+        )
+
+    @staticmethod
+    def _anthropic_endpoints(base_url: str) -> Tuple[str, str]:
+        """返回 Anthropic Messages 的 (主地址, 备用地址)。
+
+        各厂商的 Anthropic 兼容入口路径不完全一致（/v1/messages 与 /messages 都存在），
+        主地址 404 时由调用方切到备用地址再试一次。
+        """
+        base = base_url.rstrip("/")
+        if base.endswith("/v1"):
+            return base + "/messages", base[:-3].rstrip("/") + "/v1/messages"
+        return base + "/v1/messages", base + "/messages"
+
+    def _parse_anthropic_success(
+        self,
+        resp: Any,
+        prompt_est: int,
+        max_tokens: Optional[int] = None,
+    ) -> Tuple[Optional[Tuple[str, str, int, int, List[Dict[str, Any]]]], str, str]:
+        """解析 Anthropic Messages 响应，收敛成与 OpenAI 兼容路径完全一致的形状。
+
+        对外仍输出 OpenAI 形状的 tool_calls，内置 Agent 与其他调用方无需感知协议差异。
+        """
+        try:
+            data = resp.json()
+        except ValueError:
+            return None, "invalid_output", ""
+        if not isinstance(data, dict):
+            return None, "invalid_output", ""
+        blocks = data.get("content")
+        if not isinstance(blocks, list):
+            return None, "invalid_output", ""
+        text_parts: List[str] = []
+        tool_calls: List[Dict[str, Any]] = []
+        for idx, block in enumerate(blocks):
+            if not isinstance(block, dict):
+                continue
+            btype = str(block.get("type") or "")
+            if btype == "text":
+                text_parts.append(str(block.get("text") or ""))
+                continue
+            if btype != "tool_use":
+                continue
+            name = str(block.get("name") or "").strip()
+            if not name:
+                continue
+            raw_input = block.get("input")
+            args = raw_input if isinstance(raw_input, dict) else {}
+            tool_calls.append(
+                {
+                    "id": str(block.get("id") or ("call_%d" % (idx + 1))),
+                    "type": "function",
+                    "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False, default=str)},
+                }
+            )
+        content = "\n".join(text_parts)
+        finish_reason = str(data.get("stop_reason") or "")
+        usage_raw = data.get("usage")
+        usage = usage_raw if isinstance(usage_raw, dict) else {}
+        in_tok = usage.get("input_tokens")
+        if not isinstance(in_tok, int) or isinstance(in_tok, bool) or in_tok < 0:
+            in_tok = prompt_est
+        out_tok = usage.get("output_tokens")
+        if not isinstance(out_tok, int) or isinstance(out_tok, bool) or out_tok < 0:
+            out_tok = max(1, len(content) // 4)
+        if finish_reason == "max_tokens" and isinstance(max_tokens, int) and max_tokens > 0:
+            out_tok = max(out_tok, int(max_tokens))
+        return (content, finish_reason, in_tok, out_tok, tool_calls), "", finish_reason
+
     def _complete_inner(
         self,
         messages: List[Dict[str, Any]],
@@ -608,7 +916,7 @@ class AIGateway:
         if early is not None:
             return early
         base_url = str(self.cfg.base_url or "").strip()
-        url = base_url.rstrip("/") + "/chat/completions"
+        url, alt_url = self._resolve_endpoints(base_url)
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or not parts.hostname:
             return self._fail(
@@ -621,7 +929,9 @@ class AIGateway:
         deadline_total = self.cfg.deadline_sec if deadline_sec is None else float(deadline_sec)
         self._deadline_at = (started + deadline_total) if deadline_total and deadline_total > 0 else None
         payload, headers = self._build_request(messages, response_format, max_tokens, temperature, tools, tool_choice)
-        json_mode_active = response_format is not None
+        # Anthropic 没有 response_format 字段，不走 drop_json 回退（那条分支是 OpenAI 专属）
+        json_mode_active = response_format is not None and self.cfg.api_format != API_FORMAT_ANTHROPIC
+        alt_tried = False
         attempts = 0
         last_error = "network_error"
         last_http: Optional[int] = None
@@ -644,6 +954,14 @@ class AIGateway:
                     continue
                 break
             last_http = resp.status_code
+            if resp.status_code == 404 and alt_url and not alt_tried:
+                # 端点路径差异（/v1/messages 与 /messages 在不同厂商都存在）：换备用地址再试一次，
+                # 不计入失败重试次数，也不改变判定结果。
+                alt_tried = True
+                url = alt_url
+                alt_url = ""
+                attempts -= 1
+                continue
             action, err, _drop = self._classify_response(resp, payload, json_mode_active)
             if action == "drop_json":
                 json_mode_active = False
@@ -662,7 +980,7 @@ class AIGateway:
                 if err in ("auth_error", "model_not_found"):
                     self.breaker_reason = err
                 break
-            parsed, parse_err, last_finish = self._parse_success(resp, prompt_est, self.cfg.model, max_tokens)
+            parsed, parse_err, last_finish = self._parse_response(resp, prompt_est, max_tokens)
             if parsed is None:
                 last_error = parse_err
                 break
@@ -687,17 +1005,12 @@ class AIGateway:
                     finish_reason=last_finish,
                 )
             latency = int((time.monotonic() - started) * 1000)
-            self._audit(
+            self._audit_success(
                 feature=feature,
                 prompt_version=prompt_version,
                 input_tokens=in_tok,
                 output_tokens=out_tok,
                 latency_ms=latency,
-                cache_hit=False,
-                error="",
-                refusal=False,
-                fallback=False,
-                status="ready",
                 http_status=resp.status_code,
                 attempts=attempts,
             )

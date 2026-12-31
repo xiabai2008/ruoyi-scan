@@ -4,6 +4,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { Icon } from "./icons";
+import { AiProviderSetup } from "./AiProviderSetup";
 import { Panel } from "./pop";
 import { api } from "../services/backend";
 import {
@@ -88,7 +89,7 @@ export function AiSettingsCard() {
         {!configured ? (
           <p className="note">
             AI 辅助为可选增强：未配置时不发起任何 AI 请求、不显示警告，扫描与 7 格式报告保持传统流水线。
-            需要时运行下面的命令完成配置，再点击「测试连接并开启」：
+            在下面选择供应商、填入 API Key，点「一键开启枚依助手」即可；也可以用命令行 --ai-setup 完成配置。
           </p>
         ) : (
           <Kv
@@ -104,7 +105,13 @@ export function AiSettingsCard() {
             ]}
           />
         )}
-        {!configured ? <pre className="code mt">{SETUP_CMD}</pre> : null}
+        <AiProviderSetup />
+        {!configured ? (
+          <details className="mt">
+            <summary className="hint">命令行等价操作（可选）</summary>
+            <pre className="code mt">{SETUP_CMD}</pre>
+          </details>
+        ) : null}
         {state === "on_degraded" ? (
           <p className="note mt">降级原因：{aiReasonLabel(reason)}；当前扫描自动回退传统流水线，核心产物不受影响。</p>
         ) : null}

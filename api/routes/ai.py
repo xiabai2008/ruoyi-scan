@@ -5,11 +5,13 @@ from __future__ import annotations
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from api.deps import get_registry, get_storage
+from config.ai_settings import PROFILE_NAMES
 from core.storage import Storage
 from core.task_registry import TaskRegistry
 
@@ -30,6 +32,15 @@ def _require_admin(request: Request) -> Optional[JSONResponse]:
     if scope is not None and scope != "admin":
         return JSONResponse(status_code=403, content={"detail": "权限不足：需要 admin 权限"})
     return None
+
+
+def _valid_http_url(url: str) -> bool:
+    """只接受 http/https 且带主机名的端点（与引擎侧同口径，不在此处 import lib.ai_*）。"""
+    try:
+        parts = urlsplit(str(url or "").strip())
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.hostname)
 
 
 def _reject_key_fields(body: Any) -> Optional[JSONResponse]:
@@ -217,6 +228,171 @@ def post_ai_mode(request: Request, body: dict, storage: Storage = Depends(get_st
         update_user_config_fields(updates, features=feature_updates or None)
     except OSError:
         return JSONResponse(status_code=500, content={"error": "write_failed", "detail": "写入用户配置失败"})
+    return _build_status(storage)
+
+
+_CREDENTIAL_FIELD_NAMES = ("api_key", "apikey", "key", "secret", "token")
+
+
+def _reject_credential_fields(body: Any) -> Optional[JSONResponse]:
+    """递归拒绝任何看起来像凭据的字段（Key 只经环境变量或本机密钥文件）。"""
+    if isinstance(body, dict):
+        for name, value in body.items():
+            if str(name).lower() in _CREDENTIAL_FIELD_NAMES:
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "error": "invalid_request",
+                        "detail": "API 不接收 Key；请用环境变量或 ~/.ruoyi-scan/ai.key",
+                    },
+                )
+            if _reject_credential_fields(value) is not None:
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "error": "invalid_request",
+                        "detail": "API 不接收 Key；请用环境变量或 ~/.ruoyi-scan/ai.key",
+                    },
+                )
+    elif isinstance(body, list):
+        for item in body:
+            if _reject_credential_fields(item) is not None:
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "error": "invalid_request",
+                        "detail": "API 不接收 Key；请用环境变量或 ~/.ruoyi-scan/ai.key",
+                    },
+                )
+    return None
+
+
+def _provider_payload() -> Dict[str, Any]:
+    """供应商目录（纯数据，不含任何凭据）。"""
+    from config.ai_providers import API_FORMATS as _API_FORMATS
+    from config.ai_providers import provider_catalog
+
+    return {"providers": provider_catalog(), "api_formats": list(_API_FORMATS)}
+
+
+@router.get("/ai/providers", summary="AI 供应商目录（引擎真实支持的协议与端点）")
+def get_ai_providers() -> Dict[str, Any]:
+    return _provider_payload()
+
+
+def _safe_key_file(raw: Any) -> Tuple[Optional[str], Optional[str]]:
+    """校验密钥文件路径：只允许 ~/.ruoyi-scan 目录下的文件。返回 (路径, 错误说明)。"""
+    if raw is None:
+        return "~/.ruoyi-scan/ai.key", None
+    text = str(raw).strip()
+    if not text:
+        return "~/.ruoyi-scan/ai.key", None
+    candidate = Path(text).expanduser()
+    try:
+        candidate = candidate.resolve()
+    except OSError:
+        return None, "密钥文件路径无法解析"
+    root = (Path.home() / ".ruoyi-scan").resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        return None, "密钥文件必须位于 ~/.ruoyi-scan 目录内"
+    return text, None
+
+
+@router.post("/ai/config", summary="写入 AI 非密配置（供应商/端点/模型/协议；不接收 Key）")
+def post_ai_config(request: Request, body: dict, storage: Storage = Depends(get_storage)):
+    """桌面端「一键开启枚依助手」用的写配置入口。
+
+    - 只写非密字段（provider / base_url / model / api_format / 档位）；
+    - Key 由桌面端本地写入 ~/.ruoyi-scan/ai.key，本接口只登记**文件引用**；
+    - 配置每次请求现读引擎（resolve_ai_config），因此不需要重启引擎进程。
+    """
+    guard = _require_admin(request)
+    if guard is not None:
+        return guard
+    if not isinstance(body, dict):
+        return JSONResponse(status_code=400, content={"error": "invalid_request", "detail": "body 必须为 JSON 对象"})
+    cred_guard = _reject_credential_fields(body)
+    if cred_guard is not None:
+        return cred_guard
+
+    from config.ai_providers import API_FORMATS as _API_FORMATS
+    from config.ai_providers import get_provider
+
+    base_url = str(body.get("base_url") or "").strip().rstrip("/")
+    if not base_url:
+        return JSONResponse(status_code=400, content={"error": "invalid_request", "detail": "缺少 base_url"})
+    if not _valid_http_url(base_url):
+        return JSONResponse(
+            status_code=400, content={"error": "invalid_request", "detail": "base_url 必须是 http/https 地址"}
+        )
+    model = str(body.get("model") or "").strip()
+    if not model:
+        return JSONResponse(status_code=400, content={"error": "invalid_request", "detail": "缺少 model"})
+
+    provider_id = str(body.get("provider") or "").strip()
+    provider_meta = get_provider(provider_id) if provider_id else {}
+    api_format = str(body.get("api_format") or provider_meta.get("api_format") or "openai").strip().lower()
+    if api_format not in _API_FORMATS:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "invalid_request",
+                "detail": "api_format 仅支持 %s" % "/".join(_API_FORMATS),
+            },
+        )
+    profile = str(body.get("profile") or provider_meta.get("profile") or "fast").strip()
+    if profile not in PROFILE_NAMES:
+        return JSONResponse(
+            status_code=400,
+            content={"error": "invalid_request", "detail": "profile 必须是 %s 之一" % "/".join(PROFILE_NAMES)},
+        )
+    key_file, key_err = _safe_key_file(body.get("api_key_file"))
+    if key_err:
+        return JSONResponse(status_code=400, content={"error": "invalid_request", "detail": key_err})
+
+    enabled = body.get("enabled")
+    if enabled is None:
+        enabled = True
+    if not isinstance(enabled, bool):
+        return JSONResponse(status_code=400, content={"error": "invalid_request", "detail": "enabled 必须为 bool"})
+    orchestrator = body.get("orchestrator")
+    if orchestrator is None:
+        orchestrator = bool(enabled)
+    if not isinstance(orchestrator, bool):
+        return JSONResponse(status_code=400, content={"error": "invalid_request", "detail": "orchestrator 必须为 bool"})
+
+    from lib.ai_config import resolve_ai_config, update_user_config_fields, update_user_profile_fields
+
+    cfg = resolve_ai_config(None)
+    if cfg.hard_disabled:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": "ai_disabled",
+                "hint": "AI 被 kill switch 强制关闭（--ai-disabled / RUOYI_AI_DISABLED=1）",
+            },
+        )
+    try:
+        update_user_profile_fields(
+            profile,
+            {
+                "base_url": base_url,
+                "model": model,
+                "provider": provider_id or "openai-compatible",
+                "api_format": api_format,
+                "api_key_file": key_file,
+            },
+        )
+        update_user_config_fields(
+            {"enabled": bool(enabled)},
+            features={"orchestrator": bool(orchestrator)},
+        )
+    except OSError:
+        return JSONResponse(status_code=500, content={"error": "write_failed", "detail": "写入用户配置失败"})
+    except ValueError as exc:
+        return JSONResponse(status_code=400, content={"error": "invalid_request", "detail": str(exc)})
     return _build_status(storage)
 
 

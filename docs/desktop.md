@@ -51,7 +51,8 @@ Ruoyi-Scan.exe                 ← WebView 壳（界面）
 | 引擎释放目录 | `%LOCALAPPDATA%\Ruoyi-Scan\engine\` | 版本戳控制，升级自动覆盖 |
 | 扫描报告 | `%USERPROFILE%\Ruoyi-Scan\reports\` | 冻结环境自动重定向（安装目录可能只读） |
 | 任务数据库 | `%USERPROFILE%\Ruoyi-Scan\tasks.db` | SQLite 任务持久化 |
-| 界面偏好 | localStorage | 主题 / 人格 / 视觉签名 / Widgets |
+| 界面偏好 | localStorage | 主题 / 人格 / 视觉签名 / Widgets（**不含任何 Key**） |
+| AI 密钥文件 | `~/.ruoyi-scan/ai.key` | 桌面端写入，权限 0600；与引擎配置 `~/.ruoyi-scan/ai.json` 同目录 |
 
 卸载（安装包版）或删除单文件版 exe 即完成卸载；`%USERPROFILE%\Ruoyi-Scan\` 下的
 报告数据按需手动清理。
@@ -66,6 +67,32 @@ Ruoyi-Scan.exe                 ← WebView 壳（界面）
 - 安装完成后应用自动重启，引擎随新版壳重新释放。
 
 CLI 终端版使用 `--check-update` / `--self-update`，详见[在线更新](updates.md)。
+
+## 设置页：AI 供应商配置与一键开启枚依助手
+
+v2.8 起，「设置 → AI 辅助（可选）」不再只给一条命令行，而是内置供应商配置面板：
+
+- **供应商列表**直接选（DeepSeek / Kimi / 智谱 / Z.ai / MiniMax / 阿里云百炼 /
+  火山方舟 / 腾讯混元 / OpenAI / Anthropic / 本地 Ollama / LM Studio），
+  也可以选「创建自定义供应商」自己填 Base URL、API 格式与模型名；
+- **API 格式**只有引擎真实实现的两种：OpenAI 兼容（`/chat/completions`）与
+  Anthropic Messages（`/v1/messages`）；选厂商时自动带出该厂商对应的端点，
+  切换厂商不会留下上一次的端点；
+- **API Key** 是密码型输入框（可显示/隐藏），只写本机密钥文件
+  `~/.ruoyi-scan/ai.key`（POSIX 0600 / Windows 收紧 ACL），
+  **不经过 HTTP 请求体、不写 localStorage、不进日志/报告/提交**，用完即从表单清空；
+- **一键开启枚依助手**：点一下即完成「写密钥文件 → 写非密配置 → 启用 → 连通性预检」，
+  引擎每次请求现读配置，**不需要重启引擎**；
+- **停用**：只关启用意图，保留配置，随时可再开；
+- **清除已保存 Key**：二次确认后删除本机密钥文件（提示会删哪个文件）。
+
+供应商清单的唯一事实源是仓库里的 `config/ai_providers.py`，桌面端通过
+`GET /api/ai/providers` 取用，CLI 也能用同一份清单：
+`python main.py --ai-providers`（列出清单）与
+`python main.py --ai-setup --preset deepseek --non-interactive`（写入配置）。
+
+> 开启枚依助手**不等于**允许它发起扫描：发起扫描仍需 `--agent-allow-scan`
+> 显式开启且目标在 `--agent-allow-target` 白名单内，两项默认关闭，界面文案如实说明。
 
 ## 桌面端特性
 

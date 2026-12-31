@@ -28,11 +28,12 @@ desktop/src/
 │   ├── Assets.tsx            # 资产/目标
 │   ├── Reports.tsx           # 报告
 │   ├── Schedules.tsx         # 定时任务
-│   └── Settings.tsx          # 主题、人格、更新
+│   └── Settings.tsx          # 主题、人格、更新、AI 供应商配置
 ├── services/
 │   ├── backend.ts            # 与内嵌引擎 API/WS 通信
 │   ├── target.ts             # 目标管理
 │   ├── export.ts             # 导出
+│   ├── secureKey.ts          # 本机密钥文件（~/.ruoyi-scan/ai.key）读写（Tauri 命令）
 │   └── updater.ts            # 在线更新
 ├── components/               # 通用组件
 ├── state/                    # 状态管理

@@ -168,6 +168,7 @@ export interface AiStatus {
   reason: string | null;
   status?: string;
   provider: string;
+  api_format?: string;
   profile: string;
   base_url: string;
   model: string;
@@ -183,6 +184,39 @@ export interface AiStatus {
   warnings?: string[];
   parse_errors?: Array<Record<string, string>>;
   orchestrator: AiOrchestratorStatus;
+}
+
+/** v2.8 桌面端一键配置：引擎真实支持的供应商目录（协议/端点/模型建议） */
+export interface AiProviderEntry {
+  id: string;
+  label: string;
+  group: string;
+  api_format: "openai" | "anthropic";
+  base_url: string;
+  default_model: string;
+  models: string[];
+  needs_key: boolean;
+  profile: string;
+  provider: string;
+  hint: string;
+  source: string;
+}
+
+export interface AiProvidersResponse {
+  providers: AiProviderEntry[];
+  api_formats: string[];
+}
+
+/** 写非密配置（不含 Key：Key 只经本机密钥文件或环境变量） */
+export interface AiConfigPayload {
+  provider?: string;
+  base_url: string;
+  model: string;
+  api_format?: string;
+  profile?: string;
+  api_key_file?: string;
+  enabled?: boolean;
+  orchestrator?: boolean;
 }
 
 export interface AiPreflightResult {
@@ -702,6 +736,9 @@ export const api = {
   aiSetMode: (body: { enabled?: boolean; orchestrator?: boolean }) =>
     http<AiStatus>("/api/ai/mode", { method: "POST", body: JSON.stringify(body) }, 10_000),
   aiPreflight: () => http<AiPreflightResult>("/api/ai/preflight", { method: "POST" }, 45_000),
+  aiProviders: () => http<AiProvidersResponse>("/api/ai/providers", undefined, 8_000),
+  aiSetConfig: (body: AiConfigPayload) =>
+    http<AiStatus>("/api/ai/config", { method: "POST", body: JSON.stringify(body) }, 10_000),
 
   /* v2.6 WP-B/WP-C：AI 侧车读取/触发/增强导出（只读旁路，不改核心报告） */
   aiGetAnalysis: (taskId: string, feature?: string) =>
