@@ -13,10 +13,22 @@
 允许的例外：
 - help / version：argparse 内建动作，不需要业务消费方；
 - 模式开关 u/m/p/l：dispatcher 通过 _MODE_ARGS 元组统一处理（非逐名读取）。
+
+性能（2026-12-31 根治）
+======================
+本文件曾是「全量带覆盖率跑」时的单测超时来源：原实现对**每个 dest**都把
+全部源文件重新 parse 一遍（O(dest 数 × 文件数) 次 ast.parse），
+在覆盖率插桩下 test_every_cli_flag_has_a_consumer 超过默认 30s 单测超时
+（实测：无覆盖率 23s，有覆盖率直接被单测超时打断）。
+
+现在改为**每个源文件只解析一次**，把所有被消费的 dest 汇总成集合再查表：
+parse 次数从「dest 数 × 文件数」降到「文件数」，用例本身降到亚秒级。
+判定口径没变（同样的 AST 规则、同样的例外集合），用例一个没删、断言一条没改。
 """
 
 import ast
 import re
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,6 +36,7 @@ ALLOW = {"help", "version", "u", "m", "p", "l"}
 SOURCE_DIRS = ("cli", "core", "lib", "api", "common", "config", "plugins", "chains")
 
 
+@lru_cache(maxsize=1)
 def _parser_dests():
     """解析 main.py 的 add_argument，返回 {dest: lineno}。"""
     tree = ast.parse((ROOT / "main.py").read_text(encoding="utf-8"))
@@ -51,45 +64,85 @@ def _parser_dests():
     return dests
 
 
+@lru_cache(maxsize=1)
 def _source_files():
+    """全部被扫描的源文件（一次列举，顺序固定）。"""
+    paths = []
     for d in SOURCE_DIRS:
-        yield from (ROOT / d).rglob("*.py")
-    yield ROOT / "main.py"
+        paths.extend(sorted((ROOT / d).rglob("*.py")))
+    paths.append(ROOT / "main.py")
+    return tuple(paths)
+
+
+@lru_cache(maxsize=1)
+def _parsed_sources():
+    """每个源文件**只解析一次**：返回 [(path, tree)]。
+
+    解析是本门禁最贵的一步（覆盖率插桩下更慢），所以只做一次并复用。
+    """
+    parsed = []
+    for path in _source_files():
+        try:
+            tree = ast.parse(Path(path).read_text(encoding="utf-8", errors="replace"))
+        except (SyntaxError, OSError):
+            continue
+        parsed.append((path, tree))
+    return tuple(parsed)
 
 
 def _is_args(node: ast.AST) -> bool:
     return isinstance(node, ast.Name) and node.id == "args"
 
 
-def _consumed_in(paths, dest: str) -> bool:
-    """在给定文件集合中查找 dest 的真实消费点（AST 级）。"""
-    for path in paths:
-        try:
-            tree = ast.parse(Path(path).read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
-            continue
+def _consumed_dests(trees) -> set:
+    """一次遍历收集所有「被真实消费」的 dest。
+
+    规则与逐个 dest 查找完全一致：args.x / getattr(args, "x") /
+    hasattr(args, "x") / vars(args)["x"]。
+    """
+    consumed = set()
+    for _path, tree in trees:
         for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute) and node.attr == dest and _is_args(node.value):
-                return True
+            if isinstance(node, ast.Attribute) and _is_args(node.value):
+                consumed.add(node.attr)
+                continue
             if isinstance(node, ast.Call) and len(node.args) >= 2:
                 func = node.func
                 name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
                 if name in ("getattr", "hasattr") and _is_args(node.args[0]):
                     arg = node.args[1]
-                    if isinstance(arg, ast.Constant) and arg.value == dest:
-                        return True
+                    if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                        consumed.add(arg.value)
+                continue
             if isinstance(node, ast.Subscript):
                 value = node.value
                 slice_node = node.slice
                 if isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id == "vars":
                     if value.args and _is_args(value.args[0]):
-                        if isinstance(slice_node, ast.Constant) and slice_node.value == dest:
-                            return True
-    return False
+                        if isinstance(slice_node, ast.Constant) and isinstance(slice_node.value, str):
+                            consumed.add(slice_node.value)
+    return consumed
+
+
+@lru_cache(maxsize=1)
+def _consumed_dest_set() -> frozenset:
+    """全仓库被消费的 dest 集合（一次解析得出，之后都是查表）。"""
+    return frozenset(_consumed_dests(_parsed_sources()))
+
+
+def _consumed_in(paths, dest: str) -> bool:
+    """在给定文件集合中查找 dest 的真实消费点（AST 级）。"""
+    trees = []
+    for path in paths:
+        try:
+            trees.append((path, ast.parse(Path(path).read_text(encoding="utf-8", errors="replace"))))
+        except (SyntaxError, OSError):
+            continue
+    return dest in _consumed_dests(trees)
 
 
 def _consumed(dest: str) -> bool:
-    return _consumed_in(_source_files(), dest)
+    return dest in _consumed_dest_set()
 
 
 def test_every_cli_flag_has_a_consumer():
@@ -132,11 +185,7 @@ def test_getattr_args_names_match_parser_dests():
     """getattr(args, "literal") 的字面量必须是 parser 的 dest，防止改名后静默回退。"""
     dests = set(_parser_dests())
     stale = set()
-    for path in _source_files():
-        try:
-            tree = ast.parse(Path(path).read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
-            continue
+    for _path, tree in _parsed_sources():
         for node in ast.walk(tree):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
                 continue
@@ -145,7 +194,7 @@ def test_getattr_args_names_match_parser_dests():
             if not _is_args(node.args[0]):
                 continue
             arg = node.args[1]
-            if not isinstance(arg, ast.Constant) or not isinstance(arg.value, str):
+            if not (isinstance(arg, ast.Constant) and isinstance(arg.value, str)):
                 continue
             # 下划线开头是运行期内部属性（如 args._crawl_endpoints），不是 parser dest
             if arg.value.startswith("_"):
