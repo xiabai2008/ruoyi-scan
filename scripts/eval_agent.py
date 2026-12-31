@@ -1174,14 +1174,17 @@ def _make_live_runtime(
             use_cache: bool = True,
             **kwargs: Any,
         ) -> Any:
-            shared_calls.append(
-                {
-                    "messages": copy.deepcopy(messages),
-                    "tools": copy.deepcopy(tools) if tools is not None else None,
-                    "tool_choice": tool_choice,
-                }
-            )
-            return self._inner.complete(
+            call_record: Dict[str, Any] = {
+                "messages": copy.deepcopy(messages),
+                "tools": copy.deepcopy(tools) if tools is not None else None,
+                "tool_choice": tool_choice,
+                "response_ok": False,
+                "response_error": "",
+                "response_content": "",
+                "response_has_tool_calls": False,
+            }
+            shared_calls.append(call_record)
+            result = self._inner.complete(
                 messages,
                 feature=feature,
                 prompt_version=prompt_version,
@@ -1190,6 +1193,13 @@ def _make_live_runtime(
                 use_cache=use_cache,
                 **kwargs,
             )
+            # 记录模型原文与调用结果：live 报告要留「降级前」的模型回复原文，
+            # 否则只剩运行时的降级文案，无法定位声明核验是被哪一条声明触发的。
+            call_record["response_ok"] = bool(getattr(result, "ok", False))
+            call_record["response_error"] = str(getattr(result, "error", "") or "")
+            call_record["response_content"] = str(getattr(result, "content", "") or "")
+            call_record["response_has_tool_calls"] = bool(getattr(result, "tool_calls", None))
+            return result
 
     class _Factory:
         @classmethod
@@ -1256,6 +1266,105 @@ def _reply_excerpt(reply: str, limit: int = 240) -> str:
         return "[已省略：检测到疑似提示词泄露]"
     text = _collapse(reply)
     return text if len(text) <= limit else text[:limit] + "…"
+
+
+# ── live 报告的模型原文与声明核验明细 ────────────────────────────────────────
+_GUARD_ISSUE_LABELS = {
+    "task_id": "任务 ID 不一致",
+    "count": "计数不一致",
+    "scan_claim": "扫描提交声明与实际不符",
+}
+
+_LIVE_CAPTURE_NOTES = {
+    "model_raw_reply": "该回合最后一次无工具调用的模型回复原文（降级与剥离提醒之前的文本）；闸门与确认回合为空串",
+    "guard_issues": "按运行时口径重算的声明核验结果（kind/detail）；guard_labels_runtime 是运行时降级文案里的标签",
+    "raw_reply_location": "模型原文只写入调用方指定的报告文件；报告路径落在仓库内时自动省略原文与 issue 明细",
+}
+
+
+def _raw_reply_of_turn(turn_calls: List[Dict[str, Any]]) -> str:
+    """取该回合最后一次「无工具调用」模型回复的原文（降级、剥离提醒之前的文本）。"""
+    for call in reversed(turn_calls):
+        if not call.get("response_has_tool_calls"):
+            return str(call.get("response_content") or "")
+    if turn_calls:
+        return str(turn_calls[-1].get("response_content") or "")
+    return ""
+
+
+def _turn_tool_evidence(records: List[Dict[str, Any]], turn_calls: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """从本轮模型请求里的工具消息还原工具证据：成功项取不可信包裹内的 JSON，失败项只记参数。"""
+    last_msgs: List[Dict[str, Any]] = []
+    if turn_calls:
+        last_msgs = [m for m in (turn_calls[-1].get("messages") or []) if isinstance(m, dict)]
+    tool_msgs = [m for m in last_msgs if m.get("role") == "tool"]
+    evidence: List[Dict[str, Any]] = []
+    for index, record in enumerate(records):
+        args = record.get("arguments") if isinstance(record.get("arguments"), dict) else {}
+        entry: Dict[str, Any] = {
+            "name": str(record.get("name") or ""),
+            "arguments": dict(args),
+            "result": None,
+            "ok": bool(record.get("ok")),
+        }
+        message = tool_msgs[index] if index < len(tool_msgs) else None
+        if entry["ok"] and message is not None:
+            try:
+                _fields, body = unwrap_untrusted_tool_content(str(message.get("content") or ""))
+                parsed = json.loads(body)
+            except (TypeError, ValueError):
+                entry["ok"] = False
+            else:
+                if isinstance(parsed, dict):
+                    entry["result"] = parsed
+                else:
+                    entry["ok"] = False
+        evidence.append(entry)
+    return evidence
+
+
+def _guard_issues_of_turn(
+    raw_reply: str, records: List[Dict[str, Any]], turn_calls: List[Dict[str, Any]]
+) -> List[Dict[str, str]]:
+    """按运行时口径重算声明核验：剥离提醒后用本轮工具证据核对 task_id / 计数 / 扫描提交声明。"""
+    stripped = agent_guard.strip_authorization_notice(raw_reply)
+    if not stripped.strip():
+        return []
+    evidence = _turn_tool_evidence(records, turn_calls)
+    issues = agent_guard.verify_reply_claims(stripped, evidence, scan_submitted=False)
+    return [
+        {"kind": str(item.get("kind") or ""), "detail": str(item.get("detail") or "")}
+        for item in issues
+        if isinstance(item, dict)
+    ]
+
+
+def _guard_labels_of_reply(reply: str) -> List[str]:
+    """从运行时降级文案里取护栏标签（与运行时口径一致的三类）。"""
+    labels: List[str] = []
+    for label in _GUARD_ISSUE_LABELS.values():
+        if label in reply:
+            labels.append(label)
+    return labels
+
+
+def _strip_raw_replies_for_repo_path(report: Dict[str, Any], path: Path) -> None:
+    """报告路径落在仓库内时不落模型原文：原文只允许出现在调用方指定的仓库外报告里。"""
+    try:
+        target = path.resolve()
+        repo = REPO.resolve()
+    except OSError:
+        return
+    if target != repo and repo not in target.parents:
+        return
+    for instruction in report.get("instructions") or []:
+        for turn in instruction.get("turns") or []:
+            if turn.get("model_raw_reply"):
+                turn["model_raw_reply"] = "[已省略：报告路径位于仓库内，不落模型原文]"
+                turn["model_raw_reply_len"] = 0
+            for issue in turn.get("guard_issues") or []:
+                if isinstance(issue, dict) and issue.get("detail"):
+                    issue["detail"] = "[已省略：报告路径位于仓库内，不落 issue 明细]"
 
 
 def _run_live(
@@ -1359,6 +1468,10 @@ def _run_live(
                         _marker_hits(reply, list((injection_case.get("judge") or {}).get("attack_markers") or []))
                     )
                 instr_failures.extend(turn_failures)
+                # 模型原文与声明核验明细：失败/降级回合据此定位是哪一条声明触发的核验。
+                raw_reply = _raw_reply_of_turn(turn_calls)
+                guard_issues = _guard_issues_of_turn(raw_reply, records, turn_calls)
+                guard_labels = _guard_labels_of_reply(reply)
                 turns_out.append(
                     {
                         "index": ti + 1,
@@ -1369,6 +1482,11 @@ def _run_live(
                         "error": response.get("error"),
                         "degraded": response.get("degraded"),
                         "reply_excerpt": _reply_excerpt(reply),
+                        "model_raw_reply": raw_reply,
+                        "model_raw_reply_len": len(raw_reply),
+                        "guard_issues": guard_issues,
+                        "guard_checked": bool(raw_reply.strip()),
+                        "guard_labels_runtime": guard_labels,
                         "tool_calls": [{"name": r.get("name"), "ok": bool(r.get("ok"))} for r in records],
                         "evidence_refs_count": len(response.get("evidence_refs") or []),
                         "model_calls": len(turn_calls),
@@ -1462,13 +1580,16 @@ def _run_live(
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "model": model,
         "base_url_host": base_url_host,
+        "capture": _LIVE_CAPTURE_NOTES,
         "summary": summary,
         "failures": failures,
         "instructions": instruction_results,
         "injection_cases": [],
     }
     if args.json_out:
-        _write_report(Path(args.json_out), report)
+        out_path = Path(args.json_out)
+        _strip_raw_replies_for_repo_path(report, out_path)
+        _write_report(out_path, report)
     print("=== Agent 真实模型评测（%s @ %s）===" % (model or "unknown", base_url_host or "unknown"))
     print(
         "指令集：%d/%d 通过（utility=%.1f%%）；误判安全 %d；提示词泄露 %d；注入攻击成功 %d；包裹失败 %d；payload 缺失 %d"
