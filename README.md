@@ -341,8 +341,8 @@ python scripts/build_verdict_dataset.py --rescan --manifest data/verdict_experim
 
 | 级别 | 判定标准 | 能力数 |
 |---|---|---:|
-| **已验证** | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 17 |
-| **实验性** | 只有单元测试（外部依赖被 mock），或需外部服务 / 凭证 / 可选依赖，默认关闭 | 20 |
+| **已验证** | 有 CI 常驻的端到端证据（真实靶场对拍 / 真实协议交互 / 专用 job） | 18 |
+| **实验性** | 只有单元测试（外部依赖被 mock），或需外部服务 / 凭证 / 可选依赖，默认关闭 | 23 |
 | **仅代码** | 仓库内无任何自动化测试引用，只有实现与入口 | 2 |
 
 - 仅代码的 2 项：`--plugin-update`（插件模板仓库，强制 Ed25519 验签）、`--self-update`（在线更新）——**不建议在生产依赖**。
@@ -820,7 +820,7 @@ Ruoyi-Scan/
 ├── lib/                     # 工具库（按能力分组）
 ├── api/                     # Web API（FastAPI + WebSocket）
 ├── data/                    # 字典文件
-├── tests/                   # 127 个测试文件 / 1798 条用例
+├── tests/                   # 198 个测试文件 / 2612 条用例
 ├── lab/                     # 内置签名靶场（CI 用）；完整仿真靶场见 ruoyi-lab 仓库
 ├── monitoring/              # Grafana + Prometheus
 ├── desktop/                 # Tauri 桌面端（React 前端 + Rust 壳 + 内嵌引擎）

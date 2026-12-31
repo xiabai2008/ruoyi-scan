@@ -47,8 +47,9 @@ lib/mcp_tools.py           工具层：校验 → 取数 → 裁剪
 `lib/mcp_tools.py::TOOL_SPECS` 是唯一事实源，每条包含
 `name / title / description / input_schema / handler / read_only / requires_scan`。
 
-只读工具（9）：`list_plugins`、`get_capabilities`、`list_tasks`、`list_reports`、
-`get_task`、`get_results`、`get_report`、`get_ai_analysis`、`plan_rescan`。
+只读工具（11）：`list_plugins`、`get_capabilities`、`list_tasks`、`list_reports`、
+`get_task`、`get_results`、`get_report`、`get_ai_analysis`、`plan_rescan`、
+`fingerprint`、`probe`。
 
 主动工具（1）：`submit_scan`（`read_only=False`、`requires_scan=True`）。
 

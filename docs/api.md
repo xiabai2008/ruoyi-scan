@@ -764,7 +764,7 @@ Cursor 等外部 AI 助手把扫描器当工具调用。
 
 ### 工具清单
 
-只读工具（9 个）：
+只读工具（11 个）：
 
 | 工具 | 参数 | 返回 |
 |------|------|------|
@@ -775,8 +775,10 @@ Cursor 等外部 AI 助手把扫描器当工具调用。
 | `get_task` | `task_id` | `{task}` |
 | `get_results` | `task_id, offset?, limit?` | `{task_id, total, offset, returned, results[]}` |
 | `get_report` | `task_id` | `{task_id, report, findings[], finding_count}` |
-| `get_ai_analysis` | `task_id, feature?` | `{task_id, status, enabled, reason, model, analysis}` |
+| `get_ai_analysis` | `task_id, feature?` | `{task_id, status, enabled, reason, model, prompt_version, disclaimer, analysis}` |
 | `plan_rescan` | `task_id` | `{task_id, plan, ai}` |
+| `fingerprint` | `target`（必填）、`timeout?` | `{target, cms, version, confidence, matched[], waf, waf_display}` |
+| `probe` | `target`（必填）、`timeout?` | `{target, ok, stage, reason, elapsed_ms}` |
 
 主动工具（1 个，默认关闭）：
 
@@ -823,7 +825,7 @@ Cursor 等外部 AI 助手把扫描器当工具调用。
   │ ── initialize（能力协商）──────────────────▶ │
   │ ◀── serverInfo / protocolVersion ─────────── │
   │                                              │
-  │ ── tools/list ─────────────────────────────▶ │  → 10 个工具（含只读/主动标注）
+  │ ── tools/list ─────────────────────────────▶ │  → 12 个工具（11 只读 / 1 主动）
   │ ◀── tools[] ──────────────────────────────── │
   │                                              │
   │ ── tools/call {name:"plan_rescan", …} ─────▶ │  → 引擎结论
@@ -834,8 +836,9 @@ Cursor 等外部 AI 助手把扫描器当工具调用。
 
 ```text
 握手完成：server=ruoyi-scan version=2.6.1 protocol=2025-11-25
-tools/list 返回 10 个工具：get_ai_analysis, get_capabilities, get_report, get_results,
-get_task, list_plugins, list_reports, list_tasks, plan_rescan, submit_scan
+tools/list 返回 12 个工具：fingerprint, get_ai_analysis, get_capabilities, get_report,
+get_results, get_task, list_plugins, list_reports, list_tasks, plan_rescan, probe,
+submit_scan
 ```
 
 ### 端到端取证

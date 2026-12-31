@@ -1214,21 +1214,21 @@ python main.py --mcp --db-path data/tasks.db
 - macOS：`~/Library/Application Support/Claude/claude_desktop_config.json`
 - Linux：`~/.config/Claude/claude_desktop_config.json`
 
-只读模式：
+只读模式（`<your-install-path>` 换成你本地 ruoyi-scan 仓库的实际路径）：
 
 ```json
 {
   "mcpServers": {
     "ruoyi-scan": {
       "command": "python",
-      "args": ["D:/tools/ruoyi-scan/main.py", "--mcp"],
-      "cwd": "D:/tools/ruoyi-scan"
+      "args": ["<your-install-path>/main.py", "--mcp"],
+      "cwd": "<your-install-path>"
     }
   }
 }
 ```
 
-需要助手能发起扫描时（**请自行确认目标已获授权**）：
+需要助手能发起扫描时（**请自行确认目标已获授权**；`<host>` / `<port>` 换成你获授权的目标地址）：
 
 ```json
 {
@@ -1236,13 +1236,13 @@ python main.py --mcp --db-path data/tasks.db
     "ruoyi-scan": {
       "command": "python",
       "args": [
-        "D:/tools/ruoyi-scan/main.py",
+        "<your-install-path>/main.py",
         "--mcp",
         "--mcp-allow-scan",
         "--mcp-allow-target",
-        "http://127.0.0.1:8080/"
+        "http://<host>:<port>/"
       ],
-      "cwd": "D:/tools/ruoyi-scan"
+      "cwd": "<your-install-path>"
     }
   }
 }
@@ -1259,8 +1259,8 @@ python main.py --mcp --db-path data/tasks.db
   "mcpServers": {
     "ruoyi-scan": {
       "command": "python",
-      "args": ["D:/tools/ruoyi-scan/main.py", "--mcp"],
-      "cwd": "D:/tools/ruoyi-scan"
+      "args": ["<your-install-path>/main.py", "--mcp"],
+      "cwd": "<your-install-path>"
     }
   }
 }
@@ -1270,11 +1270,11 @@ python main.py --mcp --db-path data/tasks.db
 
 ```json
 "args": [
-  "D:/tools/ruoyi-scan/main.py",
+  "<your-install-path>/main.py",
   "--mcp",
   "--mcp-allow-scan",
   "--mcp-allow-target",
-  "http://127.0.0.1:8080/"
+  "http://<host>:<port>/"
 ]
 ```
 
@@ -1291,6 +1291,8 @@ python main.py --mcp --db-path data/tasks.db
 | `get_report` | 只读 | 报告结论（风险分布、覆盖度、按引擎顺序排列的命中摘要） |
 | `get_ai_analysis` | 只读 | AI 侧车说明（AI 未启用时返回 `disabled`） |
 | `plan_rescan` | 只读 | UNKNOWN 复扫计划（只出计划，不扫描、不落库） |
+| `fingerprint` | 只读 | 在线指纹探测（CMS 识别与 WAF 探测，不写入任务表） |
+| `probe` | 只读 | 目标可达性预检（不可达也如实返回 `ok=false`，不发起扫描） |
 | `submit_scan` | **主动** | 发起扫描（**默认关闭**，见上文两个开关） |
 
 ### 边界（与项目既有原则一致）

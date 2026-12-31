@@ -158,6 +158,7 @@ nav:
       - 06 API 服务: wiki/06-api-web.md
       - 07 桌面端、靶场与部署: wiki/07-desktop-deploy.md
       - 08 依赖关系: wiki/08-dependencies.md
+      - 09 MCP Server: wiki/09-mcp.md
   - 社区:
       - 社区总览: community.md
       - 发布流程: release.md
