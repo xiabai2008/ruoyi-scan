@@ -488,8 +488,10 @@ scheme + host + port 必须一致，路径按前缀匹配）。
 | `enabled` | bool | AI 是否已启用；未就绪时恒为 `false` |
 | `configured` | bool | AI 配置是否完整 |
 | `reason` | string | 未就绪原因（就绪时为空串）；常见值：`disabled_by_kill_switch` / `disabled_by_config` / `not_configured` / `missing_key` / `invalid_config` / `missing_dependency` / `unavailable` |
-| `label` | string | 就绪为 `"可用"`，否则为 `"未启用（可选）"` |
-| `hint` | string | 一行状态说明（未就绪时以「未启用（可选）」开头） |
+| `label` | string | 就绪且最近无运行时错误为 `"可用"`；就绪但最近一次模型调用鉴权失败为 `"Key 鉴权失败"`、其他调用失败为 `"调用异常"`；未就绪为 `"未启用（可选）"` |
+| `hint` | string | 一行状态说明（未就绪时以「未启用（可选）」开头；运行期失败时附下一步处理指引） |
+| `runtime_degraded` | bool | 是否处于「配置就绪但最近一次模型调用失败」态（运行时就绪且 `last_runtime_error` 非空时为 `true`；不发起网络探测） |
+| `last_runtime_error` | string | 最近一次模型网关调用的错误码（如 `auth_error` / `timeout` / `network_error`）；正常或未就绪时为空串。后续真实模型调用成功或 `POST /api/ai/config` 保存成功后清零 |
 | `model` / `provider` / `profile` | string | 生效模型 / 提供方 / 档位（未配置时可能为空串或默认值）；运行时不可用（`reason: "runtime_unavailable"`）时响应不含该字段 |
 | `scan_gate` | object | `{"allow_scan": bool, "allow_targets": string[]}`，来自 Agent 启动参数 |
 | `cancel_gate` | object | `{"allow_cancel": bool, "allow_targets": string[]}`，取消扫描的**独立授权**（与 `scan_gate` 互不影响） |

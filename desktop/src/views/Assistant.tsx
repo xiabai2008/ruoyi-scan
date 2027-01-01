@@ -48,9 +48,31 @@ export function Assistant() {
     };
   }, [online, load, reloadKey]);
 
+  const handleTurnComplete = useCallback(() => {
+    setReloadKey((n) => n + 1);
+  }, []);
   const available = !!status?.available;
-  const stateLabel = !online ? "引擎离线" : loading && !status ? "读取状态中" : available ? "可用" : "未启用（可选）";
-  const stateCode = !online ? "offline" : loading && !status ? "loading" : available ? "ready" : status?.state || "disabled";
+  const runtimeErr = available && status?.runtime_degraded ? status.last_runtime_error || "ai_error" : "";
+  const stateLabel = !online
+    ? "引擎离线"
+    : loading && !status
+      ? "读取状态中"
+      : runtimeErr
+        ? runtimeErr === "auth_error"
+          ? "Key 鉴权失败"
+          : "调用异常"
+        : available
+          ? "可用"
+          : "未启用（可选）";
+  const stateCode = !online
+    ? "offline"
+    : loading && !status
+      ? "loading"
+      : runtimeErr
+        ? "degraded"
+        : available
+          ? "ready"
+          : status?.state || "disabled";
   const gate = status?.scan_gate;
   const targets = gate?.allow_targets || [];
 
@@ -65,7 +87,7 @@ export function Assistant() {
         }
         sub="用自然语言操作扫描器：查现状、看结果、出计划、解释与修复；发起扫描需命中白名单并经你本人确认。"
       >
-        <span className="agent-state-pill" data-state={stateCode}>
+        <span className="agent-state-pill" data-state={stateCode} data-testid="agent-state-pill" title={status?.hint || undefined}>
           <i aria-hidden="true" />
           {stateLabel}
         </span>
@@ -110,7 +132,7 @@ export function Assistant() {
                 </button>
               </div>
             ) : status && status.available ? (
-              <AgentChat status={status} />
+              <AgentChat status={status} onTurnComplete={handleTurnComplete} />
             ) : (
               <div className="agent-disabled" data-testid="agent-disabled-state">
                 <div className="agent-disabled-h">
@@ -159,6 +181,11 @@ export function Assistant() {
               <dt>工具层</dt>
               <dd>{status ? status.tools.length + " 个（与 MCP 共用）" : "—"}</dd>
             </dl>
+            {runtimeErr ? (
+              <p className="hint mt" data-testid="agent-runtime-degraded-note">
+                {status?.hint}
+              </p>
+            ) : null}
             {targets.length > 0 ? (
               <div className="agent-targets mt" data-testid="agent-targets">
                 <b className="sub-h">目标白名单</b>

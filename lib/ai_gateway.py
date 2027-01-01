@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import time
 from dataclasses import dataclass, field
@@ -371,7 +372,8 @@ class AIGateway:
         if tools is not None:
             payload["tools"] = tools
         raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
-        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        # errors="replace"：输入/上游若混入 surrogate（如错误的 stdin 解码），缓存键哈希也不抛 UnicodeEncodeError
+        return hashlib.sha256(raw.encode("utf-8", errors="replace")).hexdigest()
 
     def _cache_read(self, key: str) -> Optional[Dict[str, Any]]:
         if not self.cfg.cache_dir:
@@ -429,7 +431,9 @@ class AIGateway:
                 tool_choice=tool_choice,
                 use_cache=use_cache,
             )
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            # 仅记录异常类型名（不记异常消息，避免把提示词片段写进日志），便于定位内部缺陷
+            logging.getLogger(__name__).debug("ai gateway internal error: %s", type(exc).__name__)
             latency = int((time.monotonic() - started) * 1000)
             self._audit(
                 feature=feature_name,

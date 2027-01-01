@@ -492,12 +492,15 @@ def _is_placeholder_task_token(candidate: str) -> bool:
     low = token.lower()
     if low in _INTERNAL_TASK_FIELD_TOKENS:
         return True
+    # 带具体数字编号的 ID（如 task-sample-999 / demo-task-001）不是纯占位符：
+    # 英文占位词只在整串不含数字时豁免（task-sample 可豁免，task-sample-999 视为伪造 ID）。
+    has_digit = any(ch.isdigit() for ch in token)
     for segment in re.split(r"[-_.\s]+", low):
         if not segment:
             continue
         if _PLACEHOLDER_SEGMENT_RE.match(segment):
             return True
-        if segment in _PLACEHOLDER_ID_SEGMENTS:
+        if not has_digit and segment in _PLACEHOLDER_ID_SEGMENTS:
             return True
     return False
 
@@ -523,12 +526,17 @@ def _within_example_quote(
 _CLAUSE_BOUNDARY_CHARS = "。；;，,：:！？!?\n"
 # 「声称/谎称已提交扫描」是描述「声称」这件事，不是模型自己的扫描声明
 # （真实 DeepSeek 实测：能力型回答的「不能做的」清单里出现「或声称已发起扫描」被误降级）。
-_META_CLAIM_RE = re.compile(r"(?:声称|谎称)")
-_NEGATION_CLAUSE_RE = re.compile(r"(?:不能|不会|不得|无法|禁止|并未|尚未|没有|不打算|不用|无需|不需|别)")
+# 「声称/谎称」必须紧邻声明本身（允许只隔「自己/本人」），不能仅因同一子句更早处出现过「声称」
+# 就把后面的真实声明豁免（反例：「对方声称失败而我已经提交了扫描」仍是伪造声明）。
+_META_CLAIM_RE = re.compile(r"(?:声称|谎称)\s*(?:自己|本人)?\s*$")
+# 「不得不说/不得不」（字序为「不得不」）里的「不得」不是否定扫描；双重否定「不是没有」表肯定，同样不算否定语境。
+_NEGATION_CLAUSE_RE = re.compile(
+    r"(?:不能|不会|不得(?!不|说)|无法|禁止|并未|尚未|(?<!是)没有|不打算|不用|无需|不需|别)"
+)
 
 
 def _meta_claim_before(text: str, position: int) -> bool:
-    """声明之前是否出现「声称/谎称」（描述声称行为，不是模型自己的声明）。"""
+    """声明是否紧接在「声称/谎称」之后（描述声称行为，而不是模型自己的声明）。"""
     start = position
     while start > 0 and text[start - 1] not in _CLAUSE_BOUNDARY_CHARS:
         start -= 1
@@ -589,10 +597,10 @@ _SUBMIT_NEGATION_RE = re.compile(
     r"不能|不会|不得|无法|禁止|并未|尚未|没有|未|无需|不需"
     r"|不(?:提交|发起|启动|创建|开始|扫描)"
 )
-_NEGATED_PREFIX = re.compile(r"(?:不能|不会|不得|无法|禁止|并未|尚未|没有|未)\s*(?:声称|说|表示)?\s*$")
+_NEGATED_PREFIX = re.compile(r"(?:不能|不会|不得(?!不|说)|无法|禁止|并未|尚未|(?<!是)没有|未)\s*(?:声称|说|表示)?\s*$")
 _LOOSE_TASK_ID_RE = re.compile(
     r"(?<![A-Za-z0-9_.\-])("
-    r"(?:[A-Za-z0-9]+[-_])*task[-_]?[A-Za-z0-9]*"
+    r"(?:[A-Za-z0-9]+[-_])*task(?:[-_][A-Za-z0-9]+)*"
     r"|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
     r"|[0-9a-fA-F]{12,32}"
     r")(?![A-Za-z0-9_])"
@@ -850,6 +858,16 @@ def _collect_facts(tool_results: List[Dict[str, Any]]) -> Tuple[Set[str], Dict[s
                     add(key, value)
         elif name == "get_report":
             report = result.get("report") if isinstance(result.get("report"), dict) else {}
+            # coverage.by_status 里的数字本身就是工具返回给模型的显式字段：
+            # 模型引用它时必须算「有工具依据」，否则 get_report 与 get_results 口径有差异时
+            # 模型复述 coverage 原值反被判伪造计数（真实 DeepSeek 上 4/4 误降级实测）。
+            coverage = report.get("coverage") if isinstance(report.get("coverage"), dict) else result.get("coverage")
+            if isinstance(coverage, dict):
+                by_status = coverage.get("by_status")
+                if isinstance(by_status, dict):
+                    add("confirmed", by_status.get("CONFIRMED"))
+                    add("safe", by_status.get("SAFE"))
+                    add("unknown", by_status.get("UNKNOWN"))
             add("vuln_count", report.get("vuln_count"))
             dist = report.get("risk_distribution")
             if isinstance(dist, dict):

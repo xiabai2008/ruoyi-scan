@@ -13,6 +13,7 @@ import { AgentFixSuggestions } from "./AgentFixSuggestions";
 import { AgentToolCall, TOOL_LABELS } from "./AgentToolCall";
 import { Icon } from "./icons";
 import { stripNoticePrefix } from "../data/agentNotice";
+import { aiReasonLabel } from "../state/aiMode";
 import {
   ApiError,
   api,
@@ -92,7 +93,37 @@ function liveStatusText(status: LiveToolStatus): string {
   return status === "ok" ? "成功" : "失败";
 }
 
-export function AgentChat({ status }: { status: AgentStatus }) {
+// 运行时降级错误码的中文解释与下一步指引（纯展示层，不改引擎判定或后端契约）。
+const AGENT_DEGRADE_LABELS: Record<string, string> = {
+  auth_error: "API Key 鉴权失败（Key 无效、过期或无权限）",
+  claim_mismatch: "回复中的部分计数或声明未通过一致性核验",
+  prompt_unavailable: "内置提示词资源加载失败（安装包可能缺少提示词文件）",
+  gateway_unavailable: "AI 网关不可用",
+};
+
+const AGENT_DEGRADE_HINTS: Record<string, string> = {
+  auth_error: "；请到「设置 → AI 辅助」检查或更新 API Key 后重试",
+  prompt_unavailable: "；可尝试修复安装或改用完整发行包",
+};
+
+export function formatAgentDegradeText(code: string): string {
+  const raw = (code || "").trim();
+  const known = AGENT_DEGRADE_LABELS[raw] || aiReasonLabel(raw);
+  const hint = AGENT_DEGRADE_HINTS[raw] || "";
+  if (known && known !== raw) {
+    return `已降级：${known}${hint}（${raw}）`;
+  }
+  // 未识别的中文/自定义描述保持原有「已降级：<原文>」格式，兼容既有展示与测试。
+  return `已降级：${raw}${hint}`;
+}
+
+export function AgentChat({
+  status,
+  onTurnComplete,
+}: {
+  status: AgentStatus;
+  onTurnComplete?: () => void;
+}) {
   const [messages, setMessages] = useState<AgentUiMessage[]>([]);
   const [sessionId, setSessionId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -192,6 +223,7 @@ export function AgentChat({ status }: { status: AgentStatus }) {
       setLiveTools([]);
       setStreamingId("");
       setBusy(false);
+      if (onTurnComplete) onTurnComplete();
     }
   };
 
@@ -294,7 +326,9 @@ export function AgentChat({ status }: { status: AgentStatus }) {
               ) : null}
               {msg.role === "assistant" ? <AgentFixSuggestions refs={msg.evidenceRefs} /> : null}
               {msg.degraded && msg.error && msg.role === "assistant" ? (
-                <div className="agent-degraded">已降级：{msg.error}</div>
+                <div className="agent-degraded" data-testid="agent-degraded">
+                  {formatAgentDegradeText(msg.error)}
+                </div>
               ) : null}
               {msg.terminal && msg.role === "assistant" ? (
                 <div className="agent-terminal" data-testid="agent-terminal" data-terminal={msg.terminal}>

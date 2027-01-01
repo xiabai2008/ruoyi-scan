@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from common.console import force_utf8_stdio
+from common.console import force_utf8_stdin, force_utf8_stdio
 
 if TYPE_CHECKING:  # pragma: no cover
     from lib.agent_runtime import AgentRuntime
@@ -96,6 +96,7 @@ def run_agent_mode(args: Any) -> int:
     # 退出码 1 崩掉。此处固定 UTF-8 + errors=replace：最坏情况乱码，
     # 绝不中断程序。
     force_utf8_stdio()
+    force_utf8_stdin()
     runtime = _build_runtime(args)
     status = runtime.status()
     if not status.get("available"):

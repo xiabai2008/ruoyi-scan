@@ -91,6 +91,17 @@ def _exception_result(
     )
 
 
+def _tag_source_plugin(result: ScanResult, plugin_cls: type) -> None:
+    """在结果上记录产出它的插件注册名（与可变的展示用 result.name 解耦）。
+
+    供 core.coverage.build_coverage 归属候选插件使用；放在 on_result 回调与去重之前，
+    保证去重/落库/复扫路径都能拿到同一来源标识。不占用插件自填的 extra["plugin_name"]
+    （部分插件在那里写的是英文 slug 而非注册名）。
+    """
+    result.extra = dict(result.extra or {})
+    result.extra["source_plugin_name"] = str(getattr(plugin_cls, "name", plugin_cls.__name__))
+
+
 class ScanEngine:
     """插件执行引擎：同步或并发运行插件，可选限速"""
 
@@ -328,6 +339,7 @@ class ScanEngine:
                 res = _exec(cls)
                 if res is None:  # 已取消：停止启动后续插件
                     break
+                _tag_source_plugin(res, cls)
                 results.append(res)
                 if on_result:
                     on_result(res)
@@ -338,6 +350,7 @@ class ScanEngine:
                     res = fut.result()
                     if res is None:  # 已取消：跳过未执行项
                         continue
+                    _tag_source_plugin(res, futures[fut])
                     results.append(res)
                     if on_result:
                         on_result(res)

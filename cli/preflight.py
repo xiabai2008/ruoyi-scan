@@ -30,7 +30,7 @@ def preflight_target(target: str, args: Namespace) -> bool:
 
     Args:
         target: 待扫描目标 URL
-        args: CLI 参数命名空间（读取 skip_preflight / proxy / proxy_file）
+        args: CLI 参数命名空间（读取 skip_preflight / proxy / proxy_file / timeout）
 
     Returns:
         True 允许继续扫描；False 目标不可用（原因与建议已打印）
@@ -41,22 +41,23 @@ def preflight_target(target: str, args: Namespace) -> bool:
     if getattr(args, "proxy", None) or getattr(args, "proxy_file", None):
         return True
 
-    from core.http import probe_http_responsive, probe_reachable
+    from core.http import probe_http_responsive, probe_reachable, resolve_preflight_timeout
     from lib.colors import RED, RESET, YELLOW
 
     hints = f"{YELLOW}[*]经代理访问请加 --proxy；确需跳过本检查用 --skip-preflight{RESET}"
+    pf_timeout = resolve_preflight_timeout(getattr(args, "timeout", None))
 
     # 探测自身可能抛出非 OSError 异常（如 URL 端口非法时 split_target 抛 ValueError）：
     # 本函数契约是返回 False + 可读提示，不能把 CLI 输入错误升级为整段扫描崩溃
     try:
-        ok, reason = probe_reachable(target)
+        ok, reason = probe_reachable(target, timeout=pf_timeout)
         if not ok:
             print(f"{RED}[!]目标不可达：{reason}{RESET}")
             print(f"{YELLOW}[*]已跳过该目标。请确认地址与端口是否正确、目标是否已启动。{RESET}")
             print(hints)
             return False
 
-        ok, reason = probe_http_responsive(target)
+        ok, reason = probe_http_responsive(target, timeout=pf_timeout)
     except Exception as e:
         print(f"{RED}[!]目标预检失败：{e}{RESET}")
         print(f"{YELLOW}[*]已跳过该目标。请检查目标地址格式是否正确。{RESET}")

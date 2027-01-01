@@ -951,6 +951,8 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
 .agent-state-pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
 .agent-state-pill[data-state="ready"] { background: var(--green-tint); border-color: var(--green); color: var(--text); }
 .agent-state-pill[data-state="ready"] i { background: var(--green); }
+.agent-state-pill[data-state="degraded"] { background: var(--amber-tint); border-color: var(--amber); color: var(--text); }
+.agent-state-pill[data-state="degraded"] i { background: var(--amber); }
 .agent-state-pill[data-state="offline"] { background: var(--red-tint); border-color: var(--red); color: var(--text); }
 .agent-state-pill[data-state="offline"] i { background: var(--red); }
 .agent-persona {

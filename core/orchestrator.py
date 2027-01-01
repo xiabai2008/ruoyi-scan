@@ -36,7 +36,7 @@ from core.engine import ScanEngine
 from core.evidence import ensure_evidence
 from core.fingerprint import detect_cms, detect_waf
 from core.fingerprint_cache import FingerprintCache
-from core.http import normalize_scan_target, normalize_target, preflight
+from core.http import normalize_scan_target, normalize_target, preflight, resolve_preflight_timeout
 from core.loader import load_plugins
 from core.login_chain import SessionHealth
 from core.report import ReportBuilder
@@ -782,7 +782,9 @@ class ScanOrchestrator:
             # 0. 可达性预检：目标不可达时立即给出可读原因，而不是 0/0 干等
             # 配了代理时跳过直连探测（经代理可达的目标会被误判为不可达，与 CLI 语义一致）
             if not req.proxy:
-                ok, stage, reason = preflight(target, timeout=min(float(req.timeout), 8.0))
+                # 预检超时随 req.timeout 在 [8, 30] 秒内缩放（可被 RUOYI_SCAN_PREFLIGHT_TIMEOUT 覆盖），
+                # 不再把冷启动/高负载 Java 服务硬顶死在 8 秒；预检失败仍判任务不可达，不改三态口径。
+                ok, stage, reason = preflight(target, timeout=resolve_preflight_timeout(req.timeout))
                 _emit(
                     "preflight",
                     {
