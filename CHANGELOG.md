@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+（暂无）
+
+## [2.7.2] - 2027-01-01
+
+### 主题：内置 Agent（枚依助手）声明核验护栏收敛误降级
+
 ### Fixed
 - **内置 Agent（枚依助手）声明核验的误降级（第六批，真实 DeepSeek 实测复现）**：
   - **能力型问句被「任务 ID 不一致」拦下（用户现场问题）**：真实模型在「你可以做什么」这类
@@ -30,6 +36,20 @@
 
 > 拦截强度未放宽：伪造 task_id、伪造计数、只读轮宣称已提交扫描、白名单外目标、取消扫描的
 > 独立授权，五条护栏全部照旧生效；回归见 `tests/test_agent_claim_false_positive.py`。
+
+### Added
+- **声明核验护栏的误报回归用例**：新增 `tests/test_agent_claim_false_positive.py`（**24 条**），
+  覆盖占位/示例/字段名不再误伤，同时锁死伪造 task_id、伪造扫描声明、伪造计数照旧降级。
+- **排查报告留档**：`docs/agent-claim-guard-2027-01.md` 记录误报现象、根因、修复口径与真实
+  DeepSeek 实测数据（改前 60 轮 4 次误降级 → 改后 90 轮 0 次）。
+
+### Changed
+- **提示词版本升至 `agent-v1.4.0`**（`prompts/ai/agent.md`）：补「没有 task_id 时先列任务或追问、
+  不要把 `last_task_id` 当成 task_id、不要反复重试」三条规则；无显式任务 ID 且会话无已知任务时，
+  工具子集自动补 `list_tasks`。
+- 版本统一升至 2.7.2（`config/settings.py` / `pyproject.toml` / `desktop/package.json` /
+  `desktop/src-tauri/tauri.conf.json` / `desktop/src-tauri/Cargo.toml`（+ `Cargo.lock`）/
+  `api/auth.py` 注释 / README / `docs/api.md` / 插件清单 / CHANGELOG）。
 
 ## [2.7.1] - 2027-01-01
 
