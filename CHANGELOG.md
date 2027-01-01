@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+（暂无）
+
+## [2.7.3] - 2027-01-01
+
+### 主题：CLI 与桌面端枚依助手实测问题紧急修复
+
 ### Fixed
 - **PyPI wheel 与官方 CLI 单文件 exe 漏打包 AI 提示词**：`pyproject.toml` 未把 `prompts/` 纳入包发现与 package-data，
   `tools/cli_build/ruoyi-scan.spec` 的 `datas` 也未包含 `prompts`，导致 pip 安装 2.7.2 或运行 Release 的
