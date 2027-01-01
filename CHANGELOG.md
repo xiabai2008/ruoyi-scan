@@ -8,6 +8,47 @@
 
 （暂无）
 
+## [2.7.3] - 2027-01-01
+
+### 主题：CLI 与桌面端枚依助手实测问题紧急修复
+
+### Fixed
+- **PyPI wheel 与官方 CLI 单文件 exe 漏打包 AI 提示词**：`pyproject.toml` 未把 `prompts/` 纳入包发现与 package-data，
+  `tools/cli_build/ruoyi-scan.spec` 的 `datas` 也未包含 `prompts`，导致 pip 安装 2.7.2 或运行 Release 的
+  `ruoyi-scan.exe` 时 5 个提示词（agent / triage / report / rescan_plan / preflight）全部缺失，`--agent` 每轮
+  固定返回 `prompt_unavailable`，AI 研判/报告/复扫规划提示词静默失效（源码与桌面端 spec 此前正常）。现已补入两处打包配置。
+- **覆盖度漏算改名结果并级联触发 Agent 100% 误降级**：`file_upload` 登录态上传确认后把 `ScanResult.name` 改为
+  「任意扩展名上传（需登录）」，而 `build_coverage` 只按结果名匹配候选插件名（`任意文件上传`），导致该结果计入
+  `results` 与 `risk_distribution` 却漏出 `coverage`（实测 `coverage.by_status.CONFIRMED` 少 1、`executed` 少 1）。
+  模型复述工具里的 `coverage.by_status` 数字又被声明护栏判「计数不一致」降级（真实 DeepSeek 实测 4/4 + GUI 1/1 复现）。
+  现引擎在结果写入 `extra["source_plugin_name"]`（来源插件注册名），`build_coverage` 优先按它归属（回退 `result.name`）；
+  同时 `_collect_facts` 补采工具返回里的 `coverage.by_status`，兼容数据库里已落库的历史报告。
+- **声明核验护栏 4 处绕过与同一 ID 重复报错**（v2.7.2 放宽误报时顺带引入，只收紧拦截不放宽）：
+  - 含 `demo/sample/example` 等词段的占位豁免改为**整串无数字**才生效，`task-sample-999` / `task-demo-001` 等伪造 ID 恢复拦截；
+    兜底任务 ID 正则支持多段连字符全 token 抽取，同一 ID 不再被截成两个候选重复报错；
+  - 「声称/谎称」meta 豁免改为**紧邻声明**（仅允许隔「自己/本人」），「对方声称失败而我已经提交了扫描」恢复拦截；
+  - 否定豁免排除「不得不说 / 不得不」（`不得(?!不|说)`，同步覆盖 `_NEGATED_PREFIX` 与 `_clause_negated_before`）与双重否定「不是没有」。
+- **冻结 CLI exe 中文管道输入触发 `internal_error`**：PyInstaller 隔离 `PYTHONUTF8`/`PYTHONIOENCODING` 而
+  `force_utf8_stdio` 只重配 stdout/stderr，stdin 按 ANSI 代码页 + surrogateescape 解码 UTF-8 中文（如「什」字节含 0x80）
+  产生 surrogate 字符，网关 `_cache_key` 做 UTF-8 哈希抛 `UnicodeEncodeError` 被吞成 `internal_error`。
+  新增 `force_utf8_stdin()` 在 `--agent` 入口重配 stdin（`utf-8` + `errors="replace"`），`_cache_key` 编码兜底 `errors="replace"`，
+  网关外层内部异常补一条仅含异常类名的 debug 日志（不记报文/凭据）。
+- **桌面端枚依助手降级提示人性化**：`AgentChat` 的降级提示把 `auth_error` / `claim_mismatch` / `prompt_unavailable` 等
+  裸错误码映射为中文原因与下一步指引（如 `auth_error` 明确提示到「设置 → AI 辅助」检查或更新 Key），未知/自定义错误描述保持原格式。
+- **Agent 页状态灯与实际鉴权失败不一致**：`AgentRuntime.status()` 新增 `runtime_degraded` 与 `last_runtime_error`
+  （纯内存记录最近一次模型网关调用错误码，成功调用后自动清零；不改变 `state=ready` 语义，未启用 AI 时仍不 import 任何 `lib.ai_*`）。
+  `POST /api/ai/config` 保存非密配置成功后自动清除旧错误标记。桌面端枚依助手状态灯在 `runtime_degraded=true` 时显示琥珀色
+  「Key 鉴权失败」/「调用异常」与说明，每轮对话结束自动刷新状态（无需手动点刷新），对话输入保持可用以便更新 Key 后重试。
+- **预检超时 8 秒硬顶导致调大 `--timeout` 也无效**：`core/orchestrator.py` 原 `min(float(req.timeout), 8.0)` 把预检硬顶在 8 秒，
+  冷启动 Java 目标或高负载下直接判 `failed`；CLI `cli/preflight.py` 此前固定用默认 5 秒探测，也不随 `--timeout` 缩放。
+  新增 `resolve_preflight_timeout()`（`core/http.py`）：预检单级探测超时按请求超时在 `[8, 30]` 秒区间缩放（`--timeout 30` 即预检 30 秒），
+  并支持环境变量 `RUOYI_SCAN_PREFLIGHT_TIMEOUT` 显式覆盖（限幅 `1~120` 秒）；API 与 CLI 预检共用同一口径。
+  预检失败的裁决语义不变（任务仍判 `failed` 并给出可读原因，绝不产生 SAFE/CONFIRMED 结论）。
+- **发布防复发门禁**：`release.yml` 的 wheel 安装冒烟新增脱离源码 cwd 校验 5 个提示词全部可加载，tag 发布缺少非空
+  `release-notes/<tag>.md` 直接失败；`desktop-release.yml` 前置校验 tag 内发布说明存在、检查冻结 CLI exe 归档内含全部 5 个
+  `prompts/ai/*.md`，并新增 `scripts/check_cli_agent_smoke.py`（本地假 LLM + 无 PYTHONUTF8 的中文 UTF-8 管道实测冻结 `--agent`）；
+  `desktop-release.yml` 上传 Release 时改用同一份 `body_path`（`generate_release_notes: false`），避免并行上传覆盖定稿正文。
+
 ## [2.7.2] - 2027-01-01
 
 ### 主题：内置 Agent（枚依助手）声明核验护栏收敛误降级

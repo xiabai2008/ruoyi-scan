@@ -61,6 +61,21 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: python scripts/check_version.py --tag "$env:REF_NAME"
 
+      # 发布说明必须随 tag 提交一起入库：否则 latest.json notes 为空、Release 正文互相覆盖。
+      # 放在最前面 5 秒内失败，避免白跑 30 分钟打包后才在收尾清单阶段暴露。
+      - name: Verify release notes present
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $notes = "release-notes/$REF_NAME.md"
+          if (-not (Test-Path $notes) -or (Get-Item $notes).Length -eq 0) {
+            throw "tag 提交缺少非空发布说明 $notes（请先提交 release-notes/vX.Y.Z.md 再打 tag）"
+          }
+          Write-Host "RELEASE_NOTES_PRESENT_OK ($notes)"
+
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
@@ -175,6 +190,16 @@ jobs:
           }
           Write-Host "CLI_OCR_MODEL_EMBEDDED_OK"
 
+          # AI 提示词是 .md 数据文件，不进 PYZ；漏打 datas 时 import 正常但 --agent 必回 prompt_unavailable。
+          # 把路径统一成正斜杠再逐文件断言，兼容 Windows 归档反斜杠分隔符。
+          $normalized = ($out | Out-String).Replace('\', '/')
+          foreach ($name in @('agent', 'triage', 'report', 'rescan_plan', 'preflight')) {
+            if (-not ($normalized.Contains("prompts/ai/$name.md"))) {
+              throw "CLI exe missing prompts/ai/$name.md（AI 提示词未打进冻结包）"
+            }
+          }
+          Write-Host "CLI_PROMPTS_EMBEDDED_OK (5/5)"
+
       # 隔离目录 + 真扫靶场：证明 exe 自包含（不读工作区的 plugins/data）且 7 格式依赖齐全
       - name: Smoke test CLI exe
         shell: pwsh
@@ -234,6 +259,15 @@ jobs:
           } finally {
             Get-Process -Id $lab.Id -ErrorAction SilentlyContinue | Stop-Process -Force
           }
+
+      # 离线假 LLM 端到端冒烟：脱离源码 cwd、不继承 PYTHONUTF8，用 UTF-8 中文管道跑 --agent。
+      # 同时锁死「提示词漏打包 prompt_unavailable」与「stdin surrogate 吞成 internal_error」两类回归。
+      - name: Smoke test frozen CLI agent (prompts + UTF-8 pipe)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python scripts/check_cli_agent_smoke.py --exe "tools/cli_build/dist/ruoyi-scan.exe"
+          if ($LASTEXITCODE -ne 0) { throw "frozen CLI agent smoke failed: exit $LASTEXITCODE" }
 
       # ---------- 阶段 2：Tauri 打包（build.rs 编译期嵌入引擎）----------
       - name: Build Tauri NSIS bundle
@@ -474,7 +508,9 @@ jobs:
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
         with:
           name: Release ${{ github.ref_name }}
-          generate_release_notes: true
+          # 与 release.yml 使用同一份定稿发布说明：避免并行工作流用自动生成说明覆盖正文。
+          body_path: release-notes/${{ github.ref_name }}.md
+          generate_release_notes: false
           files: |
             desktop/artifacts/Ruoyi-Scan_*_x64-setup.exe
             desktop/artifacts/ruoyi-scan-desktop.exe

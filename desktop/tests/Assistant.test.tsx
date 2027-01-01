@@ -502,3 +502,58 @@ describe("枚依助手页面", () => {
     expect(screen.queryByTestId("agent-input")).not.toBeInTheDocument();
   });
 });
+
+describe("枚依助手运行时错误状态一致性（v2.7.3）", () => {
+  it("上次鉴权失败时状态灯显示降级告警，但保留对话输入以便重试", async () => {
+    mocks.agentStatus.mockResolvedValue({
+      ...readyStatus,
+      runtime_degraded: true,
+      last_runtime_error: "auth_error",
+      label: "Key 鉴权失败",
+      hint: "已启用（openai-compatible · mock-model）；上次调用 Key 鉴权失败，请到「设置 → AI 辅助」更新 Key",
+    });
+    render(<Assistant />);
+    const pill = await screen.findByTestId("agent-state-pill");
+    expect(pill).toHaveAttribute("data-state", "degraded");
+    expect(pill).toHaveTextContent("Key 鉴权失败");
+    expect(screen.getByTestId("agent-state-text")).toHaveTextContent("Key 鉴权失败");
+    expect(screen.getByTestId("agent-runtime-degraded-note")).toHaveTextContent("AI 辅助");
+    expect(await screen.findByTestId("agent-input")).toBeInTheDocument();
+  });
+
+  it("旧版后端未返回 runtime_degraded 字段时保持可用绿点（向后兼容）", async () => {
+    mocks.agentStatus.mockResolvedValue(readyStatus);
+    render(<Assistant />);
+    const pill = await screen.findByTestId("agent-state-pill");
+    expect(pill).toHaveAttribute("data-state", "ready");
+    expect(pill).toHaveTextContent("可用");
+    expect(screen.queryByTestId("agent-runtime-degraded-note")).not.toBeInTheDocument();
+  });
+
+  it("对话结束后自动重新拉取状态灯，无需手动点刷新", async () => {
+    mocks.agentStatus
+      .mockResolvedValueOnce(readyStatus)
+      .mockResolvedValue({
+        ...readyStatus,
+        runtime_degraded: true,
+        last_runtime_error: "auth_error",
+        label: "Key 鉴权失败",
+      });
+    mocks.agentChatStream.mockResolvedValue({
+      ...okResponse,
+      status: "fallback",
+      reply: "AI 调用失败（auth_error）",
+      degraded: true,
+      error: "auth_error",
+    });
+    render(<Assistant />);
+    const pillBefore = await screen.findByTestId("agent-state-pill");
+    expect(pillBefore).toHaveAttribute("data-state", "ready");
+    const input = await screen.findByTestId("agent-input");
+    fireEvent.change(input, { target: { value: "查一下最近任务" } });
+    fireEvent.click(screen.getByTestId("agent-send"));
+    await waitFor(() => expect(mocks.agentStatus.mock.calls.length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(screen.getByTestId("agent-state-pill")).toHaveAttribute("data-state", "degraded"));
+    expect(screen.getByTestId("agent-state-pill")).toHaveTextContent("Key 鉴权失败");
+  });
+});

@@ -56,7 +56,7 @@ _ADMIN_PATHS = (
     "/api/plugins",  # 插件管理（真实路由为复数）
     "/api/schedule",  # 定时任务管理（创建/删除）
     "/api/ai/mode",  # v2.6：AI 模式意图切换（admin/本地）
-    "/api/ai/config",  # v2.7.2：AI 非密配置写入（桌面端一键配置；admin/本地）
+    "/api/ai/config",  # v2.7.3：AI 非密配置写入（桌面端一键配置；admin/本地）
 )
 
 

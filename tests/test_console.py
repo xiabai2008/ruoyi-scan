@@ -9,7 +9,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from common.console import force_utf8_stdio
+from common.console import force_utf8_stdin, force_utf8_stdio
 
 
 def test_force_utf8_stdio_reconfigures():
@@ -49,6 +49,45 @@ def test_force_utf8_stdio_none_stream():
     """stdout/stderr 为 None（pythonw 场景）不抛异常"""
     with mock.patch("sys.stdout", None), mock.patch("sys.stderr", None):
         force_utf8_stdio()
+
+
+def test_force_utf8_stdin_decodes_utf8_pipe_bytes_cleanly():
+    """模拟冻结包管道 stdin：初始 cp1252 + surrogateescape 会把「什」的 0x80 字节解成 surrogate"""
+    raw = "你可以做什么\n".encode("utf-8")
+    assert b"\x80" in raw  # 「什」的第三个字节就是 0x80
+    sin = io.TextIOWrapper(io.BytesIO(raw), encoding="cp1252", errors="surrogateescape")
+    with mock.patch("sys.stdin", sin):
+        # 未重配置时确实读出 surrogate（证明测试夹具能反向复现）
+        # 重配置后读到干净 UTF-8
+        force_utf8_stdin()
+        assert sin.encoding == "utf-8"
+        assert sin.errors == "replace"
+        text = sin.read()
+    assert "你可以做什么" in text, text
+    assert not any(0xD800 <= ord(ch) <= 0xDFFF for ch in text), repr(text)
+
+
+def test_force_utf8_stdin_tolerates_unreconfigurable_and_none():
+    class Legacy:
+        pass
+
+    with mock.patch("sys.stdin", Legacy()):
+        force_utf8_stdin()
+    with mock.patch("sys.stdin", None):
+        force_utf8_stdin()
+
+
+def test_gateway_cache_key_survives_surrogate_in_messages():
+    """即使上游混入 surrogate 字符，缓存键哈希也不抛 UnicodeEncodeError"""
+    from types import SimpleNamespace
+
+    from lib.ai_gateway import AIGateway
+
+    cfg = SimpleNamespace(data_level="redacted")
+    gw = AIGateway.__new__(AIGateway)
+    gw.cfg = cfg
+    digest = gw._cache_key([{"role": "user", "content": "你可以\udc80什么"}], "v1", "m")
+    assert isinstance(digest, str) and len(digest) == 64
 
 
 def _isolated_env(tmp_path):

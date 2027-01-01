@@ -22,3 +22,20 @@ def force_utf8_stdio() -> None:
                 stream.reconfigure(encoding="utf-8", errors="replace")
             except (ValueError, OSError):
                 pass
+
+
+def force_utf8_stdin() -> None:
+    """把交互式 stdin 重配置为 UTF-8 + errors=replace（幂等，异常静默跳过）。
+
+    PyInstaller 冻结包会隔离 PYTHONUTF8 / PYTHONIOENCODING：stdin 管道默认仍走
+    Windows ANSI 代码页 + surrogateescape，UTF-8 中文里的 0x80 等字节会变成 U+DC80 等
+    surrogate 字符，下游哈希/编码抛 UnicodeEncodeError（曾被网关吞成 internal_error）。
+    errors=replace 保证坏字节转为 U+FFFD，绝不产生 surrogate；Windows 原生控制台
+    （_WindowsConsoleIO）本身走宽字符 API，不受该 encoding 参数影响。
+    """
+    stream = sys.stdin
+    if stream is not None and hasattr(stream, "reconfigure"):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass

@@ -724,6 +724,9 @@ class AgentRuntime:
         self.cwd = cwd
         self.max_tool_steps = max(1, int(max_tool_steps))
         self._sessions: Dict[str, AgentSession] = {}
+        # 最近一次模型网关调用的失败码（空串=正常/尚未失败）：只记在内存里，
+        # 用于 status() 反映真实可用性；不影响 state=ready 契约与判定权。
+        self._last_runtime_error: str = ""
 
     # ── 工具层上下文（与 MCP 同层，配置独立） ──
 
@@ -796,11 +799,33 @@ class AgentRuntime:
             "hint": status_hint(gate),
         }
 
+    def reset_runtime_error(self) -> None:
+        """清除上一次的运行时模型调用失败标记（保存 AI 配置后调用，纯内存操作）。"""
+        self._last_runtime_error = ""
+
+    def _record_gateway_result(self, result: Any) -> None:
+        """根据网关结果更新最近一次运行时错误码（只认真实模型调用结果）。"""
+        if getattr(result, "ok", False):
+            self._last_runtime_error = ""
+        else:
+            self._last_runtime_error = str(getattr(result, "error", "") or "ai_error")
+
     def status(self) -> Dict[str, Any]:
-        """Agent 状态摘要（不发起任何 LLM 请求）。"""
+        """Agent 状态摘要（不发起任何 LLM 请求，保持零配置时不 import lib.ai_*）。"""
         gate, runtime = self._ready_state()
         ready = runtime is not None
         ctx = self.tool_context()
+        last_error = self._last_runtime_error if ready else ""
+        runtime_degraded = bool(ready and last_error)
+        label = "可用" if ready else "未启用（可选）"
+        hint = status_hint(gate)
+        if runtime_degraded:
+            if last_error == "auth_error":
+                label = "Key 鉴权失败"
+                hint = "%s；上次调用 Key 鉴权失败，请到「设置 → AI 辅助」检查或更新 API Key 后重试" % status_hint(gate)
+            else:
+                label = "调用异常"
+                hint = "%s；上次模型调用失败（%s），可稍后重试或检查网络/额度" % (status_hint(gate), last_error)
         return {
             "feature": "agent",
             "state": "ready" if ready else gate.status,
@@ -808,8 +833,10 @@ class AgentRuntime:
             "enabled": gate.enabled if ready else False,
             "configured": gate.configured,
             "reason": "" if ready else (gate.reason or "unavailable"),
-            "label": "可用" if ready else "未启用（可选）",
-            "hint": status_hint(gate) if ready else status_hint(gate),
+            "label": label,
+            "hint": hint,
+            "runtime_degraded": runtime_degraded,
+            "last_runtime_error": last_error,
             "model": gate.model,
             "provider": gate.provider,
             "profile": gate.profile,
@@ -1499,6 +1526,7 @@ class AgentRuntime:
                 tools=tool_defs,
                 use_cache=False,
             )
+            self._record_gateway_result(result)
             if not result.ok:
                 return self._gateway_failure_payload(result.error, tool_records, refs, result.usage)
             if result.tool_calls:
@@ -1531,6 +1559,7 @@ class AgentRuntime:
                     tool_choice="required",
                     use_cache=False,
                 )
+                self._record_gateway_result(retry)
                 if not retry.ok:
                     return self._gateway_failure_payload(retry.error, tool_records, refs, retry.usage)
                 if retry.tool_calls:

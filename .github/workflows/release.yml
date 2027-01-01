@@ -128,6 +128,8 @@ jobs:
           echo "== 离线命令 --template-list =="
           /tmp/smoke-venv/bin/ruoyi-scan --template-list 2>&1 | tee /tmp/smoke_t.txt
           grep -q "quick" /tmp/smoke_t.txt
+          echo "== AI 提示词随包分发（脱离源码 cwd 检查，防 v2.7.2 漏 prompts 复发）=="
+          (cd /tmp && /tmp/smoke-venv/bin/python -c "from lib.ai_prompts import try_load_prompt; names=('agent','triage','report','rescan_plan','preflight'); missing=[n for n in names if try_load_prompt(n) is None]; assert not missing, 'missing prompts: '+str(missing); print('PROMPTS_OK', len(names))")
           echo "SMOKE_GATE_OK"
 
       # 手动触发（workflow_dispatch）时的产物留存：供 SLSA attestation 验证与调试
@@ -147,9 +149,14 @@ jobs:
         run: |
           set -euo pipefail
           NOTES="release-notes/${GITHUB_REF_NAME}.md"
-          if [ -f "$NOTES" ]; then
+          if [ -f "$NOTES" ] && [ -s "$NOTES" ]; then
             echo "body_path=$NOTES" >> "$GITHUB_OUTPUT"
             echo "采用发布说明: $NOTES"
+          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            # 正式发布（tag 触发）必须有定稿发布说明：否则 latest.json notes 会为空、
+            # Release 正文回退自动生成说明（v2.7.2 实测踩坑，release-notes 在打 tag 后才补交）。
+            echo "::error::缺少非空发布说明文件 $NOTES（请先提交 release-notes/${GITHUB_REF_NAME}.md 再打 tag）"
+            exit 1
           else
             echo "body_path=" >> "$GITHUB_OUTPUT"
             echo "未找到 $NOTES，回退自动生成说明"

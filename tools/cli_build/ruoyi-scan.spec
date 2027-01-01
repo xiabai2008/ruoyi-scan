@@ -154,6 +154,9 @@ a = Analysis(
         # 利用链：chains/registry.py 动态 import
         (os.path.join(REPO, "chains"), "chains"),
         (os.path.join(REPO, "assets"), "assets"),
+        # AI/Agent 提示词：lib/ai_prompts.py 从磁盘加载 prompts/ai/*.md，漏打会导致
+        # 官方 ruoyi-scan.exe 的 --agent / AI 研判 / AI 报告 / 复扫规划提示词全部缺失
+        (os.path.join(REPO, "prompts"), "prompts"),
     ]
     + [(os.path.join(REPO, "data", name), "data") for name in DATA_FILES]
     + DDDDOCR_DATAS,

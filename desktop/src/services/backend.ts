@@ -365,6 +365,8 @@ export interface AgentStatus {
   reason: string;
   label: string;
   hint: string;
+  runtime_degraded?: boolean;
+  last_runtime_error?: string;
   model: string;
   provider: string;
   profile: string;

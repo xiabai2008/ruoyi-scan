@@ -393,6 +393,12 @@ def post_ai_config(request: Request, body: dict, storage: Storage = Depends(get_
         return JSONResponse(status_code=500, content={"error": "write_failed", "detail": "写入用户配置失败"})
     except ValueError as exc:
         return JSONResponse(status_code=400, content={"error": "invalid_request", "detail": str(exc)})
+    # 非密配置保存成功后清掉上次的运行时失败标记：用户更新配置后立即重新评估，
+    # 下次模型调用成功也会自动清除。纯内存标记操作，不发起模型请求。
+    agent_rt = getattr(request.app.state, "agent_runtime", None)
+    reset_err = getattr(agent_rt, "reset_runtime_error", None)
+    if callable(reset_err):
+        reset_err()
     return _build_status(storage)
 
 

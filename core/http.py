@@ -1,7 +1,9 @@
 # HTTP 工具：URL 归一化、目标可达性预检
 
+import math
+import os
 import socket
-from typing import Tuple
+from typing import Optional, Tuple
 from urllib.parse import urlsplit
 
 
@@ -198,6 +200,36 @@ def probe_http_responsive(url: str, timeout: float = 5.0) -> Tuple[bool, str]:
     # 不吞 TypeError/AttributeError 这类程序缺陷，避免把内部 bug 误报为目标不可达
     except requests.exceptions.RequestException as exc:
         return False, f"HTTP 请求失败（{exc}）"
+
+
+def resolve_preflight_timeout(requested: Optional[float] = None) -> float:
+    """解析预检单级探测超时（秒）：默认区间 [8, 30]，支持环境变量显式覆盖。
+
+    - 用户把请求超时 `timeout` 调大（如 --timeout 30）时，预检随之放大，
+      不再被写死的 8 秒硬顶把冷启动 / 高负载服务误判为不可达；
+    - 请求超时小于 8 秒时预检保留 8 秒下限；不传或非法时回退默认 10 秒请求超时对应的结果；
+    - 环境变量 `RUOYI_SCAN_PREFLIGHT_TIMEOUT` 显式设置时优先级最高（限幅 1~120 秒）。
+
+    预检失败只影响任务可达性结论（任务 failed），绝不产生漏洞 SAFE/CONFIRMED 判定。
+    """
+    fallback = 10.0
+    try:
+        if requested is not None and math.isfinite(float(requested)) and float(requested) > 0:
+            fallback = float(requested)
+    except (TypeError, ValueError, OverflowError):
+        pass
+    base = min(max(fallback, 8.0), 30.0)
+
+    raw_env = os.environ.get("RUOYI_SCAN_PREFLIGHT_TIMEOUT", "").strip()
+    if not raw_env:
+        return base
+    try:
+        env_val = float(raw_env)
+        if math.isfinite(env_val) and env_val > 0:
+            return min(max(env_val, 1.0), 120.0)
+    except ValueError:
+        pass
+    return base
 
 
 def preflight(url: str, timeout: float = 5.0) -> Tuple[bool, str, str]:

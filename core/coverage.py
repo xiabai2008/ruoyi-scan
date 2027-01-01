@@ -174,11 +174,23 @@ def build_coverage(
 
     # 每个候选只取第一条结果：引擎对每个插件只产出一条；组件结果等非候选名
     # 不进入指标。重复结果（不应出现）按候选名去重，避免 executed > total。
+    # 归属键优先取引擎写入的 extra["source_plugin_name"]（插件注册名），再回退 result.name：
+    # 部分插件会按触发维度改 ScanResult.name（如 file_upload 的「任意扩展名上传（需登录）」），
+    # 只按显示名匹配会把已执行且 CONFIRMED 的结果从 coverage 里漏掉，造成 by_status 与明细行不一致。
     per_candidate: Dict[str, Any] = {}
+    name_set = set(names)
     for result in result_list:
-        name = str(getattr(result, "name", "") or "")
-        if name and name in names and name not in per_candidate:
-            per_candidate[name] = result
+        extra = getattr(result, "extra", None)
+        source_name = str(extra.get("source_plugin_name") or "") if isinstance(extra, dict) else ""
+        display_name = str(getattr(result, "name", "") or "")
+        if source_name in name_set:
+            cand_name = source_name
+        elif display_name in name_set:
+            cand_name = display_name
+        else:
+            continue
+        if cand_name not in per_candidate:
+            per_candidate[cand_name] = result
 
     by_status: Dict[str, int] = {STATUS_CONFIRMED: 0, STATUS_SAFE: 0, STATUS_UNKNOWN: 0}
     by_reason: Dict[str, int] = {}
