@@ -70,7 +70,7 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           $ErrorActionPreference = "Stop"
-          $notes = "release-notes/$REF_NAME.md"
+          $notes = "release-notes/${env:REF_NAME}.md"
           if (-not (Test-Path $notes) -or (Get-Item $notes).Length -eq 0) {
             throw "tag 提交缺少非空发布说明 $notes（请先提交 release-notes/vX.Y.Z.md 再打 tag）"
           }
@@ -194,8 +194,9 @@ jobs:
           # 把路径统一成正斜杠再逐文件断言，兼容 Windows 归档反斜杠分隔符。
           $normalized = ($out | Out-String).Replace('\', '/')
           foreach ($name in @('agent', 'triage', 'report', 'rescan_plan', 'preflight')) {
-            if (-not ($normalized.Contains("prompts/ai/$name.md"))) {
-              throw "CLI exe missing prompts/ai/$name.md（AI 提示词未打进冻结包）"
+            $rel = "prompts/ai/${name}.md"
+            if (-not ($normalized.Contains($rel))) {
+              throw "CLI exe missing ${rel}（AI 提示词未打进冻结包）"
             }
           }
           Write-Host "CLI_PROMPTS_EMBEDDED_OK (5/5)"
