@@ -333,3 +333,25 @@ PyPI wheel 解包核实：`prompts/ai/` 文件数为 0，5 个提示词（`agent
 | `cdp_02_agent_scan_gate.png` | 桌面聊天流授权提醒黄卡逐字展示与未确认拒绝 |
 | `cdp_03_rescan_plan_generated.png` | UNKNOWN 复扫计划步骤/前置条件/命令渲染与 `not_requested` 提示 |
 | `cdp_04_clear_confirm_layout.png` | 默认路径下确认行不折行与 20 个供应商 |
+
+
+---
+
+## 十三、v2.7.3 发版结果与线上闭环复验（2027-01-01 追加）
+
+本次 v2.7.2 实测发现的问题已按瑞哥拍板全部收口进 **v2.7.3 紧急补丁版**并真实发布上线：
+
+- **版本与提交**：版本号 2.7.3（六处版本位 + `Cargo.lock` + 文档/清单同步）；修复提交 `6bac3f6`、版本提交 `a481b15`、CI PowerShell 门禁修正 `2cfa879`；最终发布 tag `v2.7.3`（注解 tag）指向 `3638b63efa4c692c10b161505a9c6c2884f675df`。
+- **线上 CI 全绿**：tag 触发的 `Ruoyi-Scan CI`（`53116945806`）、`Release`（`53116945856`）、`Desktop Release`（`53116945880`）全部 **success**。其中 `Desktop Release` 在 CI Windows runner 上实跑了新增的「本地假 LLM + 无 `PYTHONUTF8` 中文 UTF-8 管道」冻结 `ruoyi-scan.exe --agent` 冒烟并一次通过。
+- **发布物与更新清单核验**：
+  - Release 非草稿、非预发布，正文为定稿 `release-notes/v2.7.3.md`（5298 字符），14 个资产 SHA256 与 GitHub 官方 digest 全部一致（14/14），两份校验文件 12/12 全过；
+  - `latest.json` 与 `version.json` 的 `version=2.7.3`、`notes` 非空（5298 字符，与 Release 正文一致），`signature` 与 `.sig` 一致——v2.7.2 线上 `notes` 为空的缺陷已根治；
+  - PyPI 项目 latest 已为 **2.7.3**，线上 PyPI 的 wheel 与 sdist 的 sha256 与 GitHub Release 资产完全一致。
+- **线上产物独立安装/下载后的真实表现**（数字均来自实跑记录）：
+  1. 从 PyPI 源 `pip install ruoyi-scan==2.7.3` 装进全新干净 venv：提示词 5/5 可加载、离线中文管道冒烟通过；真实 DeepSeek 问任务列表正常回答（2.7s），v2.7.2 上 **5/5 必降级 `claim_mismatch`** 的那道报告查询题 **正常回答、零降级**（4.4s）。
+  2. 下载 Release 的 `ruoyi-scan.exe` 在不设 `PYTHONUTF8`/`PYTHONIOENCODING` 的中文管道下跑真实 DeepSeek：两问全过（7.5s / 9.5s），0 `prompt_unavailable`、0 `internal_error`、0 降级。
+  3. 从线上 `ruoyi-scan-desktop.exe` 提取的内嵌引擎 SHA256 与 `build_info.json` 吻合；隔离端口启动真实 DeepSeek API 查报告返回 `status="ok"`、`error=""`（回复 1633 字符，`runtime_degraded=false`）。
+  4. 用户真实 `ai.key` 文件 mtime 全程未变。
+- 发版过程中首次 tag 曾暴露新增 workflow 里 PowerShell 插值写法错误，我们在 PyPI/Release 发布前及时取消对应 run（核实 PyPI 仍 404、旧 `Release` run `cancelled`），修正后经 `pwsh` 运行时测试验证并将 tag 前移到仅改 workflow 的新提交重发，全链路留痕见 `docs/release-checklist-v2.7.3.md` 第 7 节。
+
+至此，本报告第一节到第九节列出的 P0-1、P0-2、P0-3、P1-1、P1-2、P2-1、P2-2 以及发版工程项 P2-3、P2-4 **均已在 v2.7.3 修复并经线上真实产物复验通过**；剩余仅为第 C 节记录的低优先级 UX 建议项。
