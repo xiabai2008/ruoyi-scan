@@ -394,7 +394,7 @@ def _phase_stream_default_off(base: str, db_path: Path, llm: FakeLLMServer) -> N
     _check("".join(deltas) == str(done_data.get("reply") or ""), "delta 分片拼接与 done.data.reply 逐字一致")
     _check(done_data.get("status") == "ok" and done_data.get("degraded") is False, "done.data 为正常成功结果")
     _check(
-        done_data.get("prompt_version") == "agent-v1.3.0",
+        done_data.get("prompt_version") == "agent-v1.4.0",
         "done.data.prompt_version 与当前提示词版本一致",
     )
     tasks_ref = ((done_data.get("evidence_refs") or [{}])[0]).get("tasks") or []

@@ -592,7 +592,7 @@ prompt / 回复原文），服务重启后清空。同一会话会记住最近�
 | `last_task_id` | string | 可选：本会话最近一次工具结果对应的任务 ID（仅内存，不落盘） |
 | `last_summary` | object | 可选：最近任务的轻量摘要（实际字段：`task_id` / `tool` / `status` / `confirmed_count` / `unknown_count` / `safe_count` / `result_count`，复扫计划额外带 `plan_steps`；不输出 `finding_count`，不含 URL、证据原文或凭据） |
 | `usage` | object | 可选：`{calls, input_tokens, output_tokens, estimated_cost}` |
-| `prompt_version` | string | 可选：只读回答成功时为提示词版本（如 `agent-v1.3.0`） |
+| `prompt_version` | string | 可选：只读回答成功时为提示词版本（如 `agent-v1.4.0`） |
 
 **`status` 取值与含义**：
 
@@ -650,7 +650,7 @@ curl -s -X POST http://127.0.0.1:8000/api/agent/chat \
   "degraded": false,
   "error": "",
   "usage": { "calls": 2, "input_tokens": 0, "output_tokens": 0, "estimated_cost": 0 },
-  "prompt_version": "agent-v1.3.0",
+  "prompt_version": "agent-v1.4.0",
   "last_task_id": "demo-task",
   "last_summary": { "task_id": "demo-task", "tool": "list_tasks", "status": "done", "result_count": 1 }
 }
@@ -810,7 +810,7 @@ event: delta
 data: {"type": "delta", "text": "已通过工具 list_tasks 查询完毕…"}
 
 event: done
-data: {"type": "done", "data": { "session_id": "7f3c…", "status": "ok", "reply": "已通过工具 list_tasks 查询完毕…", "prompt_version": "agent-v1.3.0", "…": "…" }}
+data: {"type": "done", "data": { "session_id": "7f3c…", "status": "ok", "reply": "已通过工具 list_tasks 查询完毕…", "prompt_version": "agent-v1.4.0", "…": "…" }}
 ```
 
 > 同步接口的确认终态（带 `confirm_token` 的确认请求）仍返回 HTTP 409；流式接口建立流后

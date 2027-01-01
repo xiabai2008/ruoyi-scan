@@ -294,7 +294,7 @@ def test_agent_chat_stream_events_order_and_no_leak(client, monkeypatch, tmp_pat
         assert done_data["status"] == "ok", done_data
         assert "".join(deltas) == done_data["reply"]
         assert done_data["evidence_refs"][0]["tasks"][0]["task_id"] == TASK_ID
-        assert done_data["prompt_version"] == "agent-v1.3.0"
+        assert done_data["prompt_version"] == "agent-v1.4.0"
         assert done_data["session_id"]
         assert [c["name"] for c in done_data["tool_calls"]] == ["list_tasks"]
 
